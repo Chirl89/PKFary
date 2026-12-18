@@ -61,8 +61,8 @@ describe('IncubationEngine y EvolutionEngine', () => {
     if (!assigned.ok) return;
     state = assigned.state;
 
-    // Con 120s en hábitat (fast), gana ~12 niveles -> evoluciona a Metapod (Nv.7) y Butterfree (Nv.10)
-    const evoTick = processLevelingAndEvolutionTick(state, 120);
+    // Con curva de XP progresiva, ~16 min (960s) en hábitat (fast) evolucionan Caterpie -> Metapod (Nv.7) -> Butterfree (Nv.10)
+    const evoTick = processLevelingAndEvolutionTick(state, 960);
     expect(evoTick.state.pokemon[0].speciesId).toBe(12);
     expect(evoTick.evolved.map((e) => e.toSpeciesId)).toEqual([11, 12]);
     expect(evoTick.state.discoveredSpeciesIds).toContain(11);

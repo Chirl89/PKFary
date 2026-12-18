@@ -11,13 +11,13 @@ import {
 } from '../types';
 import {
   BASE_SHINY_CHANCE,
+  BOTH_SHINY_PARENTS_CHANCE,
   BREEDING_CYCLE_SECONDS,
   DEFAULT_MAX_INCUBATORS,
   INCUBATION_SECONDS,
   IV_KEYS,
   IV_MUTATION_CHANCE,
   IV_MUTATION_POSITIVE_BIAS,
-  SHINY_PARENT_MULTIPLIER,
 } from './constants';
 import {
   clampIv,
@@ -273,9 +273,10 @@ export function createEggFromParents(
   const ability = inheritAbility(parentA, parentB, baseSpecies, rng);
   const gender = rollGender(baseSpecies, rng);
 
-  const shinyParentsCount = (parentA.isShiny ? 1 : 0) + (parentB.isShiny ? 1 : 0);
-  const shinyChance =
-    BASE_SHINY_CHANCE * Math.pow(SHINY_PARENT_MULTIPLIER, shinyParentsCount);
+  const bothParentsShiny = parentA.isShiny && parentB.isShiny;
+  const shinyChance = bothParentsShiny
+    ? BOTH_SHINY_PARENTS_CHANCE
+    : BASE_SHINY_CHANCE;
   const isShiny = rng.next() < shinyChance;
 
   const totalTicks = INCUBATION_SECONDS[baseSpecies.growthTier];

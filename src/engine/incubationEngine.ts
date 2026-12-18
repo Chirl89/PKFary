@@ -1,22 +1,11 @@
-import { SPECIES_LIST } from '../data/speciesCatalog';
-import type { Egg, HabitatId, PokemonInstance, SaveState } from '../types';
-import {
-  BASE_SHINY_CHANCE,
-  DEFAULT_MAX_INCUBATORS,
-  INCUBATION_SECONDS,
-} from './constants';
+import type { Egg, PokemonInstance, SaveState } from '../types';
+import { DEFAULT_MAX_INCUBATORS } from './constants';
 import {
   addPokemonAndRoute,
-  getCompatibleHabitatIds,
   type NewPokemonRouteOutcome,
 } from './habitatEngine';
-import {
-  createPokemonInstance,
-  rollGender,
-  rollRandomIvs,
-} from './pokemonFactory';
-import { defaultRng, generateUid, pickRandom, type Rng } from './rng';
-import { NATURES } from '../types';
+import { createPokemonInstance } from './pokemonFactory';
+import { defaultRng, type Rng } from './rng';
 
 export function getMaxIncubators(state: SaveState): number {
   return state.maxIncubators ?? DEFAULT_MAX_INCUBATORS;
@@ -38,52 +27,6 @@ export function hatchEggToPokemon(egg: Egg, rng: Rng = defaultRng): PokemonInsta
     },
     rng,
   );
-}
-
-/**
- * Crea un huevo de regalo de visitantes compatible con los hábitats desbloqueados
- * (nunca Legendario ni Ditto, con IVs ligeramente bonificados 10..31).
- */
-export function createVisitorGiftEgg(
-  state: SaveState,
-  rng: Rng = defaultRng,
-): Egg | null {
-  const unlockedHabitatIds = new Set<HabitatId>(
-    (Object.keys(state.habitats) as HabitatId[]).filter(
-      (id) => state.habitats[id].unlocked,
-    ),
-  );
-
-  if (unlockedHabitatIds.size === 0) {
-    return null;
-  }
-
-  const eligibleSpecies = SPECIES_LIST.filter((species) => {
-    if (species.id !== species.baseStageId) return false;
-    if (species.isLegendary || species.isDitto) return false;
-    return getCompatibleHabitatIds(species).some((hId) => unlockedHabitatIds.has(hId));
-  });
-
-  if (eligibleSpecies.length === 0) {
-    return null;
-  }
-
-  const chosen = pickRandom(rng, eligibleSpecies);
-  const totalTicks = INCUBATION_SECONDS[chosen.growthTier];
-
-  return {
-    uid: generateUid(rng, 'gift'),
-    speciesId: chosen.id,
-    ivs: rollRandomIvs(rng, 10, 31),
-    nature: pickRandom(rng, NATURES),
-    ability: pickRandom(rng, chosen.abilities),
-    gender: rollGender(chosen, rng),
-    isShiny: rng.next() < BASE_SHINY_CHANCE * 2,
-    ticksRemaining: totalTicks,
-    totalTicks,
-    source: 'visitor_gift',
-    isLegendary: false,
-  };
 }
 
 export interface HatchedEggRecord {

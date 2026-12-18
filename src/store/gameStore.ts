@@ -5,15 +5,19 @@ import {
   advanceExpeditionEncounter,
   assignPokemonToBreeding,
   assignPokemonToHabitat,
+  buyEggFromShop,
   chooseEvolutionBranch,
   craftRecipe,
+  createEggShopState,
   createPokemonInstance,
+  ensureEggShopState,
   harvestAllReadyPlots,
   harvestPlot,
   movePokemonToEvaluation,
   movePokemonToPc,
   performSafariAction,
   plantCrop,
+  refreshEggShop,
   releasePokemon,
   simulateTick,
   startExpedition,
@@ -31,6 +35,7 @@ import {
   type PokeballId,
   type SafariAction,
   type TickResult,
+  type VisitorCaptureRecord,
 } from '../engine';
 import {
   createInitialSaveState,
@@ -52,7 +57,7 @@ export interface OfflineSummary {
   moneyEarned: number;
   specialPointsEarned: number;
   eggsCreatedCount: number;
-  visitorGiftEggsCount: number;
+  visitorCapturesCount: number;
   hatchedCount: number;
   evolvedCount: number;
   plotsMaturedCount: number;
@@ -67,6 +72,11 @@ export interface RecentHatchEvent {
   outcome: NewPokemonRouteOutcome;
 }
 
+export interface RecentVisitorCaptureEvent extends VisitorCaptureRecord {
+  id: string;
+  timestamp: string;
+}
+
 export interface ActionFeedback {
   kind: 'ok' | 'error';
   text: string;
@@ -76,12 +86,14 @@ export interface GameStoreSnapshot {
   state: SaveState;
   offlineSummary: OfflineSummary | null;
   recentHatches: RecentHatchEvent[];
+  recentVisitorCaptures: RecentVisitorCaptureEvent[];
   feedback: ActionFeedback | null;
   activeExpedition: ExpeditionSession | null;
 }
 
 const OFFLINE_BANNER_MIN_SECONDS = 60;
 const MAX_RECENT_HATCHES = 20;
+const MAX_RECENT_CAPTURES = 20;
 
 /**
  * Crea una partida inicial jugable en el Claro de los Insectos (hábitat Bicho):
@@ -122,7 +134,7 @@ export function createPlayableInitialSaveState(): SaveState {
 
   const starters = [butterfreeMale, butterfreeFemale, caterpie];
 
-  return {
+  const starterState: SaveState = {
     ...base,
     pokemon: starters,
     discoveredSpeciesIds: [10, 12],
@@ -133,6 +145,11 @@ export function createPlayableInitialSaveState(): SaveState {
         pokemonUids: starters.map((p) => p.uid),
       },
     },
+  };
+
+  return {
+    ...starterState,
+    eggShop: createEggShopState(starterState),
   };
 }
 
@@ -151,17 +168,22 @@ export class GameStore {
     let initialState: SaveState;
     let offlineSummary: OfflineSummary | null = null;
     let recentHatches: RecentHatchEvent[] = [];
+    let recentVisitorCaptures: RecentVisitorCaptureEvent[] = [];
 
     if (loaded) {
-      initialState = loaded;
+      initialState = {
+        ...loaded,
+        eggShop: ensureEggShopState(loaded),
+      };
       const elapsedSeconds = this.computeElapsedSecondsSince(loaded.updatedAt);
       if (elapsedSeconds >= 2) {
-        const tickResult = simulateTick(loaded, elapsedSeconds);
+        const tickResult = simulateTick(initialState, elapsedSeconds);
         initialState = {
           ...tickResult.state,
           updatedAt: new Date().toISOString(),
         };
         recentHatches = this.extractHatchEvents(tickResult);
+        recentVisitorCaptures = this.extractCaptureEvents(tickResult);
         if (elapsedSeconds >= OFFLINE_BANNER_MIN_SECONDS) {
           offlineSummary = this.buildOfflineSummary(tickResult);
         }
@@ -176,6 +198,7 @@ export class GameStore {
       state: initialState,
       offlineSummary,
       recentHatches,
+      recentVisitorCaptures,
       feedback: null,
       activeExpedition: null,
     };
@@ -196,11 +219,21 @@ export class GameStore {
       moneyEarned: result.moneyEarned,
       specialPointsEarned: result.specialPointsEarned,
       eggsCreatedCount: result.eggsCreated.length,
-      visitorGiftEggsCount: result.visitorGiftEggs.length,
+      visitorCapturesCount: result.visitorCaptures.length,
       hatchedCount: result.hatched.length,
       evolvedCount: result.evolved.length,
       plotsMaturedCount: result.plotsMaturedCount,
     };
+  }
+
+  private extractCaptureEvents(result: TickResult): RecentVisitorCaptureEvent[] {
+    if (result.visitorCaptures.length === 0) return [];
+    const nowIso = new Date().toISOString();
+    return result.visitorCaptures.map((record, idx) => ({
+      ...record,
+      id: `${record.pokemonUid}-${nowIso}-${idx}`,
+      timestamp: nowIso,
+    }));
   }
 
   private extractHatchEvents(result: TickResult): RecentHatchEvent[] {
@@ -268,6 +301,15 @@ export class GameStore {
         ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(0, MAX_RECENT_HATCHES)
         : this.snapshot.recentHatches;
 
+    const newCaptures = this.extractCaptureEvents(result);
+    const mergedCaptures =
+      newCaptures.length > 0
+        ? [...newCaptures.reverse(), ...this.snapshot.recentVisitorCaptures].slice(
+            0,
+            MAX_RECENT_CAPTURES,
+          )
+        : this.snapshot.recentVisitorCaptures;
+
     const offlineSummary =
       dtSeconds >= OFFLINE_BANNER_MIN_SECONDS
         ? this.buildOfflineSummary(result)
@@ -277,11 +319,16 @@ export class GameStore {
       ...this.snapshot,
       state: nextState,
       recentHatches: mergedHatches,
+      recentVisitorCaptures: mergedCaptures,
       offlineSummary,
     };
     this.dirtySinceLastSave = true;
 
-    if (newHatches.length > 0 || result.evolved.length > 0 || result.visitorGiftEggs.length > 0) {
+    if (
+      newHatches.length > 0 ||
+      result.evolved.length > 0 ||
+      result.visitorCaptures.length > 0
+    ) {
       this.persistNow();
     }
 
@@ -309,10 +356,20 @@ export class GameStore {
         ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(0, MAX_RECENT_HATCHES)
         : this.snapshot.recentHatches;
 
+    const newCaptures = this.extractCaptureEvents(result);
+    const mergedCaptures =
+      newCaptures.length > 0
+        ? [...newCaptures.reverse(), ...this.snapshot.recentVisitorCaptures].slice(
+            0,
+            MAX_RECENT_CAPTURES,
+          )
+        : this.snapshot.recentVisitorCaptures;
+
     this.snapshot = {
       ...this.snapshot,
       state: nextState,
       recentHatches: mergedHatches,
+      recentVisitorCaptures: mergedCaptures,
       offlineSummary:
         dtSeconds >= OFFLINE_BANNER_MIN_SECONDS
           ? this.buildOfflineSummary(result)
@@ -649,6 +706,20 @@ export class GameStore {
     );
   };
 
+  buyEggFromShop = (offerId: string): boolean => {
+    return this.applyEngineResult(
+      buyEggFromShop(this.snapshot.state, offerId),
+      '🥚 ¡Huevo comprado y colocado en la incubadora!',
+    );
+  };
+
+  refreshEggShop = (): boolean => {
+    return this.applyEngineResult(
+      refreshEggShop(this.snapshot.state),
+      '🔄 Tienda de Huevos renovada con nuevas existencias.',
+    );
+  };
+
   exportJson = (): string => {
     return this.repository.exportJson(this.snapshot.state);
   };
@@ -667,9 +738,13 @@ export class GameStore {
     this.lastTickAtMs = Date.now();
     this.dirtySinceLastSave = false;
     this.snapshot = {
-      state: result.state,
+      state: {
+        ...result.state,
+        eggShop: ensureEggShopState(result.state),
+      },
       offlineSummary: null,
       recentHatches: [],
+      recentVisitorCaptures: [],
       activeExpedition: null,
       feedback: {
         kind: 'ok',
@@ -690,6 +765,7 @@ export class GameStore {
       state: fresh,
       offlineSummary: null,
       recentHatches: [],
+      recentVisitorCaptures: [],
       activeExpedition: null,
       feedback: {
         kind: 'ok',
@@ -704,9 +780,13 @@ export class GameStore {
     this.lastTickAtMs = Date.now();
     this.dirtySinceLastSave = false;
     this.snapshot = {
-      state: remoteState,
+      state: {
+        ...remoteState,
+        eggShop: ensureEggShopState(remoteState),
+      },
       offlineSummary: null,
       recentHatches: [],
+      recentVisitorCaptures: [],
       activeExpedition: null,
       feedback: {
         kind: 'ok',

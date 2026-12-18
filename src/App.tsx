@@ -44,8 +44,15 @@ function ViewFallback() {
 export function App() {
   useGameLoop();
 
-  const { state, offlineSummary, recentHatches, feedback, activeExpedition, store } =
-    useGameStore();
+  const {
+    state,
+    offlineSummary,
+    recentHatches,
+    recentVisitorCaptures,
+    feedback,
+    activeExpedition,
+    store,
+  } = useGameStore();
   const cloudSync = useCloudSync(store);
   const { mode, gamepadConnected } = useInputMode();
 
@@ -195,13 +202,14 @@ export function App() {
                 {offlineSummary.wasClamped ? ' · tope 8 h' : ''})
               </div>
               <div className="text-slate-300">
-                +{formatMoney(offlineSummary.moneyEarned)}
+                {offlineSummary.moneyEarned >= 0 ? '+' : '-'}
+                {formatMoney(Math.abs(offlineSummary.moneyEarned))}
+                {offlineSummary.visitorCapturesCount > 0 &&
+                  ` · ${offlineSummary.visitorCapturesCount} captura(s) de visitantes`}
                 {offlineSummary.hatchedCount > 0 &&
                   ` · ${offlineSummary.hatchedCount} huevo(s) eclosionado(s)`}
                 {offlineSummary.evolvedCount > 0 &&
                   ` · ${offlineSummary.evolvedCount} evolución(es)`}
-                {offlineSummary.visitorGiftEggsCount > 0 &&
-                  ` · ${offlineSummary.visitorGiftEggsCount} regalo(s) de visitantes`}
                 {offlineSummary.plotsMaturedCount > 0 &&
                   ` · ${offlineSummary.plotsMaturedCount} cultivo(s) listo(s)`}
               </div>
@@ -242,6 +250,7 @@ export function App() {
           <HabitatsView
             state={state}
             economy={economy}
+            recentVisitorCaptures={recentVisitorCaptures}
             store={store}
             onInspectFamily={(familyId) => setSelectedFamilyId(familyId)}
           />

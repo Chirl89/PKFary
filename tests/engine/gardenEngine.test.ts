@@ -155,8 +155,8 @@ describe('gardenEngine — Huerto, Crafteo, Buffs y Pokéballs Especiales', () =
       HABITAT_POKEBLOCK_MULTIPLIER,
       5,
     );
-    expect(boostedEco.moneyPerSec).toBeCloseTo(
-      baseEco.moneyPerSec * HABITAT_POKEBLOCK_MULTIPLIER,
+    expect(boostedEco.ticketIncomePerSec).toBeCloseTo(
+      baseEco.ticketIncomePerSec * HABITAT_POKEBLOCK_MULTIPLIER,
       5,
     );
 

@@ -5,9 +5,11 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const appVersion = fs.readFileSync(new URL('./VERSION', import.meta.url), 'utf8').trim() || '0.6.0';
+const appVersion = fs.readFileSync(new URL('./VERSION', import.meta.url), 'utf8').trim() || '0.7.0';
+const basePath = process.env.VITE_BASE_PATH || '/';
 
 export default defineConfig({
+  base: basePath,
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
   },
@@ -25,7 +27,8 @@ export default defineConfig({
         background_color: '#0f172a',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/',
+        start_url: basePath,
+        scope: basePath,
         lang: 'es',
         icons: [
           {

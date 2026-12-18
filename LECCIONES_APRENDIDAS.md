@@ -133,3 +133,16 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Un solo chunk `firebase-vendor` y constante exportada junto al componente `NavBar`.
   - *Causa técnica:* `@firebase/firestore` y `@firebase/auth` combinados superan el umbral por defecto de Rollup; `eslint-plugin-react-refresh` exige separar constantes no-componente en módulos de tipos/datos.
   - *Solución Definitiva Comprobada:* Separar `firebase-firestore` y `firebase-auth` en `manualChunks` (junto a `species-data` y `react-vendor`) y mover `MainTab`/`MAIN_TAB_ORDER` a `src/input/types.ts`, logrando 0 warnings en `eslint` y 0 warnings en `vite build`.
+
+
+* **Despliegue de Vite + PWA en GitHub Pages bajo subruta `/PKFary/` (Paso 7):**
+  - *Problema:* Al abrir el repositorio en GitHub Pages aparecía pantalla en blanco porque Pages servía el `index.html` raíz sin compilar (`src="/src/main.tsx"`) y las rutas absolutas `/icons/...` y `base: '/'` devolvían 404 bajo `/PKFary/`.
+  - *Intento preliminar / fallo:* Confiar en la rama `main` sin workflow de build ni `base` configurable.
+  - *Causa técnica:* Vite compila assets relativos a `base` (por defecto `/`) y GitHub Pages de proyecto publica en `https://<usuario>.github.io/<repo>/`.
+  - *Solución Definitiva Comprobada:* Usar `const basePath = process.env.VITE_BASE_PATH || '/'` en `vite.config.ts` (aplicado a `base`, `manifest.start_url` y `manifest.scope`), rutas relativas / `import.meta.env.BASE_URL` en HTML/componentes, y desplegar `dist/` con `.github/workflows/deploy.yml` pasando `VITE_BASE_PATH=/PKFary/` (manteniendo `/` para dev, preview, Playwright E2E y Firebase Hosting).
+
+* **Economía pasiva infinita, XP lineal y cría ultrarrápida en tycoons offline (Paso 7):**
+  - *Problema:* Con cría de 45 s, XP lineal de 10 s/nivel e ingresos pasivos por copia sin mantenimiento ni capturas, en ~1 hora se acumulaban ~80 Caterpies Nv. 1 en Evaluación, Butterfrees Nv. 100 y ~300k ₽ con una sola especie.
+  - *Intento preliminar / fallo:* Balance inicial pensado solo para pruebas rápidas de desarrollo en Pasos 2–3.
+  - *Causa técnica:* Falta de sumidero de ejemplares (capturas por visitantes), falta de sumidero económico (mantenimiento/alimentación) y ausencia de curva de XP no lineal.
+  - *Solución Definitiva Comprobada:* Modelar las capturas de visitantes como fuente principal de ingresos (retirando ejemplares de hábitats y pagando por rareza/genética/nivel/shiny, protegiendo solo PC y Zona de Cría), entradas pasivas modestas por variedad menos mantenimiento (`upkeepPerSec`), curva de XP progresiva (`getSecondsForNextLevel`) y tasa shiny clásica `1/8192` (`1/4096` doble padre shiny).

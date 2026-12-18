@@ -113,9 +113,9 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
 
     const eco = processEconomyTick(state, 300, rng);
     expect(eco.moneyEarned).toBeGreaterThan(0);
-    expect(eco.visitorGiftEgg).not.toBeNull();
-    expect(eco.visitorGiftEgg?.source).toBe('visitor_gift');
-    expect(eco.state.eggs).toHaveLength(1);
+    // Los visitantes capturan ejemplares sueltos en el hábitat y pagan por rareza/shiny/IVs
+    expect(eco.visitorCaptures.length).toBeGreaterThan(0);
+    expect(eco.state.habitats.bicho.pokemonUids.length).toBeLessThan(3);
   });
 
   it('simulateTick orquesta simulación offline completa con tope seguro y determinismo', () => {
@@ -142,17 +142,18 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
     const sA = setupState();
     const sB = setupState();
 
-    // 1. Simulación determinista de 10 minutos (600s)
-    const runA = simulateTick(sA, 600, createSeededRng(777));
-    const runB = simulateTick(sB, 600, createSeededRng(777));
+    // 1. Simulación determinista de 40 minutos (2400s: suficiente para cría 15m + incubación 10m)
+    const runA = simulateTick(sA, 2400, createSeededRng(777));
+    const runB = simulateTick(sB, 2400, createSeededRng(777));
 
     expect(runA.state).toEqual(runB.state);
     expect(runA.wasClamped).toBe(false);
     expect(runA.moneyEarned).toBeGreaterThan(0);
     expect(runA.eggsCreated.length).toBeGreaterThan(0);
     expect(runA.hatched.length).toBeGreaterThan(0);
-    // El Caterpie exhibido debe haber evolucionado a Butterfree (#12)
-    expect(runA.state.pokemon.find((p) => p.uid === 'cat_exh')?.speciesId).toBe(12);
+    // Los reproductores en Zona de Cría nunca son capturados por visitantes
+    expect(runA.state.pokemon.some((p) => p.uid === 'bf_m')).toBe(true);
+    expect(runA.state.pokemon.some((p) => p.uid === 'bf_f')).toBe(true);
 
     // 2. Tope offline seguro (24 horas -> se limita a MAX_OFFLINE_DT_SECONDS = 8h)
     const longRun = simulateTick(sA, 86_400, createSeededRng(777));

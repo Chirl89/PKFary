@@ -6,10 +6,9 @@ import type {
   Species,
 } from '../types';
 import {
+  BREEDING_XP_RATE_FACTOR,
   LEVEL_XP_MULTIPLIER,
   MAX_LEVEL,
-  XP_PER_SECOND_BREEDING,
-  XP_PER_SECOND_HABITAT,
   type ActionResult,
 } from './constants';
 import {
@@ -18,6 +17,21 @@ import {
   registerDiscoveredSpecies,
 } from './habitatEngine';
 import { isBestAbility } from './pokemonFactory';
+
+/**
+ * Curva progresiva de tiempo (en segundos de hábitat) necesario para subir 1 nivel.
+ * - Niveles bajos (1..10): ~1-2 min/nivel para evolucionar etapas iniciales con agilidad.
+ * - Niveles medios (30..50): ~15-30 min/nivel.
+ * - Niveles altos (80..100): >1 h/nivel (Nv. 100 es un hito de largo plazo).
+ */
+export function getSecondsForNextLevel(
+  currentLevel: number,
+  growthTier: Species['growthTier'],
+): number {
+  const safeLevel = Math.max(1, Math.min(MAX_LEVEL, currentLevel));
+  const tierMult = LEVEL_XP_MULTIPLIER[growthTier];
+  return 60 * tierMult * (1 + Math.pow(safeLevel, 1.55) * 0.08);
+}
 
 export function getAvailableEvolutions(pokemon: PokemonInstance): EvolutionOption[] {
   const species = getSpeciesById(pokemon.speciesId);
@@ -204,22 +218,28 @@ export function processLevelingAndEvolutionTick(
 
     let current = original;
 
-    // 1. Ganancia orgánica de nivel en hábitat o zona de cría
+    // 1. Ganancia orgánica de nivel en hábitat o zona de cría con curva progresiva
     if (
       (current.location === 'habitat' || current.location === 'breeding') &&
       current.level < MAX_LEVEL
     ) {
-      const rate =
-        current.location === 'habitat'
-          ? XP_PER_SECOND_HABITAT
-          : XP_PER_SECOND_BREEDING;
-      const multiplier = LEVEL_XP_MULTIPLIER[species.growthTier];
-      let xpProgress = (current.xpProgress ?? 0) + (dtSeconds * rate) / multiplier;
+      const locationRate =
+        current.location === 'habitat' ? 1 : BREEDING_XP_RATE_FACTOR;
+      let remainingEffectiveSec = dtSeconds * locationRate;
+      let xpProgress = current.xpProgress ?? 0;
       let level = current.level;
 
-      while (xpProgress >= 1 && level < MAX_LEVEL) {
-        xpProgress -= 1;
-        level += 1;
+      while (remainingEffectiveSec > 0 && level < MAX_LEVEL) {
+        const secNeeded = getSecondsForNextLevel(level, species.growthTier);
+        const secToFinishLevel = (1 - xpProgress) * secNeeded;
+        if (remainingEffectiveSec >= secToFinishLevel) {
+          remainingEffectiveSec -= secToFinishLevel;
+          level += 1;
+          xpProgress = 0;
+        } else {
+          xpProgress += remainingEffectiveSec / secNeeded;
+          remainingEffectiveSec = 0;
+        }
       }
 
       if (level >= MAX_LEVEL) {

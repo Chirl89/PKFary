@@ -3,6 +3,7 @@ import { HABITATS, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateIvPercent,
+  calculateVisitorCaptureReward,
   getActiveBuffs,
   getHabitatIncomeMultiplier,
   getHabitatUpgradeCost,
@@ -13,7 +14,7 @@ import {
   MAX_HABITAT_LEVEL,
   type SafariEconomySnapshot,
 } from '../engine';
-import type { GameStore } from '../store/gameStore';
+import type { GameStore, RecentVisitorCaptureEvent } from '../store/gameStore';
 import type { HabitatId, PokemonInstance, SaveState } from '../types';
 import { formatDuration, formatMoney, formatRate } from '../utils/formatters';
 import { HabitatScene } from '../components/HabitatScene';
@@ -23,6 +24,7 @@ import { TypeBadge } from '../components/TypeBadge';
 interface HabitatsViewProps {
   state: SaveState;
   economy: SafariEconomySnapshot;
+  recentVisitorCaptures: RecentVisitorCaptureEvent[];
   store: GameStore;
   onInspectFamily: (familyId: number) => void;
 }
@@ -30,6 +32,7 @@ interface HabitatsViewProps {
 export function HabitatsView({
   state,
   economy,
+  recentVisitorCaptures,
   store,
   onInspectFamily,
 }: HabitatsViewProps) {
@@ -157,9 +160,17 @@ export function HabitatsView({
           {/* Métricas del hábitat */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
-              <div className="text-[11px] text-slate-400">Ingresos</div>
-              <div className="mt-0.5 text-sm font-bold text-emerald-300">
-                +{formatRate(selectedMetrics.moneyPerSec)}
+              <div className="text-[11px] text-slate-400">Balance pasivo</div>
+              <div
+                className={`mt-0.5 text-sm font-bold ${
+                  selectedMetrics.moneyPerSec >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                }`}
+              >
+                {selectedMetrics.moneyPerSec >= 0 ? '+' : '-'}
+                {formatRate(Math.abs(selectedMetrics.moneyPerSec))}
+              </div>
+              <div className="mt-0.5 text-[10px] text-slate-500">
+                Mant. -{formatRate(selectedMetrics.upkeepPerSec)}
               </div>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
@@ -438,6 +449,61 @@ export function HabitatsView({
                 </div>
               )}
             </div>
+          </div>
+          {/* Registro de capturas recientes de visitantes */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-white">
+                🎯 Capturas de visitantes recientes
+              </h3>
+              <span className="text-[11px] text-slate-400">
+                Los Pokémon en hábitat son capturables (PC y Cría están protegidos)
+              </span>
+            </div>
+            {recentVisitorCaptures.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-400">
+                Cuando los visitantes capturen ejemplares de tus hábitats, verás aquí cuánto
+                pagaron según rareza, genética, nivel y shiny.
+                {housedPokemon.length > 0 && (
+                  <>
+                    {' '}
+                    Valor estimado de captura actual aquí:{' '}
+                    <span className="font-semibold text-amber-300">
+                      {formatMoney(
+                        calculateVisitorCaptureReward(
+                          housedPokemon[0],
+                          selectedState.level,
+                          selectedMetrics.buffMultiplier,
+                        ).money,
+                      )}
+                    </span>
+                    .
+                  </>
+                )}
+              </p>
+            ) : (
+              <ul className="mt-2.5 space-y-1.5">
+                {recentVisitorCaptures.slice(0, 6).map((cap) => (
+                  <li
+                    key={cap.id}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/70 px-3 py-2 text-xs"
+                  >
+                    <span className="font-semibold text-white">
+                      {cap.speciesName} Nv.{cap.level}{' '}
+                      {cap.isShiny && <span className="text-amber-300">★ Shiny</span>}
+                    </span>
+                    <span className="font-mono font-bold text-emerald-300">
+                      +{formatMoney(cap.moneyEarned)}
+                      {cap.specialPointsEarned > 0 && (
+                        <span className="ml-1.5 text-fuchsia-300">
+                          +{cap.specialPointsEarned} PE
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       ) : (

@@ -171,3 +171,30 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 6 queda cerrado y fusionado en `main` en `v0.7.0` (`eslint` 0 errores/0 warnings, `vitest` 43/43, `tsc -b && vite build` PWA 0 avisos y Playwright E2E 1/1 en verde), completando el 100 % del roadmap inicial (`Pasos 0.0–6.0`).
+
+
+---
+
+## [v0.8.0] - Paso 7.0: Despliegue GitHub Pages, Economía por Capturas y Tienda de Huevos PokéFarm Q
+* **Fecha:** 2026-12-18
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Corregido el despliegue en **GitHub Pages** (`/PKFary/`) mediante workflow automático de GitHub Actions y soporte dinámico de `VITE_BASE_PATH`, y realizado un **rebalanceo integral del Safari**: economía impulsada por **capturas de visitantes** con costes de alimentación/mantenimiento, curva progresiva de XP, tiempos realistas de cría/incubación, tasa shiny clásica `1/8192` (`1/4096` solo con ambos padres shiny) y nueva **Tienda de Huevos estilo PokéFarm Q** con huevos misteriosos coloreados por tipo.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **GitHub Pages y PWA en subruta (`vite.config.ts`, `index.html`, `src/components/SafariHeader.tsx`, `.github/workflows/deploy.yml`):**
+  - Añadido `base: process.env.VITE_BASE_PATH || '/'` en Vite y en `manifest.start_url`/`scope`, sustituidas las rutas absolutas `/icons/...` por rutas relativas / `import.meta.env.BASE_URL` y creado workflow `actions/deploy-pages@v4` compilando `dist/` con `VITE_BASE_PATH=/PKFary/`.
+- **Economía real de Zona Safari (`src/engine/economyEngine.ts`, `src/engine/constants.ts`, `src/views/HabitatsView.tsx`, `src/components/SafariHeader.tsx`):**
+  - Cualquier Pokémon suelto en un hábitat Safari es capturable por visitantes (**PC** y **Zona de Cría** permanecen 100 % protegidos), libera su hueco y paga `calculateVisitorCaptureReward()` según rareza, etapa evolutiva, genética (IVs + ★), nivel, shiny (`×6` + PE) y nivel/buffs del hábitat.
+  - Entradas pasivas modestas basadas en variedad de especies contrarrestadas por mantenimiento/alimentación (`HABITAT_UPKEEP_PER_SEC`, `POKEMON_UPKEEP_PER_SEC`), evitando que el dinero escale a infinito con copias repetidas.
+- **Rebalanceo de XP, Cría, Incubación y Shiny (`src/engine/constants.ts`, `src/engine/breedingEngine.ts`, `src/engine/evolutionEngine.ts`):**
+  - `BASE_SHINY_CHANCE = 1 / 8192` y `BOTH_SHINY_PARENTS_CHANCE = 1 / 4096` (solo si ambos progenitores son shiny).
+  - Cría `15 min → 6 h` e incubación `10 min → 4 h` según `growthTier`, más curva progresiva `getSecondsForNextLevel()` para que Nv. 100 sea un objetivo de largo plazo.
+- **Tienda de Huevos estilo PokéFarm Q (`src/engine/eggShopEngine.ts`, `src/components/EggGraphic.tsx`, `src/views/IncubatorView.tsx`, `src/store/gameStore.ts`):**
+  - Eliminados los regalos automáticos gratuitos (`visitor_gift`).
+  - Vitrina de 6 huevos comprables (rotación cada 20 min o refresco manual por `250 ₽`). Los huevos de especies no descubiertas en SafariDex se muestran como **"Huevo Misterioso"** con cascarón y manchas coloreadas según sus tipos; los ya descubiertos muestran **"Huevo de [Nombre]"**, sin revelar nunca si es shiny antes de eclosionar.
+- **Tests (`tests/engine/rebalanceAndEggShop.test.ts`, `tests/e2e/pkfary.spec.ts`):** 4 nuevos tests unitarios (47/47 en Vitest) + validación E2E Playwright de la Tienda de Huevos.
+
+### 3. Resultado Operativo
+- El Paso 7 queda cerrado y fusionado en `main` en `v0.8.0` (`eslint` 0/0, `vitest` 47/47, `tsc -b && vite build` en `/` y `/PKFary/` y Playwright E2E 1/1 en verde).

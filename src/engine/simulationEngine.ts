@@ -1,7 +1,11 @@
 import type { Egg, SaveState } from '../types';
 import { processBreedingTick } from './breedingEngine';
 import { MAX_OFFLINE_DT_SECONDS, SIMULATION_STEP_SECONDS } from './constants';
-import { processEconomyTick } from './economyEngine';
+import {
+  processEconomyTick,
+  type VisitorCaptureRecord,
+} from './economyEngine';
+import { processEggShopTick } from './eggShopEngine';
 import {
   processLevelingAndEvolutionTick,
   type EvolutionRecord,
@@ -20,7 +24,7 @@ export interface TickResult {
   moneyEarned: number;
   specialPointsEarned: number;
   eggsCreated: Egg[];
-  visitorGiftEggs: Egg[];
+  visitorCaptures: VisitorCaptureRecord[];
   hatched: HatchedEggRecord[];
   evolved: EvolutionRecord[];
   pendingEvolutionUids: string[];
@@ -45,7 +49,7 @@ export function simulateTick(
       moneyEarned: 0,
       specialPointsEarned: 0,
       eggsCreated: [],
-      visitorGiftEggs: [],
+      visitorCaptures: [],
       hatched: [],
       evolved: [],
       pendingEvolutionUids: [],
@@ -61,7 +65,7 @@ export function simulateTick(
   let moneyEarned = 0;
   let specialPointsEarned = 0;
   const eggsCreated: Egg[] = [];
-  const visitorGiftEggs: Egg[] = [];
+  const visitorCaptures: VisitorCaptureRecord[] = [];
   const hatched: HatchedEggRecord[] = [];
   const evolved: EvolutionRecord[] = [];
   const pendingEvolutionSet = new Set<string>();
@@ -71,30 +75,33 @@ export function simulateTick(
     const step = Math.min(remaining, SIMULATION_STEP_SECONDS);
     remaining -= step;
 
-    // 1. Economía, satisfacción y regalos de huevos de visitantes
+    // 1. Economía (entradas - mantenimiento) y capturas de visitantes en hábitats
     const eco = processEconomyTick(state, step, rng);
     state = eco.state;
     moneyEarned += eco.moneyEarned;
     specialPointsEarned += eco.specialPointsEarned;
-    if (eco.visitorGiftEgg) {
-      visitorGiftEggs.push(eco.visitorGiftEgg);
+    if (eco.visitorCaptures.length > 0) {
+      visitorCaptures.push(...eco.visitorCaptures);
     }
 
-    // 2. Cría en Zona de Cría por especie
+    // 2. Rotación de la Tienda de Huevos
+    state = processEggShopTick(state, step, rng);
+
+    // 3. Cría en Zona de Cría por especie
     const breeding = processBreedingTick(state, step, rng);
     state = breeding.state;
     if (breeding.eggsCreated.length > 0) {
       eggsCreated.push(...breeding.eggsCreated);
     }
 
-    // 3. Incubadoras y eclosión (con enrutamiento automático / autoRelease protegido)
+    // 4. Incubadoras y eclosión (con enrutamiento automático / autoRelease protegido)
     const incubation = processIncubationTick(state, step, rng);
     state = incubation.state;
     if (incubation.hatched.length > 0) {
       hatched.push(...incubation.hatched);
     }
 
-    // 4. Subida orgánica de nivel y evoluciones (lineales y ramificadas)
+    // 5. Subida orgánica de nivel con curva progresiva y evoluciones
     const evo = processLevelingAndEvolutionTick(state, step);
     state = evo.state;
     if (evo.evolved.length > 0) {
@@ -104,7 +111,7 @@ export function simulateTick(
       pendingEvolutionSet.add(uid);
     }
 
-    // 5. Crecimiento del huerto y decaimiento de buffs temporales (invariante a dt)
+    // 6. Crecimiento del huerto y decaimiento de buffs temporales (invariante a dt)
     const garden = processGardenAndBuffsTick(state, step);
     state = garden.state;
     plotsMaturedCount += garden.plotsMaturedCount;
@@ -117,7 +124,7 @@ export function simulateTick(
     moneyEarned,
     specialPointsEarned,
     eggsCreated,
-    visitorGiftEggs,
+    visitorCaptures,
     hatched,
     evolved,
     pendingEvolutionUids: Array.from(pendingEvolutionSet),
