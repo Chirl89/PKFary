@@ -146,3 +146,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 5 queda cerrado y fusionado en `main` en `v0.6.0` (`eslint`, `vitest` 39/39 y `tsc -b && vite build` PWA con 0 errores). El proyecto está listo para iniciar el **Paso 6 (Pulido Multiplataforma, Gamepad y Nube)** en rama `paso-6` tras `/clear`.
+
+---
+
+## [v0.7.0] - Paso 6.0: Pulido Multiplataforma, Gamepad y Nube
+* **Fecha:** 2026-12-18
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Completado el pulido multiplataforma de **PKFary** (iOS Safari PWA + Asus ROG Xbox Ally X + PC): capa de entrada unificada con `Gamepad API` y navegación espacial 2D, optimización de chunks/PWA en Vite, suite E2E automatizada con Playwright y sincronización real *offline-first* en **Firebase** (Google Sign-In + Cloud Firestore con reglas de seguridad estrictas desplegadas en producción).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Entrada Unificada y `Gamepad API` (`src/input/`, `src/hooks/useInputMode.ts`, `src/hooks/useGamepadNav.ts`, `src/components/ActionPrompt.tsx`):**
+  - Mapeo estándar Xbox/ROG Xbox Ally X (`D-Pad`/Stick con *deadzone* `0.35`, `A`/`B`/`X`, `LB`/`RB`), navegación espacial 2D por geometría con *focus trap* en modales (`data-focus-scope="modal"`) y *polling* activado solo con mando conectado (0 % de coste CPU en iOS sin gamepad).
+  - Detección automática `touch | gamepad | keyboard`, *prompts* contextuales (`ActionPrompt`), barra de ayuda en modo mando y `:focus-visible` en `src/index.css`.
+- **Optimización PWA / Bundle y Versión (`vite.config.ts`, `src/App.tsx`, `src/persistence/localSaveRepository.ts`, `src/vite-env.d.ts`):**
+  - `manualChunks` (`species-data`, `react-vendor`, `firebase-auth`, `firebase-firestore`) + `React.lazy` en vistas secundarias, reduciendo el chunk inicial de ~866 kB a **126.9 kB** (35.7 kB gzip) sin avisos de Vite y manteniendo precaché offline Workbox (22 entradas).
+  - Inyección automática de `__APP_VERSION__` desde `VERSION`.
+- **Sincronización en Nube Firebase (`src/persistence/firebaseClient.ts`, `src/persistence/cloudSaveRepository.ts`, `src/hooks/useCloudSync.ts`, `src/components/SettingsModal.tsx`, `firestore.rules`, `firebase.json`, `.firebaserc`):**
+  - Arquitectura *offline-first* desacoplada: `LocalSaveRepository` permanece síncrono (fiable en `pagehide` de iOS) y `FirebaseCloudSaveRepository` gestiona `pull`/`push` asíncronos sobre `/saves/{uid}` con Google Sign-In inteligente (popup + fallback `signInWithRedirect` para iOS PWA standalone) y diálogo de resolución de conflictos por `updatedAt`.
+  - Proyecto real `pkfary-safari-chirl89-e495a` enlazado con `.env.local` (gitignored), App Web registrada y `firestore.rules` generadas con el especialista `firestore-rules-author` y desplegadas en `cloud.firestore`.
+- **Testing (`tests/input/inputManager.test.ts`, `tests/persistence/cloudSaveRepository.test.ts`, `tests/e2e/pkfary.spec.ts`, `playwright.config.ts`):**
+  - 4 nuevos tests unitarios (43/43 en Vitest) y suite E2E Playwright en Chromium validando carga inicial, navegación por pestañas, expedición/captura, huerto, PC Hub, SafariDex, Ajustes/Cloud y Exportar/Importar JSON.
+
+### 3. Resultado Operativo
+- El Paso 6 queda cerrado y fusionado en `main` en `v0.7.0` (`eslint` 0 errores/0 warnings, `vitest` 43/43, `tsc -b && vite build` PWA 0 avisos y Playwright E2E 1/1 en verde), completando el 100 % del roadmap inicial (`Pasos 0.0–6.0`).

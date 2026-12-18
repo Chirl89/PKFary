@@ -115,3 +115,21 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente en el diseño arquitectónico del Paso 5.
   - *Causa técnica:* Mezclar duración temporal fuera del bucle de sub-pasos de `simulateTick`.
   - *Solución Definitiva Comprobada:* Ejecutar `processGardenAndBuffsTick(state, step)` dentro de cada sub-paso de `60 s` en `simulateTick` (tras calcular la economía del sub-paso) y extender `remainingSeconds` con tope de `3600 s` (60 min) al reutilizar una misma comida.
+
+* **Persistencia síncrona local vs. sincronización asíncrona en Firebase (Paso 6):**
+  - *Problema:* `SaveRepository` en `LocalSaveRepository` debe ser síncrono para que el autoguardado en `pagehide` de iOS Safari no se corte, pero Firestore y Firebase Auth son inherentemente asíncronos y además `setDoc` falla con campos `undefined` anidados.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
+  - *Causa técnica:* Mezclar persistencia inmediata de navegador con I/O de red en una misma interfaz síncrona.
+  - *Solución Definitiva Comprobada:* Mantener `LocalSaveRepository` síncrono como fuente local inmediata y añadir `CloudSaveRepository` asíncrono (`FirebaseCloudSaveRepository` + `InMemoryCloudSaveRepository`) que guarda el snapshot validado en `payloadJson` bajo `/saves/{uid}` con `serverTimestamp()`, validación estricta en `firestore.rules` y diálogo de resolución de conflictos por `updatedAt`.
+
+* **Error `403 PERMISSION_DENIED` en `addFirebase` por CLI en cuentas nuevas de Google (Paso 6):**
+  - *Problema:* `npx.cmd -y firebase-tools@latest projects:create` creó el proyecto GCP pero falló al añadir Firebase con HTTP `403 PERMISSION_DENIED`.
+  - *Intento preliminar / fallo:* Crear el primer proyecto Firebase de la cuenta exclusivamente desde CLI.
+  - *Causa técnica:* Google exige aceptar los Términos de Servicio de Firebase una primera vez desde la consola web antes de habilitar `addFirebase` por API.
+  - *Solución Definitiva Comprobada:* Aceptar términos y crear el primer proyecto en Firebase Console una única vez; a partir de ahí el CLI (`apps:create WEB`, `apps:sdkconfig`, `deploy --only firestore`) funciona de forma totalmente automatizada.
+
+* **Chunking sin avisos en Vite y `react-refresh/only-export-components` (Paso 6):**
+  - *Problema:* Agrupar todo `firebase` en un único chunk superaba 500 kB (710 kB), y exportar constantes (`MAIN_TAB_ORDER`) desde `NavBar.tsx` generaba warning de ESLint Fast Refresh.
+  - *Intento preliminar / fallo:* Un solo chunk `firebase-vendor` y constante exportada junto al componente `NavBar`.
+  - *Causa técnica:* `@firebase/firestore` y `@firebase/auth` combinados superan el umbral por defecto de Rollup; `eslint-plugin-react-refresh` exige separar constantes no-componente en módulos de tipos/datos.
+  - *Solución Definitiva Comprobada:* Separar `firebase-firestore` y `firebase-auth` en `manualChunks` (junto a `species-data` y `react-vendor`) y mover `MainTab`/`MAIN_TAB_ORDER` a `src/input/types.ts`, logrando 0 warnings en `eslint` y 0 warnings en `vite build`.

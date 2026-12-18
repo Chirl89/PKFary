@@ -1,6 +1,6 @@
 # Paso 6: Pulido Multiplataforma, Gamepad y Nube (`pasos/paso_6.md`)
 
-* **Estado:** Pendiente de ejecución (Esperando `siguiente paso` y `procede` de Carlos)
+* **Estado:** Implementado y cerrado en `v0.7.0` (congelado — fusionado en `main`)
 * **Versión Objetivo:** `v0.6.0` → `v0.7.0` (al cerrar el Paso 6)
 * **Rama de Trabajo:** `paso-6` (crear desde `main` al recibir `procede`: `git checkout -b paso-6`)
 * **Nivel de Complejidad:** Alta (capa de entrada unificada `Gamepad API` + teclado + táctil para ROG Xbox Ally X, optimización PWA/iOS Safari y `code-splitting` de chunks, suite E2E Playwright y diseño/implementación de `CloudSaveRepository`)

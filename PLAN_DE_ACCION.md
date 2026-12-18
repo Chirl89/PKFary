@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.6.0`
+* **Versión Activa:** `0.7.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-18`
@@ -17,14 +17,12 @@
 | 3.0 | PC Hub por Especie y Vista de Hábitats | UI responsive iOS/ROG Ally X/PC: PC Hub agrupado por especie (estilo HOME: Cría/Evaluación/Hábitat, ★ naturaleza/habilidad, suelta automática y hábitat destino, selector de evolución ramificada), vista visual animada de hábitats y Zona de Incubadoras | Claude Sonnet 5.5 | implementado |
 | 4.0 | Expediciones, Captura y MOs | Mapa de Expediciones por bioma, escena clásica de captura, compra de los 18 hábitats, desbloqueo de MOs (*Corte*, *Surf*, etc.) y diseño/compra de mejoras de área por hábitat (a calibrar tras probar la economía) | Claude Sonnet 5.5 | implementado |
 | 5.0 | Huerto y Crafteo | Huerto de materiales y bonguris, recetas de comida Pokémon, Pokéballs especiales y pociones integradas en hábitats y expediciones | Claude Sonnet 5.5 | implementado |
-| 6.0 | Pulido Multiplataforma, Gamepad y Nube | Integración completa `Gamepad API` (ROG Xbox Ally X), optimización Safari iOS/PWA offline, pruebas E2E Playwright y diseño/activación de sincronización en nube | Claude Sonnet 5.5 / GPT-OSS 120B | en curso |
+| 6.0 | Pulido Multiplataforma, Gamepad y Nube | Integración completa `Gamepad API` (ROG Xbox Ally X), optimización Safari iOS/PWA offline, pruebas E2E Playwright y diseño/activación de sincronización en nube | Claude Sonnet 5.5 / GPT-OSS 120B | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Paso 6.0 (Siguiente): Pulido Multiplataforma, Gamepad y Nube (`v0.6.0` → `v0.7.0`)
-* **Nivel de Complejidad:** Alta (capa de entrada unificada `src/input/` con `Gamepad API` para ROG Xbox Ally X + teclado + táctil, optimización PWA/offline y `code-splitting` en Vite, suite E2E Playwright y arquitectura/implementación del `CloudSaveRepository` intercambiable).
-* **Modelo Sugerido:** `Claude Sonnet 5.5` (implementación de `src/input/`, navegación por foco, E2E Playwright y adaptador cloud) + `GPT-OSS 120B` (auditoría independiente final de seguridad, persistencia y rendimiento).
-* **Justificación:** Con el bucle completo de juego ya cerrado en `v0.6.0` (18 hábitats, cría 3+3, incubadoras, expediciones + MOs, huerto + crafteo), el último hito del plan convierte PKFary en un producto pulido multiplataforma (iOS Safari PWA + Asus ROG Xbox Ally X + PC) verificado E2E y listo para sincronización en nube sin acoplar la lógica del motor.
-* **Detalle autocontenido:** Ver `pasos/paso_6.md`. En pausa hasta `/clear`, comando **`siguiente paso`** y autorización **`procede`** de Carlos.
+### Roadmap Base Completado (`v0.7.0`)
+* **Estado:** Los 7 hitos planificados (`Paso 0.0` → `Paso 6.0`) han sido implementados, verificados y fusionados en `main` con `eslint`, `vitest` (43/43), `tsc -b && vite build` PWA y Playwright E2E en verde, más sincronización real en Firebase (`pkfary-safari-chirl89-e495a`).
+* **Siguientes pasos opcionales (Post-v0.7.0 / camino a v1.0.0):** Despliegue público en Firebase Hosting (HTTPS para instalar como PWA en iPhone y ROG Xbox Ally X), calibración fina de economía/balanceo tras sesiones largas y posibles ampliaciones de contenido.
