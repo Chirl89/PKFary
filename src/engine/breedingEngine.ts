@@ -13,12 +13,12 @@ import {
   BASE_SHINY_CHANCE,
   BOTH_SHINY_PARENTS_CHANCE,
   BREEDING_CYCLE_SECONDS,
-  DEFAULT_MAX_INCUBATORS,
   INCUBATION_SECONDS,
   IV_KEYS,
   IV_MUTATION_CHANCE,
   IV_MUTATION_POSITIVE_BIAS,
 } from './constants';
+import { getGroupBacklogStats } from './habitatEngine';
 import {
   clampIv,
   isBestAbility,
@@ -71,8 +71,8 @@ export function canPairBreed(
     return true;
   }
 
-  // Pareja estándar: misma familia evolutiva y géneros opuestos (M + F)
-  if (speciesA.baseStageId !== speciesB.baseStageId) {
+  // Pareja estándar: misma especie en etapa final y géneros opuestos (M + F)
+  if (speciesA.id !== speciesB.id) {
     return false;
   }
 
@@ -317,19 +317,18 @@ export function processBreedingTick(
     return { state, eggsCreated: [] };
   }
 
-  const maxIncubators = state.maxIncubators ?? DEFAULT_MAX_INCUBATORS;
   const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
   const nextConfigs: Record<number, SpeciesBreedingConfig> = { ...state.speciesConfigs };
   const nextEggs = [...state.eggs];
   const eggsCreated: Egg[] = [];
   let configsChanged = false;
 
-  const familyIds = Object.keys(state.speciesConfigs)
+  const groupIds = Object.keys(state.speciesConfigs)
     .map(Number)
     .sort((a, b) => a - b);
 
-  for (const familyId of familyIds) {
-    const config = state.speciesConfigs[familyId];
+  for (const groupId of groupIds) {
+    const config = state.speciesConfigs[groupId];
     if (config.breederUids.length < 2) continue;
 
     const breeders = config.breederUids
@@ -339,33 +338,46 @@ export function processBreedingTick(
     const pairs = findValidBreedingPairs(breeders);
     if (pairs.length === 0) continue;
 
-    const baseSpecies = getSpeciesById(familyId);
-    if (!baseSpecies) continue;
+    const groupSpecies = getSpeciesById(groupId);
+    if (!groupSpecies) continue;
+    const baseSpecies = getSpeciesById(groupSpecies.baseStageId) ?? groupSpecies;
 
-    // Si las incubadoras están llenas, pausamos la generación de huevos sin perder progreso acumulado
-    if (nextEggs.length >= maxIncubators) {
+    // 1 incubadora dedicada por línea evolutiva:
+    // - Si ya hay un huevo de cría incubando (`incubating`), la pareja lo incuba y NO avanza la cría (0 %).
+    // - Si el backlog alcanzó el tope (`backlog_full` / `untouchables_full`), queda detenida en 0 %.
+    const backlogStats = getGroupBacklogStats(state, groupId, nextEggs);
+    if (backlogStats.pauseReason !== null) {
+      if ((config.breedingProgress ?? 0) !== 0) {
+        nextConfigs[groupId] = {
+          ...config,
+          breedingProgress: 0,
+        };
+        configsChanged = true;
+      }
       continue;
     }
 
     const cycleSeconds = BREEDING_CYCLE_SECONDS[baseSpecies.growthTier];
-    // Más parejas válidas en los 4 slots aceleran ligeramente la producción (bono decreciente)
-    const pairSpeedMultiplier = 1 + (pairs.length - 1) * 0.25;
-    let progress = (config.breedingProgress ?? 0) + dtSeconds * pairSpeedMultiplier;
+    const nextProgress = (config.breedingProgress ?? 0) + dtSeconds;
 
-    while (progress >= cycleSeconds && nextEggs.length < maxIncubators) {
-      progress -= cycleSeconds;
+    if (nextProgress >= cycleSeconds) {
       const [parentA, parentB] = pickRandom(rng, pairs);
       const egg = createEggFromParents(parentA, parentB, rng);
       nextEggs.push(egg);
       eggsCreated.push(egg);
-    }
 
-    // Tope de acumulación para evitar ráfagas infinitas al liberar una incubadora
-    const cappedProgress = Math.min(progress, cycleSeconds);
-    if (cappedProgress !== (config.breedingProgress ?? 0)) {
-      nextConfigs[familyId] = {
+      // Al poner el huevo, la pareja pasa a incubarlo y el progreso de cría vuelve a 0 %
+      if ((config.breedingProgress ?? 0) !== 0) {
+        nextConfigs[groupId] = {
+          ...config,
+          breedingProgress: 0,
+        };
+        configsChanged = true;
+      }
+    } else if (nextProgress !== (config.breedingProgress ?? 0)) {
+      nextConfigs[groupId] = {
         ...config,
-        breedingProgress: cappedProgress,
+        breedingProgress: nextProgress,
       };
       configsChanged = true;
     }

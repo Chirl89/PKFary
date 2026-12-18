@@ -12,6 +12,7 @@ import {
   type ActionResult,
 } from './constants';
 import {
+  getPokemonGroupId,
   getSpeciesBreedingConfig,
   isSpeciesCompatibleWithHabitat,
   registerDiscoveredSpecies,
@@ -279,8 +280,8 @@ export function processLevelingAndEvolutionTick(
       }
 
       // Evolución ramificada
-      const familyConfig = getSpeciesBreedingConfig(state, currSpecies.baseStageId);
-      if (familyConfig.autoEvolveBranch && current.inheritedBranchId !== undefined) {
+      const groupConfig = getSpeciesBreedingConfig(state, getPokemonGroupId(current));
+      if (groupConfig.autoEvolveBranch && current.inheritedBranchId !== undefined) {
         const matchingOption = available.find((evo) =>
           canReachEvolutionTarget(evo.id, current.inheritedBranchId!),
         );

@@ -164,6 +164,7 @@ export interface SpeciesBreedingConfig {
   speciesId: number;
   breederUids: string[];
   autoRelease: boolean;
+  autoReleaseShinies?: boolean;
   targetHabitatId: HabitatId | null;
   autoEvolveBranch: boolean;
   breedingProgress?: number;

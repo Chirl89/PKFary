@@ -13,7 +13,7 @@ import { createInitialSaveState } from '../../src/persistence/localSaveRepositor
 import type { Egg } from '../../src/types';
 
 describe('IncubationEngine y EvolutionEngine', () => {
-  it('eclosiona huevos por delta dt y los enruta a hábitat destino si está configurado y compatible', () => {
+  it('eclosiona huevos por delta dt y los envía a Evaluación cuando autoRelease=false aunque haya hábitat destino', () => {
     const rng = createSeededRng(500);
     const egg: Egg = {
       uid: 'egg_bug_1',
@@ -30,7 +30,10 @@ describe('IncubationEngine y EvolutionEngine', () => {
     };
 
     let state = { ...createInitialSaveState(), eggs: [egg] };
-    const cfg = updateSpeciesBreedingConfig(state, 10, { targetHabitatId: 'bicho' });
+    const cfg = updateSpeciesBreedingConfig(state, 10, {
+      autoRelease: false,
+      targetHabitatId: 'bicho',
+    });
     expect(cfg.ok).toBe(true);
     if (!cfg.ok) return;
     state = cfg.state;
@@ -40,12 +43,13 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(mid.hatched).toHaveLength(0);
     expect(mid.state.eggs[0].ticksRemaining).toBe(15);
 
-    // +20s: eclosiona y entra automáticamente en hábitat 'bicho'
+    // +20s: eclosiona y entra a Evaluación (no se suelta ni va al hábitat sin autoRelease)
     const done = processIncubationTick(mid.state, 20, rng);
     expect(done.hatched).toHaveLength(1);
-    expect(done.hatched[0].outcome).toBe('habitat');
+    expect(done.hatched[0].outcome).toBe('evaluation');
     expect(done.state.eggs).toHaveLength(0);
-    expect(done.state.habitats.bicho.pokemonUids).toHaveLength(1);
+    expect(done.state.habitats.bicho.pokemonUids).toHaveLength(0);
+    expect(done.state.pokemon[0].location).toBe('evaluation');
     expect(done.state.discoveredSpeciesIds).toContain(10);
   });
 

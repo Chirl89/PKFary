@@ -11,9 +11,11 @@ interface SafariHeaderProps {
   satisfaction: number;
   economy: SafariEconomySnapshot;
   pendingEvolutionsCount: number;
+  unreadActivityCount: number;
   isOnline: boolean;
   isDexActive: boolean;
   onOpenDex: () => void;
+  onOpenActivityLog: () => void;
   onOpenSettings: () => void;
   onGoToPendingEvolutions: () => void;
 }
@@ -24,9 +26,11 @@ export function SafariHeader({
   satisfaction,
   economy,
   pendingEvolutionsCount,
+  unreadActivityCount,
   isOnline,
   isDexActive,
   onOpenDex,
+  onOpenActivityLog,
   onOpenSettings,
   onGoToPendingEvolutions,
 }: SafariHeaderProps) {
@@ -129,6 +133,22 @@ export function SafariHeader({
             }`}
           >
             📖
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenActivityLog}
+            aria-label="Abrir registro de actividad"
+            title="Registro de actividad"
+            className="relative flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-base text-slate-200 transition hover:bg-slate-800"
+          >
+            📜
+            {unreadActivityCount > 0 && (
+              <span
+                className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-950"
+                aria-hidden="true"
+              />
+            )}
           </button>
 
           <button

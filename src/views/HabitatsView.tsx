@@ -8,6 +8,7 @@ import {
   getHabitatIncomeMultiplier,
   getHabitatUpgradeCost,
   getInventoryCount,
+  getPokemonGroupId,
   HABITAT_CAPACITY_PER_UPGRADE,
   HABITAT_INCOME_BONUS_PER_LEVEL,
   isSpeciesCompatibleWithHabitat,
@@ -152,8 +153,7 @@ export function HabitatsView({
             habitat={selectedConfig}
             pokemonList={housedPokemon}
             onSelectPokemon={(mon) => {
-              const sp = getSpeciesById(mon.speciesId);
-              if (sp) onInspectFamily(sp.baseStageId);
+              onInspectFamily(getPokemonGroupId(mon));
             }}
           />
 
@@ -321,7 +321,7 @@ export function HabitatsView({
                       >
                         <button
                           type="button"
-                          onClick={() => onInspectFamily(sp.baseStageId)}
+                          onClick={() => onInspectFamily(getPokemonGroupId(mon))}
                           className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                         >
                           <PokemonSprite

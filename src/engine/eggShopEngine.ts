@@ -18,7 +18,7 @@ import {
   type ActionResult,
 } from './constants';
 import { getCompatibleHabitatIds } from './habitatEngine';
-import { getMaxIncubators } from './incubationEngine';
+import { getMaxShopIncubators, getShopEggs } from './incubationEngine';
 import { rollGender, rollRandomIvs } from './pokemonFactory';
 import { defaultRng, generateUid, pickRandom, type Rng } from './rng';
 
@@ -159,11 +159,12 @@ export function buyEggFromShop(
     return { ok: false, error: 'Ya has comprado este huevo.' };
   }
 
-  const maxIncubators = getMaxIncubators(state);
-  if (state.eggs.length >= maxIncubators) {
+  const maxShopIncubators = getMaxShopIncubators(state);
+  const currentShopEggs = getShopEggs(state).length;
+  if (currentShopEggs >= maxShopIncubators) {
     return {
       ok: false,
-      error: `Todas las incubadoras están llenas (${state.eggs.length}/${maxIncubators}).`,
+      error: `La incubadora de tienda está ocupada (${currentShopEggs}/${maxShopIncubators}). Espera a que eclosione para comprar otro huevo.`,
     };
   }
 

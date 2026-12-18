@@ -1,36 +1,46 @@
 import { useMemo, useState } from 'react';
-import { getSpeciesById } from '../data/speciesCatalog';
+import { getSpeciesById, isUnbranchedPreEvoGroup } from '../data/speciesCatalog';
 import {
+  MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
   findValidBreedingPairs,
+  getEggGroupId,
+  getGroupBacklogStats,
+  getPokemonGroupId,
   getSpeciesBreedingConfig,
+  type BreedingPauseReason,
 } from '../engine';
 import { POKEMON_TYPES, type PokemonInstance, type PokemonType, type SaveState } from '../types';
-import { formatSpeciesNumber } from '../utils/formatters';
+import { formatDuration, formatSpeciesNumber } from '../utils/formatters';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeBadge } from '../components/TypeBadge';
 
 interface PcHubViewProps {
   state: SaveState;
-  onSelectFamily: (familyId: number) => void;
+  onSelectFamily: (groupId: number) => void;
 }
 
 type HubQuickFilter = 'all' | 'breeding' | 'evaluation' | 'pending' | 'shiny';
 
-interface FamilyGroupSummary {
-  familyId: number;
-  baseName: string;
-  baseSlug: string;
+interface GroupSummary {
+  groupId: number;
+  name: string;
+  slug: string;
   types: readonly PokemonType[];
+  isUnbranched: boolean;
   totalCount: number;
   breederCount: number;
   validPairsCount: number;
+  backlogTotalCount: number;
+  backlogPokemonCount: number;
+  eggCount: number;
   evaluationCount: number;
   habitatCount: number;
-  pcCount: number;
   pendingEvoCount: number;
   hasShiny: boolean;
   autoRelease: boolean;
+  pauseReason: BreedingPauseReason;
+  incubatingSecondsRemaining: number | null;
 }
 
 export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
@@ -38,98 +48,112 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
   const [selectedType, setSelectedType] = useState<PokemonType | 'ALL'>('ALL');
   const [quickFilter, setQuickFilter] = useState<HubQuickFilter>('all');
 
-  const families = useMemo<FamilyGroupSummary[]>(() => {
+  const groups = useMemo<GroupSummary[]>(() => {
     const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
-    const familyIds = new Set<number>();
+    const groupIds = new Set<number>();
 
     for (const mon of state.pokemon) {
-      const sp = getSpeciesById(mon.speciesId);
-      if (sp) familyIds.add(sp.baseStageId);
+      groupIds.add(getPokemonGroupId(mon));
+    }
+    for (const egg of state.eggs) {
+      groupIds.add(getEggGroupId(egg));
     }
 
-    const result: FamilyGroupSummary[] = [];
+    const result: GroupSummary[] = [];
 
-    for (const familyId of familyIds) {
-      const baseSpecies = getSpeciesById(familyId);
-      if (!baseSpecies) continue;
+    for (const groupId of groupIds) {
+      const groupSpecies = getSpeciesById(groupId);
+      if (!groupSpecies) continue;
 
-      const config = getSpeciesBreedingConfig(state, familyId);
+      const isUnbranched = isUnbranchedPreEvoGroup(groupId);
+      const config = getSpeciesBreedingConfig(state, groupId);
       const breeders = config.breederUids
         .map((uid) => pokemonByUid.get(uid))
         .filter((p): p is PokemonInstance => Boolean(p && p.location === 'breeding'));
       const validPairs = findValidBreedingPairs(breeders);
+      const backlogStats = getGroupBacklogStats(state, groupId);
 
       let evaluationCount = 0;
       let habitatCount = 0;
-      let pcCount = 0;
+      let ownCount = 0;
       let pendingEvoCount = 0;
       let hasShiny = breeders.some((b) => b.isShiny);
 
       for (const mon of state.pokemon) {
-        const sp = getSpeciesById(mon.speciesId);
-        if (sp?.baseStageId !== familyId) continue;
+        if (getPokemonGroupId(mon) !== groupId) continue;
+        ownCount += 1;
         if (mon.isShiny) hasShiny = true;
         if (mon.pendingEvolution) pendingEvoCount += 1;
         if (mon.location === 'evaluation') evaluationCount += 1;
         else if (mon.location === 'habitat') habitatCount += 1;
-        else if (mon.location === 'pc') pcCount += 1;
       }
 
-      const ownCount = state.pokemon.filter((p) => {
-        const sp = getSpeciesById(p.speciesId);
-        return sp?.baseStageId === familyId;
-      }).length;
+      const activeBreedingEgg = state.eggs.find(
+        (egg) => egg.source === 'breeding' && getEggGroupId(egg) === groupId,
+      );
 
       result.push({
-        familyId,
-        baseName: baseSpecies.name,
-        baseSlug: baseSpecies.slug,
-        types: baseSpecies.types,
+        groupId,
+        name: groupSpecies.name,
+        slug: groupSpecies.slug,
+        types: groupSpecies.types,
+        isUnbranched,
         totalCount: ownCount,
         breederCount: breeders.length,
         validPairsCount: validPairs.length,
+        backlogTotalCount: backlogStats.totalCount,
+        backlogPokemonCount: backlogStats.backlogCount,
+        eggCount: backlogStats.eggCount,
         evaluationCount,
         habitatCount,
-        pcCount,
         pendingEvoCount,
         hasShiny,
         autoRelease: config.autoRelease,
+        pauseReason:
+          activeBreedingEgg
+            ? 'incubating'
+            : validPairs.length > 0
+              ? backlogStats.pauseReason
+              : null,
+        incubatingSecondsRemaining: activeBreedingEgg
+          ? activeBreedingEgg.ticksRemaining
+          : null,
       });
     }
 
     return result.sort((a, b) => {
       if (b.pendingEvoCount !== a.pendingEvoCount) return b.pendingEvoCount - a.pendingEvoCount;
       if (b.evaluationCount !== a.evaluationCount) return b.evaluationCount - a.evaluationCount;
-      return a.familyId - b.familyId;
+      return a.groupId - b.groupId;
     });
   }, [state]);
 
-  const filteredFamilies = useMemo(() => {
+  const filteredGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return families.filter((f) => {
-      if (selectedType !== 'ALL' && !f.types.includes(selectedType)) return false;
-      if (quickFilter === 'breeding' && f.breederCount === 0) return false;
-      if (quickFilter === 'evaluation' && f.evaluationCount === 0) return false;
-      if (quickFilter === 'pending' && f.pendingEvoCount === 0) return false;
-      if (quickFilter === 'shiny' && !f.hasShiny) return false;
+    return groups.filter((g) => {
+      if (selectedType !== 'ALL' && !g.types.includes(selectedType)) return false;
+      if (quickFilter === 'breeding' && g.breederCount === 0) return false;
+      if (quickFilter === 'evaluation' && g.backlogPokemonCount === 0) return false;
+      if (quickFilter === 'pending' && g.pendingEvoCount === 0) return false;
+      if (quickFilter === 'shiny' && !g.hasShiny) return false;
       if (!q) return true;
-      return f.baseName.toLowerCase().includes(q) || String(f.familyId).includes(q);
+      return g.name.toLowerCase().includes(q) || String(g.groupId).includes(q);
     });
-  }, [families, search, selectedType, quickFilter]);
+  }, [groups, search, selectedType, quickFilter]);
 
-  const pendingFamilies = families.filter((f) => f.pendingEvoCount > 0);
+  const pendingGroups = groups.filter((g) => g.pendingEvoCount > 0);
 
   return (
     <section className="space-y-4">
-      {pendingFamilies.length > 0 && (
+      {pendingGroups.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-fuchsia-500/40 bg-fuchsia-950/30 px-4 py-3">
           <p className="text-xs font-semibold text-fuchsia-200">
             ✨ Tienes evoluciones ramificadas esperando decisión manual en{' '}
-            {pendingFamilies.map((f) => f.baseName).join(', ')}.
+            {pendingGroups.map((g) => g.name).join(', ')}.
           </p>
           <button
             type="button"
-            onClick={() => onSelectFamily(pendingFamilies[0].familyId)}
+            onClick={() => onSelectFamily(pendingGroups[0].groupId)}
             className="min-h-11 rounded-xl bg-fuchsia-400 px-3.5 text-xs font-bold text-slate-950 hover:bg-fuchsia-300"
           >
             Elegir evolución
@@ -140,12 +164,12 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
       {/* Filtros estilo HOME */}
       <div className="grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-300">
-          Buscar familia o ID
+          Buscar especie (etapa final) o ID
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Ej. Caterpie, Eevee, Ditto..."
+            placeholder="Ej. Butterfree, Flareon, Ditto..."
             className="min-h-11 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
           />
         </label>
@@ -173,7 +197,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
               [
                 ['all', 'Todas'],
                 ['breeding', 'Con Cría'],
-                ['evaluation', 'Evaluación'],
+                ['evaluation', 'Backlog'],
                 ['pending', 'Evolución'],
                 ['shiny', 'Shiny'],
               ] as const
@@ -197,42 +221,51 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
 
       <div className="flex items-center justify-between text-xs text-slate-400">
         <span>
-          <strong className="text-white">{filteredFamilies.length}</strong> familias ·{' '}
+          <strong className="text-white">{filteredGroups.length}</strong> grupos (etapa final) ·{' '}
           <strong className="text-white">{state.pokemon.length}</strong> ejemplares totales
         </span>
-        <span>Toca una familia para gestionar Cría y Evaluación</span>
+        <span>
+          {MAX_BREEDERS_PER_SPECIES} Cría + máx. {MAX_BACKLOG_PER_GROUP} Backlog por especie
+        </span>
       </div>
 
-      {filteredFamilies.length === 0 ? (
+      {filteredGroups.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-8 text-center">
           <p className="text-sm font-semibold text-slate-300">
-            No hay familias que coincidan con el filtro actual.
+            No hay grupos que coincidan con el filtro actual.
           </p>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredFamilies.map((fam) => (
+          {filteredGroups.map((group) => (
             <button
-              key={fam.familyId}
+              key={group.groupId}
               type="button"
-              onClick={() => onSelectFamily(fam.familyId)}
+              onClick={() => onSelectFamily(group.groupId)}
               className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 text-left transition hover:border-emerald-500/50 hover:bg-slate-900"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <PokemonSprite
-                    slug={fam.baseSlug}
-                    name={fam.baseName}
-                    isShiny={fam.hasShiny}
+                    slug={group.slug}
+                    name={group.name}
+                    isShiny={group.hasShiny}
                     size={56}
                   />
                   <div>
                     <span className="font-mono text-[11px] text-slate-400">
-                      {formatSpeciesNumber(fam.familyId)}
+                      {formatSpeciesNumber(group.groupId)}
                     </span>
-                    <h3 className="text-sm font-bold text-white">{fam.baseName}</h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="text-sm font-bold text-white">{group.name}</h3>
+                      {group.isUnbranched && (
+                        <span className="rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-fuchsia-200">
+                          Sin rama
+                        </span>
+                      )}
+                    </div>
                     <div className="mt-1 flex flex-wrap gap-1">
-                      {fam.types.map((t) => (
+                      {group.types.map((t) => (
                         <TypeBadge key={t} type={t} />
                       ))}
                     </div>
@@ -241,11 +274,28 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
 
                 <div className="flex flex-col items-end gap-1">
                   <span className="rounded-lg bg-slate-800 px-2 py-0.5 text-xs font-bold text-white">
-                    ×{fam.totalCount}
+                    ×{group.totalCount}
                   </span>
-                  {fam.pendingEvoCount > 0 && (
+                  {group.pendingEvoCount > 0 && (
                     <span className="rounded-md bg-fuchsia-500/25 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
                       ✨ Evo
+                    </span>
+                  )}
+                  {group.pauseReason && (
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                        group.pauseReason === 'incubating'
+                          ? 'bg-indigo-500/20 text-indigo-200'
+                          : 'bg-amber-500/20 text-amber-200'
+                      }`}
+                    >
+                      {group.pauseReason === 'incubating'
+                        ? group.incubatingSecondsRemaining !== null
+                          ? `🥚 ${formatDuration(group.incubatingSecondsRemaining)}`
+                          : '🥚 Incubando'
+                        : group.pauseReason === 'untouchables_full'
+                          ? '⏸ 5 Shinies'
+                          : '⏸ Cría 5/5'}
                     </span>
                   )}
                 </div>
@@ -256,29 +306,39 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                   <div className="text-slate-500">Cría</div>
                   <div
                     className={`font-bold ${
-                      fam.validPairsCount > 0 ? 'text-emerald-300' : 'text-slate-200'
+                      group.isUnbranched
+                        ? 'text-slate-500'
+                        : group.validPairsCount > 0
+                          ? 'text-emerald-300'
+                          : 'text-slate-200'
                     }`}
                   >
-                    {fam.breederCount}/{MAX_BREEDERS_PER_SPECIES}
+                    {group.isUnbranched
+                      ? '—'
+                      : `${group.breederCount}/${MAX_BREEDERS_PER_SPECIES}`}
                   </div>
                 </div>
                 <div className="rounded-lg bg-slate-950/70 py-1">
-                  <div className="text-slate-500">Eval.</div>
+                  <div className="text-slate-500">Backlog</div>
                   <div
                     className={`font-bold ${
-                      fam.evaluationCount > 0 ? 'text-amber-300' : 'text-slate-300'
+                      group.backlogTotalCount >= MAX_BACKLOG_PER_GROUP
+                        ? 'text-amber-300'
+                        : group.backlogTotalCount > 0
+                          ? 'text-slate-200'
+                          : 'text-slate-400'
                     }`}
                   >
-                    {fam.evaluationCount}
+                    {group.backlogTotalCount}/{MAX_BACKLOG_PER_GROUP}
                   </div>
                 </div>
                 <div className="rounded-lg bg-slate-950/70 py-1">
                   <div className="text-slate-500">Hábitat</div>
-                  <div className="font-bold text-sky-300">{fam.habitatCount}</div>
+                  <div className="font-bold text-sky-300">{group.habitatCount}</div>
                 </div>
                 <div className="rounded-lg bg-slate-950/70 py-1">
-                  <div className="text-slate-500">PC</div>
-                  <div className="font-bold text-slate-300">{fam.pcCount}</div>
+                  <div className="text-slate-500">Huevos</div>
+                  <div className="font-bold text-indigo-300">{group.eggCount}</div>
                 </div>
               </div>
             </button>
