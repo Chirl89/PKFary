@@ -76,3 +76,22 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Confiar en la inferencia automática de objeto literal en Vitest.
   - *Causa técnica:* TypeScript infirió `maxIncubators: number` (requerido) en el literal, volviéndolo incompatible con `SaveState.maxIncubators?: number`.
   - *Solución Definitiva Comprobada:* Anotar explícitamente `let state: SaveState = { ... }` al inicializar estados de prueba que sobreescriben campos opcionales.
+
+
+* **Animación de sprites en hábitats sin drenaje de batería ni re-renders en iOS Safari (Paso 3):**
+  - *Problema:* Animar hasta 12 sprites paseando dentro de `HabitatScene` usando `setInterval` o `useState` a 60 fps provoca re-renders constantes del árbol React y consumo elevado en móvil.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
+  - *Causa técnica:* Mezclar el bucle de simulación (`1 Hz`) con interpolación visual por frame dentro del estado de React.
+  - *Solución Definitiva Comprobada:* Mantener `simulateTick` a `1 Hz` y delegar el paseo visual en keyframes CSS GPU (`transform: translate3d`) con duración/desfase deterministas por hash de `uid` y soporte `prefers-reduced-motion`.
+
+* **Persistencia y progreso offline fiable en iOS Safari PWA (Paso 3):**
+  - *Problema:* En iOS Safari/PWA `beforeunload` no es fiable y los timers `setInterval` se suspenden en segundo plano.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el diseño del `useGameLoop`.
+  - *Causa técnica:* Ciclo de vida agresivo de WebKit al suspender pestañas/PWAs en segundo plano.
+  - *Solución Definitiva Comprobada:* Guardar inmediatamente en `visibilitychange` (`hidden`) y `pagehide`, y al volver a `visible` calcular el `dt` real contra `updatedAt` pasando por `simulateTick()` (tope 8 h) con banner resumen cuando `dt ≥ 60 s`.
+
+* **Actualización de sprites en caliente tras evolución en `PokemonSprite` (Paso 3):**
+  - *Problema:* Si `PokemonSprite` guarda `src` en un `useState` inicializado una sola vez, al evolucionar un Pokémon montado en pantalla el sprite quedaba congelado en la pre-evolución.
+  - *Intento preliminar / fallo:* Detectado durante la auditoría de `PokemonSprite.tsx` antes de conectar evoluciones en vivo.
+  - *Causa técnica:* `useState(() => getSpriteUrl(slug, isShiny))` no reacciona a cambios en las props `slug`/`isShiny`.
+  - *Solución Definitiva Comprobada:* Derivar la URL directamente de `slug` + `isShiny` y almacenar el paso de error/fallback acoplado a una clave `${slug}:${isShiny}` para auto-resetearse sin `useEffect`.

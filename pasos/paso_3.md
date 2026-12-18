@@ -1,6 +1,6 @@
 # Paso 3: PC Hub por Especie y Vista de Hábitats (`pasos/paso_3.md`)
 
-* **Estado:** Pendiente de ejecución (Esperando `siguiente paso` y `procede` de Carlos)
+* **Estado:** Implementado (Congelado en `v0.4.0` tras merge de `paso-3` en `main`)
 * **Versión Objetivo:** `v0.3.0` → `v0.4.0` (al cerrar el Paso 3)
 * **Rama de Trabajo:** `paso-3` (crear desde `main` al recibir `procede`: `git checkout -b paso-3`)
 * **Nivel de Complejidad:** Media-Alta (Store reactivo puente con `src/engine/`, game loop con cálculo offline por delta `dt`, UI responsive iOS Safari / ROG Xbox Ally X / PC con sprites Gen 5 animados)
@@ -61,7 +61,7 @@
 ---
 
 ## 3. Criterios de Aceptación y Sanity Check
-- [ ] Rama `paso-3` creada desde `main`.
-- [ ] Store reactivo + bucle de juego + persistencia automática con soporte offline funcionando.
-- [ ] Vistas de Hábitats animados, PC Hub por especie y Zona de Incubadoras operables en móvil (390×844) y escritorio.
-- [ ] `npx.cmd tsc --noEmit`, `npm.cmd run lint`, `npm.cmd run test` y `npm.cmd run build` pasan con 0 errores.
+- [x] Rama `paso-3` creada desde `main` (fusionada y eliminada en `v0.4.0`).
+- [x] Store reactivo + bucle de juego + persistencia automática con soporte offline funcionando.
+- [x] Vistas de Hábitats animados, PC Hub por especie y Zona de Incubadoras operables en móvil (390×844) y escritorio.
+- [x] `npx.cmd tsc --noEmit`, `npm.cmd run lint`, `npm.cmd run test` y `npm.cmd run build` pasan con 0 errores (29/29 tests en verde).

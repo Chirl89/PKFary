@@ -66,3 +66,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 2 queda cerrado e integrado en `main` en `v0.3.0` (`tsc`, `eslint`, `vitest` y `vite build` PWA con 0 errores). El proyecto está listo para iniciar el **Paso 3 (PC Hub por Especie y Vista de Hábitats)** en rama `paso-3` tras `/clear`.
+
+
+---
+
+## [v0.4.0] - Paso 3.0: PC Hub por Especie y Vista de Hábitats
+* **Fecha:** 2026-12-18
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Implementada la **interfaz principal jugable y responsive de PKFary** (iOS Safari PWA, ROG Ally X y PC) conectada al motor puro `src/engine/` mediante store reactivo con autoguardado y progreso offline: HUD superior en vivo, navegación multiplataforma, **Vista Visual Animada de Hábitats**, **PC Hub agrupado por familia estilo Pokémon HOME**, **Zona de Incubadoras** y **SafariDex** integrado con estado de descubrimiento.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Store reactivo y Game Loop (`src/store/gameStore.ts`, `src/hooks/useGameLoop.ts`, `src/utils/formatters.ts`):**
+  - Store externo (`GameStore` + `useSyncExternalStore`) conectado a `LocalSaveRepository` delegando el 100 % de la lógica en `src/engine/`.
+  - *Seed* inicial jugable (`createPlayableInitialSaveState()`) en el *Claro de los Insectos* (pareja *Butterfree* ♂/♀ Nv. 14 + *Caterpie* Nv. 5) para poder probar ingresos, cría, incubadoras y evolución desde el primer minuto.
+  - Bucle a `1 Hz` + autoguardado cada 10 s + manejo de ciclo de vida iOS PWA (`visibilitychange` / `pagehide`) con cálculo de progreso offline (`dt` con tope 8 h) y banner resumen cuando `dt ≥ 60 s`.
+- **Shell Multiplataforma y HUD (`src/App.tsx`, `src/components/SafariHeader.tsx`, `src/components/NavBar.tsx`, `src/components/SettingsModal.tsx`):**
+  - Layout `100dvh` con `env(safe-area-inset-*)`, áreas táctiles `≥ 44×44px`, barra inferior fija en móvil y barra superior en escritorio, más modal de Exportar/Importar JSON y reinicio con confirmación.
+- **Hábitats Animados e Incubadoras (`src/views/HabitatsView.tsx`, `src/components/HabitatScene.tsx`, `src/views/IncubatorView.tsx`, `src/index.css`):**
+  - Escena viva animada con keyframes CSS acelerados por GPU (`transform: translate3d`) y trayectorias deterministas por `uid` sin re-renders de React por frame (`image-rendering: pixelated`, `prefers-reduced-motion`).
+  - Selector de los 18 hábitats con compra directa (`unlockHabitat()`), métricas en vivo y gestión de ocupantes/compatibles con soporte de doble tipo.
+  - Zona de Incubadoras con slots activos, origen (`breeding` / `visitor_gift`), cuenta atrás, badges de Legendario/rama heredada y registro reciente de eclosiones.
+- **PC Hub por Familia y SafariDex (`src/views/PcHubView.tsx`, `src/components/SpeciesDetailSheet.tsx`, `src/views/SafariDexView.tsx`, `src/components/PokemonSprite.tsx`):**
+  - Agrupación por `baseStageId`, Zona de Cría (4 slots intocables + selector explícito **"+ Añadir Ditto libre"** + barra de ciclo), automatización (`autoRelease`, `targetHabitatId`, `autoEvolveBranch`), selector manual de evolución ramificada (`pendingEvolution` → `chooseEvolutionBranch()`), desglose de 6 IVs + ★ en naturaleza/habilidad y actualización reactiva de `PokemonSprite` al evolucionar.
+- **Tests (`tests/store/gameStore.test.ts`):** 3 nuevos tests de store (29/29 tests totales en verde).
+
+### 3. Resultado Operativo
+- El Paso 3 queda cerrado y fusionado en `main` en `v0.4.0` (`tsc --noEmit`, `eslint`, `vitest` 29/29 y `vite build` PWA con 0 errores). El proyecto está listo para iniciar el **Paso 4 (Expediciones, Captura y MOs)** en rama `paso-4` tras `/clear`.
