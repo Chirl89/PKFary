@@ -1,0 +1,155 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// for the PKFary web/PWA game:
+//
+// Collection: saves
+// Document ID: {uid} (matches Firebase Auth request.auth.uid)
+// Access: Single user-owned cloud save document per authenticated user.
+//         Collection listing is explicitly denied to prevent enumeration.
+// Fields (all required; no extraneous fields allowed):
+//   - ownerUid: string (required, immutable, must equal {uid}, size 1..128)
+//       Owner Firebase Auth UID matching the document ID.
+//   - saveVersion: int (required, range 1..100)
+//       Schema version of the serialized save snapshot.
+//   - appVersion: string (required, size 1..32)
+//       Application version that produced the save snapshot.
+//   - updatedAt: string (required, ISO-8601 date/time string, size 10..64)
+//       Client-side ISO-8601 timestamp when the save snapshot was generated.
+//   - payloadJson: string (required, size 2..800000)
+//       Serialized JSON save snapshot.
+//   - syncedAt: timestamp (required, must equal request.time)
+//       Server timestamp (serverTimestamp()) recorded on every write.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the resource by path UID
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Check if the authenticated user owns the existing document via ownerUid
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Verify ownerUid matches the authenticated user on create
+    function uidUnchanged() {
+      return 'ownerUid' in request.resource.data &&
+        request.resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Ensure ownerUid is not modified on update
+    function uidNotModified() {
+      return 'ownerUid' in request.resource.data &&
+        request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that specified immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length bounds
+    function validStringLength(value, minLen, maxLen) {
+      return value is string &&
+        value.size() >= minLen &&
+        value.size() <= maxLen;
+    }
+
+    // Validate ISO-8601 date/time prefix format (YYYY-MM-DD...)
+    // Note: Validates format prefix and length only; syncedAt enforces server timestamp.
+    function isValidIsoTimestampString(value) {
+      return validStringLength(value, 10, 64) &&
+        value.matches('^\\d{4}-\\d{2}-\\d{2}.*');
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidSave(data, uid) {
+      let allowedFields = [
+        'ownerUid',
+        'saveVersion',
+        'appVersion',
+        'updatedAt',
+        'payloadJson',
+        'syncedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        validStringLength(data.ownerUid, 1, 128) &&
+        data.ownerUid == uid &&
+        data.saveVersion is int &&
+        data.saveVersion >= 1 &&
+        data.saveVersion <= 100 &&
+        validStringLength(data.appVersion, 1, 32) &&
+        isValidIsoTimestampString(data.updatedAt) &&
+        validStringLength(data.payloadJson, 2, 800000) &&
+        data.syncedAt is timestamp &&
+        data.syncedAt == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /saves/{uid} {
+      // Owner can read their own save document; listing/enumeration is denied
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      // Owner can create their own save document with full schema validation
+      allow create: if isOwner(uid) &&
+        uidUnchanged() &&
+        isValidSave(request.resource.data, uid);
+
+      // Owner can update their own save document; ownerUid is immutable and
+      // full schema validation is enforced on the resulting document state
+      allow update: if isOwner(uid) &&
+        isDocOwner() &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['ownerUid']) &&
+        isValidSave(request.resource.data, uid);
+
+      // Owner can delete their own save document
+      allow delete: if isOwner(uid) && isDocOwner();
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

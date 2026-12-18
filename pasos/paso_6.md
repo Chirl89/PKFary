@@ -45,9 +45,16 @@
 ---
 
 ## 3. Criterios de Aceptación y Sanity Check
-- [ ] Rama `paso-6` creada desde `main`.
-- [ ] `Gamepad API` (D-Pad/Stick, A/B, LB/RB) y detección automática `touch | gamepad | keyboard` operativos en todas las vistas principales.
-- [ ] Bundle optimizado (`vite build` sin avisos innecesarios de chunk único) y PWA offline verificada.
-- [ ] Suite E2E Playwright pasando sobre los flujos críticos.
-- [ ] Estrategia de `CloudSaveRepository` acordada e implementada según decisión de Carlos.
-- [ ] `npm.cmd run lint`, `npm.cmd run test` y `npm.cmd run build` pasan con 0 errores.
+- [x] Rama `paso-6` creada desde `main`.
+- [x] `Gamepad API` (D-Pad/Stick, A/B/X, LB/RB), navegación espacial 2D con *focus trap* en modales y detección automática `touch | gamepad | keyboard` operativos (0 % coste CPU cuando no hay mando conectado).
+- [x] Bundle optimizado (`manualChunks`: `species-data`, `firebase-auth`, `firebase-firestore`, `react-vendor` + `React.lazy` en vistas secundarias) y `APP_VERSION` sincronizada automáticamente con `VERSION`.
+- [x] Arquitectura Firebase *offline-first* (`FirebaseCloudSaveRepository` con Google Sign-In popup + fallback redirect para iOS PWA standalone, detección de conflictos por `updatedAt` y `firestore.rules` desplegadas en `pkfary-safari-chirl89-e495a`).
+- [x] Suite E2E Playwright pasando sobre los flujos críticos.
+- [x] `npm.cmd run lint`, `npm.cmd run test` y `npm.cmd run build` pasan con 0 errores.
+
+---
+
+## 4. Notas de Implementación (Paso 6)
+* **Proveedor Cloud elegido por Carlos:** Opción B — **Firebase (Firestore + Google Sign-In OAuth)**, configurando proyecto paso a paso.
+* **Arquitectura Offline-First:** Se preserva `LocalSaveRepository` (síncrono, fiable en `pagehide` de iOS Safari) y se añade `CloudSaveRepository` asíncrono (`FirebaseCloudSaveRepository` + `InMemoryCloudSaveRepository` para tests) coordinado por `useCloudSync` con documento único `/saves/{uid}` (`payloadJson` + metadatos y `serverTimestamp()`).
+* **Reglas de Seguridad (`firestore.rules`):** Generadas con el especialista `firestore-rules-author`: *default deny*, acceso exclusivo al propietario (`request.auth.uid == uid`), `list: false`, validación estricta de los 6 campos en `create` y `update`, `ownerUid` inmutable y límite de 800 KB por snapshot.

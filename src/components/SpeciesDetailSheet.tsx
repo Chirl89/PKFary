@@ -121,6 +121,7 @@ export function SpeciesDetailSheet({
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
+      data-focus-scope="modal"
       aria-label={`Detalle de familia ${baseSpecies.name}`}
     >
       <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-slate-800 bg-slate-900 shadow-2xl sm:rounded-2xl">

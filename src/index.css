@@ -24,6 +24,16 @@
     -webkit-user-select: none;
     touch-action: manipulation;
   }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #34d399;
+    outline-offset: 2px;
+  }
 }
 
 .pixel-sprite {

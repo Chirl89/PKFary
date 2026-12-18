@@ -1,10 +1,5 @@
-export type MainTab =
-  | 'habitats'
-  | 'expeditions'
-  | 'pc'
-  | 'incubators'
-  | 'garden'
-  | 'dex';
+import type { MainTab } from '../input';
+import { ActionPrompt } from './ActionPrompt';
 
 interface NavBarProps {
   activeTab: MainTab;
@@ -78,6 +73,7 @@ export function NavBar({
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2">
           <div className="flex items-center gap-1.5">
+            <ActionPrompt gamepadLabel="LB" keyboardLabel="[" className="mr-1" />
             {desktopItems.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -113,6 +109,7 @@ export function NavBar({
                 </button>
               );
             })}
+            <ActionPrompt gamepadLabel="RB" keyboardLabel="]" className="ml-1" />
           </div>
         </div>
       </nav>

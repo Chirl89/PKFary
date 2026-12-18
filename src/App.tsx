@@ -1,27 +1,53 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   calculateSafariEconomySnapshot,
   getReadyPlotsCount,
 } from './engine';
+import { useCloudSync } from './hooks/useCloudSync';
 import { useGameLoop } from './hooks/useGameLoop';
+import { useGamepadNav } from './hooks/useGamepadNav';
+import { useInputMode } from './hooks/useInputMode';
 import { useGameStore } from './store/gameStore';
 import { formatDuration, formatMoney } from './utils/formatters';
-import { NavBar, type MainTab } from './components/NavBar';
+import { MAIN_TAB_ORDER, type MainTab } from './input';
+import { ActionPrompt } from './components/ActionPrompt';
+import { NavBar } from './components/NavBar';
 import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
-import { ExpeditionView } from './views/ExpeditionView';
-import { GardenView } from './views/GardenView';
 import { HabitatsView } from './views/HabitatsView';
-import { IncubatorView } from './views/IncubatorView';
-import { PcHubView } from './views/PcHubView';
-import { SafariDexView } from './views/SafariDexView';
+
+const ExpeditionView = lazy(() =>
+  import('./views/ExpeditionView').then((m) => ({ default: m.ExpeditionView })),
+);
+const GardenView = lazy(() =>
+  import('./views/GardenView').then((m) => ({ default: m.GardenView })),
+);
+const IncubatorView = lazy(() =>
+  import('./views/IncubatorView').then((m) => ({ default: m.IncubatorView })),
+);
+const PcHubView = lazy(() =>
+  import('./views/PcHubView').then((m) => ({ default: m.PcHubView })),
+);
+const SafariDexView = lazy(() =>
+  import('./views/SafariDexView').then((m) => ({ default: m.SafariDexView })),
+);
+
+function ViewFallback() {
+  return (
+    <div className="flex min-h-48 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/60 text-xs text-slate-400">
+      Cargando vista...
+    </div>
+  );
+}
 
 export function App() {
   useGameLoop();
 
   const { state, offlineSummary, recentHatches, feedback, activeExpedition, store } =
     useGameStore();
+  const cloudSync = useCloudSync(store);
+  const { mode, gamepadConnected } = useInputMode();
 
   const [activeTab, setActiveTab] = useState<MainTab>('habitats');
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
@@ -46,6 +72,51 @@ export function App() {
     }, 3500);
     return () => window.clearTimeout(timer);
   }, [feedback, store]);
+
+  const handleTabPrev = useCallback(() => {
+    if (settingsOpen || selectedFamilyId !== null) return;
+    setActiveTab((prev) => {
+      const idx = MAIN_TAB_ORDER.indexOf(prev);
+      return MAIN_TAB_ORDER[(idx - 1 + MAIN_TAB_ORDER.length) % MAIN_TAB_ORDER.length];
+    });
+  }, [selectedFamilyId, settingsOpen]);
+
+  const handleTabNext = useCallback(() => {
+    if (settingsOpen || selectedFamilyId !== null) return;
+    setActiveTab((prev) => {
+      const idx = MAIN_TAB_ORDER.indexOf(prev);
+      return MAIN_TAB_ORDER[(idx + 1) % MAIN_TAB_ORDER.length];
+    });
+  }, [selectedFamilyId, settingsOpen]);
+
+  const handleCancel = useCallback(() => {
+    if (settingsOpen) {
+      setSettingsOpen(false);
+      return;
+    }
+    if (selectedFamilyId !== null) {
+      setSelectedFamilyId(null);
+      return;
+    }
+    if (activeTab === 'expeditions' && activeExpedition) {
+      store.exitExpedition();
+    }
+  }, [activeExpedition, activeTab, selectedFamilyId, settingsOpen, store]);
+
+  const handleQuickAction = useCallback(() => {
+    if (settingsOpen) {
+      setSettingsOpen(false);
+    } else if (selectedFamilyId === null) {
+      setSettingsOpen(true);
+    }
+  }, [selectedFamilyId, settingsOpen]);
+
+  useGamepadNav({
+    onTabPrev: handleTabPrev,
+    onTabNext: handleTabNext,
+    onCancel: handleCancel,
+    onQuickAction: handleQuickAction,
+  });
 
   const economy = useMemo(() => calculateSafariEconomySnapshot(state), [state]);
 
@@ -84,6 +155,35 @@ export function App() {
         gardenBadge={readyPlotsCount}
         hasActiveExpedition={activeExpedition !== null}
       />
+
+      {mode === 'gamepad' && gamepadConnected && (
+        <div
+          className="border-b border-emerald-500/20 bg-emerald-950/30 px-3 py-1.5 text-[11px] text-emerald-200"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">🎮 Modo Gamepad activo (ROG Ally X / Xbox)</span>
+            <div className="flex flex-wrap items-center gap-3 text-slate-300">
+              <span className="inline-flex items-center gap-1">
+                <ActionPrompt gamepadLabel="D-Pad" /> Navegar
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ActionPrompt gamepadLabel="A" /> Confirmar
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ActionPrompt gamepadLabel="B" /> Volver
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ActionPrompt gamepadLabel="LB/RB" /> Pestañas
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ActionPrompt gamepadLabel="X" /> Ajustes
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:px-4">
         {/* Resumen de progreso offline al volver a abrir la app */}
@@ -147,36 +247,38 @@ export function App() {
           />
         )}
 
-        {activeTab === 'expeditions' && (
-          <ExpeditionView
-            state={state}
-            activeExpedition={activeExpedition}
-            store={store}
-          />
-        )}
+        <Suspense fallback={<ViewFallback />}>
+          {activeTab === 'expeditions' && (
+            <ExpeditionView
+              state={state}
+              activeExpedition={activeExpedition}
+              store={store}
+            />
+          )}
 
-        {activeTab === 'pc' && (
-          <PcHubView
-            state={state}
-            onSelectFamily={(familyId) => setSelectedFamilyId(familyId)}
-          />
-        )}
+          {activeTab === 'pc' && (
+            <PcHubView
+              state={state}
+              onSelectFamily={(familyId) => setSelectedFamilyId(familyId)}
+            />
+          )}
 
-        {activeTab === 'incubators' && (
-          <IncubatorView
-            state={state}
-            recentHatches={recentHatches}
-            store={store}
-          />
-        )}
+          {activeTab === 'incubators' && (
+            <IncubatorView
+              state={state}
+              recentHatches={recentHatches}
+              store={store}
+            />
+          )}
 
-        {activeTab === 'garden' && (
-          <GardenView state={state} store={store} />
-        )}
+          {activeTab === 'garden' && (
+            <GardenView state={state} store={store} />
+          )}
 
-        {activeTab === 'dex' && (
-          <SafariDexView discoveredSpeciesIds={state.discoveredSpeciesIds} />
-        )}
+          {activeTab === 'dex' && (
+            <SafariDexView discoveredSpeciesIds={state.discoveredSpeciesIds} />
+          )}
+        </Suspense>
       </main>
 
       <SpeciesDetailSheet
@@ -190,6 +292,7 @@ export function App() {
         isOpen={settingsOpen}
         state={state}
         store={store}
+        cloudSync={cloudSync}
         onClose={() => setSettingsOpen(false)}
       />
     </div>

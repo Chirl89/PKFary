@@ -699,6 +699,23 @@ export class GameStore {
     this.emit();
   };
 
+  replaceStateFromCloud = (remoteState: SaveState): void => {
+    this.repository.save(remoteState);
+    this.lastTickAtMs = Date.now();
+    this.dirtySinceLastSave = false;
+    this.snapshot = {
+      state: remoteState,
+      offlineSummary: null,
+      recentHatches: [],
+      activeExpedition: null,
+      feedback: {
+        kind: 'ok',
+        text: `☁️ Partida sincronizada desde la nube (${Math.floor(remoteState.money).toLocaleString('es-ES')} ₽).`,
+      },
+    };
+    this.emit();
+  };
+
   dismissOfflineSummary = (): void => {
     if (!this.snapshot.offlineSummary) return;
     this.snapshot = {

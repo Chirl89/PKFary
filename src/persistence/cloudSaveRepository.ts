@@ -1,0 +1,265 @@
+import { onAuthStateChanged, signOut as firebaseSignOut, type User } from 'firebase/auth';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import type { SaveState } from '../types';
+import {
+  getFirebaseServices,
+  isFirebaseConfigured,
+  resolvePendingGoogleRedirect,
+  signInWithGoogleSmart,
+} from './firebaseClient';
+import {
+  APP_VERSION,
+  CURRENT_SAVE_VERSION,
+  exportSaveJson,
+  importSaveJson,
+} from './localSaveRepository';
+
+export interface CloudUser {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
+}
+
+export interface CloudSaveRecord {
+  state: SaveState;
+  updatedAt: string;
+  appVersion: string;
+}
+
+export type CloudSyncStatus =
+  | 'unconfigured'
+  | 'signed_out'
+  | 'idle'
+  | 'syncing'
+  | 'synced'
+  | 'conflict'
+  | 'error';
+
+export interface CloudConflict {
+  localState: SaveState;
+  remoteState: SaveState;
+  localUpdatedAt: string;
+  remoteUpdatedAt: string;
+}
+
+export interface CloudSaveRepository {
+  isConfigured(): boolean;
+  getCurrentUser(): CloudUser | null;
+  subscribeAuth(listener: (user: CloudUser | null) => void): () => void;
+  signInWithGoogle(): Promise<CloudUser | null>;
+  signOut(): Promise<void>;
+  pull(uid: string): Promise<CloudSaveRecord | null>;
+  push(uid: string, state: SaveState): Promise<CloudSaveRecord>;
+}
+
+function mapFirebaseUser(user: User | null): CloudUser | null {
+  if (!user) return null;
+  return {
+    uid: user.uid,
+    email: user.email,
+    displayName: user.displayName,
+    photoURL: user.photoURL,
+  };
+}
+
+export class FirebaseCloudSaveRepository implements CloudSaveRepository {
+  isConfigured(): boolean {
+    return isFirebaseConfigured();
+  }
+
+  getCurrentUser(): CloudUser | null {
+    const services = getFirebaseServices();
+    if (!services) return null;
+    return mapFirebaseUser(services.auth.currentUser);
+  }
+
+  subscribeAuth(listener: (user: CloudUser | null) => void): () => void {
+    const services = getFirebaseServices();
+    if (!services) {
+      listener(null);
+      return () => undefined;
+    }
+
+    void resolvePendingGoogleRedirect(services.auth);
+
+    return onAuthStateChanged(services.auth, (user) => {
+      listener(mapFirebaseUser(user));
+    });
+  }
+
+  async signInWithGoogle(): Promise<CloudUser | null> {
+    const services = getFirebaseServices();
+    if (!services) {
+      throw new Error('Firebase no está configurado (.env.local).');
+    }
+    const user = await signInWithGoogleSmart(services.auth);
+    return mapFirebaseUser(user);
+  }
+
+  async signOut(): Promise<void> {
+    const services = getFirebaseServices();
+    if (!services) return;
+    await firebaseSignOut(services.auth);
+  }
+
+  async pull(uid: string): Promise<CloudSaveRecord | null> {
+    const services = getFirebaseServices();
+    if (!services) {
+      throw new Error('Firebase no está configurado (.env.local).');
+    }
+
+    const ref = doc(services.db, 'saves', uid);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+
+    const data = snap.data();
+    const payloadJson = typeof data.payloadJson === 'string' ? data.payloadJson : '';
+    const parsed = importSaveJson(payloadJson);
+    if (!parsed.ok) {
+      throw new Error(`Guardado en la nube incompatible: ${parsed.error}`);
+    }
+
+    return {
+      state: parsed.state,
+      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : parsed.state.updatedAt,
+      appVersion: typeof data.appVersion === 'string' ? data.appVersion : parsed.state.appVersion,
+    };
+  }
+
+  async push(uid: string, state: SaveState): Promise<CloudSaveRecord> {
+    const services = getFirebaseServices();
+    if (!services) {
+      throw new Error('Firebase no está configurado (.env.local).');
+    }
+
+    const updatedAt = state.updatedAt || new Date().toISOString();
+    const normalized: SaveState = {
+      ...state,
+      saveVersion: CURRENT_SAVE_VERSION,
+      appVersion: APP_VERSION,
+      updatedAt,
+    };
+    const payloadJson = exportSaveJson(normalized);
+
+    if (payloadJson.length > 800_000) {
+      throw new Error('La partida supera el tamaño máximo seguro para Firestore (800 KB).');
+    }
+
+    const ref = doc(services.db, 'saves', uid);
+    await setDoc(ref, {
+      ownerUid: uid,
+      saveVersion: CURRENT_SAVE_VERSION,
+      appVersion: APP_VERSION,
+      updatedAt,
+      payloadJson,
+      syncedAt: serverTimestamp(),
+    });
+
+    return {
+      state: normalized,
+      updatedAt,
+      appVersion: APP_VERSION,
+    };
+  }
+}
+
+export type SaveComparison = 'equal' | 'local_newer' | 'remote_newer' | 'conflict';
+
+const TIMESTAMP_TOLERANCE_MS = 5_000;
+
+/**
+ * Compara la partida local y la remota para decidir si se sincronizan automáticamente
+ * o requieren confirmación del usuario.
+ */
+export function compareLocalAndRemoteSave(
+  localState: SaveState,
+  remoteState: SaveState,
+): SaveComparison {
+  const localMs = Date.parse(localState.updatedAt);
+  const remoteMs = Date.parse(remoteState.updatedAt);
+
+  const sameProgress =
+    Math.floor(localState.money) === Math.floor(remoteState.money) &&
+    localState.pokemon.length === remoteState.pokemon.length &&
+    localState.eggs.length === remoteState.eggs.length &&
+    localState.discoveredSpeciesIds.length === remoteState.discoveredSpeciesIds.length;
+
+  if (!Number.isFinite(localMs) || !Number.isFinite(remoteMs)) {
+    return sameProgress ? 'equal' : 'conflict';
+  }
+
+  const diffMs = localMs - remoteMs;
+  if (Math.abs(diffMs) <= TIMESTAMP_TOLERANCE_MS && sameProgress) {
+    return 'equal';
+  }
+
+  // Si ambos tienen partidas reales distintas y difieren en más de 5s, marcamos conflicto
+  // para que el jugador elija conscientemente entre conservar local o descargar nube.
+  if (
+    Math.abs(diffMs) > TIMESTAMP_TOLERANCE_MS &&
+    !sameProgress &&
+    localState.pokemon.length > 0 &&
+    remoteState.pokemon.length > 0
+  ) {
+    return 'conflict';
+  }
+
+  return diffMs >= 0 ? 'local_newer' : 'remote_newer';
+}
+
+export class InMemoryCloudSaveRepository implements CloudSaveRepository {
+  private user: CloudUser | null = null;
+  private readonly records = new Map<string, CloudSaveRecord>();
+  private readonly authListeners = new Set<(user: CloudUser | null) => void>();
+
+  constructor(initialUser: CloudUser | null = null) {
+    this.user = initialUser;
+  }
+
+  isConfigured(): boolean {
+    return true;
+  }
+
+  getCurrentUser(): CloudUser | null {
+    return this.user;
+  }
+
+  subscribeAuth(listener: (user: CloudUser | null) => void): () => void {
+    this.authListeners.add(listener);
+    listener(this.user);
+    return () => {
+      this.authListeners.delete(listener);
+    };
+  }
+
+  async signInWithGoogle(): Promise<CloudUser | null> {
+    this.user = {
+      uid: 'test-user-1',
+      email: 'carlos@pkfary.test',
+      displayName: 'Carlos Test',
+      photoURL: null,
+    };
+    for (const cb of this.authListeners) cb(this.user);
+    return this.user;
+  }
+
+  async signOut(): Promise<void> {
+    this.user = null;
+    for (const cb of this.authListeners) cb(null);
+  }
+
+  async pull(uid: string): Promise<CloudSaveRecord | null> {
+    return this.records.get(uid) ?? null;
+  }
+
+  async push(uid: string, state: SaveState): Promise<CloudSaveRecord> {
+    const record: CloudSaveRecord = {
+      state: structuredClone(state),
+      updatedAt: state.updatedAt,
+      appVersion: state.appVersion,
+    };
+    this.records.set(uid, record);
+    return record;
+  }
+}

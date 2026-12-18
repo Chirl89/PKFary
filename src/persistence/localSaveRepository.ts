@@ -8,7 +8,8 @@ import type {
 } from '../types';
 
 export const CURRENT_SAVE_VERSION = 1;
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION =
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.6.0';
 export const DEFAULT_STORAGE_KEY = 'pkfary_save_v1';
 
 export interface StorageLike {

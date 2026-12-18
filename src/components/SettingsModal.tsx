@@ -1,12 +1,16 @@
 import { useState } from 'react';
+import type { CloudSyncController } from '../hooks/useCloudSync';
 import { APP_VERSION } from '../persistence/localSaveRepository';
 import type { GameStore } from '../store/gameStore';
 import type { SaveState } from '../types';
+import { formatMoney } from '../utils/formatters';
+import { ActionPrompt } from './ActionPrompt';
 
 interface SettingsModalProps {
   isOpen: boolean;
   state: SaveState;
   store: GameStore;
+  cloudSync: CloudSyncController;
   onClose: () => void;
 }
 
@@ -14,6 +18,7 @@ export function SettingsModal({
   isOpen,
   state,
   store,
+  cloudSync,
   onClose,
 }: SettingsModalProps) {
   const [jsonBuffer, setJsonBuffer] = useState('');
@@ -64,6 +69,7 @@ export function SettingsModal({
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 p-3 backdrop-blur-sm sm:items-center"
       role="dialog"
       aria-modal="true"
+      data-focus-scope="modal"
       aria-label="Ajustes y guardado"
     >
       <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-4 shadow-2xl sm:p-5">
@@ -71,21 +77,153 @@ export function SettingsModal({
           <div>
             <h2 className="text-base font-bold text-white">Ajustes y Guardado</h2>
             <p className="text-xs text-slate-400">
-              Esquema v{state.saveVersion} · Guardado:{' '}
+              PKFary v{APP_VERSION} · Esquema v{state.saveVersion} · Guardado:{' '}
               {new Date(state.updatedAt).toLocaleString('es-ES')}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-slate-800 text-sm font-bold text-slate-200 hover:bg-slate-700"
+            className="flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-800 px-3 text-sm font-bold text-slate-200 hover:bg-slate-700"
             aria-label="Cerrar ajustes"
           >
-            ✕
+            <ActionPrompt gamepadLabel="B" keyboardLabel="Esc" />
+            <span>✕</span>
           </button>
         </div>
 
         <div className="mt-4 space-y-4">
+          {/* Sección Sincronización en Nube (Firebase Auth Google + Firestore) */}
+          <section className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold tracking-wide text-emerald-300 uppercase">
+                ☁️ Sincronización en la Nube (Firebase)
+              </h3>
+              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                {cloudSync.status === 'unconfigured' && 'Sin credenciales .env.local'}
+                {cloudSync.status === 'signed_out' && 'Desconectado'}
+                {cloudSync.status === 'idle' && 'Listo'}
+                {cloudSync.status === 'syncing' && 'Sincronizando...'}
+                {cloudSync.status === 'synced' && 'Sincronizado'}
+                {cloudSync.status === 'conflict' && 'Conflicto detectado'}
+                {cloudSync.status === 'error' && 'Error'}
+              </span>
+            </div>
+
+            {!cloudSync.isConfigured ? (
+              <p className="text-xs leading-relaxed text-slate-400">
+                Guardado local offline-first activo. Para activar la nube entre iPhone y ROG Xbox Ally X,
+                copia <code className="text-slate-200">.env.example</code> como{' '}
+                <code className="text-slate-200">.env.local</code> con las claves de tu proyecto Firebase.
+              </p>
+            ) : !cloudSync.user ? (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-400">
+                  Inicia sesión con tu cuenta de Google para sincronizar tu Safari entre dispositivos.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void cloudSync.signInWithGoogle()}
+                  disabled={cloudSync.status === 'syncing'}
+                  className="min-h-11 w-full rounded-xl bg-white px-4 text-xs font-bold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
+                >
+                  🔐 Iniciar sesión con Google
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="truncate text-slate-300">
+                    Conectado como{' '}
+                    <span className="font-semibold text-white">
+                      {cloudSync.user.displayName ?? cloudSync.user.email ?? cloudSync.user.uid}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void cloudSync.signOut()}
+                    className="min-h-9 rounded-lg bg-slate-800 px-2.5 text-[11px] font-semibold text-slate-300 hover:bg-slate-700"
+                  >
+                    Salir
+                  </button>
+                </div>
+
+                {cloudSync.lastSyncedAt && (
+                  <p className="text-[11px] text-slate-400">
+                    Última sincronización: {new Date(cloudSync.lastSyncedAt).toLocaleString('es-ES')}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void cloudSync.syncNow()}
+                    disabled={cloudSync.status === 'syncing'}
+                    className="min-h-11 flex-1 rounded-xl bg-emerald-500 px-3 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
+                  >
+                    🔄 Sincronizar ahora
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void cloudSync.pushNow()}
+                    disabled={cloudSync.status === 'syncing'}
+                    className="min-h-11 rounded-xl bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-60"
+                  >
+                    ⬆️ Subir local
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {cloudSync.conflict && (
+              <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-950/30 p-3 text-xs">
+                <div className="font-bold text-amber-200">
+                  ⚠️ Conflicto entre partida local y nube
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
+                  <div className="rounded-lg bg-slate-900/80 p-2">
+                    <div className="font-semibold text-white">Local</div>
+                    <div>{formatMoney(cloudSync.conflict.localState.money)}</div>
+                    <div>{cloudSync.conflict.localState.pokemon.length} Pokémon</div>
+                    <div className="text-[10px] text-slate-400">
+                      {new Date(cloudSync.conflict.localUpdatedAt).toLocaleString('es-ES')}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-slate-900/80 p-2">
+                    <div className="font-semibold text-sky-200">Nube</div>
+                    <div>{formatMoney(cloudSync.conflict.remoteState.money)}</div>
+                    <div>{cloudSync.conflict.remoteState.pokemon.length} Pokémon</div>
+                    <div className="text-[10px] text-slate-400">
+                      {new Date(cloudSync.conflict.remoteUpdatedAt).toLocaleString('es-ES')}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void cloudSync.resolveConflictUseLocal()}
+                    className="min-h-10 flex-1 rounded-lg bg-emerald-500 px-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+                  >
+                    Usar local (subir)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cloudSync.resolveConflictUseRemote}
+                    className="min-h-10 flex-1 rounded-lg bg-sky-500 px-2.5 text-xs font-bold text-slate-950 hover:bg-sky-400"
+                  >
+                    Descargar nube
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {cloudSync.errorMessage && (
+              <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-200">
+                {cloudSync.errorMessage}
+              </div>
+            )}
+          </section>
+
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
