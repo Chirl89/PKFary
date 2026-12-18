@@ -26,28 +26,31 @@ export const MAX_OFFLINE_DT_SECONDS = 28_800;
 /** Sub-paso máximo interno de simulación para mantener determinismo y evitar saltos bruscos. */
 export const SIMULATION_STEP_SECONDS = 60;
 
-export const BASE_SHINY_CHANCE = 1 / 512;
-export const SHINY_PARENT_MULTIPLIER = 4;
+/** Tasa clásica Pokémon: 1/8192 base; baja a 1/4096 solo cuando AMBOS progenitores son shiny. */
+export const BASE_SHINY_CHANCE = 1 / 8192;
+export const BOTH_SHINY_PARENTS_CHANCE = 1 / 4096;
 
 /** Probabilidad de que un huevo mute 1 stat tras la herencia 3+3 IVs. */
 export const IV_MUTATION_CHANCE = 0.25;
 /** Probabilidad de que la mutación sea positiva (+1..+4) frente a negativa (-1..-2). */
 export const IV_MUTATION_POSITIVE_BIAS = 0.75;
 
+/** Ciclos de cría realistas en segundos (15 min fast → 6 h legendary). */
 export const BREEDING_CYCLE_SECONDS: Readonly<Record<GrowthTier, number>> = {
-  fast: 45,
-  normal: 75,
-  slow: 120,
-  special: 160,
-  legendary: 900,
+  fast: 900,
+  normal: 1500,
+  slow: 2700,
+  special: 4500,
+  legendary: 21_600,
 };
 
+/** Tiempos de incubación realistas en segundos (10 min fast → 4 h legendary). */
 export const INCUBATION_SECONDS: Readonly<Record<GrowthTier, number>> = {
-  fast: 30,
-  normal: 60,
-  slow: 100,
-  special: 140,
-  legendary: 600,
+  fast: 600,
+  normal: 1200,
+  slow: 2400,
+  special: 3600,
+  legendary: 14_400,
 };
 
 export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
@@ -58,12 +61,20 @@ export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
   legendary: 2.2,
 };
 
-export const XP_PER_SECOND_HABITAT = 0.08;
-export const XP_PER_SECOND_BREEDING = 0.03;
+/** Factor de velocidad de XP en Zona de Cría respecto a Hábitat. */
+export const BREEDING_XP_RATE_FACTOR = 0.35;
 
-/** Umbral mínimo de satisfacción para acumular regalos de huevos de visitantes. */
-export const VISITOR_GIFT_MIN_SATISFACTION = 70;
-export const VISITOR_GIFT_THRESHOLD = 100;
+/** Costes de alimentación y mantenimiento del Safari (₽/s). */
+export const HABITAT_UPKEEP_PER_SEC = 0.08;
+export const POKEMON_UPKEEP_PER_SEC = 0.06;
+
+/** Umbral de progreso para que un visitante capture un Pokémon de un hábitat (segundos base). */
+export const VISITOR_CAPTURE_THRESHOLD = 180;
+
+/** Configuración de la Tienda de Huevos estilo PokéFarm Q. */
+export const EGG_SHOP_SIZE = 6;
+export const EGG_SHOP_REFRESH_SECONDS = 1200; // 20 minutos
+export const EGG_SHOP_MANUAL_REFRESH_COST = 250;
 
 export type ActionResult<T> =
   | { ok: true; state: T }

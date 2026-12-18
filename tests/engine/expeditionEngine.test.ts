@@ -215,7 +215,7 @@ describe('expeditionEngine y mejoras de hábitat', () => {
     };
 
     const baseCapacity = state.habitats.bicho.capacity;
-    const baseIncome = calculateHabitatIncomePerSecond(state, 'bicho').moneyPerSec;
+    const baseIncome = calculateHabitatIncomePerSecond(state, 'bicho').ticketIncomePerSec;
     const lv1Cost = getHabitatUpgradeCost('bicho', 1);
     expect(lv1Cost).toBe(500);
 
@@ -233,7 +233,7 @@ describe('expeditionEngine y mejoras de hábitat', () => {
     const upgradedIncome = calculateHabitatIncomePerSecond(
       state,
       'bicho',
-    ).moneyPerSec;
+    ).ticketIncomePerSec;
     expect(upgradedIncome).toBeCloseTo(
       baseIncome * getHabitatIncomeMultiplier(2),
       5,

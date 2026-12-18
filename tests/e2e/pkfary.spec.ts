@@ -27,7 +27,12 @@ test.describe('PKFary — Flujo E2E principal', () => {
     await expect(page.getByRole('button', { name: /Plantar/i }).first()).toBeVisible();
     await page.getByRole('button', { name: /Plantar/i }).first().click();
 
-    // 5. Abrir PC Hub y abrir SafariDex
+    // 5. Abrir Huevos / Incubadoras y verificar Tienda de Huevos estilo PokéFarm Q
+    await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: /Incubadoras|Huevos/i }).click();
+    await expect(page.getByText('Tienda de Huevos')).toBeVisible();
+    await expect(page.getByText(/Huevo Misterioso|Huevo de/i).first()).toBeVisible();
+
+    // 6. Abrir PC Hub y abrir SafariDex
     await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: /PC Hub/i }).click();
     await expect(page.getByText(/Butterfree|Caterpie/i).first()).toBeVisible();
 

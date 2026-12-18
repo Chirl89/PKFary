@@ -180,8 +180,24 @@ export interface Egg {
   isShiny: boolean;
   ticksRemaining: number;
   totalTicks: number;
-  source: 'breeding' | 'visitor_gift';
+  source: 'breeding' | 'shop' | 'visitor_gift';
   isLegendary: boolean;
+}
+
+export interface EggShopOffer {
+  id: string;
+  speciesId: number;
+  priceMoney: number;
+  priceSpecialPoints: number;
+  tier: GrowthTier;
+  primaryType: PokemonType;
+  secondaryType: PokemonType | null;
+  purchased: boolean;
+}
+
+export interface EggShopState {
+  offers: EggShopOffer[];
+  refreshSecondsRemaining: number;
 }
 
 export type CropId =
@@ -232,6 +248,8 @@ export interface SaveState {
   satisfaction: number;
   maxIncubators?: number;
   visitorGiftProgress?: number;
+  visitorCaptureProgress?: number;
+  eggShop?: EggShopState;
   habitats: Record<HabitatId, HabitatState>;
   pokemon: PokemonInstance[];
   eggs: Egg[];
