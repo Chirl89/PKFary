@@ -95,3 +95,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Detectado durante la auditoría de `PokemonSprite.tsx` antes de conectar evoluciones en vivo.
   - *Causa técnica:* `useState(() => getSpriteUrl(slug, isShiny))` no reacciona a cambios en las props `slug`/`isShiny`.
   - *Solución Definitiva Comprobada:* Derivar la URL directamente de `slug` + `isShiny` y almacenar el paso de error/fallback acoplado a una clave `${slug}:${isShiny}` para auto-resetearse sin `useEffect`.
+
+
+
+* **Verificación de tipos con Project References (`tsc -b` vs `tsc --noEmit`) (Paso 4):**
+  - *Problema:* En proyectos Vite con `tsconfig.json` basado en `references` (`files: []`), ejecutar `npx.cmd tsc --noEmit` sin `-b` puede devolver código 0 sin comprobar realmente `src/` ni `tests/`, dejando pasar errores de tipos que solo afloran en `npm.cmd run build` (`tsc -b && vite build`).
+  - *Intento preliminar / fallo:* Confiar únicamente en `npx.cmd tsc --noEmit` antes de correr los tests; errores como usar `rng.nextInt` o `outcome.destination` sobre un string union solo se detectaron en Vitest / `tsc -b`.
+  - *Causa técnica:* `tsconfig.json` delega la compilación real en `tsconfig.app.json` y `tsconfig.node.json` mediante Project References.
+  - *Solución Definitiva Comprobada:* Ejecutar siempre `npm.cmd run build` (`tsc -b && vite build`) junto con `npm.cmd run lint` y `npm.cmd run test` como gate obligatorio de sanity check, y consultar siempre los helpers exportados en `src/engine/rng.ts` (`randomInt`, `pickRandom`, `generateUid`) en lugar de asumir métodos sobre `Rng`.

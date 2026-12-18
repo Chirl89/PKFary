@@ -1,6 +1,6 @@
 # Paso 4: Expediciones, Captura y MOs (`pasos/paso_4.md`)
 
-* **Estado:** Pendiente de ejecución (Esperando `siguiente paso` y `procede` de Carlos)
+* **Estado:** Implementado — Cerrado en `v0.5.0` (Fusionado en `main`, rama `paso-4` eliminada)
 * **Versión Objetivo:** `v0.4.0` → `v0.5.0` (al cerrar el Paso 4)
 * **Rama de Trabajo:** `paso-4` (crear desde `main` al recibir `procede`: `git checkout -b paso-4`)
 * **Nivel de Complejidad:** Media-Alta (motor puro de expediciones y captura clásica por bioma + desbloqueo por MOs + calibración y compra de mejoras de área por hábitat + UI interactiva de mapa y captura)
@@ -48,8 +48,8 @@
 ---
 
 ## 3. Criterios de Aceptación y Sanity Check
-- [ ] Rama `paso-4` creada desde `main`.
-- [ ] `src/engine/expeditionEngine.ts` y mejoras de hábitat cubiertos por tests deterministas en Vitest.
-- [ ] Pestaña **Expediciones** operativa: elegir bioma (validando MOs), iniciar expedición, interactuar en la escena clásica de captura (Pokéball / Cebo / Lodo / Huir) y recibir capturas en Hábitat/Evaluación/SafariDex.
-- [ ] Mejoras de área comprables desde `HabitatsView` reflejadas en capacidad/ingresos.
-- [ ] `npx.cmd tsc --noEmit`, `npm.cmd run lint`, `npm.cmd run test` y `npm.cmd run build` pasan con 0 errores.
+- [x] Rama `paso-4` creada desde `main`.
+- [x] `src/engine/expeditionEngine.ts` y mejoras de hábitat cubiertos por tests deterministas en Vitest.
+- [x] Pestaña **Expediciones** operativa: elegir bioma (validando MOs), iniciar expedición, interactuar en la escena clásica de captura (Pokéball / Cebo / Lodo / Huir) y recibir capturas en Hábitat/Evaluación/SafariDex.
+- [x] Mejoras de área comprables desde `HabitatsView` reflejadas en capacidad/ingresos.
+- [x] `npx.cmd tsc --noEmit`, `npm.cmd run lint`, `npm.cmd run test` y `npm.cmd run build` pasan con 0 errores.

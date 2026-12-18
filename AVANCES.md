@@ -94,3 +94,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 3 queda cerrado y fusionado en `main` en `v0.4.0` (`tsc --noEmit`, `eslint`, `vitest` 29/29 y `vite build` PWA con 0 errores). El proyecto está listo para iniciar el **Paso 4 (Expediciones, Captura y MOs)** en rama `paso-4` tras `/clear`.
+
+
+
+---
+
+## [v0.5.0] - Paso 4.0: Expediciones, Captura y MOs
+* **Fecha:** 2026-12-18
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Implementado el sistema completo de **Expediciones por bioma y Escena Clásica de Captura Safari**, conectado a las 8 MOs desbloqueadas por los hábitats, junto con el sistema de **mejoras de área por hábitat** (niveles `1 → 5` con ampliación de capacidad e ingresos) y su integración en el store y la navegación multiplataforma.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo de Expediciones (`src/data/expeditions.ts`):**
+  - Definidas 8 rutas que cubren los 18 tipos y las 8 MOs (`MO01 Corte` … `MO08 Treparrocas`), comenzando por **Sendero del Claro** gratuita (`0 ₽`, 8 Safari Balls) hasta **Cumbres Astrales** y el **Santuario de las Leyendas** (coste `2.500 ₽ + 15 PE`, encuentros Legendarios garantizados y `★ x2`), usando filtrado dinámico sobre `SPECIES_LIST` (etapas base, formas regionales base, Ditto y Legendarios).
+- **Motor Puro de Expediciones y Captura (`src/engine/expeditionEngine.ts`):**
+  - Generación determinista de encuentros con `Rng` inyectable (`randomInt`, `pickRandom`, `generateUid`).
+  - Mecánica clásica Safari (**Lanzar Safari Ball**, **Lanzar Cebo**, **Lanzar Lodo**, **Huir**) con cálculo transparente de captura/huida, contrato `PokeballId` extensible (`safari_ball`, `ultra_safari_ball`, `calm_ball`, `heavy_ball`) listo para el Paso 5 y enrutamiento automático vía `addPokemonAndRoute()`.
+- **Mejoras de Área por Hábitat (`src/engine/habitatEngine.ts`, `src/engine/economyEngine.ts`, `src/engine/constants.ts`):**
+  - Niveles `1 → 5` (`MAX_HABITAT_LEVEL = 5`), `+2` capacidad por mejora (hasta 20, adaptando `HabitatScene` a 5 columnas cuando supera 12) y `+15 %` de multiplicador de ingresos por nivel (`getHabitatIncomeMultiplier()`), manteniendo compatibilidad 100 % con `saveVersion: 1`.
+- **UI y Store (`src/store/gameStore.ts`, `src/views/ExpeditionView.tsx`, `src/components/CaptureScene.tsx`, `src/views/HabitatsView.tsx`, `src/components/NavBar.tsx`, `src/App.tsx`):**
+  - Sesión de expedición en memoria del store con persistencia inmediata en `LocalSaveRepository` al iniciar y tras cada captura; barra inferior móvil ampliada a 5 columnas (`grid-cols-5`, `≥ 44×44px`) e indicador de compatibilidad de hábitat en la escena de captura.
+- **Tests (`tests/engine/expeditionEngine.test.ts`, `tests/store/gameStore.test.ts`):** 5 tests nuevos (34/34 tests totales en verde).
+
+### 3. Resultado Operativo
+- El Paso 4 queda cerrado y fusionado en `main` en `v0.5.0` (`eslint`, `vitest` 34/34 y `tsc -b && vite build` PWA con 0 errores). El proyecto está listo para iniciar el **Paso 5 (Huerto y Crafteo)** en rama `paso-5` tras `/clear`.
