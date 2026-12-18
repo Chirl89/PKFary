@@ -1,6 +1,6 @@
 # Paso 1: Inicialización, PWA y Catálogo ChirlGold (`pasos/paso_1.md`)
 
-* **Estado:** Pendiente de ejecución (Esperando `siguiente paso` y `procede` de Carlos)
+* **Estado:** Implementado y congelado (`2026-12-18`, fusionado en `main` en `v0.2.0`)
 * **Versión Objetivo:** `v0.1.0` → `v0.2.0` (al cerrar el Paso 1)
 * **Rama de Trabajo:** `paso-1` (crear desde `main` al recibir `procede`: `git checkout -b paso-1`)
 * **Nivel de Complejidad:** Media (Scaffolding técnico + ETL de catálogo + Persistencia desacoplada)
@@ -23,19 +23,20 @@
    - Crear la estructura de carpetas exacta definida en `ARQUITECTURA.md` (`src/engine/`, `src/data/`, `src/persistence/`, `src/input/`, `src/store/`, `src/views/`, `src/components/`, `src/hooks/`, `src/types/`, `src/utils/`, `scripts/`, `tests/`).
 
 2. **Extractor de Catálogo ChirlGold (`scripts/extract-chirlgold.mjs` → `src/data/species.json`):**
-   - Leer `C:\Users\EM2025007512\source\repos\Chirl89\HeartGold-Generations\guia_web\js\data.js` (ChirlGold v0.13.41) y la lógica de slugs de `guia_web/js/app.js` (`getSpriteUrl` / `PARADOX_SLUGS`).
+   - Leer `C:\Users\EM2025007512\source\repos\Chirl89\HeartGold-Generations\guia_web\js\data.js` (ChirlGold v0.13.41, 1.054 especies y 249 habilidades) y la lógica de slugs de `guia_web/js/app.js` (`getSpriteUrl` / `PARADOX_SLUGS`).
    - Normalizar UTF-8 limpiamente (vigilar posibles tildes/caracteres especiales en `data.js`).
+   - **IDs numéricos estables para formas regionales (`scripts/regional-id-map.json`):** Las 27 formas regionales con `id` texto en `data.js` (`'26_alola'`, `'157_hisui'`, etc.) se tratan como especies numéricas independientes con IDs congelados a partir de **`10000`** (`10000..10026`), guardando el mapeo en `scripts/regional-id-map.json` para garantizar estabilidad de partidas ante futuras actualizaciones de ChirlGold.
    - Generar `src/data/species.json` tipado con al menos:
-     - `id`, `name` (español), `slug` (para sprite Gen 5), `types` (1 o 2 tipos de los 18 oficiales en español), `stats` (`hp, atk, def, spa, spd, spe, total`), `abilities` (lista de habilidades posibles).
-     - `evolvesTo`: lista normalizada de evoluciones directas (`id`, `level` numérico orgánico — convirtiendo piedras/amistad a Nv. 28–32 e intercambio/objetos a Nv. 36 —, `originalCondition`).
-     - `isBranchedEvolution`: booleano (`true` si `evolvesTo.length > 1`, ej. *Eevee, Tyrogue, Kirlia, Gloom...*, para soportar evolución manual + herencia de rama `inheritedBranchId` en Paso 2).
-     - `baseStageId`: ID de la etapa base de su línea evolutiva (necesario para que al criar salga el huevo de la etapa base, ej. Beedrill → Weedle).
+     - `id` (`number`, incluyendo `10000+` para formas regionales), `rawId` (`string` opcional de referencia), `name` (español), `slug` (para sprite Gen 5), `types` (1 o 2 tipos de los 18 oficiales en español), `stats` (`hp, atk, def, spa, spd, spe, total`), `abilities` (lista de habilidades posibles).
+     - `evolvesTo`: lista normalizada de evoluciones directas extraída desde `family_tree` (`id: number`, `level` numérico orgánico — convirtiendo piedras/amistad a Nv. 28–32 e intercambio/objetos a Nv. 36 —, `originalCondition`).
+     - `isBranchedEvolution`: booleano (`true` si `evolvesTo.length > 1`, incluyendo tanto ramas clásicas como *Eevee, Tyrogue, Kirlia, Gloom* como pre-evoluciones compartidas con formas regionales ej. *Pikachu → Raichu / Raichu de Alola*, *Quilava → Typhlosion / Typhlosion de Hisui*, para soportar evolución manual + herencia de rama `inheritedBranchId` en Paso 2).
+     - `baseStageId`: ID numérico de la etapa base de su línea evolutiva (en líneas regionales propias como *Vulpix de Alola → Ninetales de Alola*, apunta a su propia etapa base regional; en ramas compartidas como *Raichu de Alola*, apunta a la base compartida).
      - `isFinalStage`: booleano (`true` si `evolvesTo.length === 0`, incluyendo especies de etapa única que no evolucionan).
      - `isLegendary`: booleano (solo exhibición, no capturable por visitantes, cría extrema + puntos especiales).
      - `isDitto`: booleano (`id === 132`, criador universal sin género que no puede criar otros Dittos).
      - `hasGender`: booleano (**Alternativa A**: `true` con reparto 50/50 ♂/♀ para TODAS las especies incluidas Legendarios y especies de género único originales, `false` únicamente para Ditto).
      - `bestNatures`: lista de 1–2 naturalezas óptimas calculadas automáticamente desde los `stats` base de ChirlGold (con soporte de *overrides* manuales en JSON).
-     - `bestAbilities`: lista de la(s) mejor(es) habilidad(es) de la especie calculada mediante diccionario editable de tiers de habilidades (~150 habilidades) para mostrar **★** visual y bonificar valor/satisfacción.
+     - `bestAbilities`: lista de la(s) mejor(es) habilidad(es) de la especie calculada mediante diccionario editable de tiers que cubra las 249 habilidades de ChirlGold para mostrar **★** visual y bonificar valor/satisfacción.
      - `growthTier`: clasificación de ritmo de crecimiento/cría (ej. Bicho temprano rápido vs. normal vs. lento vs. Legendario extremo).
 
 3. **Definición estática de los 18 Hábitats (`src/data/habitats.ts`):**
@@ -63,8 +64,8 @@
 ---
 
 ## 3. Criterios de Aceptación y Sanity Check
-- [ ] Rama `paso-1` creada desde `main`.
-- [ ] `npx tsc --noEmit` pasa con 0 errores.
-- [ ] `npm run test` (Vitest) pasa en verde validando `species.json` y `LocalSaveRepository`.
-- [ ] `npm run build` genera el bundle de producción + manifest/Service Worker PWA sin errores.
-- [ ] La app abre en `http://localhost:5173`, renderiza sprites Gen 5 pixel-art y guarda/exporta/importa estado local correctamente.
+- [x] Rama `paso-1` creada desde `main`.
+- [x] `npx tsc --noEmit` pasa con 0 errores.
+- [x] `npm run test` (Vitest) pasa en verde validando `species.json` y `LocalSaveRepository`.
+- [x] `npm run build` genera el bundle de producción + manifest/Service Worker PWA sin errores.
+- [x] La app abre en `http://localhost:5173`, renderiza sprites Gen 5 pixel-art y guarda/exporta/importa estado local correctamente.

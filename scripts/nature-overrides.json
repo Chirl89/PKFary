@@ -1,0 +1,10 @@
+{
+  "_comment": "Overrides manuales de mejores naturalezas (ID numérico -> lista de 1-2 NatureId en español).",
+  "overrides": {
+    "113": ["Osada", "Serena"],
+    "132": ["Alegre", "Miedosa"],
+    "202": ["Osada", "Serena"],
+    "213": ["Osada", "Cauta"],
+    "242": ["Osada", "Serena"]
+  }
+}

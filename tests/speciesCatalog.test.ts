@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { HABITATS, HABITAT_BY_TYPE } from '../src/data/habitats';
+import { getSpeciesById, SPECIES_LIST } from '../src/data/speciesCatalog';
+import { NATURES, POKEMON_TYPES } from '../src/types';
+
+describe('Catálogo ChirlGold (species.json) y 18 Hábitats', () => {
+  it('contiene los 18 hábitats con Bicho gratis de inicio y todos los tipos cubiertos', () => {
+    expect(HABITATS).toHaveLength(18);
+    expect(HABITATS[0].id).toBe('bicho');
+    expect(HABITATS[0].cost).toBe(0);
+    expect(HABITATS[0].isStarter).toBe(true);
+
+    const starters = HABITATS.filter((h) => h.isStarter);
+    expect(starters).toHaveLength(1);
+
+    for (const type of POKEMON_TYPES) {
+      expect(HABITAT_BY_TYPE[type]).toBeDefined();
+    }
+  });
+
+  it('extrae todas las especies con IDs numéricos únicos y formas regionales >= 10000', () => {
+    expect(SPECIES_LIST.length).toBeGreaterThanOrEqual(1000);
+
+    const ids = new Set(SPECIES_LIST.map((s) => s.id));
+    expect(ids.size).toBe(SPECIES_LIST.length);
+
+    const regionals = SPECIES_LIST.filter((s) => s.isRegionalForm);
+    expect(regionals.length).toBe(27);
+    for (const r of regionals) {
+      expect(r.id).toBeGreaterThanOrEqual(10000);
+    }
+  });
+
+  it('cumple la regla de género 50/50 para todas las especies salvo Ditto (#132)', () => {
+    const ditto = getSpeciesById(132);
+    expect(ditto).toBeDefined();
+    expect(ditto?.isDitto).toBe(true);
+    expect(ditto?.hasGender).toBe(false);
+
+    for (const species of SPECIES_LIST) {
+      if (species.id === 132) {
+        expect(species.hasGender).toBe(false);
+        expect(species.isDitto).toBe(true);
+      } else {
+        expect(species.hasGender).toBe(true);
+        expect(species.isDitto).toBe(false);
+      }
+    }
+  });
+
+  it('valida tipos, naturalezas ★, habilidades ★, evoluciones numéricas y baseStageId', () => {
+    const validTypes = new Set<string>(POKEMON_TYPES);
+    const validNatures = new Set<string>(NATURES);
+
+    for (const species of SPECIES_LIST) {
+      expect(species.types.length).toBeGreaterThanOrEqual(1);
+      expect(species.types.length).toBeLessThanOrEqual(2);
+      for (const t of species.types) {
+        expect(validTypes.has(t)).toBe(true);
+      }
+
+      expect(species.bestNatures.length).toBeGreaterThanOrEqual(1);
+      expect(species.bestNatures.length).toBeLessThanOrEqual(2);
+      for (const n of species.bestNatures) {
+        expect(validNatures.has(n)).toBe(true);
+      }
+
+      if (species.abilities.length > 0) {
+        expect(species.bestAbilities.length).toBeGreaterThanOrEqual(1);
+        for (const ab of species.bestAbilities) {
+          expect(species.abilities).toContain(ab);
+        }
+      }
+
+      expect(getSpeciesById(species.baseStageId)).toBeDefined();
+      expect(species.isFinalStage).toBe(species.evolvesTo.length === 0);
+      expect(species.isBranchedEvolution).toBe(species.evolvesTo.length > 1);
+
+      for (const ev of species.evolvesTo) {
+        expect(Number.isInteger(ev.id)).toBe(true);
+        expect(getSpeciesById(ev.id)).toBeDefined();
+        expect(ev.level).toBeGreaterThanOrEqual(2);
+        expect(ev.level).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+
+  it('trata pre-evoluciones compartidas con formas regionales como evolución ramificada (como Eevee)', () => {
+    const eevee = getSpeciesById(133);
+    expect(eevee?.isBranchedEvolution).toBe(true);
+    expect(eevee?.evolvesTo.length).toBeGreaterThanOrEqual(8);
+
+    // Pikachu -> Raichu (26) y Raichu de Alola (10000)
+    const pikachu = getSpeciesById(25);
+    expect(pikachu?.isBranchedEvolution).toBe(true);
+    expect(pikachu?.evolvesTo.map((e) => e.id)).toContain(26);
+    expect(pikachu?.evolvesTo.map((e) => e.id)).toContain(10000);
+
+    // Vulpix de Alola (10003) -> Ninetales de Alola (10004) mantiene su propia etapa base
+    const ninetalesAlola = getSpeciesById(10004);
+    expect(ninetalesAlola?.baseStageId).toBe(10003);
+    expect(ninetalesAlola?.isFinalStage).toBe(true);
+  });
+
+  it('excluye huevos internos NDS y normaliza slugs especiales (Nidoran, Basculin Raya Blanca, Flabébé)', () => {
+    expect(getSpeciesById(494)).toBeUndefined();
+    expect(getSpeciesById(495)).toBeUndefined();
+    expect(getSpeciesById(29)?.slug).toBe('nidoranf');
+    expect(getSpeciesById(32)?.slug).toBe('nidoranm');
+    expect(getSpeciesById(719)?.slug).toBe('flabebe');
+    expect(getSpeciesById(10020)?.slug).toBe('basculin-whitestriped');
+    expect(getSpeciesById(822)?.isLegendary).toBe(true);
+    expect(getSpeciesById(1066)?.isLegendary).toBe(true);
+  });
+});

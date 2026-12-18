@@ -1,0 +1,210 @@
+export const POKEMON_TYPES = [
+  'Normal',
+  'Fuego',
+  'Agua',
+  'Planta',
+  'Eléctrico',
+  'Hielo',
+  'Lucha',
+  'Veneno',
+  'Tierra',
+  'Volador',
+  'Psíquico',
+  'Bicho',
+  'Roca',
+  'Fantasma',
+  'Dragón',
+  'Siniestro',
+  'Acero',
+  'Hada',
+] as const;
+
+export type PokemonType = (typeof POKEMON_TYPES)[number];
+
+export const NATURES = [
+  'Fuerte',
+  'Huraña',
+  'Firme',
+  'Pícara',
+  'Audaz',
+  'Osada',
+  'Dócil',
+  'Agitada',
+  'Floja',
+  'Plácida',
+  'Modesta',
+  'Afable',
+  'Tímida',
+  'Alocada',
+  'Mansa',
+  'Serena',
+  'Amable',
+  'Cauta',
+  'Rara',
+  'Grosera',
+  'Miedosa',
+  'Activa',
+  'Alegre',
+  'Ingenua',
+  'Seria',
+] as const;
+
+export type NatureId = (typeof NATURES)[number];
+
+export type GrowthTier = 'fast' | 'normal' | 'slow' | 'special' | 'legendary';
+
+export interface BaseStats {
+  hp: number;
+  atk: number;
+  def: number;
+  spa: number;
+  spd: number;
+  spe: number;
+  total: number;
+}
+
+export interface EvolutionOption {
+  id: number;
+  level: number;
+  originalCondition: string;
+}
+
+export interface Species {
+  id: number;
+  rawId: string;
+  isRegionalForm: boolean;
+  name: string;
+  slug: string;
+  types: [PokemonType] | [PokemonType, PokemonType];
+  stats: BaseStats;
+  abilities: string[];
+  evolvesTo: EvolutionOption[];
+  isBranchedEvolution: boolean;
+  baseStageId: number;
+  isFinalStage: boolean;
+  isLegendary: boolean;
+  isDitto: boolean;
+  hasGender: boolean;
+  bestNatures: NatureId[];
+  bestAbilities: string[];
+  growthTier: GrowthTier;
+}
+
+export interface Ivs {
+  hp: number;
+  atk: number;
+  def: number;
+  spa: number;
+  spd: number;
+  spe: number;
+}
+
+export type PokemonGender = 'M' | 'F' | null;
+
+export type PokemonLocation = 'breeding' | 'evaluation' | 'habitat' | 'pc';
+
+export type HabitatId =
+  | 'bicho'
+  | 'normal'
+  | 'planta'
+  | 'volador'
+  | 'veneno'
+  | 'agua'
+  | 'fuego'
+  | 'tierra'
+  | 'roca'
+  | 'electrico'
+  | 'lucha'
+  | 'psiquico'
+  | 'hielo'
+  | 'fantasma'
+  | 'siniestro'
+  | 'acero'
+  | 'hada'
+  | 'dragon';
+
+export interface HabitatConfig {
+  id: HabitatId;
+  name: string;
+  type: PokemonType;
+  cost: number;
+  unlockOrder: number;
+  hm: string | null;
+  description: string;
+  accentColor: string;
+  icon: string;
+  isStarter: boolean;
+}
+
+export interface HabitatState {
+  id: HabitatId;
+  unlocked: boolean;
+  level: number;
+  capacity: number;
+  pokemonUids: string[];
+}
+
+export interface PokemonInstance {
+  uid: string;
+  speciesId: number;
+  level: number;
+  gender: PokemonGender;
+  ivs: Ivs;
+  nature: NatureId;
+  ability: string;
+  isShiny: boolean;
+  location: PokemonLocation;
+  habitatId: HabitatId | null;
+  inheritedBranchId?: number;
+  pendingEvolution?: boolean;
+}
+
+export interface SpeciesBreedingConfig {
+  speciesId: number;
+  breederUids: string[];
+  autoRelease: boolean;
+  targetHabitatId: HabitatId | null;
+  autoEvolveBranch: boolean;
+}
+
+export interface Egg {
+  uid: string;
+  speciesId: number;
+  inheritedBranchId?: number;
+  ivs: Ivs;
+  nature: NatureId;
+  ability: string;
+  gender: PokemonGender;
+  isShiny: boolean;
+  ticksRemaining: number;
+  totalTicks: number;
+  source: 'breeding' | 'visitor_gift';
+  isLegendary: boolean;
+}
+
+export interface SaveState {
+  saveVersion: number;
+  appVersion: string;
+  updatedAt: string;
+  money: number;
+  specialPoints: number;
+  satisfaction: number;
+  habitats: Record<HabitatId, HabitatState>;
+  pokemon: PokemonInstance[];
+  eggs: Egg[];
+  speciesConfigs: Record<number, SpeciesBreedingConfig>;
+  unlockedHms: string[];
+  discoveredSpeciesIds: number[];
+}
+
+export type ImportSaveResult =
+  | { ok: true; state: SaveState }
+  | { ok: false; error: string };
+
+export interface SaveRepository {
+  load(): SaveState | null;
+  save(state: SaveState): void;
+  clear(): void;
+  exportJson(state: SaveState): string;
+  importJson(jsonText: string): ImportSaveResult;
+}

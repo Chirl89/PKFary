@@ -44,3 +44,22 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* [Qué se intentó primero y por qué falló].
   - *Causa técnica:* [Razón exacta del fallo].
   - *Solución Definitiva Comprobada:* [La vía que funcionó y debe usarse siempre en adelante].
+
+
+* **Política de ejecución PowerShell con npm/npx en Windows (Paso 1):**
+  - *Problema:* Ejecutar `npm` o `npx` directamente en PowerShell falla con `PSSecurityException` porque `npm.ps1` está bloqueado por `ExecutionPolicy`.
+  - *Intento preliminar / fallo:* Invocar `npm -v` directamente en PowerShell.
+  - *Causa técnica:* Windows PowerShell intenta ejecutar el wrapper `.ps1` en lugar del `.cmd`.
+  - *Solución Definitiva Comprobada:* Usar siempre `npm.cmd` y `npx.cmd` en comandos PowerShell (`npm.cmd run dev`, `npx.cmd tsc --noEmit`, `npm.cmd run test`, `npm.cmd run build`).
+
+* **Esquema real de `data.js` de ChirlGold, formas regionales y slugs NDS (Paso 1):**
+  - *Problema:* En `HeartGold-Generations/guia_web/js/data.js`, `evolves_to` no está en la raíz del Pokémon, hay 27 formas regionales con ID tipo string (`'26_alola'`), 2 entradas basura NDS (`#494 Huevo`, `#495 Huevo Malo`) y 31 slugs rotos (404 en Showdown) por truncamiento NDS a 10 caracteres o símbolos (`Nidoran♀/♂`, `Flabébé`, `Basculin (Raya Blanca)`).
+  - *Intento preliminar / fallo:* Confiar directamente en `mon.slug` de `data.js` dejó 33 sprites en 404.
+  - *Causa técnica:* Límites de 10 caracteres de nombres en ROM NDS y normalización incompleta de caracteres especiales en el volcado web.
+  - *Solución Definitiva Comprobada:* Leer evoluciones desde `family_tree`, congelar IDs numéricos `10000..10026` en `scripts/regional-id-map.json`, excluir `#494`/`#495` y aplicar `SLUG_OVERRIDES` + `NAME_OVERRIDES` en `scripts/extract-chirlgold.mjs`, verificando 100 % de sprites HTTP 200.
+
+* **Tipos de módulos CSS con `tsc -b` en Vite (Paso 1):**
+  - *Problema:* `npx tsc --noEmit` pasaba, pero `tsc -b` en `npm run build` falló con `TS2307: Cannot find module './index.css'`.
+  - *Intento preliminar / fallo:* Compilar sin archivo `src/vite-env.d.ts`.
+  - *Causa técnica:* `tsconfig.app.json` necesita la referencia de tipos de cliente de Vite para declarar imports de assets `.css`.
+  - *Solución Definitiva Comprobada:* Incluir `/// <reference types="vite/client" />` en `src/vite-env.d.ts`.
