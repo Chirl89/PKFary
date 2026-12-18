@@ -14,8 +14,11 @@ export const IV_MAX = 31;
 export const MAX_IV_TOTAL = IV_MAX * IV_KEYS.length; // 186
 
 export const MAX_LEVEL = 100;
-export const MAX_BREEDERS_PER_SPECIES = 4;
-export const DEFAULT_MAX_INCUBATORS = 6;
+export const MAX_BREEDERS_PER_SPECIES = 2;
+export const MAX_BACKLOG_PER_GROUP = 5;
+export const MAX_CONCURRENT_EGGS_WHEN_BACKLOG_FULL = 1;
+export const MAX_SHOP_INCUBATORS = 1;
+export const DEFAULT_MAX_INCUBATORS = MAX_SHOP_INCUBATORS;
 export const MAX_HABITAT_LEVEL = 5;
 export const HABITAT_CAPACITY_PER_UPGRADE = 2;
 export const HABITAT_INCOME_BONUS_PER_LEVEL = 0.15;

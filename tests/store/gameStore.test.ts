@@ -68,16 +68,16 @@ describe('GameStore (Paso 3)', () => {
     expect(assigned).toBe(true);
     expect(store.getSnapshot().state.pokemon[0].location).toBe('breeding');
 
-    const updated = store.updateFamilyConfig(10, {
+    const updated = store.updateFamilyConfig(12, {
       autoRelease: true,
       targetHabitatId: 'bicho',
     });
     expect(updated).toBe(true);
-    expect(store.getSnapshot().state.speciesConfigs[10].autoRelease).toBe(true);
-    expect(store.getSnapshot().state.speciesConfigs[10].targetHabitatId).toBe('bicho');
+    expect(store.getSnapshot().state.speciesConfigs[12].autoRelease).toBe(true);
+    expect(store.getSnapshot().state.speciesConfigs[12].targetHabitatId).toBe('bicho');
 
     const reloaded = repo.load();
-    expect(reloaded?.speciesConfigs[10].autoRelease).toBe(true);
+    expect(reloaded?.speciesConfigs[12].autoRelease).toBe(true);
   });
 
   it('soporta mejoras de área de hábitat y ciclo completo de expedición en el store', () => {
@@ -114,5 +114,39 @@ describe('GameStore (Paso 3)', () => {
 
     store.exitExpedition();
     expect(store.getSnapshot().activeExpedition).toBeNull();
+  });
+
+  it('registra capturas de visitantes y acciones en el Log de Actividad y permite marcarlo leído o limpiarlo', () => {
+    const repo = new LocalSaveRepository(createMemoryStorage());
+    const pastIso = new Date(Date.now() - 240_000).toISOString();
+    const seeded: SaveState = {
+      ...createPlayableInitialSaveState(),
+      money: 1000,
+      updatedAt: pastIso,
+    };
+    const raw = JSON.parse(repo.exportJson(seeded)) as SaveState;
+    raw.updatedAt = pastIso;
+    const storage = createMemoryStorage();
+    storage.setItem('pkfary_save_v1', JSON.stringify(raw));
+
+    const store = new GameStore(new LocalSaveRepository(storage));
+    const snap = store.getSnapshot();
+
+    // Las capturas de visitantes durante el periodo offline aparecen formateadas en el log
+    expect(snap.activityLog.length).toBeGreaterThan(0);
+    expect(snap.unreadActivityCount).toBeGreaterThan(0);
+    expect(snap.activityLog.some((e) => e.category === 'capture' && e.text.includes('capturado: +'))).toBe(true);
+
+    store.markActivityLogRead();
+    expect(store.getSnapshot().unreadActivityCount).toBe(0);
+
+    // Una acción del jugador (mejorar hábitat) también añade entrada al log
+    expect(store.upgradeHabitat('bicho')).toBe(true);
+    expect(store.getSnapshot().activityLog[0].text).toContain('mejorado');
+    expect(store.getSnapshot().unreadActivityCount).toBe(1);
+
+    store.clearActivityLog();
+    expect(store.getSnapshot().activityLog).toHaveLength(0);
+    expect(store.getSnapshot().unreadActivityCount).toBe(0);
   });
 });

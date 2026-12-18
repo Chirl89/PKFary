@@ -11,6 +11,7 @@ import { useGameStore } from './store/gameStore';
 import { formatDuration, formatMoney } from './utils/formatters';
 import { MAIN_TAB_ORDER, type MainTab } from './input';
 import { ActionPrompt } from './components/ActionPrompt';
+import { ActivityLogModal } from './components/ActivityLogModal';
 import { NavBar } from './components/NavBar';
 import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
@@ -49,6 +50,8 @@ export function App() {
     offlineSummary,
     recentHatches,
     recentVisitorCaptures,
+    activityLog,
+    unreadActivityCount,
     feedback,
     activeExpedition,
     store,
@@ -59,6 +62,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<MainTab>('habitats');
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activityLogOpen, setActivityLogOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
   useEffect(() => {
@@ -81,22 +85,26 @@ export function App() {
   }, [feedback, store]);
 
   const handleTabPrev = useCallback(() => {
-    if (settingsOpen || selectedFamilyId !== null) return;
+    if (settingsOpen || activityLogOpen || selectedFamilyId !== null) return;
     setActiveTab((prev) => {
       const idx = MAIN_TAB_ORDER.indexOf(prev);
       return MAIN_TAB_ORDER[(idx - 1 + MAIN_TAB_ORDER.length) % MAIN_TAB_ORDER.length];
     });
-  }, [selectedFamilyId, settingsOpen]);
+  }, [activityLogOpen, selectedFamilyId, settingsOpen]);
 
   const handleTabNext = useCallback(() => {
-    if (settingsOpen || selectedFamilyId !== null) return;
+    if (settingsOpen || activityLogOpen || selectedFamilyId !== null) return;
     setActiveTab((prev) => {
       const idx = MAIN_TAB_ORDER.indexOf(prev);
       return MAIN_TAB_ORDER[(idx + 1) % MAIN_TAB_ORDER.length];
     });
-  }, [selectedFamilyId, settingsOpen]);
+  }, [activityLogOpen, selectedFamilyId, settingsOpen]);
 
   const handleCancel = useCallback(() => {
+    if (activityLogOpen) {
+      setActivityLogOpen(false);
+      return;
+    }
     if (settingsOpen) {
       setSettingsOpen(false);
       return;
@@ -108,15 +116,22 @@ export function App() {
     if (activeTab === 'expeditions' && activeExpedition) {
       store.exitExpedition();
     }
-  }, [activeExpedition, activeTab, selectedFamilyId, settingsOpen, store]);
+  }, [activeExpedition, activeTab, activityLogOpen, selectedFamilyId, settingsOpen, store]);
 
   const handleQuickAction = useCallback(() => {
-    if (settingsOpen) {
+    if (activityLogOpen) {
+      setActivityLogOpen(false);
+    } else if (settingsOpen) {
       setSettingsOpen(false);
     } else if (selectedFamilyId === null) {
       setSettingsOpen(true);
     }
-  }, [selectedFamilyId, settingsOpen]);
+  }, [activityLogOpen, selectedFamilyId, settingsOpen]);
+
+  const handleOpenActivityLog = useCallback(() => {
+    setActivityLogOpen(true);
+    store.markActivityLogRead();
+  }, [store]);
 
   useGamepadNav({
     onTabPrev: handleTabPrev,
@@ -147,9 +162,11 @@ export function App() {
         satisfaction={state.satisfaction}
         economy={economy}
         pendingEvolutionsCount={pendingEvolutionsCount}
+        unreadActivityCount={unreadActivityCount}
         isOnline={isOnline}
         isDexActive={activeTab === 'dex'}
         onOpenDex={() => setActiveTab('dex')}
+        onOpenActivityLog={handleOpenActivityLog}
         onOpenSettings={() => setSettingsOpen(true)}
         onGoToPendingEvolutions={() => setActiveTab('pc')}
       />
@@ -295,6 +312,13 @@ export function App() {
         state={state}
         store={store}
         onClose={() => setSelectedFamilyId(null)}
+      />
+
+      <ActivityLogModal
+        isOpen={activityLogOpen}
+        entries={activityLog}
+        onClear={store.clearActivityLog}
+        onClose={() => setActivityLogOpen(false)}
       />
 
       <SettingsModal

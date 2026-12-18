@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { HABITAT_MAP } from '../data/habitats';
-import { getSpeciesById } from '../data/speciesCatalog';
+import { getSpeciesById, isUnbranchedPreEvoGroup } from '../data/speciesCatalog';
 import {
   BREEDING_CYCLE_SECONDS,
+  MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
   calculateGeneticScore,
   calculateIvPercent,
@@ -10,14 +11,19 @@ import {
   findValidBreedingPairs,
   getAvailableEvolutions,
   getCompatibleHabitatIds,
+  getEggGroupId,
+  getGroupBacklogStats,
+  getPokemonGroupId,
   getSpeciesBreedingConfig,
   isBestAbility,
   isBestNature,
   isEligibleBreeder,
+  isUntouchableInBacklog,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { HabitatId, PokemonInstance, SaveState } from '../types';
-import { formatSpeciesNumber } from '../utils/formatters';
+import { formatDuration, formatSpeciesNumber } from '../utils/formatters';
+import { EggGraphic } from './EggGraphic';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
 
@@ -45,7 +51,10 @@ export function SpeciesDetailSheet({
 }: SpeciesDetailSheetProps) {
   const [confirmReleaseUid, setConfirmReleaseUid] = useState<string | null>(null);
 
-  const baseSpecies = familyId !== null ? getSpeciesById(familyId) : undefined;
+  const groupSpecies = familyId !== null ? getSpeciesById(familyId) : undefined;
+  const baseSpecies = groupSpecies
+    ? (getSpeciesById(groupSpecies.baseStageId) ?? groupSpecies)
+    : undefined;
   const config = useMemo(
     () => (familyId !== null ? getSpeciesBreedingConfig(state, familyId) : null),
     [state, familyId],
@@ -66,10 +75,7 @@ export function SpeciesDetailSheet({
   const familyMembers = useMemo(() => {
     if (familyId === null) return [];
     return state.pokemon
-      .filter((p) => {
-        const sp = getSpeciesById(p.speciesId);
-        return sp?.baseStageId === familyId && p.location !== 'breeding';
-      })
+      .filter((p) => getPokemonGroupId(p) === familyId && p.location !== 'breeding')
       .sort((a, b) => calculateGeneticScore(b) - calculateGeneticScore(a));
   }, [state.pokemon, familyId]);
 
@@ -82,28 +88,47 @@ export function SpeciesDetailSheet({
 
   const pendingEvolutions = useMemo(() => {
     if (familyId === null) return [];
-    return state.pokemon.filter((p) => {
-      const sp = getSpeciesById(p.speciesId);
-      return sp?.baseStageId === familyId && p.pendingEvolution === true;
-    });
+    return state.pokemon.filter(
+      (p) => getPokemonGroupId(p) === familyId && p.pendingEvolution === true,
+    );
   }, [state.pokemon, familyId]);
 
-  if (familyId === null || !baseSpecies || !config) {
+  if (familyId === null || !groupSpecies || !baseSpecies || !config) {
     return null;
   }
 
+  const isUnbranched = isUnbranchedPreEvoGroup(familyId);
   const validPairs = findValidBreedingPairs(breeders);
-  const isBranched = familyHasBranchedEvolution(familyId);
+  const backlogStats = getGroupBacklogStats(state, familyId);
+  const activeBreedingEgg = state.eggs.find(
+    (e) => e.source === 'breeding' && getEggGroupId(e) === familyId,
+  );
+  const activeEggSpecies = activeBreedingEgg
+    ? getSpeciesById(activeBreedingEgg.speciesId)
+    : undefined;
+  const activeEggProgressPct =
+    activeBreedingEgg && activeBreedingEgg.totalTicks > 0
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            ((activeBreedingEgg.totalTicks - activeBreedingEgg.ticksRemaining) /
+              activeBreedingEgg.totalTicks) *
+              100,
+          ),
+        )
+      : 0;
+  const isBranched = familyHasBranchedEvolution(groupSpecies.baseStageId);
   const cycleSeconds = BREEDING_CYCLE_SECONDS[baseSpecies.growthTier];
   const breedingProgressPct = Math.min(
     100,
     ((config.breedingProgress ?? 0) / cycleSeconds) * 100,
   );
 
-  // Hábitats desbloqueados compatibles con la especie base o cualquier ejemplar poseído de la familia
+  // Hábitats desbloqueados compatibles con la etapa final del grupo o sus ejemplares poseídos
   const unlockedCompatibleHabitats: HabitatId[] = Array.from(
     new Set([
-      ...getCompatibleHabitatIds(baseSpecies),
+      ...getCompatibleHabitatIds(groupSpecies),
       ...familyMembers.flatMap((m) => {
         const sp = getSpeciesById(m.speciesId);
         return sp ? getCompatibleHabitatIds(sp) : [];
@@ -112,7 +137,8 @@ export function SpeciesDetailSheet({
   ).filter((hId) => state.habitats[hId]?.unlocked);
 
   const canAssignDittoHere =
-    !baseSpecies.isDitto &&
+    !isUnbranched &&
+    !groupSpecies.isDitto &&
     breeders.length < MAX_BREEDERS_PER_SPECIES &&
     freeDittos.length > 0;
 
@@ -122,24 +148,25 @@ export function SpeciesDetailSheet({
       role="dialog"
       aria-modal="true"
       data-focus-scope="modal"
-      aria-label={`Detalle de familia ${baseSpecies.name}`}
+      aria-label={`Detalle de grupo ${groupSpecies.name}`}
     >
       <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-slate-800 bg-slate-900 shadow-2xl sm:rounded-2xl">
         {/* Cabecera fija */}
         <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/80 px-4 py-3">
           <div className="flex items-center gap-3">
-            <PokemonSprite slug={baseSpecies.slug} name={baseSpecies.name} size={52} />
+            <PokemonSprite slug={groupSpecies.slug} name={groupSpecies.name} size={52} />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs text-slate-400">
-                  {formatSpeciesNumber(baseSpecies.id)}
+                  {formatSpeciesNumber(groupSpecies.id)}
                 </span>
                 <h2 className="text-base font-bold text-white">
-                  Familia {baseSpecies.name}
+                  {groupSpecies.name}
+                  {isUnbranched ? ' (Sin rama)' : ''}
                 </h2>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-1">
-                {baseSpecies.types.map((t) => (
+                {groupSpecies.types.map((t) => (
                   <TypeBadge key={t} type={t} />
                 ))}
                 {isBranched && (
@@ -219,45 +246,112 @@ export function SpeciesDetailSheet({
             </div>
           )}
 
-          {/* 2. Zona de Cría (4 slots intocables) */}
-          <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-white">
-                  Zona de Cría ({breeders.length}/{MAX_BREEDERS_PER_SPECIES} intocables)
-                </h3>
-                <p className="text-xs text-slate-400">
-                  {validPairs.length > 0
-                    ? `${validPairs.length} pareja${validPairs.length > 1 ? 's' : ''} activa${validPairs.length > 1 ? 's' : ''} produciendo huevos`
-                    : 'Asigna 2 etapas finales (♂ + ♀) o 1 etapa final + Ditto para criar.'}
-                </p>
-              </div>
-
-              {canAssignDittoHere && (
-                <button
-                  type="button"
-                  onClick={() => store.assignToBreeding(freeDittos[0].uid, familyId)}
-                  className="min-h-11 rounded-xl bg-pink-500/20 px-3 text-xs font-semibold text-pink-200 ring-1 ring-pink-400/40 hover:bg-pink-500/30"
-                >
-                  + Añadir Ditto libre ({freeDittos.length})
-                </button>
-              )}
+          {/* 2. Zona de Cría (1 pareja intocable) */}
+          {isUnbranched ? (
+            <div className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-950/20 p-4 text-xs text-fuchsia-100">
+              <strong>Grupo temporal sin rama evolutiva:</strong> sube de nivel a estos ejemplares
+              para elegir su evolución final. Cada etapa final tiene su propia pareja de cría (
+              {MAX_BREEDERS_PER_SPECIES} reproductores), su propia incubadora y su backlog de{' '}
+              {MAX_BACKLOG_PER_GROUP} sin mezclar ramas.
             </div>
+          ) : (
+            <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    Zona de Cría ({breeders.length}/{MAX_BREEDERS_PER_SPECIES} intocables)
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    {validPairs.length > 0
+                      ? backlogStats.pauseReason === 'incubating'
+                        ? '🥚 Incubando su huevo propio — la cría permanece al 0 % hasta que eclosione.'
+                        : backlogStats.pauseReason === 'backlog_full'
+                          ? `⏸ Cría pausada: backlog completo (${backlogStats.totalCount}/${MAX_BACKLOG_PER_GROUP} entre Evaluación, PC y huevos).`
+                          : backlogStats.pauseReason === 'untouchables_full'
+                            ? `⏸ Cría pausada: ${backlogStats.untouchableCount}/${MAX_BACKLOG_PER_GROUP} intocables (Shinies) en backlog.`
+                            : 'Pareja activa preparando su siguiente huevo'
+                      : `Asigna 2 ${groupSpecies.name} (♂ + ♀) o 1 ${groupSpecies.name} + Ditto para criar.`}
+                  </p>
+                </div>
 
-            {validPairs.length > 0 && (
-              <div className="space-y-1">
-                <div className="flex justify-between text-[11px] text-slate-400">
-                  <span>Progreso del ciclo de huevo</span>
-                  <span>{Math.round(breedingProgressPct)}%</span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900">
-                  <div
-                    className="h-full rounded-full bg-emerald-400 transition-all duration-500"
-                    style={{ width: `${breedingProgressPct}%` }}
-                  />
-                </div>
+                {canAssignDittoHere && (
+                  <button
+                    type="button"
+                    onClick={() => store.assignToBreeding(freeDittos[0].uid, familyId)}
+                    className="min-h-11 rounded-xl bg-pink-500/20 px-3 text-xs font-semibold text-pink-200 ring-1 ring-pink-400/40 hover:bg-pink-500/30"
+                  >
+                    + Añadir Ditto libre ({freeDittos.length})
+                  </button>
+                )}
               </div>
-            )}
+
+              {activeBreedingEgg && (
+                <div className="flex items-center gap-3 rounded-2xl border border-indigo-500/40 bg-indigo-950/30 p-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-950/80">
+                    {activeEggSpecies ? (
+                      <EggGraphic
+                        primaryType={activeEggSpecies.types[0]}
+                        secondaryType={activeEggSpecies.types[1] ?? null}
+                        speciesId={activeBreedingEgg.speciesId}
+                        isLegendary={activeBreedingEgg.isLegendary}
+                        size={40}
+                      />
+                    ) : (
+                      <span className="text-xl">🥚</span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="truncate font-bold text-indigo-100">
+                        Huevo de {activeEggSpecies?.name ?? `#${activeBreedingEgg.speciesId}`}
+                      </span>
+                      <span className="shrink-0 font-mono font-bold text-amber-300">
+                        {formatDuration(activeBreedingEgg.ticksRemaining)}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-950">
+                      <div
+                        className="h-full rounded-full bg-indigo-400 transition-all duration-500"
+                        style={{ width: `${activeEggProgressPct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-indigo-200/80">
+                      <span>Incubando en el nido (cría al 0 % hasta eclosión)</span>
+                      <span>{Math.round(activeEggProgressPct)}%</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {validPairs.length > 0 &&
+                backlogStats.pauseReason &&
+                backlogStats.pauseReason !== 'incubating' && (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
+                    {backlogStats.pauseReason === 'untouchables_full'
+                      ? `Tienes ${backlogStats.untouchableCount} Shinies intocables en backlog. Libera o mueve alguno a un hábitat, o activa "Soltar también Shinies" para seguir rotando.`
+                      : `Has alcanzado el límite de ${MAX_BACKLOG_PER_GROUP} en backlog (${backlogStats.backlogCount} en Eval/PC + ${backlogStats.eggCount} huevo(s)). Envía alguno a un hábitat, suelta o activa la suelta automática Top ${MAX_BACKLOG_PER_GROUP}.`}
+                  </div>
+                )}
+
+              {validPairs.length > 0 && !activeBreedingEgg && (
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[11px] text-slate-400">
+                    <span>
+                      Progreso del ciclo de huevo
+                      {backlogStats.pauseReason ? ' (Pausado)' : ''}
+                    </span>
+                    <span>{Math.round(breedingProgressPct)}%</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        backlogStats.pauseReason ? 'bg-amber-400/70' : 'bg-emerald-400'
+                      }`}
+                      style={{ width: `${breedingProgressPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {Array.from({ length: MAX_BREEDERS_PER_SPECIES }, (_, idx) => {
@@ -329,14 +423,18 @@ export function SpeciesDetailSheet({
               })}
             </div>
           </div>
+          )}
 
-          {/* 3. Automatización de familia */}
+          {/* 3. Automatización del grupo */}
           <div className="grid gap-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4 sm:grid-cols-2">
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2">
               <div>
-                <div className="text-xs font-bold text-white">Suelta automática</div>
+                <div className="text-xs font-bold text-white">
+                  Suelta automática (Top {MAX_BACKLOG_PER_GROUP})
+                </div>
                 <div className="text-[11px] text-slate-400">
-                  Nunca suelta shinies, Legendarios, Ditto ni mejoras genéticas.
+                  Conserva siempre los {MAX_BACKLOG_PER_GROUP} mejores en backlog y rota el 6º al
+                  hábitat destino o lo suelta.
                 </div>
               </div>
               <input
@@ -349,18 +447,53 @@ export function SpeciesDetailSheet({
               />
             </label>
 
-            <label className="flex flex-col justify-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs">
-              <span className="font-bold text-white">Hábitat destino automático</span>
+            <label
+              className={`flex min-h-11 items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 ${
+                config.autoRelease ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'
+              }`}
+            >
+              <div>
+                <div className="text-xs font-bold text-white">Soltar también Shinies</div>
+                <div className="text-[11px] text-slate-400">
+                  Desactivado: los Shinies son intocables ({MAX_BACKLOG_PER_GROUP} Shinies pausan
+                  la cría).
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                disabled={!config.autoRelease}
+                checked={config.autoReleaseShinies ?? false}
+                onChange={(e) =>
+                  store.updateFamilyConfig(familyId, { autoReleaseShinies: e.target.checked })
+                }
+                className="h-5 w-5 accent-amber-400"
+              />
+            </label>
+
+            <label
+              className={`flex flex-col justify-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs sm:col-span-2 ${
+                config.autoRelease ? '' : 'opacity-55'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="font-bold text-white">Hábitat destino automático</span>
+                {!config.autoRelease && (
+                  <span className="text-[10px] text-slate-400">
+                    Solo activo con Suelta automática (Top {MAX_BACKLOG_PER_GROUP})
+                  </span>
+                )}
+              </div>
               <select
+                disabled={!config.autoRelease}
                 value={config.targetHabitatId ?? ''}
                 onChange={(e) =>
                   store.updateFamilyConfig(familyId, {
                     targetHabitatId: (e.target.value || null) as HabitatId | null,
                   })
                 }
-                className="min-h-10 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-white focus:border-emerald-400 focus:outline-none"
+                className="min-h-10 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-white focus:border-emerald-400 focus:outline-none disabled:cursor-not-allowed"
               >
-                <option value="">Ninguno (enviar a Evaluación)</option>
+                <option value="">Ninguno (soltar el 6º desplazado)</option>
                 {unlockedCompatibleHabitats.map((hId) => (
                   <option key={hId} value={hId}>
                     {HABITAT_MAP[hId].icon} {HABITAT_MAP[hId].name} ({HABITAT_MAP[hId].type})
@@ -393,11 +526,18 @@ export function SpeciesDetailSheet({
             )}
           </div>
 
-          {/* 4. Ejemplares en Evaluación / Hábitat / PC */}
+          {/* 4. Ejemplares en Backlog / Hábitat */}
           <div className="space-y-2.5">
-            <h3 className="text-sm font-bold text-white">
-              Ejemplares de la familia ({familyMembers.length})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-white">
+                Ejemplares del grupo ({familyMembers.length})
+              </h3>
+              <span className="rounded-lg bg-slate-950 px-2.5 py-1 text-[11px] font-semibold text-slate-300">
+                Backlog: <strong className="text-amber-300">{backlogStats.totalCount}/{MAX_BACKLOG_PER_GROUP}</strong>{' '}
+                ({backlogStats.backlogCount} Eval/PC · {backlogStats.eggCount} huevo
+                {backlogStats.eggCount === 1 ? '' : 's'})
+              </span>
+            </div>
 
             {familyMembers.length === 0 ? (
               <p className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400">
@@ -414,9 +554,14 @@ export function SpeciesDetailSheet({
                   const ivPct = calculateIvPercent(mon.ivs);
                   const score = calculateGeneticScore(mon);
                   const eligibleForBreeding =
+                    !isUnbranched &&
                     isEligibleBreeder(sp) &&
                     !sp.isDitto &&
+                    sp.id === groupSpecies.id &&
                     breeders.length < MAX_BREEDERS_PER_SPECIES;
+                  const isUntouchable =
+                    (mon.location === 'evaluation' || mon.location === 'pc') &&
+                    isUntouchableInBacklog(mon, config);
                   const compatUnlockedHabitats = getCompatibleHabitatIds(sp).filter(
                     (hId) => state.habitats[hId]?.unlocked,
                   );
@@ -454,7 +599,7 @@ export function SpeciesDetailSheet({
                               </span>
                               {mon.isShiny && (
                                 <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
-                                  ★ Shiny
+                                  ★ Shiny{isUntouchable ? ' · 🔒' : ''}
                                 </span>
                               )}
                               {inheritedBranch && (

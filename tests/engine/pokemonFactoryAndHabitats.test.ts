@@ -99,23 +99,23 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(toVeneno.state.pokemon[0].habitatId).toBe('veneno');
   });
 
-  it('respeta límite de 4 reproductores, impide Ditto duplicado y bloquea soltar reproductores activos', () => {
+  it('respeta límite de 2 reproductores (1 pareja), impide Ditto duplicado y bloquea soltar reproductores activos', () => {
     let state = createInitialSaveState();
     const rng = createSeededRng(10);
-    const mons = Array.from({ length: 5 }, (_, i) =>
+    const mons = Array.from({ length: 3 }, (_, i) =>
       createPokemonInstance({ speciesId: 12, uid: `bf_${i}` }, rng),
     );
     const ditto = createPokemonInstance({ speciesId: 132, uid: 'ditto_1' }, rng);
     state = { ...state, pokemon: [...mons, ditto] };
 
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 2; i += 1) {
       const res = assignPokemonToBreeding(state, `bf_${i}`);
       expect(res.ok).toBe(true);
       if (res.ok) state = res.state;
     }
 
-    // El 5º reproductor en la misma familia (baseStageId 10) debe ser rechazado
-    expect(assignPokemonToBreeding(state, 'bf_4').ok).toBe(false);
+    // El 3er reproductor en la misma línea evolutiva (#12) debe ser rechazado
+    expect(assignPokemonToBreeding(state, 'bf_2').ok).toBe(false);
 
     // No se puede soltar un reproductor activo
     expect(releasePokemon(state, 'bf_0').ok).toBe(false);
@@ -129,20 +129,23 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     if (!released.ok) return;
     expect(released.state.pokemon.some((p) => p.uid === 'bf_0')).toBe(false);
 
-    // Ditto solo puede estar en 1 familia a la vez: moverlo de familia #10 a #133 lo quita de #10
-    const d1 = assignPokemonToBreeding(released.state, 'ditto_1', 10);
+    // Ditto solo puede estar en 1 grupo de etapa final a la vez: moverlo de Butterfree (#12) a Flareon (#136)
+    const d1 = assignPokemonToBreeding(released.state, 'ditto_1', 12);
     expect(d1.ok).toBe(true);
     if (!d1.ok) return;
-    expect(d1.state.speciesConfigs[10].breederUids).toContain('ditto_1');
+    expect(d1.state.speciesConfigs[12].breederUids).toContain('ditto_1');
 
-    const d2 = assignPokemonToBreeding(d1.state, 'ditto_1', 133);
+    // No se puede asignar Ditto a un grupo ramificado sin rama (Eevee #133)
+    expect(assignPokemonToBreeding(d1.state, 'ditto_1', 133).ok).toBe(false);
+
+    const d2 = assignPokemonToBreeding(d1.state, 'ditto_1', 136);
     expect(d2.ok).toBe(true);
     if (!d2.ok) return;
-    expect(d2.state.speciesConfigs[10].breederUids).not.toContain('ditto_1');
-    expect(d2.state.speciesConfigs[133].breederUids).toContain('ditto_1');
+    expect(d2.state.speciesConfigs[12].breederUids).not.toContain('ditto_1');
+    expect(d2.state.speciesConfigs[136].breederUids).toContain('ditto_1');
   });
 
-  it('autoRelease suelta excedentes inferiores pero protege shinies y ejemplares genéticamente superiores', () => {
+  it('autoRelease mantiene Top 5 en backlog, rota excedentes inferiores y protege shinies por defecto', () => {
     const rng = createSeededRng(99);
     const strongBreeder = createPokemonInstance(
       {
@@ -154,18 +157,32 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       rng,
     );
 
-    let state = { ...createInitialSaveState(), pokemon: [strongBreeder] };
+    // Llenamos el backlog inicial con 5 ejemplares medios (IVs 15x6)
+    const initialBacklog = Array.from({ length: 5 }, (_, idx) =>
+      createPokemonInstance(
+        {
+          speciesId: 10,
+          uid: `mid_${idx}`,
+          ivs: { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 },
+          isShiny: false,
+          location: 'evaluation',
+        },
+        rng,
+      ),
+    );
+
+    let state = { ...createInitialSaveState(), pokemon: [strongBreeder, ...initialBacklog] };
     const assigned = assignPokemonToBreeding(state, 'breeder_strong');
     expect(assigned.ok).toBe(true);
     if (!assigned.ok) return;
     state = assigned.state;
 
-    const cfg = updateSpeciesBreedingConfig(state, 10, { autoRelease: true });
+    const cfg = updateSpeciesBreedingConfig(state, 12, { autoRelease: true });
     expect(cfg.ok).toBe(true);
     if (!cfg.ok) return;
     state = cfg.state;
 
-    // 1. Cría débil no shiny -> se suelta automáticamente
+    // 1. Cría débil no shiny (6º peor) -> se suelta automáticamente
     const weakChild = createPokemonInstance(
       {
         speciesId: 10,
@@ -179,7 +196,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(rWeak.outcome).toBe('released');
     expect(rWeak.state.pokemon.some((p) => p.uid === 'weak_1')).toBe(false);
 
-    // 2. Cría débil pero SHINY -> protegida (va a evaluación)
+    // 2. Cría débil pero SHINY -> intocable por defecto (entra y desplaza uno de los 5 normales)
     const shinyChild = createPokemonInstance(
       {
         speciesId: 10,
@@ -193,7 +210,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(rShiny.outcome).toBe('evaluation');
     expect(rShiny.state.pokemon.some((p) => p.uid === 'shiny_1')).toBe(true);
 
-    // 3. Cría con IVs 31x6 (superior al reproductor) -> protegida
+    // 3. Cría con IVs 31x6 -> entra al Top 5 desplazando al peor rotable
     const superiorChild = createPokemonInstance(
       {
         speciesId: 10,

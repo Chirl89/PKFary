@@ -80,11 +80,9 @@ describe('BreedingEngine: genética 3+3, Ditto, ramas heredables y ciclos', () =
     expect(eggUmbreon.speciesId).toBe(133); // Nace Eevee
     expect(eggUmbreon.inheritedBranchId).toBe(197);
 
-    // Umbreon + Espeon -> sin rama heredada (elección manual)
+    // Umbreon + Espeon -> ramas finales distintas no pueden mezclarse en cría
+    expect(canPairBreed(umbreonM, espeonF)).toBe(false);
     expect(resolveInheritedBranchId(umbreonM, espeonF)).toBeUndefined();
-    const eggMixed = createEggFromParents(umbreonM, espeonF, rng);
-    expect(eggMixed.speciesId).toBe(133);
-    expect(eggMixed.inheritedBranchId).toBeUndefined();
 
     // Raichu de Alola + Ditto -> hereda rama 10000
     expect(resolveInheritedBranchId(raichuAlola, ditto)).toBe(10000);
@@ -92,14 +90,13 @@ describe('BreedingEngine: genética 3+3, Ditto, ramas heredables y ciclos', () =
     expect(eggAlola.inheritedBranchId).toBe(10000);
   });
 
-  it('genera huevos respetando el ciclo por growthTier y el tope de incubadoras', () => {
+  it('genera 1 huevo por ciclo de growthTier y pausa la cría al 0 % mientras incuba', () => {
     const rng = createSeededRng(2026);
     const bfM = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_m' }, rng);
     const bfF = createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'bf_f' }, rng);
 
     let state: SaveState = {
       ...createInitialSaveState(),
-      maxIncubators: 2,
       pokemon: [bfM, bfF],
     };
 
@@ -111,10 +108,11 @@ describe('BreedingEngine: genética 3+3, Ditto, ramas heredables y ciclos', () =
     if (!a2.ok) return;
     state = a2.state;
 
-    // Avanzamos 5 ciclos completos de 'fast', pero el tope de incubadoras es 2
+    // Aunque avancen varios ciclos, cada línea evolutiva pone 1 huevo y pasa a incubarlo (progreso 0)
     const tick = processBreedingTick(state, BREEDING_CYCLE_SECONDS.fast * 5, rng);
-    expect(tick.eggsCreated).toHaveLength(2);
-    expect(tick.state.eggs).toHaveLength(2);
+    expect(tick.eggsCreated).toHaveLength(1);
+    expect(tick.state.eggs).toHaveLength(1);
     expect(tick.state.eggs[0].speciesId).toBe(10); // Caterpie (baseStageId)
+    expect(tick.state.speciesConfigs[12].breedingProgress ?? 0).toBe(0);
   });
 });

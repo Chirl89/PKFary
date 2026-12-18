@@ -1,0 +1,392 @@
+import { describe, expect, it } from 'vitest';
+import {
+  getSpeciesGroupId,
+  isUnbranchedPreEvoGroup,
+} from '../../src/data/speciesCatalog';
+import {
+  addPokemonAndRoute,
+  assignPokemonToBreeding,
+  BREEDING_CYCLE_SECONDS,
+  buyEggFromShop,
+  createEggShopState,
+  createPokemonInstance,
+  createSeededRng,
+  getGroupBacklogStats,
+  getPokemonGroupId,
+  INCUBATION_SECONDS,
+  MAX_BACKLOG_PER_GROUP,
+  migrateSpeciesConfigsToFinalStage,
+  processBreedingTick,
+  processIncubationTick,
+  updateSpeciesBreedingConfig,
+} from '../../src/engine';
+import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
+import type { SaveState } from '../../src/types';
+
+describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Final', () => {
+  it('pausa la cría en 0 % mientras incuba y al eclosionar bloquea si el backlog llega a 5 (sin contar hábitat ni reproductores)', () => {
+    const rng = createSeededRng(901);
+    const bfM = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_m' }, rng);
+    const bfF = createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'bf_f' }, rng);
+    // 4 en Evaluación/PC + 2 sueltos en Hábitat (los del hábitat NO cuentan en el cupo de 5)
+    const evalMons = Array.from({ length: 4 }, (_, i) =>
+      createPokemonInstance(
+        { speciesId: 10, uid: `ev_${i}`, location: i === 3 ? 'pc' : 'evaluation' },
+        rng,
+      ),
+    );
+    const habitatMons = Array.from({ length: 2 }, (_, i) =>
+      createPokemonInstance(
+        { speciesId: 12, uid: `hab_${i}`, location: 'habitat', habitatId: 'bicho' },
+        rng,
+      ),
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      pokemon: [bfM, bfF, ...evalMons, ...habitatMons],
+    };
+    state.habitats.bicho.pokemonUids = habitatMons.map((m) => m.uid);
+
+    const a1 = assignPokemonToBreeding(state, 'bf_m');
+    expect(a1.ok).toBe(true);
+    if (!a1.ok) return;
+    const a2 = assignPokemonToBreeding(a1.state, 'bf_f');
+    expect(a2.ok).toBe(true);
+    if (!a2.ok) return;
+    state = a2.state;
+
+    // Pone exactamente 1 huevo y entra en modo incubación (cría bloqueada al 0 %)
+    const tick1 = processBreedingTick(state, BREEDING_CYCLE_SECONDS.fast * 4, rng);
+    expect(tick1.eggsCreated).toHaveLength(1);
+    expect(tick1.state.speciesConfigs[12].breedingProgress ?? 0).toBe(0);
+    const statsIncubating = getGroupBacklogStats(tick1.state, 12);
+    expect(statsIncubating.backlogCount).toBe(4);
+    expect(statsIncubating.eggCount).toBe(1);
+    expect(statsIncubating.pauseReason).toBe('incubating');
+
+    // Mientras incuba, el % de cría no sube ni genera otro huevo
+    const tickWhileIncubating = processBreedingTick(
+      tick1.state,
+      BREEDING_CYCLE_SECONDS.fast * 2,
+      rng,
+    );
+    expect(tickWhileIncubating.eggsCreated).toHaveLength(0);
+    expect(tickWhileIncubating.state.speciesConfigs[12].breedingProgress ?? 0).toBe(0);
+
+    // Al eclosionar el huevo, el backlog llega a 5 -> se pausa en backlog_full y no vuelve a criar
+    const hatched = processIncubationTick(
+      tickWhileIncubating.state,
+      INCUBATION_SECONDS.fast + 10,
+      rng,
+    );
+    expect(hatched.hatched).toHaveLength(1);
+    const statsFull = getGroupBacklogStats(hatched.state, 12);
+    expect(statsFull.backlogCount).toBe(MAX_BACKLOG_PER_GROUP);
+    expect(statsFull.pauseReason).toBe('backlog_full');
+
+    const tickAfterFull = processBreedingTick(
+      hatched.state,
+      BREEDING_CYCLE_SECONDS.fast * 3,
+      rng,
+    );
+    expect(tickAfterFull.eggsCreated).toHaveLength(0);
+    expect(tickAfterFull.state.speciesConfigs[12].breedingProgress ?? 0).toBe(0);
+  });
+
+  it('permite 1 incubadora por línea evolutiva en paralelo, 1 incubadora de tienda aparte y migra >2 reproductores al PC', () => {
+    const rng = createSeededRng(909);
+    // 3 líneas evolutivas distintas criando a la vez: Butterfree (#12), Beedrill (#15), Pidgeot (#18)
+    const pairs = [
+      createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_m' }, rng),
+      createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'bf_f' }, rng),
+      createPokemonInstance({ speciesId: 15, gender: 'M', uid: 'bd_m' }, rng),
+      createPokemonInstance({ speciesId: 15, gender: 'F', uid: 'bd_f' }, rng),
+      createPokemonInstance({ speciesId: 18, gender: 'M', uid: 'pg_m' }, rng),
+      createPokemonInstance({ speciesId: 18, gender: 'F', uid: 'pg_f' }, rng),
+    ];
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 5000,
+      pokemon: pairs,
+    };
+    state = { ...state, eggShop: createEggShopState(state, rng) };
+
+    for (const mon of pairs) {
+      const res = assignPokemonToBreeding(state, mon.uid);
+      expect(res.ok).toBe(true);
+      if (res.ok) state = res.state;
+    }
+
+    // Las 3 especies generan su huevo en paralelo sin bloquearse entre sí
+    const tick = processBreedingTick(state, BREEDING_CYCLE_SECONDS.normal + 10, rng);
+    expect(tick.eggsCreated).toHaveLength(3);
+    expect(tick.state.eggs).toHaveLength(3);
+
+    // La incubadora de Tienda va aparte y admite exactamente 1 huevo a la vez
+    const firstOffer = tick.state.eggShop!.offers[0];
+    const secondOffer = tick.state.eggShop!.offers[1];
+    const buy1 = buyEggFromShop(tick.state, firstOffer.id, rng);
+    expect(buy1.ok).toBe(true);
+    if (!buy1.ok) return;
+    const buy2 = buyEggFromShop(buy1.state, secondOffer.id, rng);
+    expect(buy2.ok).toBe(false);
+
+    // Migración de save antiguo con 4 reproductores en un grupo -> conserva 2 (pareja) y pasa 2 al PC
+    const legacyMons = [
+      createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'leg_1', location: 'breeding' }, rng),
+      createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'leg_2', location: 'breeding' }, rng),
+      createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'leg_3', location: 'breeding' }, rng),
+      createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'leg_4', location: 'breeding' }, rng),
+    ];
+    const legacyState: SaveState = {
+      ...createInitialSaveState(),
+      pokemon: legacyMons,
+      speciesConfigs: {
+        12: {
+          speciesId: 12,
+          breederUids: ['leg_1', 'leg_2', 'leg_3', 'leg_4'],
+          autoRelease: false,
+          targetHabitatId: null,
+          autoEvolveBranch: true,
+        },
+      },
+    };
+    const migrated = migrateSpeciesConfigsToFinalStage(legacyState);
+    expect(migrated.speciesConfigs[12].breederUids).toHaveLength(2);
+    const pcCount = migrated.pokemon.filter((p) => p.location === 'pc').length;
+    expect(pcCount).toBe(2);
+  });
+
+  it('con autoRelease=false nunca envía automáticamente al hábitat destino aunque esté configurado', () => {
+    const rng = createSeededRng(910);
+    let state: SaveState = createInitialSaveState();
+    const cfg = updateSpeciesBreedingConfig(state, 12, {
+      autoRelease: false,
+      targetHabitatId: 'bicho',
+    });
+    expect(cfg.ok).toBe(true);
+    if (!cfg.ok) return;
+    state = cfg.state;
+
+    const newborn = createPokemonInstance({ speciesId: 10, uid: 'new_cat' }, rng);
+    const routed = addPokemonAndRoute(state, newborn);
+
+    expect(routed.outcome).toBe('evaluation');
+    expect(routed.state.habitats.bicho.pokemonUids).toHaveLength(0);
+    expect(routed.state.pokemon[0].location).toBe('evaluation');
+  });
+
+  it('con autoRelease=true conserva los 5 mejores rotando al alza y envía el 6º desplazado al hábitat destino si hay hueco', () => {
+    const rng = createSeededRng(902);
+    const backlog5 = [10, 12, 14, 16, 18].map((ivVal, i) =>
+      createPokemonInstance(
+        {
+          speciesId: 10,
+          uid: `b_${i}`,
+          ivs: { hp: ivVal, atk: ivVal, def: ivVal, spa: ivVal, spd: ivVal, spe: ivVal },
+          nature: 'Seria',
+          ability: 'Polvo Escudo',
+          isShiny: false,
+          location: 'evaluation',
+        },
+        rng,
+      ),
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      pokemon: backlog5,
+    };
+    const cfg = updateSpeciesBreedingConfig(state, 12, {
+      autoRelease: true,
+      targetHabitatId: 'bicho',
+    });
+    expect(cfg.ok).toBe(true);
+    if (!cfg.ok) return;
+    state = cfg.state;
+
+    // Llega un ejemplar mejor (IVs 28x6) -> entra al Top 5 y desplaza a b_0 (IVs 10x6) al hábitat bicho
+    const better = createPokemonInstance(
+      {
+        speciesId: 10,
+        uid: 'better_1',
+        ivs: { hp: 28, atk: 28, def: 28, spa: 28, spd: 28, spe: 28 },
+        nature: 'Seria',
+        isShiny: false,
+      },
+      rng,
+    );
+
+    const routed = addPokemonAndRoute(state, better);
+    expect(routed.outcome).toBe('evaluation');
+    const backlogAfter = routed.state.pokemon.filter((p) => p.location === 'evaluation');
+    expect(backlogAfter).toHaveLength(5);
+    expect(backlogAfter.some((p) => p.uid === 'better_1')).toBe(true);
+    expect(backlogAfter.some((p) => p.uid === 'b_0')).toBe(false);
+    // El desplazado b_0 fue enviado al hábitat destino para captura
+    expect(routed.state.habitats.bicho.pokemonUids).toContain('b_0');
+  });
+
+  it('con autoRelease=true pausa la cría si hay 5 Shinies intocables, y la reanuda al activar autoReleaseShinies=true', () => {
+    const rng = createSeededRng(903);
+    const bfM = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_m' }, rng);
+    const bfF = createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'bf_f' }, rng);
+    const fiveShinies = Array.from({ length: 5 }, (_, i) =>
+      createPokemonInstance(
+        {
+          speciesId: 10,
+          uid: `sh_${i}`,
+          ivs: { hp: 10 + i * 2, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
+          nature: 'Seria',
+          ability: 'Polvo Escudo',
+          isShiny: true,
+          location: 'evaluation',
+        },
+        rng,
+      ),
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      pokemon: [bfM, bfF, ...fiveShinies],
+    };
+    const a1 = assignPokemonToBreeding(state, 'bf_m');
+    if (!a1.ok) return;
+    const a2 = assignPokemonToBreeding(a1.state, 'bf_f');
+    if (!a2.ok) return;
+    const cfg1 = updateSpeciesBreedingConfig(a2.state, 12, {
+      autoRelease: true,
+      autoReleaseShinies: false,
+    });
+    if (!cfg1.ok) return;
+    state = cfg1.state;
+
+    // 5 Shinies intocables -> cría pausada
+    expect(getGroupBacklogStats(state, 12).pauseReason).toBe('untouchables_full');
+    const pausedTick = processBreedingTick(state, BREEDING_CYCLE_SECONDS.fast * 2, rng);
+    expect(pausedTick.eggsCreated).toHaveLength(0);
+
+    // Al activar autoReleaseShinies=true -> ya no son intocables y la cría reanuda + permite rotar shinies
+    const cfg2 = updateSpeciesBreedingConfig(state, 12, { autoReleaseShinies: true });
+    if (!cfg2.ok) return;
+    state = cfg2.state;
+    expect(getGroupBacklogStats(state, 12).pauseReason).toBeNull();
+
+    const resumedTick = processBreedingTick(state, BREEDING_CYCLE_SECONDS.fast * 2, rng);
+    expect(resumedTick.eggsCreated.length).toBeGreaterThan(0);
+
+    // Un 6º Shiny mejor desplaza al peor Shiny cuando autoReleaseShinies=true
+    const betterShiny = createPokemonInstance(
+      {
+        speciesId: 10,
+        uid: 'sh_best',
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+        isShiny: true,
+      },
+      rng,
+    );
+    const rotated = addPokemonAndRoute(state, betterShiny);
+    expect(rotated.outcome).toBe('evaluation');
+    const evalShinies = rotated.state.pokemon.filter((p) => p.location === 'evaluation');
+    expect(evalShinies).toHaveLength(5);
+    expect(evalShinies.some((p) => p.uid === 'sh_best')).toBe(true);
+    expect(evalShinies.some((p) => p.uid === 'sh_0')).toBe(false);
+  });
+
+  it('permite autosuelta Top 5 en Legendarios y Ditto si el jugador lo activa explícitamente', () => {
+    const rng = createSeededRng(904);
+    const fiveMewtwos = Array.from({ length: 5 }, (_, i) =>
+      createPokemonInstance(
+        {
+          speciesId: 150,
+          uid: `m2_${i}`,
+          ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+          nature: 'Seria',
+          isShiny: false,
+          location: 'evaluation',
+        },
+        rng,
+      ),
+    );
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      pokemon: fiveMewtwos,
+    };
+    const cfg = updateSpeciesBreedingConfig(state, 150, { autoRelease: true });
+    if (!cfg.ok) return;
+    state = cfg.state;
+
+    const weakMewtwo = createPokemonInstance(
+      {
+        speciesId: 150,
+        uid: 'm2_weak',
+        ivs: { hp: 1, atk: 1, def: 1, spa: 1, spd: 1, spe: 1 },
+        nature: 'Seria',
+        isShiny: false,
+      },
+      rng,
+    );
+    const res = addPokemonAndRoute(state, weakMewtwo);
+    expect(res.outcome).toBe('released');
+    expect(res.state.pokemon.filter((p) => p.speciesId === 150)).toHaveLength(5);
+  });
+
+  it('agrupa por etapa final (Caterpie->Butterfree, Flareon separado de Vaporeon, Eevee sin rama) y migra saves antiguos', () => {
+    const rng = createSeededRng(905);
+    expect(getSpeciesGroupId(10)).toBe(12); // Caterpie -> Butterfree
+    expect(getSpeciesGroupId(11)).toBe(12); // Metapod -> Butterfree
+    expect(getSpeciesGroupId(12)).toBe(12); // Butterfree -> Butterfree
+    expect(getSpeciesGroupId(136)).toBe(136); // Flareon
+    expect(getSpeciesGroupId(134)).toBe(134); // Vaporeon
+    expect(getSpeciesGroupId(133)).toBe(133); // Eevee sin rama
+    expect(isUnbranchedPreEvoGroup(133)).toBe(true);
+    expect(isUnbranchedPreEvoGroup(136)).toBe(false);
+    expect(getSpeciesGroupId(133, 136)).toBe(136); // Eevee con rama Flareon -> grupo Flareon
+
+    const flareon = createPokemonInstance(
+      { speciesId: 136, uid: 'fl_1', location: 'breeding' },
+      rng,
+    );
+    const vaporeon = createPokemonInstance(
+      { speciesId: 134, uid: 'va_1', location: 'breeding' },
+      rng,
+    );
+    const bf = createPokemonInstance(
+      { speciesId: 12, uid: 'bf_1', location: 'breeding' },
+      rng,
+    );
+    expect(getPokemonGroupId(flareon)).toBe(136);
+    expect(getPokemonGroupId(vaporeon)).toBe(134);
+
+    // Simular save legado indexado por baseStageId (10 Caterpie y 133 Eevee mezclado)
+    const legacyState: SaveState = {
+      ...createInitialSaveState(),
+      pokemon: [flareon, vaporeon, bf],
+      speciesConfigs: {
+        10: {
+          speciesId: 10,
+          breederUids: ['bf_1'],
+          autoRelease: true,
+          targetHabitatId: 'bicho',
+          autoEvolveBranch: true,
+        },
+        133: {
+          speciesId: 133,
+          breederUids: ['fl_1', 'va_1'],
+          autoRelease: false,
+          targetHabitatId: null,
+          autoEvolveBranch: true,
+        },
+      },
+    };
+
+    const migrated = migrateSpeciesConfigsToFinalStage(legacyState);
+    expect(migrated.speciesConfigs[10]).toBeUndefined();
+    expect(migrated.speciesConfigs[12].breederUids).toEqual(['bf_1']);
+    expect(migrated.speciesConfigs[12].autoRelease).toBe(true);
+    expect(migrated.speciesConfigs[136].breederUids).toEqual(['fl_1']);
+    expect(migrated.speciesConfigs[134].breederUids).toEqual(['va_1']);
+  });
+});

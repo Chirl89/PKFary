@@ -1,6 +1,12 @@
 import { HABITAT_BY_TYPE, HABITAT_MAP } from '../data/habitats';
-import { getSpeciesById } from '../data/speciesCatalog';
+import {
+  getSpeciesById,
+  getSpeciesGroupId,
+  isUnbranchedPreEvoGroup,
+  resolveSingleFinalStageId,
+} from '../data/speciesCatalog';
 import type {
+  Egg,
   HabitatId,
   HabitatState,
   PokemonInstance,
@@ -11,11 +17,12 @@ import type {
 import {
   HABITAT_CAPACITY_PER_UPGRADE,
   HABITAT_INCOME_BONUS_PER_LEVEL,
+  MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
   MAX_HABITAT_LEVEL,
   type ActionResult,
 } from './constants';
-import { calculateGeneticScore, isBestAbility, isBestNature } from './pokemonFactory';
+import { calculateGeneticScore } from './pokemonFactory';
 
 export function getCompatibleHabitatIds(species: Species): HabitatId[] {
   const result: HabitatId[] = [];
@@ -37,27 +44,216 @@ export function isSpeciesCompatibleWithHabitat(
   return getCompatibleHabitatIds(species).includes(habitatId);
 }
 
+export function getPokemonGroupId(
+  pokemon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId'>,
+): number {
+  return getSpeciesGroupId(pokemon.speciesId, pokemon.inheritedBranchId);
+}
+
+export function getEggGroupId(
+  egg: Pick<Egg, 'speciesId' | 'inheritedBranchId'>,
+): number {
+  return getSpeciesGroupId(egg.speciesId, egg.inheritedBranchId);
+}
+
+/** Alias retrocompatible: resuelve la clave de grupo (etapa final o base sin rama). */
 export function getSpeciesFamilyId(speciesId: number): number {
-  const species = getSpeciesById(speciesId);
-  return species ? species.baseStageId : speciesId;
+  return getSpeciesGroupId(speciesId);
 }
 
 export function getSpeciesBreedingConfig(
   state: SaveState,
-  speciesOrFamilyId: number,
+  speciesOrGroupId: number,
 ): SpeciesBreedingConfig {
-  const familyId = getSpeciesFamilyId(speciesOrFamilyId);
-  const existing = state.speciesConfigs[familyId];
+  const groupId = getSpeciesGroupId(speciesOrGroupId);
+  const existing = state.speciesConfigs[groupId];
   if (existing) {
-    return existing;
+    return {
+      ...existing,
+      speciesId: groupId,
+      autoReleaseShinies: existing.autoReleaseShinies ?? false,
+    };
   }
   return {
-    speciesId: familyId,
+    speciesId: groupId,
     breederUids: [],
     autoRelease: false,
+    autoReleaseShinies: false,
     targetHabitatId: null,
     autoEvolveBranch: true,
     breedingProgress: 0,
+  };
+}
+
+/**
+ * Migra configuraciones antiguas indexadas por `baseStageId` (pre-v0.10.0)
+ * al nuevo esquema indexado por etapa final (`finalStageId`), separando
+ * reproductores si hubiese ramas distintas mezcladas (ej. Flareon + Vaporeon).
+ */
+export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
+  const keys = Object.keys(state.speciesConfigs);
+  if (keys.length === 0) return state;
+
+  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+  const nextConfigs: Record<number, SpeciesBreedingConfig> = {};
+  const detachedExcessUids = new Set<string>();
+  let changed = false;
+
+  const selectBestBreedersForLimit = (uids: string[]): string[] => {
+    const uniqueUids = Array.from(new Set(uids));
+    if (uniqueUids.length <= MAX_BREEDERS_PER_SPECIES) {
+      return uniqueUids;
+    }
+
+    changed = true;
+    const mons = uniqueUids
+      .map((uid) => pokemonByUid.get(uid))
+      .filter((p): p is PokemonInstance => Boolean(p));
+
+    // Priorizamos conservar una pareja válida (M+F o especie+Ditto) con mejor puntuación genética
+    let bestPair: [string, string] | null = null;
+    let bestScore = -1;
+
+    for (let i = 0; i < mons.length; i += 1) {
+      for (let j = i + 1; j < mons.length; j += 1) {
+        const a = mons[i];
+        const b = mons[j];
+        const spA = getSpeciesById(a.speciesId);
+        const spB = getSpeciesById(b.speciesId);
+        if (!spA || !spB) continue;
+        if (spA.isDitto && spB.isDitto) continue;
+        const validPair =
+          spA.isDitto ||
+          spB.isDitto ||
+          (spA.id === spB.id &&
+            ((a.gender === 'M' && b.gender === 'F') ||
+              (a.gender === 'F' && b.gender === 'M')));
+        if (!validPair) continue;
+        const score = calculateGeneticScore(a) + calculateGeneticScore(b);
+        if (score > bestScore) {
+          bestScore = score;
+          bestPair = [a.uid, b.uid];
+        }
+      }
+    }
+
+    const kept = bestPair ? [...bestPair] : uniqueUids.slice(0, MAX_BREEDERS_PER_SPECIES);
+    const keptSet = new Set(kept);
+    for (const uid of uniqueUids) {
+      if (!keptSet.has(uid)) {
+        detachedExcessUids.add(uid);
+      }
+    }
+    return kept;
+  };
+
+  const mergeIntoGroup = (
+    targetGroupId: number,
+    sourceConfig: SpeciesBreedingConfig,
+    uidsToAdd: string[],
+  ) => {
+    const existing = nextConfigs[targetGroupId];
+    if (!existing) {
+      nextConfigs[targetGroupId] = {
+        ...sourceConfig,
+        speciesId: targetGroupId,
+        breederUids: selectBestBreedersForLimit(uidsToAdd),
+        autoReleaseShinies: sourceConfig.autoReleaseShinies ?? false,
+      };
+      return;
+    }
+    const mergedUids = selectBestBreedersForLimit([...existing.breederUids, ...uidsToAdd]);
+    nextConfigs[targetGroupId] = {
+      ...existing,
+      breederUids: mergedUids,
+      autoRelease: existing.autoRelease || sourceConfig.autoRelease,
+      autoReleaseShinies:
+        (existing.autoReleaseShinies ?? false) || (sourceConfig.autoReleaseShinies ?? false),
+      targetHabitatId: existing.targetHabitatId ?? sourceConfig.targetHabitatId,
+      breedingProgress: Math.max(
+        existing.breedingProgress ?? 0,
+        sourceConfig.breedingProgress ?? 0,
+      ),
+    };
+  };
+
+  for (const rawKey of keys) {
+    const oldId = Number(rawKey);
+    const config = state.speciesConfigs[oldId];
+    if (!config) continue;
+
+    const singleFinal = resolveSingleFinalStageId(oldId);
+    if (singleFinal !== null) {
+      if (singleFinal !== oldId || config.speciesId !== singleFinal) {
+        changed = true;
+      }
+      mergeIntoGroup(singleFinal, config, config.breederUids);
+      continue;
+    }
+
+    // Es una pre-evolución ramificada (ej. Eevee #133)
+    const validBreeders = config.breederUids
+      .map((uid) => pokemonByUid.get(uid))
+      .filter((p): p is PokemonInstance => Boolean(p && p.location === 'breeding'));
+
+    if (validBreeders.length === 0) {
+      mergeIntoGroup(oldId, config, []);
+      continue;
+    }
+
+    changed = true;
+    const byFinalGroup = new Map<number, string[]>();
+    const dittos: string[] = [];
+
+    for (const mon of validBreeders) {
+      const sp = getSpeciesById(mon.speciesId);
+      if (!sp) continue;
+      if (sp.isDitto) {
+        dittos.push(mon.uid);
+      } else {
+        const gId = getPokemonGroupId(mon);
+        const list = byFinalGroup.get(gId) ?? [];
+        list.push(mon.uid);
+        byFinalGroup.set(gId, list);
+      }
+    }
+
+    const finalGroups = Array.from(byFinalGroup.keys());
+    if (finalGroups.length === 0) {
+      // Solo había Dittos en el grupo ramificado sin etapa final -> los pasamos al PC
+      for (const uid of dittos) {
+        detachedExcessUids.add(uid);
+      }
+      mergeIntoGroup(oldId, config, []);
+    } else {
+      const firstGroup = finalGroups[0];
+      for (const gId of finalGroups) {
+        const uids = [...(byFinalGroup.get(gId) ?? [])];
+        if (gId === firstGroup && dittos.length > 0) {
+          uids.push(...dittos);
+        }
+        mergeIntoGroup(gId, config, uids);
+      }
+    }
+  }
+
+  if (!changed && detachedExcessUids.size === 0) {
+    return state;
+  }
+
+  const nextPokemon =
+    detachedExcessUids.size > 0
+      ? state.pokemon.map((p) =>
+          detachedExcessUids.has(p.uid)
+            ? { ...p, location: 'pc' as const, habitatId: null }
+            : p,
+        )
+      : state.pokemon;
+
+  return {
+    ...state,
+    speciesConfigs: nextConfigs,
+    pokemon: nextPokemon,
   };
 }
 
@@ -304,7 +500,7 @@ export function assignPokemonToBreeding(
     return { ok: false, error: `Especie desconocida: ${pokemon.speciesId}.` };
   }
 
-  let familyId: number;
+  let groupId: number;
   if (species.isDitto) {
     if (targetFamilyId === undefined) {
       return {
@@ -319,32 +515,44 @@ export function assignPokemonToBreeding(
     if (targetSpecies.isDitto) {
       return { ok: false, error: 'Ditto no puede criarse en la Zona de Cría de Ditto.' };
     }
-    familyId = targetSpecies.baseStageId;
-  } else {
-    familyId = species.baseStageId;
-    if (targetFamilyId !== undefined && getSpeciesFamilyId(targetFamilyId) !== familyId) {
+    if (isUnbranchedPreEvoGroup(getSpeciesGroupId(targetFamilyId))) {
       return {
         ok: false,
-        error: `El ejemplar #${species.id} solo puede asignarse a su propia familia (#${familyId}).`,
+        error: `Evoluciona primero a una etapa final antes de asignar a Ditto (no se puede criar en grupo sin rama).`,
+      };
+    }
+    groupId = getSpeciesGroupId(targetFamilyId);
+  } else {
+    if (!species.isFinalStage) {
+      return {
+        ok: false,
+        error: `${species.name} debe alcanzar su etapa final antes de entrar en la Zona de Cría.`,
+      };
+    }
+    groupId = species.id;
+    if (targetFamilyId !== undefined && getSpeciesGroupId(targetFamilyId) !== groupId) {
+      return {
+        ok: false,
+        error: `El ejemplar #${species.id} solo puede asignarse a su propia etapa final (#${groupId}).`,
       };
     }
   }
 
   const { habitats, speciesConfigs } = detachPokemonFromContainers(state, pokemonUid);
-  const currentConfig = speciesConfigs[familyId] ?? getSpeciesBreedingConfig(state, familyId);
+  const currentConfig = speciesConfigs[groupId] ?? getSpeciesBreedingConfig(state, groupId);
 
   if (currentConfig.breederUids.length >= MAX_BREEDERS_PER_SPECIES) {
     return {
       ok: false,
-      error: `La Zona de Cría de la familia #${familyId} ya tiene ${MAX_BREEDERS_PER_SPECIES} reproductores.`,
+      error: `La Zona de Cría de #${groupId} ya tiene ${MAX_BREEDERS_PER_SPECIES} reproductores.`,
     };
   }
 
   const nextConfigs: Record<number, SpeciesBreedingConfig> = {
     ...speciesConfigs,
-    [familyId]: {
+    [groupId]: {
       ...currentConfig,
-      speciesId: familyId,
+      speciesId: groupId,
       breederUids: [...currentConfig.breederUids, pokemonUid],
     },
   };
@@ -452,13 +660,16 @@ export function releasePokemon(
 
 export function updateSpeciesBreedingConfig(
   state: SaveState,
-  speciesOrFamilyId: number,
+  speciesOrGroupId: number,
   patch: Partial<
-    Pick<SpeciesBreedingConfig, 'autoRelease' | 'targetHabitatId' | 'autoEvolveBranch'>
+    Pick<
+      SpeciesBreedingConfig,
+      'autoRelease' | 'autoReleaseShinies' | 'targetHabitatId' | 'autoEvolveBranch'
+    >
   >,
 ): ActionResult<SaveState> {
-  const familyId = getSpeciesFamilyId(speciesOrFamilyId);
-  const existing = getSpeciesBreedingConfig(state, familyId);
+  const groupId = getSpeciesGroupId(speciesOrGroupId);
+  const existing = getSpeciesBreedingConfig(state, groupId);
 
   if (patch.targetHabitatId !== undefined && patch.targetHabitatId !== null) {
     if (!HABITAT_MAP[patch.targetHabitatId]) {
@@ -469,7 +680,7 @@ export function updateSpeciesBreedingConfig(
   const nextConfig: SpeciesBreedingConfig = {
     ...existing,
     ...patch,
-    speciesId: familyId,
+    speciesId: groupId,
   };
 
   return {
@@ -478,86 +689,119 @@ export function updateSpeciesBreedingConfig(
       ...state,
       speciesConfigs: {
         ...state.speciesConfigs,
-        [familyId]: nextConfig,
+        [groupId]: nextConfig,
       },
     },
   };
 }
 
 /**
- * Reglas de protección dura contra suelta automática accidental:
- * Nunca suelta shinies, Legendarios, Ditto, ejemplares únicos de su familia,
- * ejemplares con mejor puntuación genética que el peor reproductor,
- * ni ejemplares con doble ★ (naturaleza ★ + habilidad ★) si ningún reproductor lo tiene.
+ * Un Pokémon en backlog es intocable únicamente si es Shiny y el jugador
+ * no ha activado explícitamente `autoReleaseShinies` para ese grupo.
+ */
+export function isUntouchableInBacklog(
+  pokemon: PokemonInstance,
+  config: SpeciesBreedingConfig,
+): boolean {
+  return pokemon.isShiny && !(config.autoReleaseShinies ?? false);
+}
+
+export type BreedingPauseReason =
+  | 'incubating'
+  | 'backlog_full'
+  | 'untouchables_full'
+  | null;
+
+export interface GroupBacklogStats {
+  backlogCount: number;
+  eggCount: number;
+  breedingEggCount: number;
+  totalCount: number;
+  untouchableCount: number;
+  maxBacklog: number;
+  pauseReason: BreedingPauseReason;
+}
+
+/**
+ * Calcula el estado del backlog protegido de un grupo (Evaluación + PC + Huevos)
+ * excluyendo reproductores (`breeding`) y ejemplares sueltos para captura (`habitat`).
+ */
+export function getGroupBacklogStats(
+  state: SaveState,
+  speciesOrGroupId: number,
+  eggsOverride?: readonly Egg[],
+): GroupBacklogStats {
+  const groupId = getSpeciesGroupId(speciesOrGroupId);
+  const config = getSpeciesBreedingConfig(state, groupId);
+  const eggs = eggsOverride ?? state.eggs;
+
+  let backlogCount = 0;
+  let untouchableCount = 0;
+
+  for (const mon of state.pokemon) {
+    if (mon.location !== 'evaluation' && mon.location !== 'pc') continue;
+    if (getPokemonGroupId(mon) !== groupId) continue;
+    backlogCount += 1;
+    if (isUntouchableInBacklog(mon, config)) {
+      untouchableCount += 1;
+    }
+  }
+
+  let eggCount = 0;
+  let breedingEggCount = 0;
+  for (const egg of eggs) {
+    if (getEggGroupId(egg) === groupId) {
+      eggCount += 1;
+      if (egg.source === 'breeding') {
+        breedingEggCount += 1;
+      }
+    }
+  }
+
+  const totalCount = backlogCount + eggCount;
+  let pauseReason: BreedingPauseReason = null;
+  if (breedingEggCount > 0) {
+    pauseReason = 'incubating';
+  } else if (!config.autoRelease && totalCount >= MAX_BACKLOG_PER_GROUP) {
+    pauseReason = 'backlog_full';
+  } else if (config.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) {
+    pauseReason = 'untouchables_full';
+  }
+
+  return {
+    backlogCount,
+    eggCount,
+    breedingEggCount,
+    totalCount,
+    untouchableCount,
+    maxBacklog: MAX_BACKLOG_PER_GROUP,
+    pauseReason,
+  };
+}
+
+/**
+ * Alias de compatibilidad: indica si un ejemplar es intocable frente a la suelta automática
+ * según la configuración del grupo (solo Shinies cuando `autoReleaseShinies` está desactivado).
  */
 export function shouldProtectFromAutoRelease(
   state: SaveState,
   candidate: PokemonInstance,
 ): boolean {
-  if (candidate.isShiny) return true;
-
-  const species = getSpeciesById(candidate.speciesId);
-  if (!species) return true;
-  if (species.isLegendary || species.isDitto) return true;
-
-  const familyId = species.baseStageId;
-  const config = getSpeciesBreedingConfig(state, familyId);
-  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
-
-  const sameFamilyOthers = state.pokemon.filter((p) => {
-    if (p.uid === candidate.uid) return false;
-    const s = getSpeciesById(p.speciesId);
-    return s?.baseStageId === familyId;
-  });
-
-  if (sameFamilyOthers.length === 0) {
-    return true;
-  }
-
-  const nonDittoBreeders = config.breederUids
-    .map((uid) => pokemonByUid.get(uid))
-    .filter((p): p is PokemonInstance => {
-      if (!p) return false;
-      const s = getSpeciesById(p.speciesId);
-      return Boolean(s && !s.isDitto);
-    });
-
-  if (nonDittoBreeders.length === 0) {
-    return true;
-  }
-
-  const candidateScore = calculateGeneticScore(candidate);
-  const minBreederScore = Math.min(
-    ...nonDittoBreeders.map((breeder) => calculateGeneticScore(breeder)),
-  );
-  if (candidateScore > minBreederScore) {
-    return true;
-  }
-
-  const candidateHasDoubleStar =
-    isBestNature(species, candidate.nature) && isBestAbility(species, candidate.ability);
-
-  if (candidateHasDoubleStar) {
-    const anyBreederHasDoubleStar = nonDittoBreeders.some((breeder) => {
-      const bSpecies = getSpeciesById(breeder.speciesId);
-      if (!bSpecies) return false;
-      return (
-        isBestNature(bSpecies, breeder.nature) && isBestAbility(bSpecies, breeder.ability)
-      );
-    });
-    if (!anyBreederHasDoubleStar) {
-      return true;
-    }
-  }
-
-  return false;
+  const groupId = getPokemonGroupId(candidate);
+  const config = getSpeciesBreedingConfig(state, groupId);
+  return isUntouchableInBacklog(candidate, config);
 }
 
 export type NewPokemonRouteOutcome = 'habitat' | 'evaluation' | 'released';
 
 /**
  * Inserta un Pokémon recién nacido o adquirido en el estado y aplica las reglas
- * de la familia (hábitat destino -> suelta automática protegida -> evaluación).
+ * del grupo por etapa final:
+ * - Con `autoRelease = true`: mantiene siempre el Top 5 en backlog (`evaluation` + `pc`),
+ *   respetando intocables (Shinies si `autoReleaseShinies = false`). El excedente peor
+ *   se envía al `targetHabitatId` (si hay hueco) o se suelta.
+ * - Con `autoRelease = false`: si hay `targetHabitatId` con hueco entra al hábitat;
+ *   en caso contrario entra a `evaluation` (la cría se pausará al alcanzar 5 con huevos).
  */
 export function addPokemonAndRoute(
   state: SaveState,
@@ -568,64 +812,145 @@ export function addPokemonAndRoute(
     pokemon.speciesId,
   );
 
-  const familyId = getSpeciesFamilyId(pokemon.speciesId);
-  const config = getSpeciesBreedingConfig(state, familyId);
+  const groupId = getPokemonGroupId(pokemon);
+  const config = getSpeciesBreedingConfig(state, groupId);
 
-  // 1. Intentar enviar a hábitat destino si está configurado, desbloqueado, compatible y con sitio
-  if (config.targetHabitatId) {
-    const targetHabitat = state.habitats[config.targetHabitatId];
+  const canPlaceInTargetHabitat = (
+    habitats: Record<HabitatId, HabitatState>,
+    mon: PokemonInstance,
+  ): HabitatId | null => {
+    const hId = config.targetHabitatId;
+    if (!hId) return null;
+    const targetHabitat = habitats[hId];
     if (
       targetHabitat?.unlocked &&
       targetHabitat.pokemonUids.length < targetHabitat.capacity &&
-      isSpeciesCompatibleWithHabitat(pokemon.speciesId, config.targetHabitatId)
+      isSpeciesCompatibleWithHabitat(mon.speciesId, hId)
     ) {
-      const placedPokemon: PokemonInstance = {
-        ...pokemon,
-        location: 'habitat',
-        habitatId: config.targetHabitatId,
-      };
-      return {
-        outcome: 'habitat',
-        state: {
-          ...state,
-          discoveredSpeciesIds,
-          pokemon: [...state.pokemon, placedPokemon],
-          habitats: {
-            ...state.habitats,
-            [config.targetHabitatId]: {
-              ...targetHabitat,
-              pokemonUids: [...targetHabitat.pokemonUids, placedPokemon.uid],
-            },
-          },
-        },
-      };
+      return hId;
     }
-  }
+    return null;
+  };
 
-  // 2. Comprobar suelta automática (respetando protecciones duras)
-  if (config.autoRelease && !shouldProtectFromAutoRelease(state, pokemon)) {
+  // MODO SIN SUELTA AUTOMÁTICA: siempre entra a Evaluación (el hábitat destino solo se usa automáticamente con autoRelease=true)
+  if (!config.autoRelease) {
+    const evalPokemon: PokemonInstance = {
+      ...pokemon,
+      location: 'evaluation',
+      habitatId: null,
+    };
     return {
-      outcome: 'released',
+      outcome: 'evaluation',
       state: {
         ...state,
         discoveredSpeciesIds,
+        pokemon: [...state.pokemon, evalPokemon],
       },
     };
   }
 
-  // 3. Por defecto pasa a Evaluación para revisión manual en el PC Hub
-  const evalPokemon: PokemonInstance = {
+  // MODO SUELTA AUTOMÁTICA (TOP 5 ROTATIVO EN BACKLOG)
+  const newcomerEval: PokemonInstance = {
     ...pokemon,
     location: 'evaluation',
     habitatId: null,
   };
 
+  const existingBacklog = state.pokemon.filter(
+    (p) =>
+      (p.location === 'evaluation' || p.location === 'pc') &&
+      getPokemonGroupId(p) === groupId,
+  );
+  const pool = [...existingBacklog, newcomerEval];
+
+  // Si todavía no superamos el cupo de 5, entra directamente al backlog
+  if (pool.length <= MAX_BACKLOG_PER_GROUP) {
+    return {
+      outcome: 'evaluation',
+      state: {
+        ...state,
+        discoveredSpeciesIds,
+        pokemon: [...state.pokemon, newcomerEval],
+      },
+    };
+  }
+
+  // Separar intocables y rotables; los peores rotables salen desplazados hasta dejar 5
+  const rotatables = pool
+    .filter((p) => !isUntouchableInBacklog(p, config))
+    .sort((a, b) => {
+      // Si autoReleaseShinies=true, ante igual score preferimos conservar el shiny
+      const scoreDiff = calculateGeneticScore(a) - calculateGeneticScore(b);
+      if (scoreDiff !== 0) return scoreDiff;
+      if (a.isShiny !== b.isShiny) return a.isShiny ? 1 : -1;
+      // En empate exacto, desplazar primero al recién llegado para evitar rotación innecesaria
+      if (a.uid === newcomerEval.uid) return -1;
+      if (b.uid === newcomerEval.uid) return 1;
+      return a.uid.localeCompare(b.uid);
+    });
+
+  const excessCount = pool.length - MAX_BACKLOG_PER_GROUP;
+  const toDisplace = rotatables.slice(0, Math.min(excessCount, rotatables.length));
+
+  // Si todos los del pool son intocables (ej. 6º Shiny con autoReleaseShinies=false), no se suelta
+  if (toDisplace.length === 0) {
+    return {
+      outcome: 'evaluation',
+      state: {
+        ...state,
+        discoveredSpeciesIds,
+        pokemon: [...state.pokemon, newcomerEval],
+      },
+    };
+  }
+
+  let nextHabitats = state.habitats;
+  const releasedUids = new Set<string>();
+  const movedToHabitatMap = new Map<string, HabitatId>();
+
+  for (const displaced of toDisplace) {
+    const habitatId = canPlaceInTargetHabitat(nextHabitats, displaced);
+    if (habitatId) {
+      const target = nextHabitats[habitatId];
+      nextHabitats = {
+        ...nextHabitats,
+        [habitatId]: {
+          ...target,
+          pokemonUids: [...target.pokemonUids, displaced.uid],
+        },
+      };
+      movedToHabitatMap.set(displaced.uid, habitatId);
+    } else {
+      releasedUids.add(displaced.uid);
+    }
+  }
+
+  const nextPokemon: PokemonInstance[] = [...state.pokemon, newcomerEval]
+    .filter((p) => !releasedUids.has(p.uid))
+    .map((p) => {
+      const targetHabitatId = movedToHabitatMap.get(p.uid);
+      if (!targetHabitatId) return p;
+      return {
+        ...p,
+        location: 'habitat' as const,
+        habitatId: targetHabitatId,
+      };
+    });
+
+  let outcome: NewPokemonRouteOutcome = 'evaluation';
+  if (releasedUids.has(newcomerEval.uid)) {
+    outcome = 'released';
+  } else if (movedToHabitatMap.has(newcomerEval.uid)) {
+    outcome = 'habitat';
+  }
+
   return {
-    outcome: 'evaluation',
+    outcome,
     state: {
       ...state,
       discoveredSpeciesIds,
-      pokemon: [...state.pokemon, evalPokemon],
+      habitats: nextHabitats,
+      pokemon: nextPokemon,
     },
   };
 }

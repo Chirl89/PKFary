@@ -1,5 +1,5 @@
 import type { Egg, PokemonInstance, SaveState } from '../types';
-import { DEFAULT_MAX_INCUBATORS } from './constants';
+import { MAX_SHOP_INCUBATORS } from './constants';
 import {
   addPokemonAndRoute,
   type NewPokemonRouteOutcome,
@@ -7,8 +7,22 @@ import {
 import { createPokemonInstance } from './pokemonFactory';
 import { defaultRng, type Rng } from './rng';
 
+/** Capacidad de la incubadora dedicada para huevos comprados en la Tienda (1 por defecto). */
+export function getMaxShopIncubators(state: SaveState): number {
+  return state.maxIncubators ?? MAX_SHOP_INCUBATORS;
+}
+
+/** Alias retrocompatible para la capacidad de la incubadora de Tienda. */
 export function getMaxIncubators(state: SaveState): number {
-  return state.maxIncubators ?? DEFAULT_MAX_INCUBATORS;
+  return getMaxShopIncubators(state);
+}
+
+export function getShopEggs(state: SaveState): Egg[] {
+  return state.eggs.filter((egg) => egg.source !== 'breeding');
+}
+
+export function getBreedingEggs(state: SaveState): Egg[] {
+  return state.eggs.filter((egg) => egg.source === 'breeding');
 }
 
 export function hatchEggToPokemon(egg: Egg, rng: Rng = defaultRng): PokemonInstance {
@@ -49,16 +63,20 @@ export function processIncubationTick(
     return { state, hatched: [] };
   }
 
-  const maxIncubators = getMaxIncubators(state);
+  const maxShopIncubators = getMaxShopIncubators(state);
   const remainingEggs: Egg[] = [];
   const eggsToHatch: Egg[] = [];
+  let activeShopEggsCount = 0;
 
-  for (let i = 0; i < state.eggs.length; i += 1) {
-    const egg = state.eggs[i];
-    // Solo avanzan los huevos que ocupan una incubadora activa
-    if (i >= maxIncubators) {
-      remainingEggs.push(egg);
-      continue;
+  for (const egg of state.eggs) {
+    // Los huevos de cría tienen 1 incubadora dedicada por especie (avanzan siempre en paralelo).
+    // Los huevos de Tienda avanzan de 1 en 1 según `maxShopIncubators`.
+    if (egg.source !== 'breeding') {
+      if (activeShopEggsCount >= maxShopIncubators) {
+        remainingEggs.push(egg);
+        continue;
+      }
+      activeShopEggsCount += 1;
     }
 
     const nextTicks = Math.max(0, egg.ticksRemaining - dtSeconds);
