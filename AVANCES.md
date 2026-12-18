@@ -222,3 +222,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 8 queda cerrado y fusionado en `main` en `v0.9.0` (`eslint` 0/0, `vitest` 49/49, `tsc -b && vite build` PWA y Playwright E2E 1/1 en verde).
+
+
+---
+
+## [v0.10.0] - Paso 9.0: Grupos por Etapa Final, Cría/Incubación 1:1 y Log de Actividad
+* **Fecha:** 2026-12-18
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Refactorizado el sistema de cría e incubación hacia un modelo **1:1 por línea evolutiva final** escalable a cientos/miles de especies simultáneas sin inanición (*starvation*), con **1 pareja por especie**, **pausa de cría al 0 % durante la incubación**, **incubadora de tienda dedicada de 1 solo huevo**, **backlog Top 5 rotativo** con protección de Shinies, **hábitat destino estrictamente ligado a `autoRelease`** y un **Registro de Actividad global (`📜`)** limpio para móvil.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Grupos por Etapa Final y Backlog Top 5 (`src/data/speciesCatalog.ts`, `src/engine/habitatEngine.ts`, `src/types/index.ts`):**
+  - Agrupación indexada por etapa evolutiva final (`getSpeciesGroupId`, migración automática `migrateSpeciesConfigsToFinalStage`) manteniendo separadas las ramas evolutivas y conservando el Top 5 en backlog (`evaluation` + `pc`) cuando `autoRelease = true`, con opción `autoReleaseShinies`.
+  - Con `autoRelease = false`, toda cría o captura entra siempre a `evaluation` sin enviarse nunca automáticamente al hábitat destino.
+- **Cría e Incubación 1:1 (`src/engine/constants.ts`, `src/engine/breedingEngine.ts`, `src/engine/incubationEngine.ts`, `src/engine/eggShopEngine.ts`):**
+  - `MAX_BREEDERS_PER_SPECIES = 2` (con migración automática que conserva la mejor pareja válida y mueve excedentes al PC) y `MAX_SHOP_INCUBATORS = 1`.
+  - Cada línea evolutiva final incuba su propio huevo en paralelo (`source === 'breeding'`) y pausa su ciclo de cría en `0 %` (`pauseReason = 'incubating'`) hasta eclosionar, momento en que se evalúa si el backlog alcanza el tope de `5`.
+  - La Tienda de Huevos usa exclusivamente su incubadora dedicada (`0/1` o `1/1`).
+- **Log de Actividad y UI (`src/store/gameStore.ts`, `src/components/ActivityLogModal.tsx`, `src/components/SafariHeader.tsx`, `src/views/IncubatorView.tsx`, `src/components/SpeciesDetailSheet.tsx`, `src/views/PcHubView.tsx`):**
+  - *Ring buffer* de 100 entradas en `localStorage` (`pkfary_activity_log_v1`) con botón `📜` en `SafariHeader` (puntito verde si hay novedades) y filtros (`Todo`, `Capturas`, `Huevos`, `Evolución`, `Otros`).
+  - `IncubatorView` dividida en **Incubadora de Tienda** y **Nidos de Cría** (ordenados por tiempo restante con búsqueda y paginación de 24 en 24).
+  - Tarjeta viva del huevo en incubación (`EggGraphic`, cuenta atrás y barra de progreso) dentro de `SpeciesDetailSheet` y badge `🥚 MM:SS` en `PcHubView`.
+- **Tests (`tests/engine/backlogAndFinalStageGroups.test.ts`, `tests/engine/breedingEngine.test.ts`, `tests/engine/incubationAndEvolution.test.ts`, `tests/engine/pokemonFactoryAndHabitats.test.ts`, `tests/store/gameStore.test.ts`):**
+  - Suite ampliada a **57/57 tests Vitest** en verde.
+
+### 3. Resultado Operativo
+- El Paso 9 queda cerrado y fusionado en `main` en `v0.10.0` (`eslint` 0/0, `vitest` 57/57 y `tsc -b && vite build` PWA en verde).

@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.9.0`
+* **Versión Activa:** `0.10.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-18`
@@ -20,11 +20,12 @@
 | 6.0 | Pulido Multiplataforma, Gamepad y Nube | Integración completa `Gamepad API` (ROG Xbox Ally X), optimización Safari iOS/PWA offline, pruebas E2E Playwright y diseño/activación de sincronización en nube | Claude Sonnet 5.5 / GPT-OSS 120B | implementado |
 | 7.0 | Despliegue GitHub Pages, Economía por Capturas y Tienda de Huevos | Workflow GitHub Pages (`/PKFary/`), capturas de visitantes en hábitat con mantenimiento, curva progresiva de XP, tiempos realistas de cría/incubación, tasa shiny `1/8192` (`1/4096` doble padre shiny) y Tienda de Huevos estilo PokéFarm Q | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 8.0 | Economía Hardcore 100 % por Capturas y Pases de Expedición | Eliminación de costes pasivos (`upkeepPerSec = 0`), ratio fijo por captura según rareza (aparición + tiempo de cría), nivel, IVs, ★ y shiny (Butterfree ≤ `10 ₽`), precios *hardcore* con `150 ₽` iniciales y *Sendero del Claro* de pago (`80 ₽`) con 1 pase gratis cada 4 h (máx. 6) | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
+| 9.0 | Grupos por Etapa Final, Cría/Incubación 1:1 y Log de Actividad | Agrupación por etapa final con backlog Top 5 rotativo e intocables (Shinies), 1 pareja y 1 incubadora dedicada por línea evolutiva con pausa de cría al 0 % durante la incubación, 1 incubadora dedicada para Tienda, hábitat destino estrictamente ligado a `autoRelease` y modal de Registro de Actividad (`📜`, máx. 100 entradas) | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.9.0`)
-* **Estado:** Los 9 hitos (`Paso 0.0` → `Paso 8.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (49/49), `tsc -b && vite build` PWA y Playwright E2E (1/1) en verde.
-* **Siguientes pasos opcionales (camino a v1.0.0):** Pruebas prolongadas en móvil/PC sobre la curva *hardcore*, posibles ampliaciones de contenido y despliegue continuo en GitHub Pages (`/PKFary/`).
+### Estado Actual (`v0.10.0`)
+* **Estado:** Los 10 hitos (`Paso 0.0` → `Paso 9.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (57/57) y `tsc -b && vite build` PWA en verde.
+* **Siguientes pasos opcionales (camino a v1.0.0):** Pruebas prolongadas en móvil/PC sobre el ritmo de cría 1:1 y la economía *hardcore*, posibles ampliaciones de contenido y despliegue continuo en GitHub Pages (`/PKFary/`).
