@@ -1,13 +1,13 @@
 import { getSpeciesById } from '../data/speciesCatalog';
 import type {
-  GrowthTier,
   HabitatId,
   PokemonInstance,
   SaveState,
+  Species,
 } from '../types';
 import {
-  HABITAT_UPKEEP_PER_SEC,
-  POKEMON_UPKEEP_PER_SEC,
+  BREEDING_CYCLE_SECONDS,
+  MAX_IV_TOTAL,
   VISITOR_CAPTURE_THRESHOLD,
 } from './constants';
 import {
@@ -15,22 +15,41 @@ import {
   getHabitatBuffIncomeMultiplier,
 } from './gardenEngine';
 import { getHabitatIncomeMultiplier } from './habitatEngine';
-import { calculateGeneticScore } from './pokemonFactory';
+import {
+  calculateGeneticScore,
+  calculateIvTotal,
+  isBestAbility,
+  isBestNature,
+} from './pokemonFactory';
 import { defaultRng, pickRandom, type Rng } from './rng';
 
-/** Valor base (₽) que paga un visitante al capturar un ejemplar según su rareza. */
-const BASE_CAPTURE_VALUE_BY_TIER: Readonly<Record<GrowthTier, number>> = {
-  fast: 90,
-  normal: 165,
-  slow: 280,
-  special: 460,
-  legendary: 2500,
+export type SpeciesAppearanceRarity =
+  | 'common'
+  | 'uncommon'
+  | 'rare'
+  | 'special'
+  | 'legendary';
+
+/** Multiplicador fijo por rareza de aparición de la especie. */
+const APPEARANCE_RARITY_MULTIPLIER: Readonly<Record<SpeciesAppearanceRarity, number>> = {
+  common: 1.0,
+  uncommon: 2.2,
+  rare: 4.0,
+  special: 6.0,
+  legendary: 11.0,
 };
+
+/**
+ * Base fija para una especie común de cría rápida (`fast` = 15 min).
+ * Calibrada para que incluso un Butterfree Nv. 100, 6×31 IVs, Nat ★, Hab ★ y Shiny
+ * dé como máximo exactamente 10 ₽ (`1.65 × 1.5 × 1.5 × 1.15 × 1.15 × 2 = 9.82 → 10 ₽`).
+ */
+const BASE_COMMON_FAST_CAPTURE_VALUE = 1.65;
 
 export interface HabitatEconomyMetrics {
   habitatId: HabitatId;
   unlocked: boolean;
-  /** Balance neto pasivo (entradas - mantenimiento/alimentación) en ₽/s. */
+  /** Balance neto pasivo en ₽/s (siempre 0: economía 100 % basada en capturas, sin costes pasivos). */
   moneyPerSec: number;
   ticketIncomePerSec: number;
   upkeepPerSec: number;
@@ -41,10 +60,12 @@ export interface HabitatEconomyMetrics {
   shinyCount: number;
   levelMultiplier: number;
   buffMultiplier: number;
+  /** Multiplicador de afluencia de visitantes en el hábitat (nivel × comida). */
+  visitorRateMultiplier: number;
 }
 
 export interface SafariEconomySnapshot {
-  /** Balance neto pasivo global (₽/s): puede ser negativo si hay sobrepoblación sin variedad. */
+  /** Balance pasivo global en ₽/s (0: nunca se pierde dinero por inactividad). */
   moneyPerSec: number;
   ticketIncomePerSec: number;
   upkeepPerSec: number;
@@ -76,45 +97,78 @@ export interface VisitorCaptureRecord {
 }
 
 /**
- * Calcula cuánto paga un visitante al capturar un Pokémon suelto en un hábitat Safari
- * en función de rareza, etapa evolutiva, puntuación genética, nivel, shiny y mejoras del hábitat.
+ * Clasifica la rareza de aparición propia de la especie usando su etapa base
+ * (coherente con las tablas de encuentro de expediciones).
+ */
+export function getSpeciesAppearanceRarity(species: Species): SpeciesAppearanceRarity {
+  if (species.isLegendary) return 'legendary';
+  if (species.isRegionalForm || species.isDitto) return 'special';
+
+  const baseSpecies = getSpeciesById(species.baseStageId) ?? species;
+  if (baseSpecies.isLegendary) return 'legendary';
+  if (baseSpecies.isRegionalForm || baseSpecies.isDitto) return 'special';
+  if (species.growthTier === 'special' || baseSpecies.stats.total >= 420) {
+    return 'rare';
+  }
+  if (species.growthTier === 'slow' || baseSpecies.stats.total >= 330) {
+    return 'uncommon';
+  }
+  return 'common';
+}
+
+/**
+ * Valor base fijo de captura de la especie derivado de su rareza de aparición
+ * y su tiempo de cría (`BREEDING_CYCLE_SECONDS`).
+ */
+export function getSpeciesBaseCaptureValue(species: Species): number {
+  const rarity = getSpeciesAppearanceRarity(species);
+  const rarityFactor = APPEARANCE_RARITY_MULTIPLIER[rarity];
+  const breedingRatio =
+    BREEDING_CYCLE_SECONDS[species.growthTier] / BREEDING_CYCLE_SECONDS.fast;
+  const breedingTimeFactor = Math.pow(breedingRatio, 0.85);
+
+  return BASE_COMMON_FAST_CAPTURE_VALUE * rarityFactor * breedingTimeFactor;
+}
+
+/**
+ * Calcula el beneficio fijo (₽ y PE) que paga un visitante al capturar un Pokémon
+ * en función de:
+ * - Rareza propia de la especie (ratio de aparición + tiempo de cría)
+ * - Nivel (1..100)
+ * - IVs (0..186)
+ * - Naturaleza ★ y Habilidad ★
+ * - Si es o no Shiny
  */
 export function calculateVisitorCaptureReward(
   pokemon: PokemonInstance,
-  habitatLevel = 1,
-  buffMultiplier = 1,
 ): VisitorCaptureReward {
   const species = getSpeciesById(pokemon.speciesId);
   if (!species) {
     return { money: 0, specialPoints: 0 };
   }
 
-  const baseValue = BASE_CAPTURE_VALUE_BY_TIER[species.growthTier];
-  const stageMultiplier = species.isFinalStage
-    ? 1.5
-    : species.id !== species.baseStageId
-      ? 1.2
-      : 1.0;
-  const geneticScore = calculateGeneticScore(pokemon);
-  const geneticMultiplier = 1 + geneticScore / 90;
-  const levelMultiplier = 1 + Math.min(pokemon.level, 100) * 0.015;
-  const shinyMultiplier = pokemon.isShiny ? 6.0 : 1.0;
-  const habitatMultiplier = getHabitatIncomeMultiplier(habitatLevel);
+  const baseValue = getSpeciesBaseCaptureValue(species);
+  const levelMultiplier = 1 + (Math.min(pokemon.level, 100) / 100) * 0.5;
+  const ivRatio = calculateIvTotal(pokemon.ivs) / MAX_IV_TOTAL;
+  const ivMultiplier = 1 + ivRatio * 0.5;
+  const natureMultiplier = isBestNature(species, pokemon.nature) ? 1.15 : 1.0;
+  const abilityMultiplier = isBestAbility(species, pokemon.ability) ? 1.15 : 1.0;
+  const shinyMultiplier = pokemon.isShiny ? 2.0 : 1.0;
 
-  const money = Math.round(
+  const rawMoney =
     baseValue *
-      stageMultiplier *
-      geneticMultiplier *
-      levelMultiplier *
-      shinyMultiplier *
-      habitatMultiplier *
-      buffMultiplier,
-  );
+    levelMultiplier *
+    ivMultiplier *
+    natureMultiplier *
+    abilityMultiplier *
+    shinyMultiplier;
+
+  const money = Math.max(1, Math.round(rawMoney));
 
   let specialPoints = 0;
   if (pokemon.isShiny) specialPoints += 5;
   if (species.isLegendary) specialPoints += 20;
-  if (geneticScore >= 170) specialPoints += 1;
+  if (calculateGeneticScore(pokemon) >= 170) specialPoints += 1;
 
   return { money, specialPoints };
 }
@@ -142,6 +196,7 @@ export function calculateHabitatIncomePerSecond(
       shinyCount: 0,
       levelMultiplier: 1,
       buffMultiplier: 1,
+      visitorRateMultiplier: 1,
     };
   }
 
@@ -164,40 +219,26 @@ export function calculateHabitatIncomePerSecond(
 
     if (mon.isShiny) {
       shinyCount += 1;
-      specialPointsPerSec += 0.02;
+      specialPointsPerSec += 0.01;
     }
 
     if (species.isLegendary) {
       legendaryCount += 1;
-      specialPointsPerSec += 0.12 * (1 + calculateGeneticScore(mon) / 250);
+      specialPointsPerSec += 0.08 * (1 + calculateGeneticScore(mon) / 250);
     }
   }
 
   const uniqueSpeciesCount = uniqueSpecies.size;
   const levelMultiplier = getHabitatIncomeMultiplier(habitat.level);
   const buffMultiplier = getHabitatBuffIncomeMultiplier(state, habitatId);
-
-  // Entradas pasivas modestas basadas en variedad (no escalan infinitamente con copias repetidas)
-  const ticketIncomePerSec =
-    totalExhibited > 0
-      ? (0.25 +
-          uniqueSpeciesCount * 0.35 +
-          legendaryCount * 1.2 +
-          shinyCount * 0.25) *
-        levelMultiplier *
-        buffMultiplier
-      : 0;
-
-  // Coste de alimentación y mantenimiento del hábitat y sus ocupantes
-  const upkeepPerSec =
-    HABITAT_UPKEEP_PER_SEC + totalExhibited * POKEMON_UPKEEP_PER_SEC;
+  const visitorRateMultiplier = levelMultiplier * buffMultiplier;
 
   return {
     habitatId,
     unlocked: true,
-    moneyPerSec: ticketIncomePerSec - upkeepPerSec,
-    ticketIncomePerSec,
-    upkeepPerSec,
+    moneyPerSec: 0,
+    ticketIncomePerSec: 0,
+    upkeepPerSec: 0,
     specialPointsPerSec,
     uniqueSpeciesCount,
     totalExhibited,
@@ -205,6 +246,7 @@ export function calculateHabitatIncomePerSecond(
     shinyCount,
     levelMultiplier,
     buffMultiplier,
+    visitorRateMultiplier,
   };
 }
 
@@ -215,9 +257,6 @@ export function calculateSafariEconomySnapshot(
   const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
   const globalSpecies = new Set<number>();
 
-  let moneyPerSec = 0;
-  let ticketIncomePerSec = 0;
-  let upkeepPerSec = 0;
   let specialPointsPerSec = 0;
   let totalExhibited = 0;
   let legendaryExhibited = 0;
@@ -233,9 +272,6 @@ export function calculateSafariEconomySnapshot(
 
     if (!metrics.unlocked) continue;
     unlockedHabitatsCount += 1;
-    moneyPerSec += metrics.moneyPerSec;
-    ticketIncomePerSec += metrics.ticketIncomePerSec;
-    upkeepPerSec += metrics.upkeepPerSec;
     specialPointsPerSec += metrics.specialPointsPerSec;
     totalExhibited += metrics.totalExhibited;
     legendaryExhibited += metrics.legendaryCount;
@@ -271,9 +307,9 @@ export function calculateSafariEconomySnapshot(
   }
 
   return {
-    moneyPerSec,
-    ticketIncomePerSec,
-    upkeepPerSec,
+    moneyPerSec: 0,
+    ticketIncomePerSec: 0,
+    upkeepPerSec: 0,
     specialPointsPerSec,
     globalUniqueSpecies,
     totalExhibited,
@@ -293,11 +329,11 @@ export interface EconomyTickResult {
 }
 
 /**
- * Procesa economía del Safari:
- * 1. Balance pasivo moderado (entradas por variedad - coste de alimentación/mantenimiento).
- * 2. Capturas de visitantes en hábitats abiertos: cualquier Pokémon suelto en la Zona Safari
- *    es capturable (PC y Zona de Cría permanecen 100 % protegidos), libera su hueco y paga
- *    en función de rareza, etapa, IVs/★, nivel y shiny.
+ * Procesa economía del Safari (100 % basada en capturas, sin costes pasivos):
+ * - El saldo en ₽ nunca decrece por inactividad.
+ * - Los visitantes capturan Pokémon sueltos en hábitats (PC y Zona de Cría protegidos)
+ *   y pagan un ratio fijo según rareza de especie, nivel, IVs, naturaleza ★, habilidad ★ y shiny.
+ * - Las mejoras de hábitat y comida del huerto aceleran la afluencia de visitantes.
  */
 export function processEconomyTick(
   state: SaveState,
@@ -314,7 +350,6 @@ export function processEconomyTick(
   }
 
   const snapshot = calculateSafariEconomySnapshot(state);
-  const passiveMoneyDelta = snapshot.moneyPerSec * dtSeconds;
   const passiveSpecialPoints = snapshot.specialPointsPerSec * dtSeconds;
 
   // Convergencia exponencial invariante a dt hacia targetSatisfaction
@@ -327,9 +362,9 @@ export function processEconomyTick(
     ),
   );
 
-  let nextMoney = Math.max(0, state.money + passiveMoneyDelta);
+  let nextMoney = state.money;
   let nextSpecialPoints = state.specialPoints + passiveSpecialPoints;
-  let totalMoneyEarned = nextMoney - state.money;
+  let totalMoneyEarned = 0;
   let totalSpecialPointsEarned = passiveSpecialPoints;
 
   let nextHabitats = state.habitats;
@@ -338,12 +373,21 @@ export function processEconomyTick(
   let visitorCaptureProgress = state.visitorCaptureProgress ?? 0;
 
   if (snapshot.totalExhibited > 0) {
+    const populatedMetrics = Object.values(snapshot.byHabitat).filter(
+      (m) => m.unlocked && m.totalExhibited > 0,
+    );
+    const avgVisitorRate =
+      populatedMetrics.length > 0
+        ? populatedMetrics.reduce((acc, m) => acc + m.visitorRateMultiplier, 0) /
+          populatedMetrics.length
+        : 1;
+
     const satisfactionFactor = 0.6 + (nextSatisfaction / 100) * 0.9; // 0.6x..1.5x
     const occupancyFactor = Math.min(2.2, 0.75 + snapshot.totalExhibited * 0.08);
-    visitorCaptureProgress += dtSeconds * satisfactionFactor * occupancyFactor;
+    visitorCaptureProgress +=
+      dtSeconds * satisfactionFactor * occupancyFactor * avgVisitorRate;
 
     while (visitorCaptureProgress >= VISITOR_CAPTURE_THRESHOLD) {
-      // Buscar hábitats desbloqueados que todavía tengan algún Pokémon suelto
       const populatedHabitatIds = (Object.keys(nextHabitats) as HabitatId[]).filter(
         (id) => nextHabitats[id].unlocked && nextHabitats[id].pokemonUids.length > 0,
       );
@@ -365,12 +409,7 @@ export function processEconomyTick(
       }
 
       const species = getSpeciesById(capturedMon.speciesId);
-      const buffMultiplier = getHabitatBuffIncomeMultiplier(state, chosenHabitatId);
-      const reward = calculateVisitorCaptureReward(
-        capturedMon,
-        chosenHabitat.level,
-        buffMultiplier,
-      );
+      const reward = calculateVisitorCaptureReward(capturedMon);
 
       nextMoney += reward.money;
       nextSpecialPoints += reward.specialPoints;

@@ -64,7 +64,10 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
     if (!p3.ok) return;
     const snap2 = calculateSafariEconomySnapshot(p3.state);
 
-    expect(snap2.moneyPerSec).toBeGreaterThan(snap1.moneyPerSec * 4);
+    expect(snap1.moneyPerSec).toBe(0);
+    expect(snap1.upkeepPerSec).toBe(0);
+    expect(snap2.moneyPerSec).toBe(0);
+    expect(snap2.upkeepPerSec).toBe(0);
     expect(snap2.specialPointsPerSec).toBeGreaterThan(0);
     expect(snap2.legendaryExhibited).toBe(1);
     expect(snap2.shinyExhibited).toBe(1);

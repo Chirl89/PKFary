@@ -17,8 +17,8 @@ test.describe('PKFary — Flujo E2E principal', () => {
     await page.keyboard.press(']');
     await expect(page.getByText('Sendero del Claro')).toBeVisible();
 
-    // 3. Iniciar expedición gratuita y lanzar Safari Ball
-    await page.getByRole('button', { name: /Iniciar expedición/i }).first().click();
+    // 3. Iniciar expedición usando pase gratuito y lanzar Safari Ball
+    await page.getByRole('button', { name: /Usar pase gratuito|Iniciar expedición/i }).first().click();
     await expect(page.getByRole('button', { name: /Lanzar/i }).first()).toBeVisible();
     await page.getByRole('button', { name: /Lanzar/i }).first().click();
 

@@ -4,12 +4,16 @@ import { HABITATS } from '../data/habitats';
 import {
   canStartExpedition,
   getMissingHmsForZone,
+  getStarterExpeditionPassSecondsRemaining,
+  getStarterExpeditionPasses,
   getZoneEncounterPool,
+  STARTER_EXPEDITION_MAX_PASSES,
+  STARTER_EXPEDITION_ZONE_ID,
   type ExpeditionSession,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { SaveState } from '../types';
-import { formatMoney } from '../utils/formatters';
+import { formatDuration, formatMoney } from '../utils/formatters';
 import { CaptureScene } from '../components/CaptureScene';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeBadge } from '../components/TypeBadge';
@@ -44,6 +48,8 @@ export function ExpeditionView({
     () => new Set(state.discoveredSpeciesIds),
     [state.discoveredSpeciesIds],
   );
+  const starterPasses = getStarterExpeditionPasses(state);
+  const nextPassSeconds = getStarterExpeditionPassSecondsRemaining(state);
 
   if (activeExpedition) {
     return (
@@ -70,9 +76,22 @@ export function ExpeditionView({
               Explora rutas salvajes, desbloquea nuevas áreas comprando hábitats con MOs y captura especies para tu Safari.
             </p>
           </div>
-          <span className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs font-semibold text-emerald-300">
-            MOs: {state.unlockedHms.length}/{allHms.length}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200"
+              title="Pases gratuitos para Sendero del Claro: se recarga 1 cada 4 horas (máximo 6)."
+            >
+              🎟️ Pases Claro: {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
+              {nextPassSeconds > 0 && (
+                <span className="ml-1.5 font-mono text-[11px] text-amber-300/80">
+                  (+1 en {formatDuration(nextPassSeconds)})
+                </span>
+              )}
+            </span>
+            <span className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+              MOs: {state.unlockedHms.length}/{allHms.length}
+            </span>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -152,15 +171,25 @@ export function ExpeditionView({
                   </div>
 
                   <div className="text-right text-xs font-bold">
-                    {zone.entryCost === 0 && zone.specialPointsCost === 0 ? (
-                      <span className="rounded-lg bg-emerald-500/15 px-2 py-1 text-emerald-300">
-                        Gratis
-                      </span>
+                    {zone.id === STARTER_EXPEDITION_ZONE_ID && starterPasses > 0 ? (
+                      <div className="space-y-0.5">
+                        <span className="inline-block rounded-lg bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
+                          🎟️ {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES} gratis
+                        </span>
+                        <div className="text-[10px] font-medium text-slate-400">
+                          Sin pase: {formatMoney(zone.entryCost)}
+                        </div>
+                      </div>
                     ) : (
                       <div className="space-y-0.5">
                         <div className="text-amber-300">
                           {formatMoney(zone.entryCost)}
                         </div>
+                        {zone.id === STARTER_EXPEDITION_ZONE_ID && nextPassSeconds > 0 && (
+                          <div className="text-[10px] font-medium text-slate-400">
+                            Pase en {formatDuration(nextPassSeconds)}
+                          </div>
+                        )}
                         {zone.specialPointsCost > 0 && (
                           <div className="text-[11px] text-violet-300">
                             + {zone.specialPointsCost} PE
@@ -264,8 +293,8 @@ export function ExpeditionView({
                 className="min-h-11 w-full rounded-xl bg-emerald-500 px-4 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400"
               >
                 {check.ok
-                  ? zone.entryCost === 0 && zone.specialPointsCost === 0
-                    ? 'Iniciar expedición gratuita'
+                  ? check.usesFreePass
+                    ? `Usar pase gratuito (${starterPasses}/${STARTER_EXPEDITION_MAX_PASSES})`
                     : `Iniciar expedición (${formatMoney(zone.entryCost)}${
                         zone.specialPointsCost > 0
                           ? ` + ${zone.specialPointsCost} PE`

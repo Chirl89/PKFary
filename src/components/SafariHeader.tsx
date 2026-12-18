@@ -2,7 +2,6 @@ import { APP_VERSION } from '../persistence/localSaveRepository';
 import type { SafariEconomySnapshot } from '../engine';
 import {
   formatMoney,
-  formatRate,
   formatSpecialPoints,
 } from '../utils/formatters';
 
@@ -71,20 +70,15 @@ export function SafariHeader({
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <div
             className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-1.5"
-            aria-label="Saldo y balance pasivo por segundo"
-            title={`Entradas: +${formatRate(economy.ticketIncomePerSec)} · Mantenimiento: -${formatRate(economy.upkeepPerSec)} · Ingreso fuerte por capturas de visitantes`}
+            aria-label="Saldo del Safari"
+            title="Ingresos 100 % por capturas de visitantes en tus hábitats (sin costes pasivos)"
           >
             <div className="text-right leading-tight">
               <div className="text-xs font-bold text-amber-300 sm:text-sm">
                 {formatMoney(money)}
               </div>
-              <div
-                className={`text-[10px] font-medium ${
-                  economy.moneyPerSec >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                }`}
-              >
-                {economy.moneyPerSec >= 0 ? '+' : '-'}
-                {formatRate(Math.abs(economy.moneyPerSec))}
+              <div className="text-[10px] font-medium text-emerald-300">
+                Por capturas
               </div>
             </div>
           </div>

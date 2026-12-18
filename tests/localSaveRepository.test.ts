@@ -30,7 +30,8 @@ describe('LocalSaveRepository', () => {
     expect(initial.saveVersion).toBe(CURRENT_SAVE_VERSION);
     expect(initial.habitats.bicho.unlocked).toBe(true);
     expect(initial.habitats.dragon.unlocked).toBe(false);
-    expect(initial.money).toBe(1000);
+    expect(initial.money).toBe(150);
+    expect(initial.starterExpeditionPasses).toBe(2);
   });
 
   it('guarda, carga, exporta, importa y limpia correctamente', () => {

@@ -82,15 +82,21 @@ describe('GameStore (Paso 3)', () => {
 
   it('soporta mejoras de área de hábitat y ciclo completo de expedición en el store', () => {
     const repo = new LocalSaveRepository(createMemoryStorage());
+    const seeded: SaveState = {
+      ...createPlayableInitialSaveState(),
+      money: 1000,
+    };
+    repo.save(seeded);
     const store = new GameStore(repo);
 
-    // Con 1.000 ₽ iniciales puede mejorar Claro de los Insectos (500 ₽)
+    // Con 1.000 ₽ en saldo puede mejorar Claro de los Insectos (500 ₽)
     expect(store.upgradeHabitat('bicho')).toBe(true);
     expect(store.getSnapshot().state.habitats.bicho.level).toBe(2);
     expect(store.getSnapshot().state.habitats.bicho.capacity).toBe(14);
 
-    // Iniciar expedición gratuita en Sendero del Claro
+    // Iniciar expedición en Sendero del Claro usando pase gratuito (2 -> 1)
     expect(store.startExpedition('claro-inicial')).toBe(true);
+    expect(store.getSnapshot().state.starterExpeditionPasses).toBe(1);
     expect(store.getSnapshot().activeExpedition).not.toBeNull();
     expect(store.getSnapshot().activeExpedition?.currentEncounter?.status).toBe(
       'active',
