@@ -120,3 +120,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 4 queda cerrado y fusionado en `main` en `v0.5.0` (`eslint`, `vitest` 34/34 y `tsc -b && vite build` PWA con 0 errores). El proyecto está listo para iniciar el **Paso 5 (Huerto y Crafteo)** en rama `paso-5` tras `/clear`.
+
+---
+
+## [v0.6.0] - Paso 5.0: Huerto y Crafteo
+* **Fecha:** 2026-12-18
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Implementado el sistema completo de **Huerto de bonguris/bayas/hierbas y Taller de Crafteo**, totalmente integrado con la simulación offline (`dt`), las expediciones de captura (Pokéballs especiales), los hábitats (comida con buffs temporales y caramelos de nivel) y las incubadoras (tónicos aceleradores).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo de Cultivos y Recetas (`src/data/recipes.ts`, `src/types/index.ts`):**
+  - Añadidos campos opcionales `gardenPlots?`, `inventory?` y `activeBuffs?` en `SaveState` preservando 100 % de compatibilidad con `saveVersion: 1`.
+  - Definidos 5 cultivos (*Baya Aranja*, *Bonguri Rojo*, *Bonguri Azul*, *Bonguri Negro*, *Hierba Vital*) y 7 recetas en 3 categorías: Pokéballs especiales (`Ultra Safari Ball`, `Cebo Ball`, `Peso Ball`), Comida Pokémon (`Pokécubo Safari`, `Festín Gourmet`) y Tónicos (`Tónico Incubador`, `Caramelo Safari`).
+- **Motor Puro y Simulación Offline (`src/engine/gardenEngine.ts`, `src/engine/simulationEngine.ts`, `src/engine/economyEngine.ts`, `src/engine/expeditionEngine.ts`):**
+  - Plantado, crecimiento offline por `dt`, cosecha individual/global y desbloqueo de parcelas (`4 → 8`).
+  - Decaimiento de `activeBuffs` procesado dentro de cada sub-paso de `60 s` de `simulateTick` (invariante a saltos offline largos) y extensión de duración acotada a 60 min al reutilizar comida en lugar de apilar multiplicadores.
+  - Pokéballs especiales en `performSafariAction()` descontando solo stock de `state.inventory` sin gastar `ballsRemaining` de la expedición, manteniendo viva la expedición mientras quede stock especial.
+- **UI Multiplataforma y Store (`src/views/GardenView.tsx`, `src/components/CaptureScene.tsx`, `src/views/HabitatsView.tsx`, `src/views/IncubatorView.tsx`, `src/components/NavBar.tsx`, `src/components/SafariHeader.tsx`, `src/store/gameStore.ts`, `src/App.tsx`):**
+  - Pestaña **🌱 Huerto** con selector rápido de semillas, 8 parcelas, barra de buffs activos y Taller de Crafteo filtrable.
+  - Selector de Pokéball en `CaptureScene` con recálculo en vivo de captura/huida y fallback automático; botones rápidos de consumibles en `HabitatsView` e `IncubatorView`.
+  - Barra inferior móvil mantenida en 5 pestañas amplias (`Hábitats`, `Explorar`, `PC`, `Huevos`, `Huerto`) moviendo `📖 SafariDex` al HUD superior móvil (`SafariHeader`), conservando las 6 pestañas en escritorio.
+- **Tests (`tests/engine/gardenEngine.test.ts`):** 5 nuevos tests deterministas (39/39 tests totales en verde).
+
+### 3. Resultado Operativo
+- El Paso 5 queda cerrado y fusionado en `main` en `v0.6.0` (`eslint`, `vitest` 39/39 y `tsc -b && vite build` PWA con 0 errores). El proyecto está listo para iniciar el **Paso 6 (Pulido Multiplataforma, Gamepad y Nube)** en rama `paso-6` tras `/clear`.

@@ -1,6 +1,6 @@
 # Paso 5: Huerto y Crafteo (`pasos/paso_5.md`)
 
-* **Estado:** Pendiente de ejecución (Esperando `siguiente paso` y `procede` de Carlos)
+* **Estado:** Implementado y congelado (`v0.6.0`, fusionado en `main`)
 * **Versión Objetivo:** `v0.5.0` → `v0.6.0` (al cerrar el Paso 5)
 * **Rama de Trabajo:** `paso-5` (crear desde `main` al recibir `procede`: `git checkout -b paso-5`)
 * **Nivel de Complejidad:** Media-Alta (motor puro de cultivo offline por delta `dt`, inventario de bonguris/bayas/consumibles, taller de crafteo y conexión con `CaptureScene` y `HabitatsView`)
@@ -48,7 +48,7 @@
 ---
 
 ## 3. Criterios de Aceptación y Sanity Check
-- [ ] Rama `paso-5` creada desde `main`.
-- [ ] `src/engine/gardenEngine.ts` (crecimiento offline `dt`, cosecha, crafteo, consumo de bolas especiales y buffs) cubierto por tests deterministas en Vitest.
-- [ ] Pestaña **Huerto** operativa en móvil y escritorio: plantar, cosechar, craftear Pokéballs especiales / comida / tónicos y usarlos en Captura, Hábitats o Incubadoras.
-- [ ] `npm.cmd run lint`, `npm.cmd run test` y `npm.cmd run build` (`tsc -b && vite build`) pasan con 0 errores.
+- [x] Rama `paso-5` creada desde `main` y fusionada tras validación.
+- [x] `src/engine/gardenEngine.ts` (crecimiento offline `dt`, cosecha, crafteo, consumo de bolas especiales y buffs) cubierto por tests deterministas en Vitest (39/39 en verde).
+- [x] Pestaña **Huerto** operativa en móvil y escritorio: plantar, cosechar, craftear Pokéballs especiales / comida / tónicos y usarlos en Captura, Hábitats o Incubadoras.
+- [x] `npm.cmd run lint`, `npm.cmd run test` y `npm.cmd run build` (`tsc -b && vite build`) pasan con 0 errores.

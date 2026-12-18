@@ -103,3 +103,15 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Confiar únicamente en `npx.cmd tsc --noEmit` antes de correr los tests; errores como usar `rng.nextInt` o `outcome.destination` sobre un string union solo se detectaron en Vitest / `tsc -b`.
   - *Causa técnica:* `tsconfig.json` delega la compilación real en `tsconfig.app.json` y `tsconfig.node.json` mediante Project References.
   - *Solución Definitiva Comprobada:* Ejecutar siempre `npm.cmd run build` (`tsc -b && vite build`) junto con `npm.cmd run lint` y `npm.cmd run test` como gate obligatorio de sanity check, y consultar siempre los helpers exportados en `src/engine/rng.ts` (`randomInt`, `pickRandom`, `generateUid`) en lugar de asumir métodos sobre `Rng`.
+
+* **Prefijo `use*` en funciones de dominio/motor con `eslint-plugin-react-hooks` (Paso 5):**
+  - *Problema:* Nombrar acciones puras del motor o métodos del store como `useHabitatFood`, `useGlobalFeast`, `useIncubatorTonic` o `useSafariCandyOnHabitat` disparó errores `react-hooks/rules-of-hooks` en `eslint` al invocarse dentro de clases (`GameStore`) o bucles de Vitest.
+  - *Intento preliminar / fallo:* Usar el prefijo `use*` para acciones de consumo de ítems del juego.
+  - *Causa técnica:* `eslint-plugin-react-hooks` interpreta cualquier identificador con prefijo `use[A-Z]` como un React Hook sujeto a las reglas de invocación en componentes funcionales.
+  - *Solución Definitiva Comprobada:* Reservar estrictamente el prefijo `use*` para React Hooks en `src/hooks/` y nombrar las acciones de dominio/consumo en `src/engine/` y `src/store/` con verbos como `apply*`, `consume*` o `activate*`.
+
+* **Decaimiento offline de buffs temporales invariante a `dt` (Paso 5):**
+  - *Problema:* Si los buffs temporales de comida se decrementan una sola vez tras un salto offline largo (ej. 2 h), el multiplicador se aplicaría erróneamente a todo el periodo offline; además, reutilizar el mismo buff podría apilar multiplicadores infinitos.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el diseño arquitectónico del Paso 5.
+  - *Causa técnica:* Mezclar duración temporal fuera del bucle de sub-pasos de `simulateTick`.
+  - *Solución Definitiva Comprobada:* Ejecutar `processGardenAndBuffsTick(state, step)` dentro de cada sub-paso de `60 s` en `simulateTick` (tras calcular la economía del sub-paso) y extender `remainingSeconds` con tope de `3600 s` (60 min) al reutilizar una misma comida.
