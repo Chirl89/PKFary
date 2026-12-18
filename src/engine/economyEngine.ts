@@ -10,6 +10,7 @@ import {
   VISITOR_GIFT_MIN_SATISFACTION,
   VISITOR_GIFT_THRESHOLD,
 } from './constants';
+import { getHabitatIncomeMultiplier } from './habitatEngine';
 import { createVisitorGiftEgg, getMaxIncubators } from './incubationEngine';
 import { calculateGeneticScore } from './pokemonFactory';
 import { defaultRng, type Rng } from './rng';
@@ -31,6 +32,7 @@ export interface HabitatEconomyMetrics {
   totalExhibited: number;
   legendaryCount: number;
   shinyCount: number;
+  levelMultiplier: number;
 }
 
 export interface SafariEconomySnapshot {
@@ -72,6 +74,7 @@ export function calculateHabitatIncomePerSecond(
       totalExhibited: 0,
       legendaryCount: 0,
       shinyCount: 0,
+      levelMultiplier: 1,
     };
   }
 
@@ -110,16 +113,18 @@ export function calculateHabitatIncomePerSecond(
   const uniqueSpeciesCount = uniqueSpecies.size;
   const varietyMultiplier =
     uniqueSpeciesCount > 0 ? 1 + (uniqueSpeciesCount - 1) * 0.15 : 0;
+  const levelMultiplier = getHabitatIncomeMultiplier(habitat.level);
 
   return {
     habitatId,
     unlocked: true,
-    moneyPerSec: rawAppeal * varietyMultiplier,
+    moneyPerSec: rawAppeal * varietyMultiplier * levelMultiplier,
     specialPointsPerSec,
     uniqueSpeciesCount,
     totalExhibited: exhibited.length,
     legendaryCount,
     shinyCount,
+    levelMultiplier,
   };
 }
 

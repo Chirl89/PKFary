@@ -67,13 +67,16 @@ export function HabitatScene({
             if (!species) return null;
 
             const h = hashUid(pokemon.uid);
-            const col = index % 4;
-            const row = Math.floor(index / 4);
+            const cols = pokemonList.length > 12 ? 5 : 4;
+            const col = index % cols;
+            const row = Math.floor(index / cols);
             const jitterX = (h % 9) - 4;
             const jitterY = ((h >> 4) % 9) - 4;
 
-            const leftPct = Math.max(10, Math.min(86, 16 + col * 22 + jitterX));
-            const topPct = Math.max(24, Math.min(76, 32 + row * 19 + jitterY));
+            const colStep = cols === 5 ? 17 : 22;
+            const rowStep = cols === 5 ? 14 : 19;
+            const leftPct = Math.max(8, Math.min(88, 14 + col * colStep + jitterX));
+            const topPct = Math.max(22, Math.min(78, 28 + row * rowStep + jitterY));
             const durationSec = 5.5 + (h % 45) / 10;
             const delaySec = -((h >> 8) % 60) / 10;
             const roamClass = h % 2 === 0 ? 'safari-roam-a' : 'safari-roam-b';

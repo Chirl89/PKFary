@@ -3,7 +3,12 @@ import { HABITATS, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateIvPercent,
+  getHabitatIncomeMultiplier,
+  getHabitatUpgradeCost,
+  HABITAT_CAPACITY_PER_UPGRADE,
+  HABITAT_INCOME_BONUS_PER_LEVEL,
   isSpeciesCompatibleWithHabitat,
+  MAX_HABITAT_LEVEL,
   type SafariEconomySnapshot,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
@@ -55,6 +60,14 @@ export function HabitatsView({
   }, [state.pokemon, selectedHabitatId, selectedState.unlocked]);
 
   const canAffordUnlock = state.money >= selectedConfig.cost;
+  const upgradeCost = getHabitatUpgradeCost(selectedHabitatId, selectedState.level);
+  const canAffordUpgrade = upgradeCost !== null && state.money >= upgradeCost;
+  const currentIncomeBonusPct = Math.round(
+    (getHabitatIncomeMultiplier(selectedState.level) - 1) * 100,
+  );
+  const nextIncomeBonusPct = Math.round(
+    HABITAT_INCOME_BONUS_PER_LEVEL * 100,
+  );
 
   return (
     <section className="space-y-4">
@@ -97,7 +110,11 @@ export function HabitatsView({
                     <span className="truncate text-xs font-bold text-white">
                       {habitat.type}
                     </span>
-                    {!hState.unlocked && (
+                    {hState.unlocked ? (
+                      <span className="rounded bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-emerald-300">
+                        Nv.{hState.level}
+                      </span>
+                    ) : (
                       <span className="text-[10px] text-slate-400" aria-label="Bloqueado">
                         🔒
                       </span>
@@ -153,6 +170,40 @@ export function HabitatsView({
                 ★ {selectedMetrics.shinyCount} · ♛ {selectedMetrics.legendaryCount}
               </div>
             </div>
+          </div>
+
+          {/* Mejora de área del hábitat */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-3.5">
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-white">
+                  Mejora de Área · Nivel {selectedState.level}/{MAX_HABITAT_LEVEL}
+                </span>
+                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                  +{currentIncomeBonusPct}% ingresos
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                {upgradeCost !== null
+                  ? `Siguiente nivel: +${HABITAT_CAPACITY_PER_UPGRADE} capacidad (hasta ${selectedState.capacity + HABITAT_CAPACITY_PER_UPGRADE}) y +${nextIncomeBonusPct}% ingresos en este hábitat.`
+                  : 'Este hábitat ha alcanzado su nivel máximo de desarrollo.'}
+              </p>
+            </div>
+
+            {upgradeCost !== null ? (
+              <button
+                type="button"
+                disabled={!canAffordUpgrade}
+                onClick={() => store.upgradeHabitat(selectedHabitatId)}
+                className="min-h-11 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+              >
+                Mejorar ({formatMoney(upgradeCost)})
+              </button>
+            ) : (
+              <span className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300">
+                Nivel Máximo
+              </span>
+            )}
           </div>
 
           {/* Gestión rápida de ocupantes y compatibles */}

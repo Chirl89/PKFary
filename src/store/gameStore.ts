@@ -1,18 +1,25 @@
 import { useSyncExternalStore } from 'react';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
+  advanceExpeditionEncounter,
   assignPokemonToBreeding,
   assignPokemonToHabitat,
   chooseEvolutionBranch,
   createPokemonInstance,
   movePokemonToEvaluation,
   movePokemonToPc,
+  performSafariAction,
   releasePokemon,
   simulateTick,
+  startExpedition,
   unlockHabitat,
   updateSpeciesBreedingConfig,
+  upgradeHabitat,
   type ActionResult,
+  type ExpeditionSession,
   type NewPokemonRouteOutcome,
+  type PokeballId,
+  type SafariAction,
   type TickResult,
 } from '../engine';
 import {
@@ -57,6 +64,7 @@ export interface GameStoreSnapshot {
   offlineSummary: OfflineSummary | null;
   recentHatches: RecentHatchEvent[];
   feedback: ActionFeedback | null;
+  activeExpedition: ExpeditionSession | null;
 }
 
 const OFFLINE_BANNER_MIN_SECONDS = 60;
@@ -156,6 +164,7 @@ export class GameStore {
       offlineSummary,
       recentHatches,
       feedback: null,
+      activeExpedition: null,
     };
   }
 
@@ -337,6 +346,106 @@ export class GameStore {
     );
   };
 
+  upgradeHabitat = (habitatId: HabitatId): boolean => {
+    return this.applyEngineResult(
+      upgradeHabitat(this.snapshot.state, habitatId),
+      '¡Área del hábitat mejorada!',
+    );
+  };
+
+  startExpedition = (zoneId: string): boolean => {
+    const result = startExpedition(this.snapshot.state, zoneId);
+    if (!result.ok) {
+      this.snapshot = {
+        ...this.snapshot,
+        feedback: { kind: 'error', text: result.error },
+      };
+      this.emit();
+      return false;
+    }
+
+    const stamped: SaveState = {
+      ...result.state,
+      updatedAt: new Date().toISOString(),
+    };
+    this.repository.save(stamped);
+    this.dirtySinceLastSave = false;
+    this.lastTickAtMs = Date.now();
+
+    this.snapshot = {
+      ...this.snapshot,
+      state: stamped,
+      activeExpedition: result.session,
+      feedback: null,
+    };
+    this.emit();
+    return true;
+  };
+
+  performSafariAction = (
+    action: SafariAction,
+    ballId: PokeballId = 'safari_ball',
+  ): boolean => {
+    if (!this.snapshot.activeExpedition) return false;
+
+    const result = performSafariAction(
+      this.snapshot.state,
+      this.snapshot.activeExpedition,
+      action,
+      { ballId },
+    );
+    if (!result.ok) {
+      this.snapshot = {
+        ...this.snapshot,
+        feedback: { kind: 'error', text: result.error },
+      };
+      this.emit();
+      return false;
+    }
+
+    const stateChanged = result.state !== this.snapshot.state;
+    let nextState = result.state;
+    if (stateChanged) {
+      nextState = {
+        ...result.state,
+        updatedAt: new Date().toISOString(),
+      };
+      this.repository.save(nextState);
+      this.dirtySinceLastSave = false;
+      this.lastTickAtMs = Date.now();
+    }
+
+    this.snapshot = {
+      ...this.snapshot,
+      state: nextState,
+      activeExpedition: result.session,
+      feedback: result.caughtSpeciesName
+        ? { kind: 'ok', text: `¡${result.caughtSpeciesName} capturado!` }
+        : null,
+    };
+    this.emit();
+    return true;
+  };
+
+  nextExpeditionEncounter = (): void => {
+    if (!this.snapshot.activeExpedition) return;
+    const nextSession = advanceExpeditionEncounter(this.snapshot.activeExpedition);
+    this.snapshot = {
+      ...this.snapshot,
+      activeExpedition: nextSession,
+    };
+    this.emit();
+  };
+
+  exitExpedition = (): void => {
+    if (!this.snapshot.activeExpedition) return;
+    this.snapshot = {
+      ...this.snapshot,
+      activeExpedition: null,
+    };
+    this.emit();
+  };
+
   assignToHabitat = (pokemonUid: string, habitatId: HabitatId): boolean => {
     return this.applyEngineResult(
       assignPokemonToHabitat(this.snapshot.state, pokemonUid, habitatId),
@@ -412,6 +521,7 @@ export class GameStore {
       state: result.state,
       offlineSummary: null,
       recentHatches: [],
+      activeExpedition: null,
       feedback: {
         kind: 'ok',
         text: `Partida importada (${Math.floor(result.state.money).toLocaleString('es-ES')} ₽).`,
@@ -431,6 +541,7 @@ export class GameStore {
       state: fresh,
       offlineSummary: null,
       recentHatches: [],
+      activeExpedition: null,
       feedback: {
         kind: 'ok',
         text: 'Partida reiniciada en el Claro de los Insectos.',

@@ -7,6 +7,7 @@ import { NavBar, type MainTab } from './components/NavBar';
 import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
+import { ExpeditionView } from './views/ExpeditionView';
 import { HabitatsView } from './views/HabitatsView';
 import { IncubatorView } from './views/IncubatorView';
 import { PcHubView } from './views/PcHubView';
@@ -15,7 +16,8 @@ import { SafariDexView } from './views/SafariDexView';
 export function App() {
   useGameLoop();
 
-  const { state, offlineSummary, recentHatches, feedback, store } = useGameStore();
+  const { state, offlineSummary, recentHatches, feedback, activeExpedition, store } =
+    useGameStore();
 
   const [activeTab, setActiveTab] = useState<MainTab>('habitats');
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
@@ -71,6 +73,7 @@ export function App() {
         onSelectTab={setActiveTab}
         evaluationBadge={evaluationCount + pendingEvolutionsCount}
         eggBadge={state.eggs.length}
+        hasActiveExpedition={activeExpedition !== null}
       />
 
       <main className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:px-4">
@@ -130,6 +133,14 @@ export function App() {
             economy={economy}
             store={store}
             onInspectFamily={(familyId) => setSelectedFamilyId(familyId)}
+          />
+        )}
+
+        {activeTab === 'expeditions' && (
+          <ExpeditionView
+            state={state}
+            activeExpedition={activeExpedition}
+            store={store}
           />
         )}
 

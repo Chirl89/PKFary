@@ -8,7 +8,13 @@ import type {
   Species,
   SpeciesBreedingConfig,
 } from '../types';
-import { MAX_BREEDERS_PER_SPECIES, type ActionResult } from './constants';
+import {
+  HABITAT_CAPACITY_PER_UPGRADE,
+  HABITAT_INCOME_BONUS_PER_LEVEL,
+  MAX_BREEDERS_PER_SPECIES,
+  MAX_HABITAT_LEVEL,
+  type ActionResult,
+} from './constants';
 import { calculateGeneticScore, isBestAbility, isBestNature } from './pokemonFactory';
 
 export function getCompatibleHabitatIds(species: Species): HabitatId[] {
@@ -145,6 +151,73 @@ export function unlockHabitat(
       ...state,
       money: state.money - config.cost,
       unlockedHms: nextUnlockedHms,
+      habitats: {
+        ...state.habitats,
+        [habitatId]: nextHabitat,
+      },
+    },
+  };
+}
+
+export function getHabitatIncomeMultiplier(level: number): number {
+  return 1 + Math.max(0, level - 1) * HABITAT_INCOME_BONUS_PER_LEVEL;
+}
+
+export function getHabitatUpgradeCost(
+  habitatId: HabitatId,
+  currentLevel: number,
+): number | null {
+  const config = HABITAT_MAP[habitatId];
+  if (!config || currentLevel >= MAX_HABITAT_LEVEL) {
+    return null;
+  }
+  const baseCost = Math.max(500, Math.round(config.cost * 0.6));
+  return Math.round(baseCost * Math.pow(1.8, Math.max(0, currentLevel - 1)));
+}
+
+export function upgradeHabitat(
+  state: SaveState,
+  habitatId: HabitatId,
+): ActionResult<SaveState> {
+  const config = HABITAT_MAP[habitatId];
+  const habitatState = state.habitats[habitatId];
+  if (!config || !habitatState) {
+    return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
+  }
+
+  if (!habitatState.unlocked) {
+    return {
+      ok: false,
+      error: `Debes desbloquear ${config.name} antes de mejorarlo.`,
+    };
+  }
+
+  const upgradeCost = getHabitatUpgradeCost(habitatId, habitatState.level);
+  if (upgradeCost === null) {
+    return {
+      ok: false,
+      error: `${config.name} ya está al nivel máximo (Nv. ${MAX_HABITAT_LEVEL}).`,
+    };
+  }
+
+  if (state.money < upgradeCost) {
+    return {
+      ok: false,
+      error: `Saldo insuficiente para mejorar ${config.name} (cuesta ${upgradeCost}, disponible ${Math.floor(state.money)}).`,
+    };
+  }
+
+  const nextHabitat: HabitatState = {
+    ...habitatState,
+    level: habitatState.level + 1,
+    capacity: habitatState.capacity + HABITAT_CAPACITY_PER_UPGRADE,
+  };
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      money: state.money - upgradeCost,
       habitats: {
         ...state.habitats,
         [habitatId]: nextHabitat,
