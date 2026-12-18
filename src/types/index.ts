@@ -148,6 +148,7 @@ export interface PokemonInstance {
   uid: string;
   speciesId: number;
   level: number;
+  xpProgress?: number;
   gender: PokemonGender;
   ivs: Ivs;
   nature: NatureId;
@@ -165,6 +166,7 @@ export interface SpeciesBreedingConfig {
   autoRelease: boolean;
   targetHabitatId: HabitatId | null;
   autoEvolveBranch: boolean;
+  breedingProgress?: number;
 }
 
 export interface Egg {
@@ -189,6 +191,8 @@ export interface SaveState {
   money: number;
   specialPoints: number;
   satisfaction: number;
+  maxIncubators?: number;
+  visitorGiftProgress?: number;
   habitats: Record<HabitatId, HabitatState>;
   pokemon: PokemonInstance[];
   eggs: Egg[];

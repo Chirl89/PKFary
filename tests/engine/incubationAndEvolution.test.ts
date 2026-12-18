@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assignPokemonToHabitat,
+  chooseEvolutionBranch,
+  createPokemonInstance,
+  createSeededRng,
+  processIncubationTick,
+  processLevelingAndEvolutionTick,
+  unlockHabitat,
+  updateSpeciesBreedingConfig,
+} from '../../src/engine';
+import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
+import type { Egg } from '../../src/types';
+
+describe('IncubationEngine y EvolutionEngine', () => {
+  it('eclosiona huevos por delta dt y los enruta a hábitat destino si está configurado y compatible', () => {
+    const rng = createSeededRng(500);
+    const egg: Egg = {
+      uid: 'egg_bug_1',
+      speciesId: 10, // Caterpie (Bicho)
+      ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+      nature: 'Firme',
+      ability: 'Polvo Escudo',
+      gender: 'F',
+      isShiny: false,
+      ticksRemaining: 30,
+      totalTicks: 30,
+      source: 'breeding',
+      isLegendary: false,
+    };
+
+    let state = { ...createInitialSaveState(), eggs: [egg] };
+    const cfg = updateSpeciesBreedingConfig(state, 10, { targetHabitatId: 'bicho' });
+    expect(cfg.ok).toBe(true);
+    if (!cfg.ok) return;
+    state = cfg.state;
+
+    // 15s: aún no eclosiona
+    const mid = processIncubationTick(state, 15, rng);
+    expect(mid.hatched).toHaveLength(0);
+    expect(mid.state.eggs[0].ticksRemaining).toBe(15);
+
+    // +20s: eclosiona y entra automáticamente en hábitat 'bicho'
+    const done = processIncubationTick(mid.state, 20, rng);
+    expect(done.hatched).toHaveLength(1);
+    expect(done.hatched[0].outcome).toBe('habitat');
+    expect(done.state.eggs).toHaveLength(0);
+    expect(done.state.habitats.bicho.pokemonUids).toHaveLength(1);
+    expect(done.state.discoveredSpeciesIds).toContain(10);
+  });
+
+  it('sube de nivel en hábitat y evoluciona automáticamente en líneas lineales (Caterpie -> Metapod -> Butterfree)', () => {
+    const rng = createSeededRng(303);
+    const caterpie = createPokemonInstance(
+      { speciesId: 10, level: 1, uid: 'cat_1' },
+      rng,
+    );
+    let state = { ...createInitialSaveState(), pokemon: [caterpie] };
+    const assigned = assignPokemonToHabitat(state, 'cat_1', 'bicho');
+    expect(assigned.ok).toBe(true);
+    if (!assigned.ok) return;
+    state = assigned.state;
+
+    // Con 120s en hábitat (fast), gana ~12 niveles -> evoluciona a Metapod (Nv.7) y Butterfree (Nv.10)
+    const evoTick = processLevelingAndEvolutionTick(state, 120);
+    expect(evoTick.state.pokemon[0].speciesId).toBe(12);
+    expect(evoTick.evolved.map((e) => e.toSpeciesId)).toEqual([11, 12]);
+    expect(evoTick.state.discoveredSpeciesIds).toContain(11);
+    expect(evoTick.state.discoveredSpeciesIds).toContain(12);
+  });
+
+  it('en evolución ramificada auto-evoluciona si hay inheritedBranchId (Eevee -> Umbreon y Pikachu -> Raichu de Alola)', () => {
+    const rng = createSeededRng(404);
+    const eevee = createPokemonInstance(
+      {
+        speciesId: 133,
+        level: 30,
+        uid: 'eevee_inherited',
+        inheritedBranchId: 197,
+        location: 'breeding',
+      },
+      rng,
+    );
+    const pikachu = createPokemonInstance(
+      {
+        speciesId: 25,
+        level: 40,
+        uid: 'pika_alola',
+        inheritedBranchId: 10000,
+        location: 'breeding',
+      },
+      rng,
+    );
+
+    const state = {
+      ...createInitialSaveState(),
+      pokemon: [eevee, pikachu],
+    };
+
+    const res = processLevelingAndEvolutionTick(state, 1);
+    expect(res.state.pokemon.find((p) => p.uid === 'eevee_inherited')?.speciesId).toBe(197);
+    expect(res.state.pokemon.find((p) => p.uid === 'pika_alola')?.speciesId).toBe(10000);
+  });
+
+  it('marca pendingEvolution si no hay rama heredada y saca del hábitat si la rama elegida cambia de tipo', () => {
+    const rng = createSeededRng(808);
+    let state = { ...createInitialSaveState(), money: 5000 };
+    const unlocked = unlockHabitat(state, 'normal');
+    expect(unlocked.ok).toBe(true);
+    if (!unlocked.ok) return;
+    state = unlocked.state;
+
+    const eevee = createPokemonInstance(
+      { speciesId: 133, level: 30, uid: 'eevee_manual' },
+      rng,
+    );
+    state = { ...state, pokemon: [eevee] };
+    const placed = assignPokemonToHabitat(state, 'eevee_manual', 'normal');
+    expect(placed.ok).toBe(true);
+    if (!placed.ok) return;
+    state = placed.state;
+
+    // Sin inheritedBranchId -> marca pendingEvolution y no auto-evoluciona
+    const tick = processLevelingAndEvolutionTick(state, 1);
+    expect(tick.pendingEvolutionUids).toContain('eevee_manual');
+    expect(tick.state.pokemon[0].speciesId).toBe(133);
+    expect(tick.state.pokemon[0].pendingEvolution).toBe(true);
+
+    // El jugador elige Umbreon (#197, Siniestro): deja de ser compatible con hábitat 'normal'
+    const chosen = chooseEvolutionBranch(tick.state, 'eevee_manual', 197);
+    expect(chosen.ok).toBe(true);
+    if (!chosen.ok) return;
+
+    const evolved = chosen.state.pokemon[0];
+    expect(evolved.speciesId).toBe(197);
+    expect(evolved.pendingEvolution).toBe(false);
+    expect(evolved.location).toBe('evaluation');
+    expect(evolved.habitatId).toBeNull();
+    expect(chosen.state.habitats.normal.pokemonUids).toEqual([]);
+  });
+});

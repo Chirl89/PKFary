@@ -1,6 +1,6 @@
 # Paso 2: Motor de Simulación del Safari (`pasos/paso_2.md`)
 
-* **Estado:** Pendiente de ejecución (Esperando `siguiente paso` y `procede` de Carlos)
+* **Estado:** Implementado y congelado (`v0.3.0`, integrado en `main` el 2026-12-18)
 * **Versión Objetivo:** `v0.2.0` → `v0.3.0` (al cerrar el Paso 2)
 * **Rama de Trabajo:** `paso-2` (crear desde `main` al recibir `procede`: `git checkout -b paso-2`)
 * **Nivel de Complejidad:** Alta (Lógica algorítmica pura, simulación por delta `dt` offline-friendly, genética 3+3 IVs + mutación, economía y evoluciones ramificadas heredables)
@@ -64,8 +64,8 @@
 ---
 
 ## 3. Criterios de Aceptación y Sanity Check
-- [ ] Rama `paso-2` creada desde `main`.
-- [ ] `src/engine/` 100% puro (sin imports de React/DOM) y tipado estricto.
-- [ ] `npx.cmd tsc --noEmit` y `npm.cmd run lint` pasan con 0 errores.
-- [ ] `npm.cmd run test` (Vitest) pasa en verde cubriendo todos los módulos del motor.
-- [ ] `npm.cmd run build` genera el bundle + PWA sin errores.
+- [x] Rama `paso-2` creada desde `main` (e integrada/eliminada al cierre).
+- [x] `src/engine/` 100% puro (sin imports de React/DOM) y tipado estricto.
+- [x] `npx.cmd tsc --noEmit` y `npm.cmd run lint` pasan con 0 errores.
+- [x] `npm.cmd run test` (Vitest) pasa en verde cubriendo todos los módulos del motor (26/26 tests).
+- [x] `npm.cmd run build` genera el bundle + PWA sin errores.

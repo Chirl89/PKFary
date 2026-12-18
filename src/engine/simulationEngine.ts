@@ -1,0 +1,116 @@
+import type { Egg, SaveState } from '../types';
+import { processBreedingTick } from './breedingEngine';
+import { MAX_OFFLINE_DT_SECONDS, SIMULATION_STEP_SECONDS } from './constants';
+import { processEconomyTick } from './economyEngine';
+import {
+  processLevelingAndEvolutionTick,
+  type EvolutionRecord,
+} from './evolutionEngine';
+import {
+  processIncubationTick,
+  type HatchedEggRecord,
+} from './incubationEngine';
+import { defaultRng, type Rng } from './rng';
+
+export interface TickResult {
+  state: SaveState;
+  elapsedSeconds: number;
+  wasClamped: boolean;
+  moneyEarned: number;
+  specialPointsEarned: number;
+  eggsCreated: Egg[];
+  visitorGiftEggs: Egg[];
+  hatched: HatchedEggRecord[];
+  evolved: EvolutionRecord[];
+  pendingEvolutionUids: string[];
+}
+
+/**
+ * Función maestra pura y determinista de simulación del Safari.
+ * Soporta tanto ticks de 1s en vivo como saltos offline largos (con tope seguro de 8h),
+ * subdividiendo en pasos internos acotados para mantener estabilidad e invariantes.
+ */
+export function simulateTick(
+  initialState: SaveState,
+  dtSeconds: number,
+  rng: Rng = defaultRng,
+): TickResult {
+  if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) {
+    return {
+      state: initialState,
+      elapsedSeconds: 0,
+      wasClamped: false,
+      moneyEarned: 0,
+      specialPointsEarned: 0,
+      eggsCreated: [],
+      visitorGiftEggs: [],
+      hatched: [],
+      evolved: [],
+      pendingEvolutionUids: [],
+    };
+  }
+
+  const wasClamped = dtSeconds > MAX_OFFLINE_DT_SECONDS;
+  const elapsedSeconds = Math.min(dtSeconds, MAX_OFFLINE_DT_SECONDS);
+
+  let state = initialState;
+  let remaining = elapsedSeconds;
+  let moneyEarned = 0;
+  let specialPointsEarned = 0;
+  const eggsCreated: Egg[] = [];
+  const visitorGiftEggs: Egg[] = [];
+  const hatched: HatchedEggRecord[] = [];
+  const evolved: EvolutionRecord[] = [];
+  const pendingEvolutionSet = new Set<string>();
+
+  while (remaining > 0) {
+    const step = Math.min(remaining, SIMULATION_STEP_SECONDS);
+    remaining -= step;
+
+    // 1. Economía, satisfacción y regalos de huevos de visitantes
+    const eco = processEconomyTick(state, step, rng);
+    state = eco.state;
+    moneyEarned += eco.moneyEarned;
+    specialPointsEarned += eco.specialPointsEarned;
+    if (eco.visitorGiftEgg) {
+      visitorGiftEggs.push(eco.visitorGiftEgg);
+    }
+
+    // 2. Cría en Zona de Cría por especie
+    const breeding = processBreedingTick(state, step, rng);
+    state = breeding.state;
+    if (breeding.eggsCreated.length > 0) {
+      eggsCreated.push(...breeding.eggsCreated);
+    }
+
+    // 3. Incubadoras y eclosión (con enrutamiento automático / autoRelease protegido)
+    const incubation = processIncubationTick(state, step, rng);
+    state = incubation.state;
+    if (incubation.hatched.length > 0) {
+      hatched.push(...incubation.hatched);
+    }
+
+    // 4. Subida orgánica de nivel y evoluciones (lineales y ramificadas)
+    const evo = processLevelingAndEvolutionTick(state, step);
+    state = evo.state;
+    if (evo.evolved.length > 0) {
+      evolved.push(...evo.evolved);
+    }
+    for (const uid of evo.pendingEvolutionUids) {
+      pendingEvolutionSet.add(uid);
+    }
+  }
+
+  return {
+    state,
+    elapsedSeconds,
+    wasClamped,
+    moneyEarned,
+    specialPointsEarned,
+    eggsCreated,
+    visitorGiftEggs,
+    hatched,
+    evolved,
+    pendingEvolutionUids: Array.from(pendingEvolutionSet),
+  };
+}

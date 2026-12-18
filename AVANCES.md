@@ -42,3 +42,27 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 1 queda cerrado y fusionado en `main` en `v0.2.0` (`tsc`, `eslint`, `vitest` y `vite build` PWA con 0 errores). El proyecto está listo para iniciar el **Paso 2 (Motor de Simulación del Safari)** en rama `paso-2` tras `/clear`.
+
+
+---
+
+## [v0.3.0] - Paso 2.0: Motor de Simulación del Safari
+* **Fecha:** 2026-12-18
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Implementado el **motor de simulación puro y determinista de PKFary** en `src/engine/` (cero dependencias de React o del DOM), cubriendo RNG inyectable, fábrica de Pokémon, 18 hábitats con doble tipo y MOs, Zona de Cría por familia (`baseStageId`) con hasta 4 reproductores, herencia genética 3+3 IVs + mutación controlada, Ditto, incubadoras con tope seguro, evoluciones lineales y ramificadas heredables, economía por variedad/calidad/Legendarios, satisfacción con regalos de huevos de visitantes y simulación offline por delta `dt`, respaldado por 26 tests unitarios en Vitest.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Compatibilidad de guardado (`src/types/index.ts`):** Añadidos campos opcionales con fallback por defecto (`xpProgress?`, `breedingProgress?`, `visitorGiftProgress?`, `maxIncubators?`) para lograr simulación continua invariante al paso `dt` sin romper `saveVersion: 1`.
+- **Módulos puros en `src/engine/`:**
+  - `constants.ts` y `rng.ts`: PRNG Mulberry32 (`createSeededRng`) y topes seguros (`MAX_OFFLINE_DT_SECONDS = 28_800`, sub-pasos de 60 s, `MAX_BREEDERS_PER_SPECIES = 4`, `DEFAULT_MAX_INCUBATORS = 6`).
+  - `pokemonFactory.ts`: género 50/50 salvo Ditto (`null`), IVs 0–31, detección de naturaleza ★ y habilidad ★, y puntuación genética unificada (`calculateGeneticScore`).
+  - `habitatEngine.ts`: desbloqueo de hábitats + activación de MOs, soporte de doble tipo, transiciones atómicas entre contenedores (`habitat`, `breeding`, `evaluation`, `pc`), regla Ditto único por familia y `autoRelease` con protecciones duras (nunca suelta shinies, Legendarios, Ditto, ejemplares únicos ni ejemplares superiores a los reproductores).
+  - `breedingEngine.ts`: parejas válidas en etapa final (`M + F` o `Ditto + especie != Ditto`), herencia 3+3 IVs + mutación sesgada al alza, herencia ponderada de naturaleza/habilidad ★ y `inheritedBranchId` para familias con evolución ramificada (Eevee, Pichu/Pikachu → Raichu / Raichu de Alola).
+  - `incubationEngine.ts` y `evolutionEngine.ts`: cuenta atrás de incubadoras activas, eclosión con enrutamiento automático, subida orgánica de nivel, evolución lineal automática, evolución ramificada (automática si `inheritedBranchId` + `autoEvolveBranch`, o `pendingEvolution` + `chooseEvolutionBranch()`) y salvaguarda de compatibilidad de hábitat tras evolucionar.
+  - `economyEngine.ts` y `simulationEngine.ts`: ingresos por variedad, calidad genética, shinies y Legendarios (`money` + `specialPoints`), convergencia exponencial de satisfacción, huevos `visitor_gift` y orquestador maestro `simulateTick()`.
+- **Tests (`tests/engine/*.test.ts`):** 4 suites deterministas en Vitest (17 tests nuevos + 9 previos = 26/26 en verde).
+
+### 3. Resultado Operativo
+- El Paso 2 queda cerrado e integrado en `main` en `v0.3.0` (`tsc`, `eslint`, `vitest` y `vite build` PWA con 0 errores). El proyecto está listo para iniciar el **Paso 3 (PC Hub por Especie y Vista de Hábitats)** en rama `paso-3` tras `/clear`.

@@ -63,3 +63,16 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Compilar sin archivo `src/vite-env.d.ts`.
   - *Causa técnica:* `tsconfig.app.json` necesita la referencia de tipos de cliente de Vite para declarar imports de assets `.css`.
   - *Solución Definitiva Comprobada:* Incluir `/// <reference types="vite/client" />` en `src/vite-env.d.ts`.
+
+
+* **Simulación por delta `dt` invariante y compatibilidad con `SaveState` v1 (Paso 2):**
+  - *Problema:* Simular ticks pequeños (1 s) frente a saltos offline largos (horas) sin acumuladores fraccionales provoca desincronización de XP, cría y regalos de visitantes; además, añadir campos obligatorios nuevos rompería partidas existentes de `saveVersion: 1`.
+  - *Intento preliminar / fallo:* Evitado preventivamente durante la revisión arquitectónica previa al `"procede"`.
+  - *Causa técnica:* `PokemonInstance` y `SpeciesBreedingConfig` solo almacenaban valores discretos (`level`, `breederUids`).
+  - *Solución Definitiva Comprobada:* Añadir acumuladores opcionales (`xpProgress?`, `breedingProgress?`, `visitorGiftProgress?`, `maxIncubators?`) con fallback por defecto en `src/engine/`, convergencia exponencial para satisfacción (`1 - Math.exp(-dt / 30)`) y sub-pasos acotados de 60 s con tope offline de 8 h (`MAX_OFFLINE_DT_SECONDS = 28_800`).
+
+* **Inferencia estricta de propiedades opcionales en `tsc -b` dentro de tests (Paso 2):**
+  - *Problema:* `npx.cmd tsc --noEmit` pasó sin errores, pero `tsc -b` en `npm.cmd run build` falló con `TS2322` al reasignar `SaveState` a una variable `let state = { ...createInitialSaveState(), maxIncubators: 2 }`.
+  - *Intento preliminar / fallo:* Confiar en la inferencia automática de objeto literal en Vitest.
+  - *Causa técnica:* TypeScript infirió `maxIncubators: number` (requerido) en el literal, volviéndolo incompatible con `SaveState.maxIncubators?: number`.
+  - *Solución Definitiva Comprobada:* Anotar explícitamente `let state: SaveState = { ... }` al inicializar estados de prueba que sobreescriben campos opcionales.

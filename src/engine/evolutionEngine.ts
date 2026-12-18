@@ -1,0 +1,321 @@
+import { getSpeciesById } from '../data/speciesCatalog';
+import type {
+  EvolutionOption,
+  PokemonInstance,
+  SaveState,
+  Species,
+} from '../types';
+import {
+  LEVEL_XP_MULTIPLIER,
+  MAX_LEVEL,
+  XP_PER_SECOND_BREEDING,
+  XP_PER_SECOND_HABITAT,
+  type ActionResult,
+} from './constants';
+import {
+  getSpeciesBreedingConfig,
+  isSpeciesCompatibleWithHabitat,
+  registerDiscoveredSpecies,
+} from './habitatEngine';
+import { isBestAbility } from './pokemonFactory';
+
+export function getAvailableEvolutions(pokemon: PokemonInstance): EvolutionOption[] {
+  const species = getSpeciesById(pokemon.speciesId);
+  if (!species || species.evolvesTo.length === 0) {
+    return [];
+  }
+  return species.evolvesTo.filter((evo) => pokemon.level >= evo.level);
+}
+
+/**
+ * Comprueba recursivamente si `startSpeciesId` puede alcanzar `targetSpeciesId`
+ * siguiendo su árbol evolutivo (soporta ramas de 1 o varios saltos).
+ */
+export function canReachEvolutionTarget(
+  startSpeciesId: number,
+  targetSpeciesId: number,
+  visited: Set<number> = new Set(),
+): boolean {
+  if (startSpeciesId === targetSpeciesId) return true;
+  if (visited.has(startSpeciesId)) return false;
+  visited.add(startSpeciesId);
+
+  const species = getSpeciesById(startSpeciesId);
+  if (!species) return false;
+
+  for (const evo of species.evolvesTo) {
+    if (canReachEvolutionTarget(evo.id, targetSpeciesId, visited)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function remapAbilityForEvolution(
+  currentAbility: string,
+  oldSpecies: Species,
+  newSpecies: Species,
+): string {
+  if (newSpecies.abilities.includes(currentAbility)) {
+    return currentAbility;
+  }
+
+  if (isBestAbility(oldSpecies, currentAbility) && newSpecies.bestAbilities.length > 0) {
+    return newSpecies.bestAbilities[0];
+  }
+
+  const oldIndex = oldSpecies.abilities.indexOf(currentAbility);
+  if (oldIndex >= 0 && oldIndex < newSpecies.abilities.length) {
+    return newSpecies.abilities[oldIndex];
+  }
+
+  return newSpecies.abilities[0];
+}
+
+export function applyEvolutionToInstance(
+  pokemon: PokemonInstance,
+  targetSpeciesId: number,
+): PokemonInstance {
+  const oldSpecies = getSpeciesById(pokemon.speciesId);
+  const newSpecies = getSpeciesById(targetSpeciesId);
+  if (!oldSpecies || !newSpecies) {
+    throw new Error(
+      `Evolución inválida: #${pokemon.speciesId} -> #${targetSpeciesId}.`,
+    );
+  }
+
+  const nextAbility = remapAbilityForEvolution(pokemon.ability, oldSpecies, newSpecies);
+  const nextInstance: PokemonInstance = {
+    ...pokemon,
+    speciesId: newSpecies.id,
+    ability: nextAbility,
+    pendingEvolution: false,
+  };
+
+  // Si ya alcanzó la rama heredada, limpiamos el marcador
+  if (nextInstance.inheritedBranchId === newSpecies.id) {
+    delete nextInstance.inheritedBranchId;
+  }
+
+  return nextInstance;
+}
+
+/**
+ * Si un Pokémon alojado en un hábitat evoluciona y cambia de tipos perdiendo
+ * compatibilidad con ese hábitat (ej. Eevee Normal -> Umbreon Siniestro),
+ * lo retira de forma segura a 'evaluation' para no dejar estado inconsistente.
+ */
+function ensureHabitatCompatibilityAfterEvolution(
+  state: SaveState,
+  evolvedPokemon: PokemonInstance,
+): SaveState {
+  if (evolvedPokemon.location !== 'habitat' || !evolvedPokemon.habitatId) {
+    return state;
+  }
+
+  if (isSpeciesCompatibleWithHabitat(evolvedPokemon.speciesId, evolvedPokemon.habitatId)) {
+    return state;
+  }
+
+  const habitatId = evolvedPokemon.habitatId;
+  const habitat = state.habitats[habitatId];
+
+  return {
+    ...state,
+    habitats: {
+      ...state.habitats,
+      [habitatId]: {
+        ...habitat,
+        pokemonUids: habitat.pokemonUids.filter((uid) => uid !== evolvedPokemon.uid),
+      },
+    },
+    pokemon: state.pokemon.map((p) =>
+      p.uid === evolvedPokemon.uid
+        ? { ...evolvedPokemon, location: 'evaluation' as const, habitatId: null }
+        : p,
+    ),
+  };
+}
+
+export function chooseEvolutionBranch(
+  state: SaveState,
+  pokemonUid: string,
+  targetSpeciesId: number,
+): ActionResult<SaveState> {
+  const pokemon = state.pokemon.find((p) => p.uid === pokemonUid);
+  if (!pokemon) {
+    return { ok: false, error: `Pokémon no encontrado: ${pokemonUid}.` };
+  }
+
+  const available = getAvailableEvolutions(pokemon);
+  const validOption = available.find((evo) => evo.id === targetSpeciesId);
+  if (!validOption) {
+    return {
+      ok: false,
+      error: `El ejemplar ${pokemonUid} (#${pokemon.speciesId}, Nv.${pokemon.level}) no puede evolucionar a #${targetSpeciesId}.`,
+    };
+  }
+
+  const evolved = applyEvolutionToInstance(pokemon, targetSpeciesId);
+  const discoveredSpeciesIds = registerDiscoveredSpecies(
+    state.discoveredSpeciesIds,
+    evolved.speciesId,
+  );
+
+  let nextState: SaveState = {
+    ...state,
+    discoveredSpeciesIds,
+    pokemon: state.pokemon.map((p) => (p.uid === pokemonUid ? evolved : p)),
+  };
+
+  nextState = ensureHabitatCompatibilityAfterEvolution(nextState, evolved);
+
+  return { ok: true, state: nextState };
+}
+
+export interface EvolutionRecord {
+  uid: string;
+  fromSpeciesId: number;
+  toSpeciesId: number;
+}
+
+export interface LevelingEvolutionTickResult {
+  state: SaveState;
+  evolved: EvolutionRecord[];
+  pendingEvolutionUids: string[];
+}
+
+export function processLevelingAndEvolutionTick(
+  state: SaveState,
+  dtSeconds: number,
+): LevelingEvolutionTickResult {
+  if (dtSeconds <= 0 || state.pokemon.length === 0) {
+    return { state, evolved: [], pendingEvolutionUids: [] };
+  }
+
+  const evolvedRecords: EvolutionRecord[] = [];
+  const pendingEvolutionUids: string[] = [];
+  let discoveredSpeciesIds = state.discoveredSpeciesIds;
+  let anyChanged = false;
+
+  const updatedPokemonList: PokemonInstance[] = state.pokemon.map((original) => {
+    const species = getSpeciesById(original.speciesId);
+    if (!species) return original;
+
+    let current = original;
+
+    // 1. Ganancia orgánica de nivel en hábitat o zona de cría
+    if (
+      (current.location === 'habitat' || current.location === 'breeding') &&
+      current.level < MAX_LEVEL
+    ) {
+      const rate =
+        current.location === 'habitat'
+          ? XP_PER_SECOND_HABITAT
+          : XP_PER_SECOND_BREEDING;
+      const multiplier = LEVEL_XP_MULTIPLIER[species.growthTier];
+      let xpProgress = (current.xpProgress ?? 0) + (dtSeconds * rate) / multiplier;
+      let level = current.level;
+
+      while (xpProgress >= 1 && level < MAX_LEVEL) {
+        xpProgress -= 1;
+        level += 1;
+      }
+
+      if (level >= MAX_LEVEL) {
+        xpProgress = 0;
+      }
+
+      if (level !== current.level || xpProgress !== (current.xpProgress ?? 0)) {
+        current = {
+          ...current,
+          level,
+          xpProgress,
+        };
+        anyChanged = true;
+      }
+    }
+
+    // 2. Comprobar evoluciones disponibles (bucle acotado para cadenas multi-etapa)
+    for (let guard = 0; guard < 3; guard += 1) {
+      const currSpecies = getSpeciesById(current.speciesId);
+      if (!currSpecies) break;
+
+      const available = getAvailableEvolutions(current);
+      if (available.length === 0) break;
+
+      if (!currSpecies.isBranchedEvolution && available.length === 1) {
+        const targetId = available[0].id;
+        const fromId = current.speciesId;
+        current = applyEvolutionToInstance(current, targetId);
+        evolvedRecords.push({
+          uid: current.uid,
+          fromSpeciesId: fromId,
+          toSpeciesId: targetId,
+        });
+        discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, targetId);
+        anyChanged = true;
+        continue;
+      }
+
+      // Evolución ramificada
+      const familyConfig = getSpeciesBreedingConfig(state, currSpecies.baseStageId);
+      if (familyConfig.autoEvolveBranch && current.inheritedBranchId !== undefined) {
+        const matchingOption = available.find((evo) =>
+          canReachEvolutionTarget(evo.id, current.inheritedBranchId!),
+        );
+        if (matchingOption) {
+          const fromId = current.speciesId;
+          current = applyEvolutionToInstance(current, matchingOption.id);
+          evolvedRecords.push({
+            uid: current.uid,
+            fromSpeciesId: fromId,
+            toSpeciesId: matchingOption.id,
+          });
+          discoveredSpeciesIds = registerDiscoveredSpecies(
+            discoveredSpeciesIds,
+            matchingOption.id,
+          );
+          anyChanged = true;
+          continue;
+        }
+      }
+
+      // Sin rama heredada o autoEvolveBranch desactivado -> queda pendiente de elección manual
+      if (!current.pendingEvolution) {
+        current = {
+          ...current,
+          pendingEvolution: true,
+        };
+        anyChanged = true;
+      }
+      pendingEvolutionUids.push(current.uid);
+      break;
+    }
+
+    return current;
+  });
+
+  if (!anyChanged) {
+    return { state, evolved: [], pendingEvolutionUids };
+  }
+
+  let nextState: SaveState = {
+    ...state,
+    discoveredSpeciesIds,
+    pokemon: updatedPokemonList,
+  };
+
+  for (const record of evolvedRecords) {
+    const evolvedMon = nextState.pokemon.find((p) => p.uid === record.uid);
+    if (evolvedMon) {
+      nextState = ensureHabitatCompatibilityAfterEvolution(nextState, evolvedMon);
+    }
+  }
+
+  return {
+    state: nextState,
+    evolved: evolvedRecords,
+    pendingEvolutionUids,
+  };
+}
