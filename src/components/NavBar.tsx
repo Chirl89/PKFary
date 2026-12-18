@@ -1,10 +1,17 @@
-export type MainTab = 'habitats' | 'expeditions' | 'pc' | 'incubators' | 'dex';
+export type MainTab =
+  | 'habitats'
+  | 'expeditions'
+  | 'pc'
+  | 'incubators'
+  | 'garden'
+  | 'dex';
 
 interface NavBarProps {
   activeTab: MainTab;
   onSelectTab: (tab: MainTab) => void;
   evaluationBadge: number;
   eggBadge: number;
+  gardenBadge: number;
   hasActiveExpedition: boolean;
 }
 
@@ -22,9 +29,10 @@ export function NavBar({
   onSelectTab,
   evaluationBadge,
   eggBadge,
+  gardenBadge,
   hasActiveExpedition,
 }: NavBarProps) {
-  const items: NavItem[] = [
+  const mobileItems: NavItem[] = [
     { id: 'habitats', label: 'Hábitats', shortLabel: 'Hábitats', icon: '🌿' },
     {
       id: 'expeditions',
@@ -47,6 +55,17 @@ export function NavBar({
       icon: '🥚',
       badge: eggBadge,
     },
+    {
+      id: 'garden',
+      label: 'Huerto',
+      shortLabel: 'Huerto',
+      icon: '🌱',
+      badge: gardenBadge,
+    },
+  ];
+
+  const desktopItems: NavItem[] = [
+    ...mobileItems,
     { id: 'dex', label: 'SafariDex', shortLabel: 'Dex', icon: '📖' },
   ];
 
@@ -59,7 +78,7 @@ export function NavBar({
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2">
           <div className="flex items-center gap-1.5">
-            {items.map((item) => {
+            {desktopItems.map((item) => {
               const active = activeTab === item.id;
               return (
                 <button
@@ -95,22 +114,16 @@ export function NavBar({
               );
             })}
           </div>
-
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-1.5">
-              🌱 Huerto (Paso 5)
-            </span>
-          </div>
         </div>
       </nav>
 
-      {/* Barra inferior fija para móvil / iOS Safari / ROG Ally X */}
+      {/* Barra inferior fija para móvil / iOS Safari / ROG Ally X (5 pestañas amplias; SafariDex en cabecera) */}
       <nav
         aria-label="Navegación móvil"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-800 bg-slate-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
         <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-1.5 py-1.5">
-          {items.map((item) => {
+          {mobileItems.map((item) => {
             const active = activeTab === item.id;
             return (
               <button

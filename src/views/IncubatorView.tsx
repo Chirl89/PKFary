@@ -1,6 +1,6 @@
 import { getSpeciesById } from '../data/speciesCatalog';
-import { getMaxIncubators } from '../engine';
-import type { RecentHatchEvent } from '../store/gameStore';
+import { getInventoryCount, getMaxIncubators } from '../engine';
+import type { GameStore, RecentHatchEvent } from '../store/gameStore';
 import type { SaveState } from '../types';
 import { formatDuration } from '../utils/formatters';
 import { PokemonSprite } from '../components/PokemonSprite';
@@ -8,12 +8,18 @@ import { PokemonSprite } from '../components/PokemonSprite';
 interface IncubatorViewProps {
   state: SaveState;
   recentHatches: RecentHatchEvent[];
+  store: GameStore;
 }
 
-export function IncubatorView({ state, recentHatches }: IncubatorViewProps) {
+export function IncubatorView({
+  state,
+  recentHatches,
+  store,
+}: IncubatorViewProps) {
   const maxIncubators = getMaxIncubators(state);
   const slots = Array.from({ length: maxIncubators }, (_, i) => state.eggs[i] ?? null);
   const queuedEggs = state.eggs.slice(maxIncubators);
+  const tonicStock = getInventoryCount(state, 'incubator_tonic');
 
   return (
     <section className="space-y-5">
@@ -25,11 +31,24 @@ export function IncubatorView({ state, recentHatches }: IncubatorViewProps) {
             {maxIncubators} incubadoras activas
           </p>
         </div>
-        {queuedEggs.length > 0 && (
-          <span className="rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200">
-            +{queuedEggs.length} en espera
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={tonicStock <= 0 || state.eggs.length === 0}
+            onClick={store.applyIncubatorTonic}
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-purple-400/40 bg-purple-500/15 px-3.5 text-xs font-bold text-purple-200 transition hover:bg-purple-500/25 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-900 disabled:text-slate-500"
+          >
+            <span>🧪 Tónico Incubador (-2 min)</span>
+            <span className="rounded bg-slate-950/80 px-1.5 py-0.5 text-[10px]">
+              ×{tonicStock}
+            </span>
+          </button>
+          {queuedEggs.length > 0 && (
+            <span className="rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200">
+              +{queuedEggs.length} en espera
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -184,6 +184,45 @@ export interface Egg {
   isLegendary: boolean;
 }
 
+export type CropId =
+  | 'red_apricorn'
+  | 'blue_apricorn'
+  | 'black_apricorn'
+  | 'oran_berry'
+  | 'vital_herb';
+
+export type CraftableItemId =
+  | 'ultra_safari_ball'
+  | 'calm_ball'
+  | 'heavy_ball'
+  | 'safari_pokeblock'
+  | 'gourmet_feast'
+  | 'incubator_tonic'
+  | 'safari_candy';
+
+export type ItemId = CropId | CraftableItemId;
+
+export interface GardenPlot {
+  id: number;
+  unlocked: boolean;
+  cropId: CropId | null;
+  elapsedSeconds: number;
+  growthSeconds: number;
+}
+
+export type BuffKind = 'habitat_income' | 'global_income_satisfaction';
+
+export interface ActiveBuff {
+  id: string;
+  itemId: CraftableItemId;
+  kind: BuffKind;
+  habitatId: HabitatId | null;
+  incomeMultiplier: number;
+  satisfactionBonus: number;
+  remainingSeconds: number;
+  totalSeconds: number;
+}
+
 export interface SaveState {
   saveVersion: number;
   appVersion: string;
@@ -199,6 +238,9 @@ export interface SaveState {
   speciesConfigs: Record<number, SpeciesBreedingConfig>;
   unlockedHms: string[];
   discoveredSpeciesIds: number[];
+  gardenPlots?: GardenPlot[];
+  inventory?: Partial<Record<ItemId, number>>;
+  activeBuffs?: ActiveBuff[];
 }
 
 export type ImportSaveResult =

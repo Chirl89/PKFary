@@ -1,12 +1,18 @@
+import { useState } from 'react';
 import { getExpeditionZoneById } from '../data/expeditions';
 import { HABITAT_MAP } from '../data/habitats';
+import { RECIPE_MAP, SPECIAL_POKEBALL_IDS } from '../data/recipes';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateCaptureChance,
   calculateFleeChance,
   getCompatibleHabitatIds,
+  getInventoryCount,
+  getTotalSpecialBallsCount,
+  POKEBALL_SPECS,
   type EncounterRarity,
   type ExpeditionSession,
+  type PokeballId,
   type SafariAction,
 } from '../engine';
 import type { SaveState } from '../types';
@@ -16,7 +22,7 @@ import { TypeBadge } from './TypeBadge';
 interface CaptureSceneProps {
   state: SaveState;
   session: ExpeditionSession;
-  onAction: (action: SafariAction) => void;
+  onAction: (action: SafariAction, ballId?: PokeballId) => void;
   onNextEncounter: () => void;
   onExit: () => void;
 }
@@ -52,6 +58,21 @@ export function CaptureScene({
   const zone = getExpeditionZoneById(session.zoneId);
   const encounter = session.currentEncounter;
   const species = encounter ? getSpeciesById(encounter.speciesId) : undefined;
+  const [selectedBallId, setSelectedBallId] = useState<PokeballId>('safari_ball');
+
+  const getBallStock = (ballId: PokeballId): number =>
+    ballId === 'safari_ball'
+      ? session.ballsRemaining
+      : getInventoryCount(state, ballId);
+
+  const allBallIds: PokeballId[] = ['safari_ball', ...SPECIAL_POKEBALL_IDS];
+  const effectiveBallId: PokeballId =
+    getBallStock(selectedBallId) > 0
+      ? selectedBallId
+      : (allBallIds.find((id) => getBallStock(id) > 0) ?? 'safari_ball');
+  const effectiveBallSpec = POKEBALL_SPECS[effectiveBallId];
+  const effectiveBallStock = getBallStock(effectiveBallId);
+  const totalSpecialBalls = getTotalSpecialBallsCount(state);
 
   const currentEncounterIndex =
     session.totalEncounters - session.encountersRemaining;
@@ -65,10 +86,10 @@ export function CaptureScene({
     : undefined;
 
   const catchPct = encounter
-    ? Math.round(calculateCaptureChance(encounter) * 100)
+    ? Math.round(calculateCaptureChance(encounter, effectiveBallId) * 100)
     : 0;
   const fleePct = encounter
-    ? Math.round(calculateFleeChance(encounter) * 100)
+    ? Math.round(calculateFleeChance(encounter, effectiveBallId) * 100)
     : 0;
 
   const accentColor = zone?.accentColor ?? '#10b981';
@@ -100,6 +121,9 @@ export function CaptureScene({
         <div className="flex items-center gap-2">
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-300">
             ⚾ {session.ballsRemaining}/{session.totalBalls}
+            {totalSpecialBalls > 0 && (
+              <span className="ml-1.5 text-amber-300">+{totalSpecialBalls} esp.</span>
+            )}
           </div>
           <button
             type="button"
@@ -290,19 +314,60 @@ export function CaptureScene({
             {encounter.lastMessage}
           </div>
 
+          {/* Selector de Pokéball (Safari Ball + especiales crafteadas) */}
+          {encounter.status === 'active' && (
+            <div className="border-t border-slate-800/70 bg-slate-950/90 px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {allBallIds.map((ballId) => {
+                  const stock = getBallStock(ballId);
+                  const spec = POKEBALL_SPECS[ballId];
+                  const icon =
+                    ballId === 'safari_ball'
+                      ? '⚾'
+                      : RECIPE_MAP[ballId].icon;
+                  const active = effectiveBallId === ballId;
+                  return (
+                    <button
+                      key={ballId}
+                      type="button"
+                      disabled={stock <= 0}
+                      onClick={() => setSelectedBallId(ballId)}
+                      className={`flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-bold transition ${
+                        active
+                          ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                          : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                      } disabled:cursor-not-allowed disabled:opacity-40`}
+                    >
+                      <span>{icon}</span>
+                      <span>{spec.name}</span>
+                      <span className="rounded bg-slate-950 px-1.5 py-0.5 text-[10px] text-amber-300">
+                        ×{stock}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Controles táctiles clásicos del Safari */}
           <div className="border-t border-slate-800 bg-slate-950 p-3.5">
             {encounter.status === 'active' ? (
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  disabled={session.ballsRemaining <= 0}
-                  onClick={() => onAction('throw_ball')}
+                  disabled={effectiveBallStock <= 0}
+                  onClick={() => onAction('throw_ball', effectiveBallId)}
                   className="flex min-h-14 flex-col items-center justify-center rounded-2xl bg-emerald-500 px-3 py-2 text-center text-slate-950 shadow-sm transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
                 >
-                  <span className="text-sm font-black">⚾ Safari Ball</span>
+                  <span className="text-sm font-black">
+                    {effectiveBallId === 'safari_ball'
+                      ? '⚾'
+                      : RECIPE_MAP[effectiveBallId].icon}{' '}
+                    {effectiveBallSpec.name}
+                  </span>
                   <span className="text-[11px] font-semibold opacity-80">
-                    Captura {catchPct}% ({session.ballsRemaining} rest.)
+                    Captura {catchPct}% ({effectiveBallStock} rest.)
                   </span>
                 </button>
 

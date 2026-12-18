@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { calculateSafariEconomySnapshot } from './engine';
+import {
+  calculateSafariEconomySnapshot,
+  getReadyPlotsCount,
+} from './engine';
 import { useGameLoop } from './hooks/useGameLoop';
 import { useGameStore } from './store/gameStore';
 import { formatDuration, formatMoney } from './utils/formatters';
@@ -8,6 +11,7 @@ import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
 import { ExpeditionView } from './views/ExpeditionView';
+import { GardenView } from './views/GardenView';
 import { HabitatsView } from './views/HabitatsView';
 import { IncubatorView } from './views/IncubatorView';
 import { PcHubView } from './views/PcHubView';
@@ -55,6 +59,8 @@ export function App() {
     [state.pokemon],
   );
 
+  const readyPlotsCount = useMemo(() => getReadyPlotsCount(state), [state]);
+
   return (
     <div className="min-h-dvh bg-slate-950 pb-24 text-slate-100 lg:pb-8">
       <SafariHeader
@@ -64,6 +70,8 @@ export function App() {
         economy={economy}
         pendingEvolutionsCount={pendingEvolutionsCount}
         isOnline={isOnline}
+        isDexActive={activeTab === 'dex'}
+        onOpenDex={() => setActiveTab('dex')}
         onOpenSettings={() => setSettingsOpen(true)}
         onGoToPendingEvolutions={() => setActiveTab('pc')}
       />
@@ -73,6 +81,7 @@ export function App() {
         onSelectTab={setActiveTab}
         evaluationBadge={evaluationCount + pendingEvolutionsCount}
         eggBadge={state.eggs.length}
+        gardenBadge={readyPlotsCount}
         hasActiveExpedition={activeExpedition !== null}
       />
 
@@ -93,6 +102,8 @@ export function App() {
                   ` · ${offlineSummary.evolvedCount} evolución(es)`}
                 {offlineSummary.visitorGiftEggsCount > 0 &&
                   ` · ${offlineSummary.visitorGiftEggsCount} regalo(s) de visitantes`}
+                {offlineSummary.plotsMaturedCount > 0 &&
+                  ` · ${offlineSummary.plotsMaturedCount} cultivo(s) listo(s)`}
               </div>
             </div>
             <button
@@ -152,7 +163,15 @@ export function App() {
         )}
 
         {activeTab === 'incubators' && (
-          <IncubatorView state={state} recentHatches={recentHatches} />
+          <IncubatorView
+            state={state}
+            recentHatches={recentHatches}
+            store={store}
+          />
+        )}
+
+        {activeTab === 'garden' && (
+          <GardenView state={state} store={store} />
         )}
 
         {activeTab === 'dex' && (

@@ -50,7 +50,7 @@ export function ExpeditionView({
       <CaptureScene
         state={state}
         session={activeExpedition}
-        onAction={(action) => store.performSafariAction(action)}
+        onAction={(action, ballId) => store.performSafariAction(action, ballId)}
         onNextEncounter={store.nextExpeditionEncounter}
         onExit={store.exitExpedition}
       />

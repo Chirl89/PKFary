@@ -13,6 +13,11 @@ import type {
 } from '../types';
 import { BASE_SHINY_CHANCE } from './constants';
 import {
+  consumeInventoryItem,
+  getInventoryCount,
+  getTotalSpecialBallsCount,
+} from './gardenEngine';
+import {
   addPokemonAndRoute,
   type NewPokemonRouteOutcome,
 } from './habitatEngine';
@@ -427,19 +432,23 @@ export function startExpedition(
 export function advanceExpeditionEncounter(
   session: ExpeditionSession,
   rng: Rng = defaultRng,
+  state?: SaveState,
 ): ExpeditionSession {
   if (session.finished) {
     return session;
   }
 
-  if (session.ballsRemaining <= 0 || session.encountersRemaining <= 0) {
+  const hasSpecialBalls = state ? getTotalSpecialBallsCount(state) > 0 : false;
+  const outOfBalls = session.ballsRemaining <= 0 && !hasSpecialBalls;
+
+  if (outOfBalls || session.encountersRemaining <= 0) {
     return {
       ...session,
       currentEncounter: null,
       finished: true,
       log: [
-        session.ballsRemaining <= 0
-          ? 'Te quedaste sin Safari Balls. Fin de la expedición.'
+        outOfBalls
+          ? 'Te quedaste sin Pokéballs disponibles. Fin de la expedición.'
           : 'Has recorrido toda la ruta. Fin de la expedición.',
         ...session.log,
       ].slice(0, 12),
@@ -492,9 +501,12 @@ export function performSafariAction(
   const species = getSpeciesById(encounter.speciesId);
   const speciesName = species?.name ?? `#${encounter.speciesId}`;
 
+  const hasAnyBallsNow =
+    session.ballsRemaining > 0 || getTotalSpecialBallsCount(state) > 0;
+
   if (action === 'flee') {
     const msg = `Te alejaste con cuidado de ${speciesName}.`;
-    const finished = session.encountersRemaining <= 0 || session.ballsRemaining <= 0;
+    const finished = session.encountersRemaining <= 0 || !hasAnyBallsNow;
     return {
       ok: true,
       state,
@@ -525,7 +537,7 @@ export function performSafariAction(
       : `${speciesName} come el cebo con calma (menor huida, captura algo más difícil).`;
 
     const finished =
-      didFlee && (session.encountersRemaining <= 0 || session.ballsRemaining <= 0);
+      didFlee && (session.encountersRemaining <= 0 || !hasAnyBallsNow);
 
     return {
       ok: true,
@@ -558,7 +570,7 @@ export function performSafariAction(
       : `¡${speciesName} está enfadado! Es más fácil capturarlo, pero podría huir.`;
 
     const finished =
-      didFlee && (session.encountersRemaining <= 0 || session.ballsRemaining <= 0);
+      didFlee && (session.encountersRemaining <= 0 || !hasAnyBallsNow);
 
     return {
       ok: true,
@@ -578,13 +590,33 @@ export function performSafariAction(
   }
 
   // action === 'throw_ball'
-  if (session.ballsRemaining <= 0) {
-    return { ok: false, error: 'No te quedan Safari Balls en esta expedición.' };
+  const ballName = POKEBALL_SPECS[ballId]?.name ?? 'Safari Ball';
+  let ballsAfter = session.ballsRemaining;
+  let stateAfterBall = state;
+
+  if (ballId === 'safari_ball') {
+    if (session.ballsRemaining <= 0) {
+      return { ok: false, error: 'No te quedan Safari Balls en esta expedición.' };
+    }
+    ballsAfter = session.ballsRemaining - 1;
+  } else {
+    const stock = getInventoryCount(state, ballId);
+    if (stock <= 0) {
+      return {
+        ok: false,
+        error: `No te quedan unidades de ${ballName} en tu mochila.`,
+      };
+    }
+    const consumed = consumeInventoryItem(state, ballId, 1);
+    if (!consumed.ok) {
+      return consumed;
+    }
+    stateAfterBall = consumed.state;
   }
 
-  const ballsAfter = session.ballsRemaining - 1;
+  const hasBallsRemainingAfter =
+    ballsAfter > 0 || getTotalSpecialBallsCount(stateAfterBall) > 0;
   const catchChance = calculateCaptureChance(encounter, ballId);
-  const ballName = POKEBALL_SPECS[ballId]?.name ?? 'Safari Ball';
 
   if (rng.next() < catchChance) {
     const capturedPokemon = {
@@ -601,9 +633,9 @@ export function performSafariAction(
       habitatId: null,
     };
 
-    const routed = addPokemonAndRoute(state, capturedPokemon);
+    const routed = addPokemonAndRoute(stateAfterBall, capturedPokemon);
     const msg = describeRouteOutcome(speciesName, routed.outcome);
-    const finished = ballsAfter <= 0 || session.encountersRemaining <= 0;
+    const finished = !hasBallsRemainingAfter || session.encountersRemaining <= 0;
 
     return {
       ok: true,
@@ -627,14 +659,14 @@ export function performSafariAction(
   }
 
   // Falló la captura
-  if (ballsAfter <= 0) {
-    const msg = `${speciesName} escapó de la ${ballName} y te quedaste sin Safari Balls.`;
+  if (!hasBallsRemainingAfter) {
+    const msg = `${speciesName} escapó de la ${ballName} y te quedaste sin Pokéballs.`;
     return {
       ok: true,
-      state,
+      state: stateAfterBall,
       session: {
         ...session,
-        ballsRemaining: 0,
+        ballsRemaining: ballsAfter,
         currentEncounter: {
           ...encounter,
           turns: encounter.turns + 1,
@@ -657,7 +689,7 @@ export function performSafariAction(
 
   return {
     ok: true,
-    state,
+    state: stateAfterBall,
     session: {
       ...session,
       ballsRemaining: ballsAfter,

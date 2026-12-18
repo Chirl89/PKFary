@@ -10,6 +10,10 @@ import {
   VISITOR_GIFT_MIN_SATISFACTION,
   VISITOR_GIFT_THRESHOLD,
 } from './constants';
+import {
+  getGlobalBuffSatisfactionBonus,
+  getHabitatBuffIncomeMultiplier,
+} from './gardenEngine';
 import { getHabitatIncomeMultiplier } from './habitatEngine';
 import { createVisitorGiftEgg, getMaxIncubators } from './incubationEngine';
 import { calculateGeneticScore } from './pokemonFactory';
@@ -33,6 +37,7 @@ export interface HabitatEconomyMetrics {
   legendaryCount: number;
   shinyCount: number;
   levelMultiplier: number;
+  buffMultiplier: number;
 }
 
 export interface SafariEconomySnapshot {
@@ -75,6 +80,7 @@ export function calculateHabitatIncomePerSecond(
       legendaryCount: 0,
       shinyCount: 0,
       levelMultiplier: 1,
+      buffMultiplier: 1,
     };
   }
 
@@ -114,17 +120,19 @@ export function calculateHabitatIncomePerSecond(
   const varietyMultiplier =
     uniqueSpeciesCount > 0 ? 1 + (uniqueSpeciesCount - 1) * 0.15 : 0;
   const levelMultiplier = getHabitatIncomeMultiplier(habitat.level);
+  const buffMultiplier = getHabitatBuffIncomeMultiplier(state, habitatId);
 
   return {
     habitatId,
     unlocked: true,
-    moneyPerSec: rawAppeal * varietyMultiplier * levelMultiplier,
+    moneyPerSec: rawAppeal * varietyMultiplier * levelMultiplier * buffMultiplier,
     specialPointsPerSec,
     uniqueSpeciesCount,
     totalExhibited: exhibited.length,
     legendaryCount,
     shinyCount,
     levelMultiplier,
+    buffMultiplier,
   };
 }
 
@@ -166,7 +174,8 @@ export function calculateSafariEconomySnapshot(
   }
 
   const globalUniqueSpecies = globalSpecies.size;
-  let targetSatisfaction = 35;
+  const buffSatisfactionBonus = getGlobalBuffSatisfactionBonus(state);
+  let targetSatisfaction = Math.min(100, 35 + buffSatisfactionBonus);
 
   if (totalExhibited > 0) {
     const avgGeneticScore = totalGeneticScore / totalExhibited;
@@ -178,7 +187,10 @@ export function calculateSafariEconomySnapshot(
     );
     targetSatisfaction = Math.max(
       0,
-      Math.min(100, 40 + varietyPoints + qualityPoints + specialPointsBonus),
+      Math.min(
+        100,
+        40 + varietyPoints + qualityPoints + specialPointsBonus + buffSatisfactionBonus,
+      ),
     );
   }
 

@@ -6,6 +6,7 @@ import {
   processLevelingAndEvolutionTick,
   type EvolutionRecord,
 } from './evolutionEngine';
+import { processGardenAndBuffsTick } from './gardenEngine';
 import {
   processIncubationTick,
   type HatchedEggRecord,
@@ -23,6 +24,7 @@ export interface TickResult {
   hatched: HatchedEggRecord[];
   evolved: EvolutionRecord[];
   pendingEvolutionUids: string[];
+  plotsMaturedCount: number;
 }
 
 /**
@@ -47,6 +49,7 @@ export function simulateTick(
       hatched: [],
       evolved: [],
       pendingEvolutionUids: [],
+      plotsMaturedCount: 0,
     };
   }
 
@@ -62,6 +65,7 @@ export function simulateTick(
   const hatched: HatchedEggRecord[] = [];
   const evolved: EvolutionRecord[] = [];
   const pendingEvolutionSet = new Set<string>();
+  let plotsMaturedCount = 0;
 
   while (remaining > 0) {
     const step = Math.min(remaining, SIMULATION_STEP_SECONDS);
@@ -99,6 +103,11 @@ export function simulateTick(
     for (const uid of evo.pendingEvolutionUids) {
       pendingEvolutionSet.add(uid);
     }
+
+    // 5. Crecimiento del huerto y decaimiento de buffs temporales (invariante a dt)
+    const garden = processGardenAndBuffsTick(state, step);
+    state = garden.state;
+    plotsMaturedCount += garden.plotsMaturedCount;
   }
 
   return {
@@ -112,5 +121,6 @@ export function simulateTick(
     hatched,
     evolved,
     pendingEvolutionUids: Array.from(pendingEvolutionSet),
+    plotsMaturedCount,
   };
 }

@@ -13,6 +13,8 @@ interface SafariHeaderProps {
   economy: SafariEconomySnapshot;
   pendingEvolutionsCount: number;
   isOnline: boolean;
+  isDexActive: boolean;
+  onOpenDex: () => void;
   onOpenSettings: () => void;
   onGoToPendingEvolutions: () => void;
 }
@@ -24,6 +26,8 @@ export function SafariHeader({
   economy,
   pendingEvolutionsCount,
   isOnline,
+  isDexActive,
+  onOpenDex,
   onOpenSettings,
   onGoToPendingEvolutions,
 }: SafariHeaderProps) {
@@ -113,6 +117,19 @@ export function SafariHeader({
               </span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={onOpenDex}
+            aria-label="Abrir SafariDex"
+            className={`flex min-h-11 min-w-11 items-center justify-center rounded-xl border text-base transition lg:hidden ${
+              isDexActive
+                ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                : 'border-slate-800 bg-slate-900 text-slate-200 hover:bg-slate-800'
+            }`}
+          >
+            📖
+          </button>
 
           <button
             type="button"

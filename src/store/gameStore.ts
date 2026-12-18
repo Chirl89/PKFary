@@ -1,20 +1,30 @@
 import { useSyncExternalStore } from 'react';
+import { CROP_MAP, RECIPE_MAP } from '../data/recipes';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   advanceExpeditionEncounter,
   assignPokemonToBreeding,
   assignPokemonToHabitat,
   chooseEvolutionBranch,
+  craftRecipe,
   createPokemonInstance,
+  harvestAllReadyPlots,
+  harvestPlot,
   movePokemonToEvaluation,
   movePokemonToPc,
   performSafariAction,
+  plantCrop,
   releasePokemon,
   simulateTick,
   startExpedition,
+  unlockGardenPlot,
   unlockHabitat,
   updateSpeciesBreedingConfig,
   upgradeHabitat,
+  applyGlobalFeast,
+  applyHabitatFood,
+  applyIncubatorTonic,
+  applySafariCandyOnHabitat,
   type ActionResult,
   type ExpeditionSession,
   type NewPokemonRouteOutcome,
@@ -27,6 +37,8 @@ import {
   LocalSaveRepository,
 } from '../persistence/localSaveRepository';
 import type {
+  CraftableItemId,
+  CropId,
   HabitatId,
   ImportSaveResult,
   SaveRepository,
@@ -43,6 +55,7 @@ export interface OfflineSummary {
   visitorGiftEggsCount: number;
   hatchedCount: number;
   evolvedCount: number;
+  plotsMaturedCount: number;
 }
 
 export interface RecentHatchEvent {
@@ -186,6 +199,7 @@ export class GameStore {
       visitorGiftEggsCount: result.visitorGiftEggs.length,
       hatchedCount: result.hatched.length,
       evolvedCount: result.evolved.length,
+      plotsMaturedCount: result.plotsMaturedCount,
     };
   }
 
@@ -353,6 +367,137 @@ export class GameStore {
     );
   };
 
+  unlockGardenPlot = (plotId: number): boolean => {
+    return this.applyEngineResult(
+      unlockGardenPlot(this.snapshot.state, plotId),
+      `¡Parcela #${plotId + 1} del huerto desbloqueada!`,
+    );
+  };
+
+  plantCrop = (plotId: number, cropId: CropId): boolean => {
+    const crop = CROP_MAP[cropId];
+    return this.applyEngineResult(
+      plantCrop(this.snapshot.state, plotId, cropId),
+      crop ? `${crop.icon} ${crop.name} plantado en parcela #${plotId + 1}.` : 'Cultivo plantado.',
+    );
+  };
+
+  harvestPlot = (plotId: number): boolean => {
+    const result = harvestPlot(this.snapshot.state, plotId);
+    if (!result.ok) {
+      return this.applyEngineResult(result);
+    }
+    const summary = Object.entries(result.harvested)
+      .map(([id, qty]) => {
+        const crop = CROP_MAP[id as CropId];
+        return `${crop.icon} +${qty} ${crop.name}`;
+      })
+      .join(', ');
+    return this.applyEngineResult(
+      { ok: true, state: result.state },
+      `Cosechado: ${summary}.`,
+    );
+  };
+
+  harvestAllPlots = (): boolean => {
+    const result = harvestAllReadyPlots(this.snapshot.state);
+    if (!result.ok) {
+      return this.applyEngineResult(result);
+    }
+    const summary = Object.entries(result.harvested)
+      .map(([id, qty]) => {
+        const crop = CROP_MAP[id as CropId];
+        return `${crop.icon} +${qty}`;
+      })
+      .join(' · ');
+    return this.applyEngineResult(
+      { ok: true, state: result.state },
+      `¡Cosecha completa! ${summary}`,
+    );
+  };
+
+  craftRecipe = (recipeId: CraftableItemId): boolean => {
+    const recipe = RECIPE_MAP[recipeId];
+    return this.applyEngineResult(
+      craftRecipe(this.snapshot.state, recipeId),
+      recipe
+        ? `Fabricado: ${recipe.icon} +${recipe.outputQty} ${recipe.name}.`
+        : 'Objeto fabricado.',
+    );
+  };
+
+  applyHabitatFood = (habitatId: HabitatId): boolean => {
+    return this.applyEngineResult(
+      applyHabitatFood(this.snapshot.state, habitatId),
+      '🧁 Pokécubo Safari activado (+35 % ingresos durante 10 min).',
+    );
+  };
+
+  applyGlobalFeast = (): boolean => {
+    return this.applyEngineResult(
+      applyGlobalFeast(this.snapshot.state),
+      '🍱 ¡Festín Gourmet activado! (+25 % ingresos y +10 satisfacción).',
+    );
+  };
+
+  applyIncubatorTonic = (): boolean => {
+    const result = applyIncubatorTonic(this.snapshot.state);
+    if (!result.ok) {
+      return this.applyEngineResult(result);
+    }
+
+    const stamped: SaveState = {
+      ...result.state,
+      updatedAt: new Date().toISOString(),
+    };
+    this.repository.save(stamped);
+    this.dirtySinceLastSave = false;
+    this.lastTickAtMs = Date.now();
+
+    const nowIso = new Date().toISOString();
+    const newHatches: RecentHatchEvent[] = result.hatched.map((record) => {
+      const species = getSpeciesById(record.pokemon.speciesId);
+      return {
+        id: record.eggUid,
+        timestamp: nowIso,
+        speciesId: record.pokemon.speciesId,
+        speciesName: species?.name ?? `#${record.pokemon.speciesId}`,
+        isShiny: record.pokemon.isShiny,
+        outcome: record.outcome,
+      };
+    });
+
+    const mergedHatches =
+      newHatches.length > 0
+        ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(
+            0,
+            MAX_RECENT_HATCHES,
+          )
+        : this.snapshot.recentHatches;
+
+    this.snapshot = {
+      ...this.snapshot,
+      state: stamped,
+      recentHatches: mergedHatches,
+      feedback: {
+        kind: 'ok',
+        text:
+          newHatches.length > 0
+            ? `🧪 Tónico aplicado: ¡${newHatches.length} huevo(s) eclosionado(s)!`
+            : '🧪 Tónico Incubador aplicado (-2 min a los huevos activos).',
+      },
+    };
+    this.emit();
+    return true;
+  };
+
+  applySafariCandyOnHabitat = (habitatId: HabitatId): boolean => {
+    return this.applyEngineResult(
+      applySafariCandyOnHabitat(this.snapshot.state, habitatId),
+      '🍬 Caramelo Safari usado (+2 niveles a los Pokémon del hábitat).',
+    );
+  };
+
   startExpedition = (zoneId: string): boolean => {
     const result = startExpedition(this.snapshot.state, zoneId);
     if (!result.ok) {
@@ -429,7 +574,11 @@ export class GameStore {
 
   nextExpeditionEncounter = (): void => {
     if (!this.snapshot.activeExpedition) return;
-    const nextSession = advanceExpeditionEncounter(this.snapshot.activeExpedition);
+    const nextSession = advanceExpeditionEncounter(
+      this.snapshot.activeExpedition,
+      undefined,
+      this.snapshot.state,
+    );
     this.snapshot = {
       ...this.snapshot,
       activeExpedition: nextSession,
