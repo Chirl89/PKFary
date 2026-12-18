@@ -26,25 +26,32 @@
    - Leer `C:\Users\EM2025007512\source\repos\Chirl89\HeartGold-Generations\guia_web\js\data.js` (ChirlGold v0.13.41) y la lógica de slugs de `guia_web/js/app.js` (`getSpriteUrl` / `PARADOX_SLUGS`).
    - Normalizar UTF-8 limpiamente (vigilar posibles tildes/caracteres especiales en `data.js`).
    - Generar `src/data/species.json` tipado con al menos:
-     - `id`, `name` (español), `slug` (para sprite Gen 5), `types` (1 o 2 tipos de los 18 oficiales en español), `stats` (`hp, atk, def, spa, spd, spe, total`).
-     - `evolvesTo`: lista de evoluciones directas (`id`, `trigger/level/text`).
+     - `id`, `name` (español), `slug` (para sprite Gen 5), `types` (1 o 2 tipos de los 18 oficiales en español), `stats` (`hp, atk, def, spa, spd, spe, total`), `abilities` (lista de habilidades posibles).
+     - `evolvesTo`: lista normalizada de evoluciones directas (`id`, `level` numérico orgánico — convirtiendo piedras/amistad a Nv. 28–32 e intercambio/objetos a Nv. 36 —, `originalCondition`).
+     - `isBranchedEvolution`: booleano (`true` si `evolvesTo.length > 1`, ej. *Eevee, Tyrogue, Kirlia, Gloom...*, para soportar evolución manual + herencia de rama `inheritedBranchId` en Paso 2).
      - `baseStageId`: ID de la etapa base de su línea evolutiva (necesario para que al criar salga el huevo de la etapa base, ej. Beedrill → Weedle).
      - `isFinalStage`: booleano (`true` si `evolvesTo.length === 0`, incluyendo especies de etapa única que no evolucionan).
-     - `isLegendary`: booleano (para reglas de solo exhibición + cría extrema + puntos especiales).
+     - `isLegendary`: booleano (solo exhibición, no capturable por visitantes, cría extrema + puntos especiales).
      - `isDitto`: booleano (`id === 132`, criador universal sin género que no puede criar otros Dittos).
-     - `hasGender`: booleano (`true` para TODAS las especies incluidas Legendarios y sin género originales, `false` únicamente para Ditto).
+     - `hasGender`: booleano (**Alternativa A**: `true` con reparto 50/50 ♂/♀ para TODAS las especies incluidas Legendarios y especies de género único originales, `false` únicamente para Ditto).
+     - `bestNatures`: lista de 1–2 naturalezas óptimas calculadas automáticamente desde los `stats` base de ChirlGold (con soporte de *overrides* manuales en JSON).
+     - `bestAbilities`: lista de la(s) mejor(es) habilidad(es) de la especie calculada mediante diccionario editable de tiers de habilidades (~150 habilidades) para mostrar **★** visual y bonificar valor/satisfacción.
      - `growthTier`: clasificación de ritmo de crecimiento/cría (ej. Bicho temprano rápido vs. normal vs. lento vs. Legendario extremo).
 
 3. **Definición estática de los 18 Hábitats (`src/data/habitats.ts`):**
    - Declarar los **18 hábitats** (uno por cada tipo Pokémon), empezando por **Bicho** desbloqueado gratis (`cost: 0`), y los otros 17 comprables con su coste progresivo, MO o bonificador pasivo asociado, paleta visual e icono.
 
 4. **Tipos globales (`src/types/`) y Capa de Persistencia (`src/persistence/`):**
-   - Definir interfaces clave (`Species`, `PokemonType`, `PokemonInstance`, `HabitatId`, `HabitatState`, `Egg`, `SaveState`, `SaveRepository`).
+   - Definir interfaces clave preparadas para el diseño definitivo:
+     - `Species`, `PokemonType`, `NatureId`, `Ivs` (`hp, atk, def, spa, spd, spe` de 0 a 31).
+     - `PokemonInstance`: incluye `uid`, `speciesId`, `level`, `gender` (`'M' | 'F' | null`), `ivs`, `nature`, `ability`, `isShiny`, `location` (`'breeding' | 'evaluation' | 'habitat' | 'pc'`), `habitatId`, `inheritedBranchId?: number` (para evolución ramificada heredada de padres iguales) y `pendingEvolution?: boolean`.
+     - `SpeciesBreedingConfig`: configuración por especie en el PC Hub agrupado (hasta 4 reproductores intocables + evaluación, `autoRelease: boolean`, `targetHabitatId: HabitatId | null`, `autoEvolveBranch: boolean` — sin reserva protegida en hábitat).
+     - `HabitatId`, `HabitatState`, `Egg`, `SaveState`, `SaveRepository`.
    - Implementar `LocalSaveRepository` (sobre `localStorage` con clave versionada `pkfary_save_v1`, validación de esquema y funciones puras `exportSaveJson()` / `importSaveJson()`).
-   - Escribir tests unitarios con **Vitest** verificando integridad de `species.json` (género universal salvo Ditto, `isFinalStage`, `baseStageId`, tipos válidos dentro de los 18) y ciclo completo de `LocalSaveRepository` (guardar, cargar, exportar, importar, manejo de JSON corrupto).
+   - Escribir tests unitarios con **Vitest** verificando integridad de `species.json` (género 50/50 salvo Ditto, `isFinalStage`, `baseStageId`, niveles numéricos en `evolvesTo`, `isBranchedEvolution`, `bestNatures`, `bestAbilities`, tipos válidos dentro de los 18) y ciclo completo de `LocalSaveRepository` (guardar, cargar, exportar, importar, manejo de JSON corrupto).
 
 5. **Pantalla inicial verificable (`App.tsx`):**
-   - Vista inicial limpia y responsive (móvil iOS / ROG Ally X / PC) que muestre la versión (`0.1.0`), estado de la PWA/guardado local, un explorador rápido del catálogo ChirlGold cargado (mostrando sprites Gen 5 con `image-rendering: pixelated`, tipos, badge de etapa final / Legendario / Ditto) y botón de prueba de Exportar/Importar guardado.
+   - Vista inicial limpia y responsive (móvil iOS / ROG Ally X / PC) que muestre la versión (`0.1.0`), estado de la PWA/guardado local, un explorador rápido del catálogo ChirlGold agrupado por especie (mostrando sprites Gen 5 con `image-rendering: pixelated`, tipos, ★ mejor naturaleza/habilidad, badges de etapa final / ramificada / Legendario / Ditto) y botón de prueba de Exportar/Importar guardado.
 
 ---
 
