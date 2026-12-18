@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.8.0`
+* **Versión Activa:** `0.9.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-18`
@@ -19,11 +19,12 @@
 | 5.0 | Huerto y Crafteo | Huerto de materiales y bonguris, recetas de comida Pokémon, Pokéballs especiales y pociones integradas en hábitats y expediciones | Claude Sonnet 5.5 | implementado |
 | 6.0 | Pulido Multiplataforma, Gamepad y Nube | Integración completa `Gamepad API` (ROG Xbox Ally X), optimización Safari iOS/PWA offline, pruebas E2E Playwright y diseño/activación de sincronización en nube | Claude Sonnet 5.5 / GPT-OSS 120B | implementado |
 | 7.0 | Despliegue GitHub Pages, Economía por Capturas y Tienda de Huevos | Workflow GitHub Pages (`/PKFary/`), capturas de visitantes en hábitat con mantenimiento, curva progresiva de XP, tiempos realistas de cría/incubación, tasa shiny `1/8192` (`1/4096` doble padre shiny) y Tienda de Huevos estilo PokéFarm Q | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
+| 8.0 | Economía Hardcore 100 % por Capturas y Pases de Expedición | Eliminación de costes pasivos (`upkeepPerSec = 0`), ratio fijo por captura según rareza (aparición + tiempo de cría), nivel, IVs, ★ y shiny (Butterfree ≤ `10 ₽`), precios *hardcore* con `150 ₽` iniciales y *Sendero del Claro* de pago (`80 ₽`) con 1 pase gratis cada 4 h (máx. 6) | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.8.0`)
-* **Estado:** Los 8 hitos (`Paso 0.0` → `Paso 7.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (47/47), `tsc -b && vite build` PWA (`/` y `/PKFary/`) y Playwright E2E (1/1) en verde.
-* **Siguientes pasos opcionales (camino a v1.0.0):** Activar GitHub Pages con fuente *GitHub Actions*, calibrar fino tras sesiones reales en móvil/PC y posibles ampliaciones de contenido.
+### Estado Actual (`v0.9.0`)
+* **Estado:** Los 9 hitos (`Paso 0.0` → `Paso 8.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (49/49), `tsc -b && vite build` PWA y Playwright E2E (1/1) en verde.
+* **Siguientes pasos opcionales (camino a v1.0.0):** Pruebas prolongadas en móvil/PC sobre la curva *hardcore*, posibles ampliaciones de contenido y despliegue continuo en GitHub Pages (`/PKFary/`).

@@ -146,3 +146,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Balance inicial pensado solo para pruebas rápidas de desarrollo en Pasos 2–3.
   - *Causa técnica:* Falta de sumidero de ejemplares (capturas por visitantes), falta de sumidero económico (mantenimiento/alimentación) y ausencia de curva de XP no lineal.
   - *Solución Definitiva Comprobada:* Modelar las capturas de visitantes como fuente principal de ingresos (retirando ejemplares de hábitats y pagando por rareza/genética/nivel/shiny, protegiendo solo PC y Zona de Cría), entradas pasivas modestas por variedad menos mantenimiento (`upkeepPerSec`), curva de XP progresiva (`getSecondsForNextLevel`) y tasa shiny clásica `1/8192` (`1/4096` doble padre shiny).
+
+
+* **Drenaje offline por mantenimiento pasivo y clasificación de rareza por etapa base (Paso 8):**
+  - *Problema:* Mantener `upkeepPerSec > 0` en un juego *idle* con simulación offline puede drenar el saldo a `0 ₽` al volver tras horas de inactividad; además, clasificar rareza usando `species.stats.total` en etapas evolucionadas (como Butterfree = 395 BST) inflaría artificialmente su rareza frente a su etapa base (Caterpie = 195 BST), y eliminar la expedición gratuita sin recarga generaría riesgo de *soft-lock*.
+  - *Intento preliminar / fallo:* Mantenimiento pasivo en `v0.8.0` y expedición inicial permanentemente gratuita (`0 ₽`).
+  - *Causa técnica:* Mezclar costes pasivos continuos con progreso offline, evaluar rareza de encuentro sobre la etapa final en lugar de `baseStageId`, y no acotar la frecuencia gratuita de la expedición inicial.
+  - *Solución Definitiva Comprobada:* Economía 100 % por capturas con ratio fijo por especie basado en `baseStageId` + `BREEDING_CYCLE_SECONDS` (techo `≤ 10 ₽` para Butterfree incluso perfecto Shiny), mejoras/comida afectando solo a la afluencia de visitantes (`visitorRateMultiplier`), y *Sendero del Claro* de pago (`80 ₽`) respaldado por 1 pase gratuito cada 4 h acumulable hasta 6 pases en `simulateTick`.

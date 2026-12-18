@@ -198,3 +198,27 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 7 queda cerrado y fusionado en `main` en `v0.8.0` (`eslint` 0/0, `vitest` 47/47, `tsc -b && vite build` en `/` y `/PKFary/` y Playwright E2E 1/1 en verde).
+
+
+---
+
+## [v0.9.0] - Paso 8.0: Economía Hardcore 100 % por Capturas y Pases de Expedición
+* **Fecha:** 2026-12-18
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituida la economía con mantenimiento pasivo por un modelo **100 % basado en beneficios fijos por captura de visitantes** (sin drenaje de dinero por inactividad), manteniendo la curva de precios *hardcore* (`600 → 90.000 ₽` en hábitats, `150 ₽` iniciales) y pasando *Sendero del Claro* a expedición de pago (`80 ₽`) con **1 pase gratuito cada 4 horas acumulable hasta 6 pases**.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Economía sin costes pasivos y ratio fijo por captura (`src/engine/economyEngine.ts`, `src/engine/constants.ts`, `src/persistence/localSaveRepository.ts`):**
+  - Eliminados `HABITAT_UPKEEP_PER_SEC`, `POKEMON_UPKEEP_PER_SEC` y los ingresos pasivos en ₽ (`moneyPerSec = 0`, `upkeepPerSec = 0`).
+  - Implementados `getSpeciesAppearanceRarity()` (clasificación por familia/`baseStageId`), `getSpeciesBaseCaptureValue()` (combinando ratio de aparición y `BREEDING_CYCLE_SECONDS`) y `calculateVisitorCaptureReward()` (nivel, IVs, Naturaleza ★, Habilidad ★ y Shiny `×2` + `5 PE`), garantizando que un **Butterfree Nv. 100 6×31 ★/★ Shiny nunca supere `10 ₽`**.
+  - Las mejoras de hábitat y la comida del huerto (*Pokécubo*, *Festín*) incrementan `visitorRateMultiplier` (afluencia de visitas) sin inflar el precio fijo por especie.
+- **Expediciones de pago y pases recargables (`src/data/expeditions.ts`, `src/engine/expeditionEngine.ts`, `src/engine/simulationEngine.ts`, `src/types/index.ts`):**
+  - Añadidos `starterExpeditionPasses?` y `starterExpeditionPassProgress?` a `SaveState` (compatibles con `saveVersion: 1`), `processExpeditionPassTick()` dentro de `simulateTick()` (1 pase cada `14.400 s` / 4 h, tope `6`, inicio `2`) y coste `80 ₽` en *Sendero del Claro* cuando no quedan pases.
+- **UI y Tests (`src/components/SafariHeader.tsx`, `src/views/HabitatsView.tsx`, `src/views/ExpeditionView.tsx`, `tests/`):**
+  - HUD limpio (`Por capturas`), valor fijo de captura visible en cada Pokémon alojado y contador de pases `🎟️ X/6` + cuenta atrás en Expediciones.
+  - Suite ampliada a **49/49 tests Vitest** + **1/1 Playwright E2E**.
+
+### 3. Resultado Operativo
+- El Paso 8 queda cerrado y fusionado en `main` en `v0.9.0` (`eslint` 0/0, `vitest` 49/49, `tsc -b && vite build` PWA y Playwright E2E 1/1 en verde).
