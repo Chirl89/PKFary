@@ -1,0 +1,474 @@
+import { useSyncExternalStore } from 'react';
+import { getSpeciesById } from '../data/speciesCatalog';
+import {
+  assignPokemonToBreeding,
+  assignPokemonToHabitat,
+  chooseEvolutionBranch,
+  createPokemonInstance,
+  movePokemonToEvaluation,
+  movePokemonToPc,
+  releasePokemon,
+  simulateTick,
+  unlockHabitat,
+  updateSpeciesBreedingConfig,
+  type ActionResult,
+  type NewPokemonRouteOutcome,
+  type TickResult,
+} from '../engine';
+import {
+  createInitialSaveState,
+  LocalSaveRepository,
+} from '../persistence/localSaveRepository';
+import type {
+  HabitatId,
+  ImportSaveResult,
+  SaveRepository,
+  SaveState,
+  SpeciesBreedingConfig,
+} from '../types';
+
+export interface OfflineSummary {
+  elapsedSeconds: number;
+  wasClamped: boolean;
+  moneyEarned: number;
+  specialPointsEarned: number;
+  eggsCreatedCount: number;
+  visitorGiftEggsCount: number;
+  hatchedCount: number;
+  evolvedCount: number;
+}
+
+export interface RecentHatchEvent {
+  id: string;
+  timestamp: string;
+  speciesId: number;
+  speciesName: string;
+  isShiny: boolean;
+  outcome: NewPokemonRouteOutcome;
+}
+
+export interface ActionFeedback {
+  kind: 'ok' | 'error';
+  text: string;
+}
+
+export interface GameStoreSnapshot {
+  state: SaveState;
+  offlineSummary: OfflineSummary | null;
+  recentHatches: RecentHatchEvent[];
+  feedback: ActionFeedback | null;
+}
+
+const OFFLINE_BANNER_MIN_SECONDS = 60;
+const MAX_RECENT_HATCHES = 20;
+
+/**
+ * Crea una partida inicial jugable en el Claro de los Insectos (hábitat Bicho):
+ * - Pareja de etapa final (Butterfree ♂ y ♀ Nv. 14) para poder probar ingresos y Zona de Cría desde el minuto 1.
+ * - 1 Caterpie Nv. 5 para experimentar subida orgánica de nivel y evolución lineal.
+ */
+export function createPlayableInitialSaveState(): SaveState {
+  const base = createInitialSaveState();
+
+  const butterfreeMale = createPokemonInstance({
+    speciesId: 12,
+    level: 14,
+    gender: 'M',
+    ivs: { hp: 20, atk: 14, def: 16, spa: 24, spd: 20, spe: 22 },
+    isShiny: false,
+    location: 'habitat',
+    habitatId: 'bicho',
+  });
+
+  const butterfreeFemale = createPokemonInstance({
+    speciesId: 12,
+    level: 14,
+    gender: 'F',
+    ivs: { hp: 22, atk: 12, def: 18, spa: 22, spd: 24, spe: 20 },
+    isShiny: false,
+    location: 'habitat',
+    habitatId: 'bicho',
+  });
+
+  const caterpie = createPokemonInstance({
+    speciesId: 10,
+    level: 5,
+    ivs: { hp: 16, atk: 15, def: 14, spa: 12, spd: 14, spe: 18 },
+    isShiny: false,
+    location: 'habitat',
+    habitatId: 'bicho',
+  });
+
+  const starters = [butterfreeMale, butterfreeFemale, caterpie];
+
+  return {
+    ...base,
+    pokemon: starters,
+    discoveredSpeciesIds: [10, 12],
+    habitats: {
+      ...base.habitats,
+      bicho: {
+        ...base.habitats.bicho,
+        pokemonUids: starters.map((p) => p.uid),
+      },
+    },
+  };
+}
+
+export class GameStore {
+  private readonly repository: SaveRepository;
+  private snapshot: GameStoreSnapshot;
+  private readonly listeners = new Set<() => void>();
+  private lastTickAtMs: number;
+  private dirtySinceLastSave = false;
+
+  constructor(repository?: SaveRepository) {
+    this.repository = repository ?? new LocalSaveRepository();
+    this.lastTickAtMs = Date.now();
+
+    const loaded = this.repository.load();
+    let initialState: SaveState;
+    let offlineSummary: OfflineSummary | null = null;
+    let recentHatches: RecentHatchEvent[] = [];
+
+    if (loaded) {
+      initialState = loaded;
+      const elapsedSeconds = this.computeElapsedSecondsSince(loaded.updatedAt);
+      if (elapsedSeconds >= 2) {
+        const tickResult = simulateTick(loaded, elapsedSeconds);
+        initialState = {
+          ...tickResult.state,
+          updatedAt: new Date().toISOString(),
+        };
+        recentHatches = this.extractHatchEvents(tickResult);
+        if (elapsedSeconds >= OFFLINE_BANNER_MIN_SECONDS) {
+          offlineSummary = this.buildOfflineSummary(tickResult);
+        }
+        this.repository.save(initialState);
+      }
+    } else {
+      initialState = createPlayableInitialSaveState();
+      this.repository.save(initialState);
+    }
+
+    this.snapshot = {
+      state: initialState,
+      offlineSummary,
+      recentHatches,
+      feedback: null,
+    };
+  }
+
+  private computeElapsedSecondsSince(isoTimestamp: string): number {
+    const parsed = Date.parse(isoTimestamp);
+    if (!Number.isFinite(parsed)) return 0;
+    const diffMs = Date.now() - parsed;
+    if (diffMs <= 0) return 0;
+    return diffMs / 1000;
+  }
+
+  private buildOfflineSummary(result: TickResult): OfflineSummary {
+    return {
+      elapsedSeconds: result.elapsedSeconds,
+      wasClamped: result.wasClamped,
+      moneyEarned: result.moneyEarned,
+      specialPointsEarned: result.specialPointsEarned,
+      eggsCreatedCount: result.eggsCreated.length,
+      visitorGiftEggsCount: result.visitorGiftEggs.length,
+      hatchedCount: result.hatched.length,
+      evolvedCount: result.evolved.length,
+    };
+  }
+
+  private extractHatchEvents(result: TickResult): RecentHatchEvent[] {
+    if (result.hatched.length === 0) return [];
+    const nowIso = new Date().toISOString();
+    return result.hatched.map((record) => {
+      const species = getSpeciesById(record.pokemon.speciesId);
+      return {
+        id: record.eggUid,
+        timestamp: nowIso,
+        speciesId: record.pokemon.speciesId,
+        speciesName: species?.name ?? `#${record.pokemon.speciesId}`,
+        isShiny: record.pokemon.isShiny,
+        outcome: record.outcome,
+      };
+    });
+  }
+
+  private emit(): void {
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  getSnapshot = (): GameStoreSnapshot => {
+    return this.snapshot;
+  };
+
+  persistNow = (): void => {
+    if (!this.dirtySinceLastSave) return;
+    const stamped: SaveState = {
+      ...this.snapshot.state,
+      updatedAt: new Date().toISOString(),
+    };
+    this.repository.save(stamped);
+    this.snapshot = {
+      ...this.snapshot,
+      state: stamped,
+    };
+    this.dirtySinceLastSave = false;
+  };
+
+  tickLive = (): void => {
+    const now = Date.now();
+    const dtSeconds = (now - this.lastTickAtMs) / 1000;
+    this.lastTickAtMs = now;
+    if (dtSeconds <= 0.1) return;
+
+    const result = simulateTick(this.snapshot.state, dtSeconds);
+    const nextState: SaveState = {
+      ...result.state,
+      updatedAt: new Date(now).toISOString(),
+    };
+
+    const newHatches = this.extractHatchEvents(result);
+    const mergedHatches =
+      newHatches.length > 0
+        ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(0, MAX_RECENT_HATCHES)
+        : this.snapshot.recentHatches;
+
+    const offlineSummary =
+      dtSeconds >= OFFLINE_BANNER_MIN_SECONDS
+        ? this.buildOfflineSummary(result)
+        : this.snapshot.offlineSummary;
+
+    this.snapshot = {
+      ...this.snapshot,
+      state: nextState,
+      recentHatches: mergedHatches,
+      offlineSummary,
+    };
+    this.dirtySinceLastSave = true;
+
+    if (newHatches.length > 0 || result.evolved.length > 0 || result.visitorGiftEggs.length > 0) {
+      this.persistNow();
+    }
+
+    this.emit();
+  };
+
+  handleVisibilityResume = (): void => {
+    const now = Date.now();
+    const dtSeconds = Math.max(
+      (now - this.lastTickAtMs) / 1000,
+      this.computeElapsedSecondsSince(this.snapshot.state.updatedAt),
+    );
+    this.lastTickAtMs = now;
+    if (dtSeconds < 2) return;
+
+    const result = simulateTick(this.snapshot.state, dtSeconds);
+    const nextState: SaveState = {
+      ...result.state,
+      updatedAt: new Date(now).toISOString(),
+    };
+
+    const newHatches = this.extractHatchEvents(result);
+    const mergedHatches =
+      newHatches.length > 0
+        ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(0, MAX_RECENT_HATCHES)
+        : this.snapshot.recentHatches;
+
+    this.snapshot = {
+      ...this.snapshot,
+      state: nextState,
+      recentHatches: mergedHatches,
+      offlineSummary:
+        dtSeconds >= OFFLINE_BANNER_MIN_SECONDS
+          ? this.buildOfflineSummary(result)
+          : this.snapshot.offlineSummary,
+    };
+    this.dirtySinceLastSave = true;
+    this.persistNow();
+    this.emit();
+  };
+
+  private applyEngineResult(
+    result: ActionResult<SaveState>,
+    successText?: string,
+  ): boolean {
+    if (!result.ok) {
+      this.snapshot = {
+        ...this.snapshot,
+        feedback: { kind: 'error', text: result.error },
+      };
+      this.emit();
+      return false;
+    }
+
+    const stamped: SaveState = {
+      ...result.state,
+      updatedAt: new Date().toISOString(),
+    };
+    this.repository.save(stamped);
+    this.dirtySinceLastSave = false;
+    this.lastTickAtMs = Date.now();
+
+    this.snapshot = {
+      ...this.snapshot,
+      state: stamped,
+      feedback: successText ? { kind: 'ok', text: successText } : null,
+    };
+    this.emit();
+    return true;
+  }
+
+  unlockHabitat = (habitatId: HabitatId): boolean => {
+    return this.applyEngineResult(
+      unlockHabitat(this.snapshot.state, habitatId),
+      '¡Hábitat desbloqueado!',
+    );
+  };
+
+  assignToHabitat = (pokemonUid: string, habitatId: HabitatId): boolean => {
+    return this.applyEngineResult(
+      assignPokemonToHabitat(this.snapshot.state, pokemonUid, habitatId),
+      'Pokémon enviado al hábitat.',
+    );
+  };
+
+  assignToBreeding = (pokemonUid: string, targetFamilyId?: number): boolean => {
+    return this.applyEngineResult(
+      assignPokemonToBreeding(this.snapshot.state, pokemonUid, targetFamilyId),
+      'Asignado a la Zona de Cría.',
+    );
+  };
+
+  moveToEvaluation = (pokemonUid: string): boolean => {
+    return this.applyEngineResult(
+      movePokemonToEvaluation(this.snapshot.state, pokemonUid),
+      'Movido a Evaluación.',
+    );
+  };
+
+  moveToPc = (pokemonUid: string): boolean => {
+    return this.applyEngineResult(
+      movePokemonToPc(this.snapshot.state, pokemonUid),
+      'Guardado en el PC.',
+    );
+  };
+
+  releasePokemon = (pokemonUid: string): boolean => {
+    return this.applyEngineResult(
+      releasePokemon(this.snapshot.state, pokemonUid),
+      'Pokémon liberado al Safari.',
+    );
+  };
+
+  updateFamilyConfig = (
+    familyId: number,
+    patch: Partial<
+      Pick<SpeciesBreedingConfig, 'autoRelease' | 'targetHabitatId' | 'autoEvolveBranch'>
+    >,
+  ): boolean => {
+    return this.applyEngineResult(
+      updateSpeciesBreedingConfig(this.snapshot.state, familyId, patch),
+    );
+  };
+
+  chooseEvolutionBranch = (pokemonUid: string, targetSpeciesId: number): boolean => {
+    const targetSpecies = getSpeciesById(targetSpeciesId);
+    return this.applyEngineResult(
+      chooseEvolutionBranch(this.snapshot.state, pokemonUid, targetSpeciesId),
+      targetSpecies ? `¡Ha evolucionado a ${targetSpecies.name}!` : '¡Evolución completada!',
+    );
+  };
+
+  exportJson = (): string => {
+    return this.repository.exportJson(this.snapshot.state);
+  };
+
+  importJson = (jsonText: string): ImportSaveResult => {
+    const result = this.repository.importJson(jsonText);
+    if (!result.ok) {
+      this.snapshot = {
+        ...this.snapshot,
+        feedback: { kind: 'error', text: result.error },
+      };
+      this.emit();
+      return result;
+    }
+
+    this.lastTickAtMs = Date.now();
+    this.dirtySinceLastSave = false;
+    this.snapshot = {
+      state: result.state,
+      offlineSummary: null,
+      recentHatches: [],
+      feedback: {
+        kind: 'ok',
+        text: `Partida importada (${Math.floor(result.state.money).toLocaleString('es-ES')} ₽).`,
+      },
+    };
+    this.emit();
+    return result;
+  };
+
+  resetSave = (): void => {
+    this.repository.clear();
+    const fresh = createPlayableInitialSaveState();
+    this.repository.save(fresh);
+    this.lastTickAtMs = Date.now();
+    this.dirtySinceLastSave = false;
+    this.snapshot = {
+      state: fresh,
+      offlineSummary: null,
+      recentHatches: [],
+      feedback: {
+        kind: 'ok',
+        text: 'Partida reiniciada en el Claro de los Insectos.',
+      },
+    };
+    this.emit();
+  };
+
+  dismissOfflineSummary = (): void => {
+    if (!this.snapshot.offlineSummary) return;
+    this.snapshot = {
+      ...this.snapshot,
+      offlineSummary: null,
+    };
+    this.emit();
+  };
+
+  clearFeedback = (): void => {
+    if (!this.snapshot.feedback) return;
+    this.snapshot = {
+      ...this.snapshot,
+      feedback: null,
+    };
+    this.emit();
+  };
+}
+
+let singletonStore: GameStore | null = null;
+
+export function getGameStore(): GameStore {
+  if (!singletonStore) {
+    singletonStore = new GameStore();
+  }
+  return singletonStore;
+}
+
+export function useGameStore(): GameStoreSnapshot & { store: GameStore } {
+  const store = getGameStore();
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  return { ...snapshot, store };
+}

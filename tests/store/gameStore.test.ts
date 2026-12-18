@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import {
+  LocalSaveRepository,
+  type StorageLike,
+} from '../../src/persistence/localSaveRepository';
+import {
+  createPlayableInitialSaveState,
+  GameStore,
+} from '../../src/store/gameStore';
+import type { SaveState } from '../../src/types';
+
+function createMemoryStorage(): StorageLike {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => {
+      map.set(key, value);
+    },
+    removeItem: (key) => {
+      map.delete(key);
+    },
+  };
+}
+
+describe('GameStore (Paso 3)', () => {
+  it('inicializa una partida nueva con el seed jugable en Claro de los Insectos', () => {
+    const repo = new LocalSaveRepository(createMemoryStorage());
+    const store = new GameStore(repo);
+    const { state } = store.getSnapshot();
+
+    expect(state.pokemon).toHaveLength(3);
+    expect(state.habitats.bicho.unlocked).toBe(true);
+    expect(state.habitats.bicho.pokemonUids).toHaveLength(3);
+    expect(state.discoveredSpeciesIds).toEqual(expect.arrayContaining([10, 12]));
+  });
+
+  it('calcula progreso offline al cargar una partida antigua (>= 60 s)', () => {
+    const repo = new LocalSaveRepository(createMemoryStorage());
+    const pastIso = new Date(Date.now() - 180_000).toISOString();
+    const seeded: SaveState = {
+      ...createPlayableInitialSaveState(),
+      updatedAt: pastIso,
+    };
+    repo.save(seeded);
+
+    // Sobrescribir updatedAt directamente en storage porque exportSaveJson estampa Date.now()
+    const raw = JSON.parse(repo.exportJson(seeded)) as SaveState;
+    raw.updatedAt = pastIso;
+    const storage = createMemoryStorage();
+    storage.setItem('pkfary_save_v1', JSON.stringify(raw));
+
+    const offlineRepo = new LocalSaveRepository(storage);
+    const store = new GameStore(offlineRepo);
+    const { state, offlineSummary } = store.getSnapshot();
+
+    expect(offlineSummary).not.toBeNull();
+    expect(offlineSummary!.elapsedSeconds).toBeGreaterThanOrEqual(170);
+    expect(offlineSummary!.moneyEarned).toBeGreaterThan(0);
+    expect(state.money).toBeGreaterThan(seeded.money);
+  });
+
+  it('delega acciones al motor y persiste cambios de cría y configuración', () => {
+    const repo = new LocalSaveRepository(createMemoryStorage());
+    const store = new GameStore(repo);
+    const [firstMon] = store.getSnapshot().state.pokemon;
+
+    const assigned = store.assignToBreeding(firstMon.uid);
+    expect(assigned).toBe(true);
+    expect(store.getSnapshot().state.pokemon[0].location).toBe('breeding');
+
+    const updated = store.updateFamilyConfig(10, {
+      autoRelease: true,
+      targetHabitatId: 'bicho',
+    });
+    expect(updated).toBe(true);
+    expect(store.getSnapshot().state.speciesConfigs[10].autoRelease).toBe(true);
+    expect(store.getSnapshot().state.speciesConfigs[10].targetHabitatId).toBe('bicho');
+
+    const reloaded = repo.load();
+    expect(reloaded?.speciesConfigs[10].autoRelease).toBe(true);
+  });
+});

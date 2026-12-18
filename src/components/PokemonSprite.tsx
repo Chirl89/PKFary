@@ -16,10 +16,15 @@ export function PokemonSprite({
   size = 64,
   className = '',
 }: PokemonSpriteProps) {
-  const [src, setSrc] = useState(() => getSpriteUrl(slug, isShiny));
-  const [failed, setFailed] = useState(false);
+  const spriteKey = `${slug}:${isShiny ? 'shiny' : 'normal'}`;
+  const [errorState, setErrorState] = useState<{
+    key: string;
+    step: 'primary' | 'fallback' | 'failed';
+  }>({ key: spriteKey, step: 'primary' });
 
-  if (failed) {
+  const currentStep = errorState.key === spriteKey ? errorState.step : 'primary';
+
+  if (currentStep === 'failed') {
     return (
       <div
         style={{ width: size, height: size }}
@@ -31,6 +36,11 @@ export function PokemonSprite({
     );
   }
 
+  const src =
+    currentStep === 'fallback'
+      ? getFallbackSpriteUrl(slug)
+      : getSpriteUrl(slug, isShiny);
+
   return (
     <img
       src={src}
@@ -40,11 +50,11 @@ export function PokemonSprite({
       loading="lazy"
       decoding="async"
       onError={() => {
-        const fallback = getFallbackSpriteUrl(slug);
-        if (src !== fallback) {
-          setSrc(fallback);
+        const fallbackUrl = getFallbackSpriteUrl(slug);
+        if (currentStep === 'primary' && src !== fallbackUrl) {
+          setErrorState({ key: spriteKey, step: 'fallback' });
         } else {
-          setFailed(true);
+          setErrorState({ key: spriteKey, step: 'failed' });
         }
       }}
       className={`pixel-sprite object-contain ${className}`}
