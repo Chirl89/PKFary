@@ -6,6 +6,7 @@ import {
   type VisitorCaptureRecord,
 } from './economyEngine';
 import { processEggShopTick } from './eggShopEngine';
+import { processExpeditionPassTick } from './expeditionEngine';
 import {
   processLevelingAndEvolutionTick,
   type EvolutionRecord,
@@ -84,8 +85,9 @@ export function simulateTick(
       visitorCaptures.push(...eco.visitorCaptures);
     }
 
-    // 2. Rotación de la Tienda de Huevos
+    // 2. Rotación de la Tienda de Huevos y recarga de pases de expedición inicial
     state = processEggShopTick(state, step, rng);
+    state = processExpeditionPassTick(state, step);
 
     // 3. Cría en Zona de Cría por especie
     const breeding = processBreedingTick(state, step, rng);

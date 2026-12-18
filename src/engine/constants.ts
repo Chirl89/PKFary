@@ -64,12 +64,14 @@ export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
 /** Factor de velocidad de XP en Zona de Cría respecto a Hábitat. */
 export const BREEDING_XP_RATE_FACTOR = 0.35;
 
-/** Costes de alimentación y mantenimiento del Safari (₽/s). */
-export const HABITAT_UPKEEP_PER_SEC = 0.08;
-export const POKEMON_UPKEEP_PER_SEC = 0.06;
-
 /** Umbral de progreso para que un visitante capture un Pokémon de un hábitat (segundos base). */
 export const VISITOR_CAPTURE_THRESHOLD = 180;
+
+/** Pases gratuitos para la expedición inicial (1 cada 4 h, acumulable hasta 6). */
+export const STARTER_EXPEDITION_ZONE_ID = 'claro-inicial';
+export const STARTER_EXPEDITION_PASS_RECHARGE_SECONDS = 14_400; // 4 horas
+export const STARTER_EXPEDITION_MAX_PASSES = 6;
+export const STARTER_EXPEDITION_INITIAL_PASSES = 2;
 
 /** Configuración de la Tienda de Huevos estilo PokéFarm Q. */
 export const EGG_SHOP_SIZE = 6;

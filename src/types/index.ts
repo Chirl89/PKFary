@@ -249,6 +249,8 @@ export interface SaveState {
   maxIncubators?: number;
   visitorGiftProgress?: number;
   visitorCaptureProgress?: number;
+  starterExpeditionPasses?: number;
+  starterExpeditionPassProgress?: number;
   eggShop?: EggShopState;
   habitats: Record<HabitatId, HabitatState>;
   pokemon: PokemonInstance[];

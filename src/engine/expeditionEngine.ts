@@ -11,7 +11,13 @@ import type {
   SaveState,
   Species,
 } from '../types';
-import { BASE_SHINY_CHANCE } from './constants';
+import {
+  BASE_SHINY_CHANCE,
+  STARTER_EXPEDITION_INITIAL_PASSES,
+  STARTER_EXPEDITION_MAX_PASSES,
+  STARTER_EXPEDITION_PASS_RECHARGE_SECONDS,
+  STARTER_EXPEDITION_ZONE_ID,
+} from './constants';
 import {
   consumeInventoryItem,
   getInventoryCount,
@@ -224,10 +230,69 @@ export function getMissingHmsForZone(
   return zone.requiredHms.filter((hm) => !state.unlockedHms.includes(hm));
 }
 
+export function getStarterExpeditionPasses(state: SaveState): number {
+  const raw = state.starterExpeditionPasses ?? STARTER_EXPEDITION_INITIAL_PASSES;
+  return Math.max(0, Math.min(STARTER_EXPEDITION_MAX_PASSES, Math.floor(raw)));
+}
+
+export function getStarterExpeditionPassSecondsRemaining(state: SaveState): number {
+  const passes = getStarterExpeditionPasses(state);
+  if (passes >= STARTER_EXPEDITION_MAX_PASSES) {
+    return 0;
+  }
+  const progress = Math.max(0, state.starterExpeditionPassProgress ?? 0);
+  return Math.max(0, Math.ceil(STARTER_EXPEDITION_PASS_RECHARGE_SECONDS - progress));
+}
+
+export function processExpeditionPassTick(
+  state: SaveState,
+  dtSeconds: number,
+): SaveState {
+  if (dtSeconds <= 0) return state;
+
+  let passes = getStarterExpeditionPasses(state);
+  let progress = Math.max(0, state.starterExpeditionPassProgress ?? 0);
+
+  if (passes >= STARTER_EXPEDITION_MAX_PASSES) {
+    if (
+      state.starterExpeditionPasses === passes &&
+      (state.starterExpeditionPassProgress ?? 0) === 0
+    ) {
+      return state;
+    }
+    return {
+      ...state,
+      starterExpeditionPasses: passes,
+      starterExpeditionPassProgress: 0,
+    };
+  }
+
+  progress += dtSeconds;
+  while (
+    progress >= STARTER_EXPEDITION_PASS_RECHARGE_SECONDS &&
+    passes < STARTER_EXPEDITION_MAX_PASSES
+  ) {
+    progress -= STARTER_EXPEDITION_PASS_RECHARGE_SECONDS;
+    passes += 1;
+  }
+
+  if (passes >= STARTER_EXPEDITION_MAX_PASSES) {
+    progress = 0;
+  }
+
+  return {
+    ...state,
+    starterExpeditionPasses: passes,
+    starterExpeditionPassProgress: progress,
+  };
+}
+
 export function canStartExpedition(
   state: SaveState,
   zoneId: string,
-): { ok: true; zone: ExpeditionZone } | { ok: false; error: string } {
+):
+  | { ok: true; zone: ExpeditionZone; usesFreePass: boolean }
+  | { ok: false; error: string } {
   const zone = getExpeditionZoneById(zoneId);
   if (!zone) {
     return { ok: false, error: `Ruta de expedición desconocida: ${zoneId}.` };
@@ -241,10 +306,17 @@ export function canStartExpedition(
     };
   }
 
-  if (state.money < zone.entryCost) {
+  const usesFreePass =
+    zone.id === STARTER_EXPEDITION_ZONE_ID &&
+    getStarterExpeditionPasses(state) > 0;
+
+  if (!usesFreePass && state.money < zone.entryCost) {
     return {
       ok: false,
-      error: `Saldo insuficiente para explorar ${zone.name} (cuesta ${zone.entryCost} ₽).`,
+      error:
+        zone.id === STARTER_EXPEDITION_ZONE_ID
+          ? `Sin pases gratis y saldo insuficiente (cuesta ${zone.entryCost} ₽).`
+          : `Saldo insuficiente para explorar ${zone.name} (cuesta ${zone.entryCost} ₽).`,
     };
   }
 
@@ -263,7 +335,7 @@ export function canStartExpedition(
     };
   }
 
-  return { ok: true, zone };
+  return { ok: true, zone, usesFreePass };
 }
 
 function pickEncounterRarityAndSpecies(
@@ -399,14 +471,17 @@ export function startExpedition(
     return check;
   }
 
-  const { zone } = check;
+  const { zone, usesFreePass } = check;
   const firstEncounter = generateWildEncounter(zone, rng);
   const species = getSpeciesById(firstEncounter.speciesId);
 
   const nextState: SaveState = {
     ...state,
-    money: state.money - zone.entryCost,
+    money: usesFreePass ? state.money : state.money - zone.entryCost,
     specialPoints: state.specialPoints - zone.specialPointsCost,
+    starterExpeditionPasses: usesFreePass
+      ? getStarterExpeditionPasses(state) - 1
+      : state.starterExpeditionPasses,
   };
 
   const session: ExpeditionSession = {

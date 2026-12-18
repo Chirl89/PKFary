@@ -16,7 +16,7 @@ import {
 } from '../engine';
 import type { GameStore, RecentVisitorCaptureEvent } from '../store/gameStore';
 import type { HabitatId, PokemonInstance, SaveState } from '../types';
-import { formatDuration, formatMoney, formatRate } from '../utils/formatters';
+import { formatDuration, formatMoney } from '../utils/formatters';
 import { HabitatScene } from '../components/HabitatScene';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeBadge } from '../components/TypeBadge';
@@ -135,7 +135,7 @@ export function HabitatsView({
                   </div>
                   <div className="text-[11px] text-slate-400">
                     {hState.unlocked
-                      ? `${hState.pokemonUids.length}/${hState.capacity} · ${formatRate(metrics.moneyPerSec)}`
+                      ? `${hState.pokemonUids.length}/${hState.capacity} · Visitas ×${metrics.visitorRateMultiplier.toFixed(1)}`
                       : formatMoney(habitat.cost)}
                   </div>
                 </div>
@@ -160,17 +160,12 @@ export function HabitatsView({
           {/* Métricas del hábitat */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
-              <div className="text-[11px] text-slate-400">Balance pasivo</div>
-              <div
-                className={`mt-0.5 text-sm font-bold ${
-                  selectedMetrics.moneyPerSec >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                }`}
-              >
-                {selectedMetrics.moneyPerSec >= 0 ? '+' : '-'}
-                {formatRate(Math.abs(selectedMetrics.moneyPerSec))}
+              <div className="text-[11px] text-slate-400">Afluencia visitas</div>
+              <div className="mt-0.5 text-sm font-bold text-emerald-300">
+                ×{selectedMetrics.visitorRateMultiplier.toFixed(2)}
               </div>
               <div className="mt-0.5 text-[10px] text-slate-500">
-                Mant. -{formatRate(selectedMetrics.upkeepPerSec)}
+                Sin costes pasivos
               </div>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
@@ -201,12 +196,12 @@ export function HabitatsView({
                   Mejora de Área · Nivel {selectedState.level}/{MAX_HABITAT_LEVEL}
                 </span>
                 <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  +{currentIncomeBonusPct}% ingresos
+                  +{currentIncomeBonusPct}% afluencia
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
                 {upgradeCost !== null
-                  ? `Siguiente nivel: +${HABITAT_CAPACITY_PER_UPGRADE} capacidad (hasta ${selectedState.capacity + HABITAT_CAPACITY_PER_UPGRADE}) y +${nextIncomeBonusPct}% ingresos en este hábitat.`
+                  ? `Siguiente nivel: +${HABITAT_CAPACITY_PER_UPGRADE} capacidad (hasta ${selectedState.capacity + HABITAT_CAPACITY_PER_UPGRADE}) y +${nextIncomeBonusPct}% velocidad de visitas en este hábitat.`
                   : 'Este hábitat ha alcanzado su nivel máximo de desarrollo.'}
               </p>
             </div>
@@ -350,7 +345,10 @@ export function HabitatsView({
                               {mon.isShiny && <span className="text-amber-300">★</span>}
                             </div>
                             <div className="text-[11px] text-slate-400">
-                              Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}%
+                              Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% · Captura{' '}
+                              <span className="font-semibold text-amber-300">
+                                {formatMoney(calculateVisitorCaptureReward(mon).money)}
+                              </span>
                             </div>
                           </div>
                         </button>
@@ -470,11 +468,7 @@ export function HabitatsView({
                     Valor estimado de captura actual aquí:{' '}
                     <span className="font-semibold text-amber-300">
                       {formatMoney(
-                        calculateVisitorCaptureReward(
-                          housedPokemon[0],
-                          selectedState.level,
-                          selectedMetrics.buffMultiplier,
-                        ).money,
+                        calculateVisitorCaptureReward(housedPokemon[0]).money,
                       )}
                     </span>
                     .

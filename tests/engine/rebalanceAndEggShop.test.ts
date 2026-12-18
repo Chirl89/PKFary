@@ -6,6 +6,7 @@ import {
   BOTH_SHINY_PARENTS_CHANCE,
   buyEggFromShop,
   calculateVisitorCaptureReward,
+  canStartExpedition,
   createEggFromParents,
   createEggShopState,
   createPokemonInstance,
@@ -13,10 +14,16 @@ import {
   EGG_SHOP_MANUAL_REFRESH_COST,
   EGG_SHOP_SIZE,
   getSecondsForNextLevel,
+  getStarterExpeditionPasses,
   movePokemonToPc,
   processEconomyTick,
+  processExpeditionPassTick,
   refreshEggShop,
+  STARTER_EXPEDITION_MAX_PASSES,
+  STARTER_EXPEDITION_PASS_RECHARGE_SECONDS,
+  startExpedition,
 } from '../../src/engine';
+import { getSpeciesById } from '../../src/data/speciesCatalog';
 import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
 import type { SaveState } from '../../src/types';
 
@@ -77,7 +84,8 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
 
     const shinyReward = calculateVisitorCaptureReward(habitatShiny);
     const normalReward = calculateVisitorCaptureReward(habitatNormal);
-    expect(shinyReward.money).toBeGreaterThan(normalReward.money * 5);
+    expect(shinyReward.money).toBeGreaterThan(normalReward.money);
+    expect(shinyReward.money).toBeLessThanOrEqual(10);
     expect(shinyReward.specialPoints).toBeGreaterThan(normalReward.specialPoints);
 
     let state: SaveState = {
@@ -138,5 +146,99 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     if (!refRes.ok) return;
     expect(refRes.state.money).toBe(moneyBeforeRefresh - EGG_SHOP_MANUAL_REFRESH_COST);
     expect(refRes.state.eggShop?.offers.every((o) => !o.purchased)).toBe(true);
+  });
+
+  it('sin costes pasivos, Butterfree perfecto shiny nunca supera 10 ₽ y la rareza escala por aparición y tiempo de cría', () => {
+    const rng = createSeededRng(909);
+    const bfSpecies = getSpeciesById(12)!;
+    const perfectShinyButterfree = createPokemonInstance(
+      {
+        speciesId: 12,
+        level: 100,
+        isShiny: true,
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+        nature: bfSpecies.bestNatures[0],
+        ability: bfSpecies.bestAbilities[0],
+      },
+      rng,
+    );
+    const scyther = createPokemonInstance(
+      {
+        speciesId: 123,
+        level: 20,
+        isShiny: false,
+        ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+      },
+      rng,
+    );
+    const mewtwo = createPokemonInstance(
+      {
+        speciesId: 150,
+        level: 50,
+        isShiny: false,
+        ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+      },
+      rng,
+    );
+
+    const bfReward = calculateVisitorCaptureReward(perfectShinyButterfree);
+    const scytherReward = calculateVisitorCaptureReward(scyther);
+    const mewtwoReward = calculateVisitorCaptureReward(mewtwo);
+
+    expect(bfReward.money).toBeLessThanOrEqual(10);
+    expect(bfReward.money).toBeGreaterThanOrEqual(8);
+    expect(scytherReward.money).toBeGreaterThan(bfReward.money);
+    expect(mewtwoReward.money).toBeGreaterThan(scytherReward.money * 10);
+
+    // Dejar el juego abandonado 8 h sin Pokémon no drena nunca el dinero
+    const idleState: SaveState = { ...createInitialSaveState(), money: 250 };
+    const idleTick = processEconomyTick(idleState, 28_800, rng);
+    expect(idleTick.state.money).toBe(250);
+  });
+
+  it('Sendero del Claro cuesta 80 ₽ con 1 pase gratuito cada 4 h acumulable hasta 6 máx.', () => {
+    const rng = createSeededRng(303);
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 50,
+      starterExpeditionPasses: 1,
+      starterExpeditionPassProgress: 0,
+    };
+
+    // Con 1 pase gratuito y solo 50 ₽ (< 80 ₽), entra usando el pase sin gastar dinero
+    const checkWithPass = canStartExpedition(state, 'claro-inicial');
+    expect(checkWithPass.ok).toBe(true);
+    if (checkWithPass.ok) expect(checkWithPass.usesFreePass).toBe(true);
+
+    const startedFree = startExpedition(state, 'claro-inicial', rng);
+    expect(startedFree.ok).toBe(true);
+    if (!startedFree.ok) return;
+    state = startedFree.state;
+    expect(state.money).toBe(50);
+    expect(getStarterExpeditionPasses(state)).toBe(0);
+
+    // Sin pases y con 50 ₽ (< 80 ₽) queda bloqueado
+    expect(canStartExpedition(state, 'claro-inicial').ok).toBe(false);
+
+    // Con 100 ₽ y sin pases, paga 80 ₽
+    state = { ...state, money: 100 };
+    const startedPaid = startExpedition(state, 'claro-inicial', rng);
+    expect(startedPaid.ok).toBe(true);
+    if (!startedPaid.ok) return;
+    state = startedPaid.state;
+    expect(state.money).toBe(20);
+
+    // Recarga 1 pase cada 4 h (14.400 s) con tope estricto de 6 pases
+    state = processExpeditionPassTick(
+      state,
+      STARTER_EXPEDITION_PASS_RECHARGE_SECONDS * 2,
+    );
+    expect(getStarterExpeditionPasses(state)).toBe(2);
+
+    state = processExpeditionPassTick(
+      state,
+      STARTER_EXPEDITION_PASS_RECHARGE_SECONDS * 20,
+    );
+    expect(getStarterExpeditionPasses(state)).toBe(STARTER_EXPEDITION_MAX_PASSES);
   });
 });

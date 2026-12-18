@@ -141,7 +141,7 @@ export const CRAFTING_RECIPES: readonly CraftingRecipe[] = [
     name: 'Pokécubo Safari',
     icon: '🧁',
     category: 'food',
-    description: '+35 % ingresos en el hábitat elegido durante 10 min.',
+    description: '+35 % velocidad de visitas en el hábitat elegido durante 10 min.',
     ingredients: [
       { itemId: 'oran_berry', qty: 2 },
       { itemId: 'red_apricorn', qty: 1 },
@@ -155,7 +155,7 @@ export const CRAFTING_RECIPES: readonly CraftingRecipe[] = [
     name: 'Festín Gourmet',
     icon: '🍱',
     category: 'food',
-    description: '+25 % ingresos globales y +10 satisfacción objetivo (10 min).',
+    description: '+25 % velocidad de visitas global y +10 satisfacción objetivo (10 min).',
     ingredients: [
       { itemId: 'oran_berry', qty: 2 },
       { itemId: 'vital_herb', qty: 2 },

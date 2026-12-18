@@ -35,9 +35,9 @@ export const EXPEDITION_ZONES: readonly ExpeditionZone[] = [
     icon: '🦋',
     accentColor: '#84cc16',
     description:
-      'Ruta gratuita alrededor del Claro de los Insectos. Ideal para capturar tus primeras especies de tipo Bicho y Normal.',
+      'Ruta inicial alrededor del Claro de los Insectos (Bicho y Normal). Cuesta 80 ₽ o 1 pase gratuito (recargas 1 cada 4 h, máx. 6).',
     requiredHms: [],
-    entryCost: 0,
+    entryCost: 80,
     specialPointsCost: 0,
     safariBalls: 8,
     encountersPerRun: 5,
