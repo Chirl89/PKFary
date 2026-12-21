@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { getSpeciesById, isUnbranchedPreEvoGroup } from '../data/speciesCatalog';
 import {
+  BREEDING_CYCLE_SECONDS,
   MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
   evaluateGroupBreedingAttention,
@@ -51,6 +52,9 @@ interface GroupSummary {
   hasShiny: boolean;
   autoRelease: boolean;
   pauseReason: BreedingPauseReason;
+  breedingProgressPct: number;
+  breedingSecondsRemaining: number | null;
+  incubatingProgressPct: number | null;
   incubatingSecondsRemaining: number | null;
   needsAttention: boolean;
   attentionPriority: number;
@@ -126,6 +130,33 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
       const activeBreedingEgg = state.eggs.find(
         (egg) => egg.source === 'breeding' && getEggGroupId(egg) === groupId,
       );
+      const baseSpecies = getSpeciesById(groupSpecies.baseStageId) ?? groupSpecies;
+      const cycleSeconds = BREEDING_CYCLE_SECONDS[baseSpecies.growthTier];
+      const pauseReason: BreedingPauseReason = activeBreedingEgg
+        ? 'incubating'
+        : validPairs.length > 0
+          ? backlogStats.pauseReason
+          : null;
+      const rawBreedingProgress = config.breedingProgress ?? 0;
+      const isActivelyBreeding = validPairs.length > 0 && pauseReason === null;
+      const breedingProgressPct = isActivelyBreeding
+        ? Math.max(0, Math.min(100, (rawBreedingProgress / cycleSeconds) * 100))
+        : 0;
+      const breedingSecondsRemaining = isActivelyBreeding
+        ? Math.max(0, Math.ceil(cycleSeconds - rawBreedingProgress))
+        : null;
+      const incubatingProgressPct =
+        activeBreedingEgg && activeBreedingEgg.totalTicks > 0
+          ? Math.max(
+              0,
+              Math.min(
+                100,
+                ((activeBreedingEgg.totalTicks - activeBreedingEgg.ticksRemaining) /
+                  activeBreedingEgg.totalTicks) *
+                  100,
+              ),
+            )
+          : null;
 
       // Ocultar del listado global las especies que solo tienen Pokémon en hábitats
       if (
@@ -155,12 +186,10 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         pendingEvoCount: attention.pendingEvoCount,
         hasShiny,
         autoRelease: config.autoRelease,
-        pauseReason:
-          activeBreedingEgg
-            ? 'incubating'
-            : validPairs.length > 0
-              ? backlogStats.pauseReason
-              : null,
+        pauseReason,
+        breedingProgressPct,
+        breedingSecondsRemaining,
+        incubatingProgressPct,
         incubatingSecondsRemaining: activeBreedingEgg
           ? activeBreedingEgg.ticksRemaining
           : null,
@@ -183,7 +212,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
       if (selectedType !== 'ALL' && !g.types.includes(selectedType)) return false;
       if (quickFilter === 'attention' && !g.needsAttention) return false;
       if (quickFilter === 'no_pair' && !g.missingPair) return false;
-      if (quickFilter === 'breeding' && g.breederCount === 0) return false;
+      if (quickFilter === 'breeding' && g.validPairsCount === 0) return false;
       if (quickFilter === 'evaluation' && g.backlogPokemonCount === 0) return false;
       if (quickFilter === 'pending' && g.pendingEvoCount === 0) return false;
       if (quickFilter === 'shiny' && !g.hasShiny) return false;
@@ -222,6 +251,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
   const pendingGroups = groups.filter((g) => g.pendingEvoCount > 0);
   const attentionCount = groups.filter((g) => g.needsAttention).length;
   const noPairCount = groups.filter((g) => g.missingPair).length;
+  const breedingCount = groups.filter((g) => g.validPairsCount > 0).length;
   const managedPokemonTotal = useMemo(
     () => groups.reduce((acc, g) => acc + g.totalCount, 0),
     [groups],
@@ -297,7 +327,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                 ['all', 'Todas'],
                 ['attention', `Atención${attentionCount > 0 ? ` (${attentionCount})` : ''}`],
                 ['no_pair', `Sin pareja${noPairCount > 0 ? ` (${noPairCount})` : ''}`],
-                ['breeding', 'Con Cría'],
+                ['breeding', `Con Cría${breedingCount > 0 ? ` (${breedingCount})` : ''}`],
                 ['evaluation', 'Reserva'],
                 ['pending', 'Evolución'],
                 ['shiny', 'Shiny'],
@@ -352,6 +382,13 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                 group.betterFemaleCandidate ||
                 group.betterGenderlessCandidate,
             );
+            const isActivelyBreeding = group.validPairsCount > 0 && group.pauseReason === null;
+            const isIncubating =
+              group.pauseReason === 'incubating' && group.incubatingProgressPct !== null;
+            const showCycleBar = isActivelyBreeding || isIncubating;
+            const cycleBarPct = isIncubating
+              ? (group.incubatingProgressPct ?? 0)
+              : group.breedingProgressPct;
             const mobilePriorityBadge = group.pendingEvoCount > 0
               ? { label: '✨ Evo', cls: 'bg-fuchsia-500/25 text-fuchsia-200' }
               : group.canCompletePair
@@ -417,6 +454,24 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                   <div className="min-w-0">
                     <h3 className="truncate text-xs font-bold text-white">{group.name}</h3>
                   </div>
+
+                  {showCycleBar && (
+                    <div
+                      className="h-1 w-full overflow-hidden rounded-full bg-slate-800"
+                      aria-label={
+                        isIncubating
+                          ? `Incubando ${Math.round(cycleBarPct)}%`
+                          : `Criando ${Math.round(cycleBarPct)}%`
+                      }
+                    >
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          isIncubating ? 'bg-indigo-400' : 'bg-emerald-400'
+                        }`}
+                        style={{ width: `${cycleBarPct}%` }}
+                      />
+                    </div>
+                  )}
 
                   <div className="flex items-center justify-between gap-1 border-t border-slate-800/80 pt-1.5 text-[10px] font-semibold">
                     <span
@@ -530,6 +585,35 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                       )}
                     </div>
                   </div>
+
+                  {showCycleBar && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-semibold">
+                        <span className={isIncubating ? 'text-indigo-300' : 'text-emerald-300'}>
+                          {isIncubating
+                            ? `🥚 Incubando · ${Math.round(cycleBarPct)}%`
+                            : `🧬 Criando · ${Math.round(cycleBarPct)}%`}
+                        </span>
+                        <span className="font-mono text-slate-400">
+                          {isIncubating
+                            ? group.incubatingSecondsRemaining !== null
+                              ? formatDuration(group.incubatingSecondsRemaining)
+                              : ''
+                            : group.breedingSecondsRemaining !== null
+                              ? formatDuration(group.breedingSecondsRemaining)
+                              : ''}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-950">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isIncubating ? 'bg-indigo-400' : 'bg-emerald-400'
+                          }`}
+                          style={{ width: `${cycleBarPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-4 gap-1.5 border-t border-slate-800/90 pt-2.5 text-center text-[11px]">
                     <div className="rounded-lg bg-slate-950/70 py-1">
