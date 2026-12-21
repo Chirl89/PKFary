@@ -109,12 +109,19 @@ export const BASE_FLEE_BY_RARITY: Readonly<
   special: 0.28,
 };
 
-/** Intervalo base de llegada de un visitante al Safari (20 min base, modulado por felicidad y población). */
-export const VISITOR_ARRIVAL_BASE_SECONDS = 1200;
+/** Intervalo base de llegada de un visitante al Safari (15 min base, modulado por felicidad, población y ocupación). */
+export const VISITOR_ARRIVAL_BASE_SECONDS = 900;
+/** Ocupación objetivo por hábitat del termostato de visitantes (55 %, rango 50–60 %). */
+export const VISITOR_TARGET_OCCUPANCY = 0.55;
 /** Suelo mínimo de intervalo entre visitantes (segundos) para estabilidad en endgame masivo. */
-export const MIN_VISITOR_ARRIVAL_SECONDS = 10;
+export const MIN_VISITOR_ARRIVAL_SECONDS = 2;
 /** Alias retrocompatible del umbral de progreso de visita. */
 export const VISITOR_CAPTURE_THRESHOLD = VISITOR_ARRIVAL_BASE_SECONDS;
+/** Techos globales absolutos para el cálculo de Felicidad del Safari (0..100). */
+export const SATISFACTION_HABITATS_CAP = 18;
+export const SATISFACTION_POPULATION_CAP = 1000;
+export const SATISFACTION_VARIETY_CAP = 1000;
+export const SATISFACTION_SPECIALS_CAP = 50;
 /** Número de Safari Balls que trae cada visitante al entrar al Safari. */
 export const VISITOR_SAFARI_BALLS = 5;
 /** Tasa de entrada fija escalada por variedad de especies exhibidas (1 ₽ → 20 ₽ sobre 1.000 especies). */

@@ -147,9 +147,9 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
     const sA = setupState();
     const sB = setupState();
 
-    // 1. Simulación determinista de 40 minutos (2400s: suficiente para cría 15m + incubación 10m)
-    const runA = simulateTick(sA, 2400, createSeededRng(777));
-    const runB = simulateTick(sB, 2400, createSeededRng(777));
+    // 1. Simulación determinista de 60 minutos (3600s: suficiente para cría, incubación y 1.ª visita con baja ocupación)
+    const runA = simulateTick(sA, 3600, createSeededRng(777));
+    const runB = simulateTick(sB, 3600, createSeededRng(777));
 
     expect(runA.state).toEqual(runB.state);
     expect(runA.wasClamped).toBe(false);

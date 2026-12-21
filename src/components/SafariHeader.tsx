@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { APP_VERSION } from '../persistence/localSaveRepository';
 import type { CloudSyncStatus } from '../persistence/cloudSaveRepository';
 import {
+  SATISFACTION_HABITATS_CAP,
+  SATISFACTION_POPULATION_CAP,
+  SATISFACTION_VARIETY_CAP,
   VISITOR_ENTRY_FEE_MAX,
   VISITOR_SAFARI_BALLS,
   type SafariEconomySnapshot,
@@ -219,25 +222,27 @@ export function SafariHeader({
 
             <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
               <div className="flex items-center justify-between text-slate-300">
-                <span>Base del Safari</span>
+                <span>
+                  Hábitats activos ({economy.unlockedHabitatsCount}/{SATISFACTION_HABITATS_CAP})
+                </span>
                 <span className="font-mono font-bold text-white">
-                  +{economy.satisfactionBreakdown.base}
+                  +{economy.satisfactionBreakdown.habitats.toFixed(1)} / 15
                 </span>
               </div>
               <div className="flex items-center justify-between text-slate-300">
                 <span>
-                  Ocupación ({economy.totalExhibited}/{economy.totalUnlockedCapacity} plazas)
+                  Población exhibida ({economy.totalExhibited}/{SATISFACTION_POPULATION_CAP})
                 </span>
                 <span className="font-mono font-bold text-emerald-300">
-                  +{economy.satisfactionBreakdown.occupancy.toFixed(1)} / 20
+                  +{economy.satisfactionBreakdown.population.toFixed(1)} / 25
                 </span>
               </div>
               <div className="flex items-center justify-between text-slate-300">
                 <span>
-                  Variedad ({economy.globalUniqueSpecies} especies sueltas)
+                  Variedad global ({economy.globalUniqueSpecies}/{SATISFACTION_VARIETY_CAP} esp.)
                 </span>
                 <span className="font-mono font-bold text-sky-300">
-                  +{economy.satisfactionBreakdown.variety.toFixed(1)} / 25
+                  +{economy.satisfactionBreakdown.variety.toFixed(1)} / 35
                 </span>
               </div>
               <div className="flex items-center justify-between text-slate-300">
@@ -251,7 +256,7 @@ export function SafariHeader({
                   Especiales (★ {economy.shinyExhibited} · ♛ {economy.legendaryExhibited})
                 </span>
                 <span className="font-mono font-bold text-fuchsia-300">
-                  +{economy.satisfactionBreakdown.specials.toFixed(1)} / 15
+                  +{economy.satisfactionBreakdown.specials.toFixed(1)} / 10
                 </span>
               </div>
             </div>
@@ -265,6 +270,14 @@ export function SafariHeader({
                     : 'Pausada (hábitats vacíos)'}
                 </span>
               </div>
+              {economy.totalExhibited > 0 && (
+                <div className="flex items-center justify-between">
+                  <span>Próximo visitante</span>
+                  <span className="font-mono font-bold text-sky-300">
+                    en {formatDuration(Math.max(1, Math.ceil(economy.nextVisitorInSeconds)))}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span>Tasa de entrada (1–{VISITOR_ENTRY_FEE_MAX} ₽)</span>
                 <span className="font-mono font-bold text-amber-300">
@@ -274,7 +287,7 @@ export function SafariHeader({
                 </span>
               </div>
               <p className="pt-1 text-[11px] leading-relaxed text-slate-400">
-                Cada visitante llega con <strong>{VISITOR_SAFARI_BALLS} Safari Balls</strong> y tu misma probabilidad de captura/huida. Empieza por el hábitat más poblado y cambia al siguiente tras cada captura. La felicidad y la cantidad de Pokémon exhibidos aceleran la llegada de visitantes.
+                Cada visitante llega con <strong>{VISITOR_SAFARI_BALLS} Safari Balls</strong> y encuentros equiprobables entre los Pokémon del hábitat. Prioriza los hábitats con mayor ocupación para mantener cada zona cerca del <strong>50–60 %</strong>, y la felicidad escala sobre objetivos globales sin penalizar al expandir.
               </p>
             </div>
           </div>
