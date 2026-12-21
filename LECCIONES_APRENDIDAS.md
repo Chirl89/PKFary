@@ -249,3 +249,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente manteniendo el diseño completo en `sm+` y creando un layout minimalista dedicado en `< sm`.
   - *Causa técnica:* Reutilizar una única tarjeta densa para escritorio y móvil, y no distinguir en la UI entre ejemplares protegidos (`breeding`/`pc`/`evaluation`) y expuestos (`habitat`).
   - *Solución Definitiva Comprobada:* Renderizar cuadrícula minimalista de 2 columnas en `< sm` conservando tarjetas completas en `sm+`, ocultar especies solo-hábitat en `PcHubView`, aislar `habitatMembers` en un acordeón cerrado por defecto en `SpeciesDetailSheet`, y centralizar `getPokemonExposureWarning()` en `src/engine/habitatEngine.ts` para pedir confirmación únicamente cuando el movimiento deja `0` ejemplares protegidos o `0` del mismo género (excluyendo Legendarios inmunes).
+
+
+* **Generalización de pases gratuitos de expedición sin desperdicio ni ruptura de `saveVersion: 1` (Paso 22):**
+  - *Problema:* Al abrir los pases gratuitos a todas las zonas desbloqueadas, consumir el pase automáticamente al entrar en zonas baratas (`80 ₽`) impediría al jugador ahorrarlos para zonas caras (`130–1.000+ ₽`); además, renombrar `starterExpeditionPasses` en `SaveState` rompería partidas existentes y sincronización en Firestore.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
+  - *Causa técnica:* Falta de parámetro explícito de método de pago en `StartExpeditionOptions` y acoplamiento de la UI a un único botón implícito.
+  - *Solución Definitiva Comprobada:* Mantener intactos los nombres de campos en `SaveState` (`starterExpeditionPasses` / `starterExpeditionPassProgress`), añadir `useFreePass?: boolean` en `StartExpeditionOptions` (`undefined` = auto, `true` = pase, `false` = pagar `₽`) y mostrar el doble botón (`🎟️ Pase gratis` / `Pagar X ₽`) en `ExpeditionView` únicamente cuando la región está desbloqueada y `starterPasses > 0`.

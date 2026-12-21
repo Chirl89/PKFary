@@ -78,7 +78,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌲',
     accentColor: '#22c55e',
     description:
-      'Frondoso bosque inicial de Kanto. Cuesta 80 ₽ o 1 pase gratuito (recargas 1 cada 4 h, máx. 6).',
+      'Frondoso bosque inicial de Kanto, repleto de insectos y pequeños Pokémon salvajes.',
     costMultiplier: 1.0,
     safariBalls: 8,
     encountersPerRun: 5,

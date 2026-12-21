@@ -95,8 +95,7 @@ export const VISITOR_CAPTURE_THRESHOLD = 180;
 /** Número máximo de registros por lista en el historial de capturas de cada hábitat. */
 export const MAX_HABITAT_CAPTURE_HISTORY = 10;
 
-/** Pases gratuitos para la expedición inicial (Kanto · Bosque Verde: 1 cada 4 h, máx. 6). */
-export const STARTER_EXPEDITION_ZONE_ID = 'kanto-bosque-verde';
+/** Pases gratuitos válidos para cualquier zona desbloqueada (1 cada 4 h, máx. 6). */
 export const STARTER_EXPEDITION_PASS_RECHARGE_SECONDS = 14_400; // 4 horas
 export const STARTER_EXPEDITION_MAX_PASSES = 6;
 export const STARTER_EXPEDITION_INITIAL_PASSES = 2;
