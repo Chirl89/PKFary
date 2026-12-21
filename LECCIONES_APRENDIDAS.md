@@ -210,3 +210,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Sincronizar capacidades solo al alza para evitar desbordes en partidas antiguas.
   - *Causa técnica:* Las partidas `saveVersion: 1` persistían `capacity: 12` en cada hábitat y la condición `<` ignoraba ajustes a la baja de la curva.
   - *Solución Definitiva Comprobada:* Calcular el coste de desbloqueo dinámicamente por número de hábitats abiertos (`HABITAT_UNLOCK_COSTS` / `getNextHabitatUnlockCost`) con curva uniforme de mejoras (`HABITAT_UPGRADE_COSTS`), y hacer `syncHabitatCapacitiesToCurve()` bidireccional (`h.capacity !== expectedCap`) devolviendo al PC (`location: 'pc', habitatId: null`) cualquier excedente sin perder ejemplares.
+
+
+* **Evaluación genética de pre-evoluciones vs. etapa final y prioridad por género en Zona de Cría (Paso 16):**
+  - *Problema:* Evaluar `isBestNature`/`isBestAbility` sobre `pokemon.speciesId` hacía que pre-evoluciones con orientación de stats distinta a su evolución final (ej. *Caterpie Firme* vs. *Butterfree Modesto*) recibieran bonos ficticios `+18` y desplazaran a ejemplares mejores; además, ordenar `autoRelease` y alertas sin separar géneros permitía que excedentes de un género expulsaran mejoras del otro y que `assignPokemonToBreeding` aceptara parejas `♂+♂` o `Ditto+Ditto`.
+  - *Intento preliminar / fallo:* Evaluación sobre la especie instantánea del Pokémon y validación únicamente por `breederUids.length < 2`.
+  - *Causa técnica:* Falta de proyección a etapa final en `calculateGeneticScore()`, ausencia de validación `areBreedersCompatible()` en `assignPokemonToBreeding()` y falta de comparación por género frente a los reproductores activos.
+  - *Solución Definitiva Comprobada:* Proyectar naturaleza y habilidad a la última etapa evolutiva (`getEvaluationSpecies` + `projectAbilityToEvaluationSpecies` compartiendo `remapAbilityForEvolution`), validar compatibilidad de pareja al asignar/migrar reproductores y evaluar tanto alertas (`evaluateGroupBreedingAttention`) como prioridad de retención Top 5 estrictamente por género.

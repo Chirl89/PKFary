@@ -399,3 +399,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 15 queda cerrado y fusionado en `main` en `v0.16.0` (`eslint` 0/0, `vitest` 62/62 y `tsc -b && vite build` PWA en verde).
+
+
+
+---
+
+## [v0.17.0] - Paso 16.0: Zona de Cría, Ordenación por Atención y Evaluación en Etapa Final / por Género
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Renombrada la pestaña `PC Hub` a **🧬 Zona de Cría** (`Cría` en móvil) con textos coherentes de `Reserva` / `Retirar` sin romper `saveVersion: 1`, añadido selector de ordenación con **`Requiere atención` por defecto**, proyectada la evaluación genética (naturaleza ★, habilidad ★ y `Score`) a la **última etapa evolutiva**, bloqueada estrictamente la asignación de parejas del mismo género o `Ditto+Ditto` con botón de reemplazo en 1 clic, y aplicada la **evaluación estricta por género** tanto en alertas de mejores reproductores como en la retención Top 5 de `autoRelease`.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Evaluación genética en etapa final (`src/engine/pokemonFactory.ts`, `src/engine/evolutionEngine.ts`):**
+  - Centralizado `remapAbilityForEvolution()` y añadidos `getEvaluationSpecies()`, `projectAbilityToEvaluationSpecies()`, `isBestNatureForEvaluation()` e `isBestAbilityForEvaluation()`.
+  - `calculateGeneticScore()` evalúa ahora cualquier pre-evolución lineal o con `inheritedBranchId` usando los criterios de su etapa final (ej. *Caterpie* evaluado como *Butterfree*), manteniendo su propia especie únicamente en pre-evoluciones ramificadas sin rama decidida.
+- **Bloqueo de mismo género, reemplazo 1-clic y evaluación por género (`src/engine/habitatEngine.ts`, `src/store/gameStore.ts`):**
+  - `assignPokemonToBreeding()` valida `areBreedersCompatible()` cuando ya existe 1 reproductor, bloqueando `♂+♂`, `♀+♀`, `Ditto+Ditto` y `Sin género + Sin género`; `migrateSpeciesConfigsToFinalStage()` limpia automáticamente parejas inválidas en partidas previas.
+  - Añadidos `replaceBreederInGroup()` (`store.replaceBreeder`), `evaluateGroupBreedingAttention()` y `countGroupsNeedingAttention()` comparando estrictamente por género sobre candidatos en etapa final en reserva/PC.
+  - `addPokemonAndRoute()` (`autoRelease = true`) prioriza dentro del Top 5 a los ejemplares que superan al reproductor de su propio género para evitar que excedentes de un género desplacen mejoras del otro.
+- **UI y Tests (`src/components/NavBar.tsx`, `src/App.tsx`, `src/views/PcHubView.tsx`, `src/components/SpeciesDetailSheet.tsx`, `tests/engine/pokemonFactoryAndHabitats.test.ts`, `tests/engine/backlogAndFinalStageGroups.test.ts`):**
+  - Selector `Ordenar por` (`Requiere atención`, `N.º Pokédex`, `Nombre (A–Z)`, `Mejor puntuación genética`, `Cantidad`), filtro rápido `Atención`, badges visuales (`✨ Evo`, `💞 Pareja lista`, `⬆️ Mejor ♂/♀`) y badge vivo en `NavBar`.
+  - Suite ampliada a **63/63 tests Vitest** en verde.
+
+### 3. Resultado Operativo
+- El Paso 16 queda cerrado y fusionado en `main` en `v0.17.0` (`eslint` 0/0, `vitest` 63/63 y `tsc -b && vite build` PWA en verde).
