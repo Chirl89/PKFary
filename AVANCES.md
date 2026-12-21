@@ -872,3 +872,24 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - Hotfix verificado e integrado en `main` en `v0.35.1` (`eslint` 0/0, `vitest` 89/89 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+---
+
+## [v0.36.0] - Paso 35.0: Paridad Económica ×1 en Formas Regionales
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Eliminado el salto económico `×6` que recibían automáticamente las formas regionales en las capturas de visitantes (ej. *Raichu de Alola* valiendo `288 ₽` frente a un *Raichu* equivalente de `63 ₽`), estableciendo un multiplicador económico explícito `×1.0` sobre su tier natural de `growthTier` y BST de etapa base, sin eliminar `isRegionalForm` ni modificar las tasas de captura/huida en hábitats ni expediciones.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor económico (`src/engine/economyEngine.ts`):**
+  - Exportada la constante `REGIONAL_FORM_VALUE_MULTIPLIER = 1.0`.
+  - Añadida `getSpeciesEconomicRarity(species)` para `getSpeciesBaseCaptureValue(species)` de modo que las 27 formas regionales conserven paridad económica con sus contrapartes normales (incluyendo `uncommon`/`rare` como *Goodra de Hisui* o *Exeggutor de Alola*), manteniendo intactos `Ditto` (`special ×6.0`) y Legendarios (`legendary ×11.0`).
+  - Preservada sin cambios `getSpeciesAppearanceRarity(species)` para no alterar la probabilidad de huida ante visitantes en hábitat ni el comportamiento de expediciones.
+- **Tests (`tests/engine/economyAndSimulation.test.ts`):**
+  - Añadido test de paridad económica y preservación de `isRegionalForm` y rareza de huida (**90/90 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 35 queda cerrado y fusionado en `main` en `v0.36.0` (`eslint` 0/0, `vitest` 90/90 y `tsc -b && vite build` PWA 53 entradas en verde).

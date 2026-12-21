@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.35.1`
+* **Versión Activa:** `0.36.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -46,11 +46,12 @@
 | 32.0 | Imágenes Oficiales de Tipos Pokémon desde WikiDex | Descarga local reproducible (`scripts/fetch-wikidex-types.mjs`, `39,8 KB` totales, precaché PWA) de los 18 cartuchos LPZA (`public/types/*.png`, variante España) y los 18 iconos vectoriales EP (`public/types/icons/*.svg`), actualización de `TypeBadge`, creación de `TypeIcon` y reemplazo completo de emojis de tipo en `HabitatsView`, `HabitatScene`, `CaptureScene` y `SpeciesDetailSheet` | Claude Sonnet 5.5 / Gemini 4 Carbon | implementado |
 | 33.0 | Desbloqueo de Legendarios tras Completar No-Legendarios por Región | Bloqueo de aparición, badges `♛`, Radar Legendario (`10 PE`) y contadores de zona de Legendarios en las 9 regiones hasta capturar el 100 % de las especies no-legendarias de esa región (`146/146` en Kanto, `94` Johto, `125` Hoenn, `93` Sinnoh, `143` Teselia, `66` Kalos, `82` Alola, `101` Galar/Hisui, `108` Paldea), manteniendo `X/total` en la cabecera regional sin revelar en qué zonas se ocultan | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 | 34.0 | Reescalado Económico Global `×10` y Migración Idempotente | Multiplicación `×10` de toda la economía en `₽` (`BASE_COMMON_FAST_CAPTURE_VALUE = 16.5`, bono evo `+0/+10/+20 ₽`, entrada `10–200 ₽`, saldo inicial `1.500 ₽`, desbloqueos/mejoras de hábitats, 72 expediciones y tienda/huerto) para eliminar el colapso por redondeo entero en especies comunes preservando el 100 % de las proporciones, más migración idempotente `economyScale: 10` (`saveVersion: 1`) para partidas locales, JSON y Firebase | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
+| 35.0 | Paridad Económica `×1` en Formas Regionales | Desacoplo de la rareza económica (`getSpeciesEconomicRarity` + `REGIONAL_FORM_VALUE_MULTIPLIER = 1.0`) respecto a la rareza de aparición/huida (`getSpeciesAppearanceRarity`), eliminando el bono `×6` de formas regionales sin perder `isRegionalForm` ni alterar las tasas de captura/huida ni penalizar formas regionales de tiers `slow`/`rare` | Gemini 4 Carbon / Hydrogen | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.35.1`)
-* **Estado:** Los 35 hitos (`Paso 0.0` → `Paso 34.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (89/89) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.36.0`)
+* **Estado:** Los 36 hitos (`Paso 0.0` → `Paso 35.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (90/90) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.

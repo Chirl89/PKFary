@@ -350,3 +350,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Ninguno (causa raíz identificada directamente en CSS Flexbox).
   - *Causa técnica:* En CSS, `overflow-x: auto` computa `overflow-y: auto` y reduce `min-height: auto` del ítem flex a `0`; sin `shrink-0`, Flexbox comprime verticalmente la barra para ceder espacio al listado.
   - *Solución Definitiva Comprobada:* Añadir siempre `shrink-0` en cabeceras y barras de filtros `overflow-x-auto` dentro de contenedores `flex-col` con altura acotada, y `min-h-0` en el cuerpo desplazable (`flex-1 overflow-y-auto`).
+
+
+* **Desacoplo entre rareza de aparición/huida y valoración económica de formas regionales (Paso 35):**
+  - *Problema:* Reutilizar `getSpeciesAppearanceRarity()` (que clasifica `isRegionalForm` como `'special'`, `×6.0`) dentro de `getSpeciesBaseCaptureValue()` generaba un arbitraje económico `×6` en evoluciones regionales nacidas de la misma etapa base común (ej. *Raichu de Alola* vs. *Raichu*), mientras que forzar un `×1.0` plano sin mirar su tier natural habría abaratado formas regionales `slow`/`rare` (como *Goodra de Hisui* o *Qwilfish de Hisui*) por debajo de sus versiones normales.
+  - *Intento preliminar / fallo:* Evitado preventivamente al auditar las 27 formas regionales del catálogo antes de editar `economyEngine.ts`.
+  - *Causa técnica:* Acoplar en una sola función dos conceptos distintos: rareza de encuentro/huida (`getSpeciesAppearanceRarity`) y valor económico de captura (`getSpeciesBaseCaptureValue`).
+  - *Solución Definitiva Comprobada:* Mantener `species.isRegionalForm` y `getSpeciesAppearanceRarity()` intactos (tasas de captura/huida sin cambios) e introducir `getSpeciesEconomicRarity()` + `REGIONAL_FORM_VALUE_MULTIPLIER = 1.0` exclusivamente en `getSpeciesBaseCaptureValue()`.
