@@ -450,3 +450,27 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 17 queda cerrado y fusionado en `main` en `v0.18.0` (`eslint` 0/0, `vitest` 66/66 y `tsc -b && vite build` PWA en verde).
+
+---
+
+## [v0.19.0] - Paso 18.0: Reconciliación Cloud Persistente al Abrir, Refrescar y Volver al Foco
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Corregido el fallo por el que al abrir el juego o refrescar (`F5`) no descargaba automáticamente la partida más reciente de la nube: ahora los metadatos de sincronización sobreviven a cierres y refrescos (`pkfary_cloud_meta_v1`), las lecturas consultan directamente al servidor de Firestore (`getDocFromServer`), los ticks pasivos y `pagehide` ya no envenenan el `updatedAt` local antes de reconciliar, volver al foco en PC (`window.focus`) también comprueba la nube y descargar una partida remota calcula y muestra su progreso offline (`offlineSummary` + log `📜`) sin perder tiempo offline.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Metadatos persistentes y lectura de servidor (`src/persistence/cloudSaveRepository.ts`):**
+  - Añadidos `CloudSyncMeta`, `loadCloudSyncMeta()`, `saveCloudSyncMeta()` y `clearCloudSyncMeta()` sobre `pkfary_cloud_meta_v1` (`uid`, `lastSyncedRemoteUpdatedAt`, `hasUnsyncedUserAction`, `lastUserActionAt`), manteniendo 100 % de compatibilidad con `saveVersion: 1`.
+  - `FirebaseCloudSaveRepository.pull()` prioriza `getDocFromServer(ref)` cuando hay red (con fallback a `getDoc(ref)`).
+  - `compareLocalAndRemoteSave()` detecta cualquier subida posterior de otro dispositivo aunque difiera en `< 5 s` y prioriza la nube siempre que `!localHasUserChanges` (abriendo conflicto si hubo acciones locales divergentes).
+- **Protección de arranque/F5 y resumen offline cloud (`src/store/gameStore.ts`, `src/hooks/useGameLoop.ts`, `src/hooks/useCloudSync.ts`):**
+  - `GameStore.constructor()` deja `dirtySinceLastSave = true` en lugar de sobrescribir `localStorage` antes de reconciliar; `persistNow({ passive: true })` (usado por el autosave de 10 s y `pagehide`) evita pisar `updatedAt` mientras haya sesión cloud pendiente de reconciliación sin acciones del jugador.
+  - `replaceStateFromCloud()` puebla `offlineSummary`, `recentHatches`, `recentVisitorCaptures` y `activityLog` al simular el `dt` transcurrido desde `remoteState.updatedAt`.
+  - `useCloudSync` restaura `lastKnownRemoteUpdatedAt` desde `pkfary_cloud_meta_v1`, evita ejecutar `persistNow()` antes de `pull()` y añade listener `window.focus` (con *cooldown* de `5 s`).
+- **Tests (`tests/persistence/cloudSaveRepository.test.ts`, `tests/store/gameStore.test.ts`):**
+  - Añadidos 2 tests unitarios de regresión (**68/68 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 18 queda cerrado y fusionado en `main` en `v0.19.0` (`eslint` 0/0, `vitest` 68/68 y `tsc -b && vite build` PWA en verde).
