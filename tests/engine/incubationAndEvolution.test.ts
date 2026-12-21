@@ -143,7 +143,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(chosen.state.habitats.normal.pokemonUids).toEqual([]);
   });
 
-  it('sube de nivel en PC y Evaluación a 1x y congela la XP de los reproductores en Zona de Cría', () => {
+  it('sube de nivel a 1x en PC, Evaluación y Zona de Cría', () => {
     const rng = createSeededRng(909);
     const inPc = createPokemonInstance(
       { speciesId: 10, level: 1, uid: 'cat_pc', location: 'pc' },
@@ -157,20 +157,32 @@ describe('IncubationEngine y EvolutionEngine', () => {
       { speciesId: 12, level: 14, uid: 'bf_breed', location: 'breeding' },
       rng,
     );
+    const inHabitatSameLevel = createPokemonInstance(
+      {
+        speciesId: 12,
+        level: 14,
+        uid: 'bf_hab',
+        location: 'habitat',
+        habitatId: 'bicho',
+      },
+      rng,
+    );
 
     const state = {
       ...createInitialSaveState(),
-      pokemon: [inPc, inEval, inBreeding],
+      pokemon: [inPc, inEval, inBreeding, inHabitatSameLevel],
     };
 
     const res = processLevelingAndEvolutionTick(state, 960);
     const pcAfter = res.state.pokemon.find((p) => p.uid === 'cat_pc');
     const evalAfter = res.state.pokemon.find((p) => p.uid === 'cat_eval');
     const breedAfter = res.state.pokemon.find((p) => p.uid === 'bf_breed');
+    const habAfter = res.state.pokemon.find((p) => p.uid === 'bf_hab');
 
     expect(pcAfter?.speciesId).toBe(12); // Caterpie -> Metapod -> Butterfree en PC
     expect(evalAfter?.speciesId).toBe(12); // Igual en Evaluación (1x)
-    expect(breedAfter?.level).toBe(14); // Congelado en Zona de Cría
-    expect(breedAfter?.xpProgress ?? 0).toBe(0);
+    expect(breedAfter?.level).toBeGreaterThan(14); // Los reproductores suben de nivel en Zona de Cría
+    expect(breedAfter?.level).toBe(habAfter?.level); // Mismo ritmo 1x que en Hábitat
+    expect(breedAfter?.xpProgress ?? 0).toBeCloseTo(habAfter?.xpProgress ?? 0, 6);
   });
 });

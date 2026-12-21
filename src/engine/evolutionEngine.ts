@@ -6,6 +6,7 @@ import type {
   Species,
 } from '../types';
 import {
+  BREEDING_XP_RATE_FACTOR,
   LEVEL_XP_MULTIPLIER,
   MAX_LEVEL,
   type ActionResult,
@@ -214,14 +215,18 @@ export function processLevelingAndEvolutionTick(
 
     let current = original;
 
-    // 1. Ganancia orgánica de nivel en hábitat, PC y evaluación (1x); los reproductores en cría no suben de nivel.
+    // 1. Ganancia orgánica de nivel en hábitat, PC, evaluación (1x) y Zona de Cría (BREEDING_XP_RATE_FACTOR).
+    const xpRateFactor =
+      current.location === 'breeding' ? BREEDING_XP_RATE_FACTOR : 1;
     if (
       (current.location === 'habitat' ||
         current.location === 'pc' ||
-        current.location === 'evaluation') &&
+        current.location === 'evaluation' ||
+        current.location === 'breeding') &&
+      xpRateFactor > 0 &&
       current.level < MAX_LEVEL
     ) {
-      let remainingEffectiveSec = dtSeconds;
+      let remainingEffectiveSec = dtSeconds * xpRateFactor;
       let xpProgress = current.xpProgress ?? 0;
       let level = current.level;
 

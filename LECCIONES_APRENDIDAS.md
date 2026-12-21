@@ -275,3 +275,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evaluado y descartado en planificación tanto un intervalo fijo por felicidad como una curva lineal `1..1.000` para la tasa de entrada.
   - *Causa técnica:* Desacoplamiento entre la cadencia de visitantes y la población exhibida (`totalExhibited`), y curva XP única que castigaba igual los niveles de evolución (`10–55`) que el endgame (`56–100`).
   - *Solución Definitiva Comprobada:* Simular visitantes reales con `5` Safari Balls compartiendo `BASE_CATCH_BY_TIER`/`BASE_FLEE_BY_RARITY` con `expeditionEngine.ts`, intervalo autorregulado `max(10, 1200 / (factorFelicidad × (0.5 + totalExhibited × 0.03)))`, entrada `1–20 ₽` con curva `sqrt` sobre `1..1.000` especies exhibidas, y curva XP en 2 tramos (`Nv. 1–55` ágil / `Nv. 56–100` endurecida).
+
+
+* **Parametrización de XP en Zona de Cría sin constantes huérfanas (Paso 26):**
+  - *Problema:* `BREEDING_XP_RATE_FACTOR` estaba definida a `0` en `src/engine/constants.ts`, pero `processLevelingAndEvolutionTick()` excluía `location === 'breeding'` a mano sin importar la constante.
+  - *Intento preliminar / fallo:* Ninguno (detectado en la inspección previa al `"procede"`).
+  - *Causa técnica:* Excluir `breeding` por filtro literal en el `if` en lugar de aplicar `BREEDING_XP_RATE_FACTOR` sobre `dtSeconds`.
+  - *Solución Definitiva Comprobada:* Importar y aplicar `BREEDING_XP_RATE_FACTOR` (`1`) directamente en `processLevelingAndEvolutionTick()` para que cualquier ajuste futuro de velocidad de XP en cría se controle desde una única constante.

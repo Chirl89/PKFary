@@ -87,8 +87,8 @@ export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
   legendary: 2.2,
 };
 
-/** Factor de velocidad de XP en Zona de Cría (0: los reproductores no suben de nivel mientras crían). */
-export const BREEDING_XP_RATE_FACTOR = 0;
+/** Factor de velocidad de XP en Zona de Cría (1: los reproductores suben de nivel al mismo ritmo que en PC/Hábitat). */
+export const BREEDING_XP_RATE_FACTOR = 1;
 
 /** Probabilidades base de captura por Safari Ball (compartidas entre jugador y visitantes). */
 export const BASE_CATCH_BY_TIER: Readonly<Record<GrowthTier, number>> = {
