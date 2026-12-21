@@ -279,3 +279,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 10 queda cerrado y fusionado en `main` en `v0.11.0` (`eslint` 0/0, `vitest` 58/58 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.12.0] - Paso 11.0: Expediciones por Región/Bioma, Legendarios Únicos y Simplificación del Bucle
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Reestructurado el mapa de expediciones hacia **9 regiones × 4 sub-biomas** (36 rutas) desbloqueadas secuencialmente al completar el **100 % de la Pokédex de la región anterior** (Legendarios incluidos), incorporados los **Legendarios únicos** (1 captura por especie, inmunes en hábitats y con **Radar Legendario por `10 PE`**), eliminados **MOs**, **Huerto** y **Tienda de Huevos** para simplificar el bucle a 5 pestañas limpias, añadido filtro y progreso regional en **SafariDex**, y unificado el enrutamiento directo a **`PC`** al retirar de cría/hábitat, eclosionar huevos o capturar sin suelta automática.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo de Regiones y Sub-biomas (`src/data/regions.ts`, `src/data/expeditions.ts`):**
+  - Mapeo exacto de las 1.052 especies de ChirlGold respetando el salto interno NDS (`#494–#543`): Kanto (`#1–151`), Johto (`#152–251`), Hoenn (`#252–386`), Sinnoh (`#387–493`), Teselia (`#544–699`), Kalos (`#700–771`), Alola (`#772–859` + `_alola`), Galar/Hisui (`#860–955` + `_galar`/`_hisui`) y Paldea (`#956–1075`).
+  - 4 sub-biomas por región (*Pradera y Bosque*, *Costa y Glaciar*, *Montaña y Caverna*, *Santuario Místico*) cubriendo los 18 tipos (0 especies huérfanas), con **Kanto · Pradera y Bosque** (`kanto-pradera`) como ruta inicial compatible con los pases gratis cada 4 h.
+  - Regla `isWildEligibleInOwnRegion()` en `src/engine/expeditionEngine.ts` para hacer capturable la etapa más temprana disponible en su región cuando su pre-evolución bebé pertenece a una generación posterior (ej. Pikachu en Kanto → Pichu al criar).
+- **Legendarios Únicos, Radar `10 PE` e Inmunidad en Hábitat (`src/engine/expeditionEngine.ts`, `src/engine/economyEngine.ts`, `src/engine/constants.ts`):**
+  - `getZoneEncounterPool(zone, discoveredSpeciesIds)` excluye automáticamente cualquier Legendario ya descubierto/capturado; si huye o falla la captura sigue pudiendo salir.
+  - Toggle opcional **Radar Legendario (`LEGENDARY_RADAR_PE_COST = 10` PE)** que multiplica `×5` el peso de aparición de Legendarios pendientes en el sub-bioma.
+  - `processEconomyTick()` excluye a los Legendarios de las capturas de visitantes en hábitats (exhibición pura que genera `PE/s` y satisfacción).
+- **Limpieza de MOs, Huerto y Tienda de Huevos + Envío directo al PC (`src/data/habitats.ts`, `src/engine/habitatEngine.ts`, `src/engine/incubationEngine.ts`, `src/engine/evolutionEngine.ts`, `src/engine/simulationEngine.ts`, `src/views/`, `src/components/`):**
+  - Eliminadas MOs en hábitats y expediciones, retiradas las vistas/controles de Huerto y Tienda de Huevos conservando compatibilidad total con partidas `saveVersion: 1`, y unificada la barra de navegación en 5 pestañas (`Hábitats`, `Explorar`, `PC`, `Huevos`, `SafariDex`).
+  - `addPokemonAndRoute()`, `hatchEggToPokemon()`, `ensureHabitatCompatibilityAfterEvolution()`, `SpeciesDetailSheet` (*Retirar al PC*) y `HabitatsView` (*Al PC*) enrutan directamente a `location: 'pc'`.
+- **Tests (`tests/engine/expeditionEngine.test.ts` y suites actualizadas):**
+  - Test exhaustivo verificando **1.052/1.052 especies** 100 % alcanzables región a región sin soft-locks; **57/57 tests Vitest** en verde.
+
+### 3. Resultado Operativo
+- El Paso 11 queda cerrado y fusionado en `main` en `v0.12.0` (`eslint` 0/0, `vitest` 57/57 y `tsc -b && vite build` PWA en verde).

@@ -171,3 +171,16 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* `React.lazy` sin boundary, `getAuth()` por defecto + redirect forzado en iOS, y sincronización estrictamente manual en `useCloudSync`.
   - *Causa técnica:* Chunks dinámicos tras redeploy del Service Worker, aislamiento de almacenamiento ITP en WebKit standalone y falta de ancla temporal previa al tick offline.
   - *Solución Definitiva Comprobada:* Importación directa de las 5 vistas principales + `TabErrorBoundary`, `initializeAuth` con `[indexedDBLocalPersistence, browserLocalPersistence]` + `signInWithPopup` prioritario y `waitForAuthReady`, y auto-sync real en `useCloudSync` apoyado en `store.getSyncAnchorUpdatedAt()` y `compareLocalAndRemoteSave(..., { preferNewer: true })`.
+
+
+* **Salto interno NDS `#494–#543` en ChirlGold y soft-locks de bebés cross-gen al segmentar por región (Paso 11):**
+  - *Problema:* Al segmentar expediciones por generación/región y exigir el 100 % de la Pokédex de cada región antes de abrir la siguiente, asumir rangos Nacionales estándar (`494..1025`) desplazaba 50 especies de Paldea (`#1026–#1075`) por el hueco interno NDS (`#494–#543`), y filtrar solo `species.id === species.baseStageId` creaba un soft-lock matemático en Kanto (14 especies como Pikachu/Snorlax), Johto (6) y Hoenn (2) cuyas pre-evoluciones bebé pertenecen a generaciones posteriores.
+  - *Intento preliminar / fallo:* Evitado preventivamente mediante auditoría directa de `src/data/species.json` y prueba automatizada de alcanzabilidad completa antes del despliegue.
+  - *Causa técnica:* En `HeartGold-Generations`, los IDs tras Arceus (`#493`) saltan a `#544` (Victini) hasta `#1075` (Pecharunt), y las evoluciones bebé introducidas en Gen II/IV cambian el `baseStageId` de familias de Gen I/II/III.
+  - *Solución Definitiva Comprobada:* Definir los rangos exactos ChirlGold en `src/data/regions.ts` (cubriendo `1.052/1.052` especies con sufijos `_alola`/`_galar`/`_hisui`), implementar `isWildEligibleInOwnRegion()` para habilitar salvaje la etapa más temprana cuya pre-evolución directa pertenezca a una región posterior, y blindarlo con un test de cierre transitivo en `tests/engine/expeditionEngine.test.ts` que garantiza 0 soft-locks en las 9 regiones.
+
+* **Conflictos de Legendarios únicos en hábitat y confusión `evaluation` vs `pc` (Paso 11):**
+  - *Problema:* Con Legendarios limitados a 1 captura única por especie en expediciones, permitir que los visitantes los capturasen en hábitats los hacía perderse para siempre; además, enviar ejemplares retirados o recién nacidos a `location: 'evaluation'` en lugar de `'pc'` confundía al jugador al mostrar el botón `A PC`.
+  - *Intento preliminar / fallo:* Captura indiscriminada de ocupantes en `processEconomyTick()` y destino `'evaluation'` por defecto en `addPokemonAndRoute()` / `SpeciesDetailSheet`.
+  - *Causa técnica:* Falta de filtro `!species.isLegendary` en el selector de capturas de visitantes y coexistencia redundante de `evaluation` frente a `pc`.
+  - *Solución Definitiva Comprobada:* Excluir a los Legendarios de las capturas de visitantes en `processEconomyTick()` (exhibición pura para `PE/s` y satisfacción) y enrutar directamente a `location: 'pc'` al retirar de cría/hábitat, eclosionar huevos y capturar sin suelta automática.
