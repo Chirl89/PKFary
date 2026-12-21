@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.15.0`
+* **Versión Activa:** `0.16.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -26,11 +26,12 @@
 | 12.0 | Herencia de Cría 40/40/20 (Naturaleza y Habilidad) | Reemplazo del sesgo oculto ★ por herencia pura 40 % padre A / 40 % padre B / 20 % aleatoria en naturaleza y habilidad, mapeo de habilidades por índice de slot entre etapa final y base, y regla Ditto 40/60 en habilidad | Gemini 4 Neon / Carbon | implementado |
 | 13.0 | 72 Zonas Icónicas WikiDex por Región | Sustitución de los 4 sub-biomas genéricos por 8 zonas icónicas con nombre oficial WikiDex por región (72 rutas totales) con listas curadas `speciesIds`, solapes naturales, ubicación temática de iniciales/fósiles/singulares y verificación automática de 1.052/1.052 especies sin soft-locks | Gemini 4 Neon | implementado |
 | 14.0 | 4 Pestañas, Avistamientos (`seenSpeciesIds`) y Panel Lateral `2×9` de Hábitats en PC | Eliminación de la pestaña redundante `Nidos` (`IncubatorView.tsx`), registro de especies avistadas (`seenSpeciesIds`) en expediciones/SafariDex/CaptureScene sin afectar desbloqueos ni Legendarios, y rediseño Maestro-Detalle en PC (`2×9` fijo con filtro `Ver todos`/`Solo activos`) para navegar los 18 hábitats sin scroll horizontal | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
+| 15.0 | Desbloqueo de Hábitats por Cantidad, Capacidad `6→100` y Mejoras Uniformes | Sustitución del precio heredado por tipo (`600→90.000 ₽`) por desbloqueo libre escalado por cantidad de hábitats activos (`200→12.000 ₽`, `63.900 ₽` totales), capacidad inicial compacta de `6` plazas escalable hasta `100` en Nv. 10, curva uniforme de mejoras (`250→8.000 ₽`) y migración bidireccional segura en partidas existentes con envío de excedentes al PC | Gemini 4 Neon | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.15.0`)
-* **Estado:** Los 15 hitos (`Paso 0.0` → `Paso 14.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (61/61) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.16.0`)
+* **Estado:** Los 16 hitos (`Paso 0.0` → `Paso 15.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (62/62) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.

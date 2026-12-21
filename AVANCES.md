@@ -374,3 +374,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 14 queda cerrado y fusionado en `main` en `v0.15.0` (`eslint` 0/0, `vitest` 61/61 y `tsc -b && vite build` PWA en verde).
+
+
+
+---
+
+## [v0.16.0] - Paso 15.0: Desbloqueo de Hábitats por Cantidad, Capacidad `6→100` y Mejoras Uniformes
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Rebalanceada la progresión de los 18 hábitats eliminando la barrera hostil heredada por tipo (`600 → 90.000 ₽`, `396.200 ₽` totales): el jugador elige libremente en qué orden desbloquear cualquier tipo pagando según **cuántos hábitats lleve abiertos** (`200 → 12.000 ₽`, `63.900 ₽` totales), todos los hábitats comienzan con **`6` plazas en Nv. 1** escalando hasta **`100` en Nv. 10**, las mejoras de área usan una **curva uniforme** (`250 → 8.000 ₽`) calibrada a la economía por capturas, y las partidas existentes se migran bidireccionalmente sin pérdida de Pokémon.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Curvas económicas y de capacidad (`src/engine/constants.ts`, `src/persistence/localSaveRepository.ts`):**
+  - `HABITAT_CAPACITY_BY_LEVEL = [6, 12, 20, 30, 42, 55, 68, 80, 90, 100]` (`6` plazas iniciales en `createInitialSaveState()`).
+  - `HABITAT_UNLOCK_COSTS` (17 tramos del 2.º al 18.º hábitat: `200 → 12.000 ₽`) y `HABITAT_UPGRADE_COSTS` (9 tramos Nv. 1→10: `250 → 8.000 ₽`).
+- **Motor de Hábitats y Migración Segura (`src/engine/habitatEngine.ts`):**
+  - Añadidos `getUnlockedHabitatsCount()`, `getNextHabitatUnlockCost()` y `getHabitatUnlockCost()`; actualizados `unlockHabitat()` y `getHabitatUpgradeCost()` para operar por cantidad de hábitats desbloqueados y nivel uniforme.
+  - Actualizado `syncHabitatCapacitiesToCurve()` para sincronizar en ambos sentidos (`h.capacity !== expectedCap`) devolviendo de forma segura al PC (`location: 'pc', habitatId: null`) cualquier excedente en partidas heredadas.
+- **UI y Tests (`src/views/HabitatsView.tsx`, `tests/engine/pokemonFactoryAndHabitats.test.ts`, `tests/store/gameStore.test.ts`):**
+  - Carrusel móvil, panel lateral `2×9` en PC y tarjeta de desbloqueo conectados a `getNextHabitatUnlockCost(state)` con desglose de `#hábitat/18` y `6 → 100` plazas.
+  - Suite ampliada a **62/62 tests Vitest** en verde cubriendo precio por cantidad independiente del tipo, mejoras uniformes hasta 100 y migración bidireccional `12 → 6` con excedentes al PC.
+
+### 3. Resultado Operativo
+- El Paso 15 queda cerrado y fusionado en `main` en `v0.16.0` (`eslint` 0/0, `vitest` 62/62 y `tsc -b && vite build` PWA en verde).

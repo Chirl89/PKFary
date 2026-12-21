@@ -1,6 +1,6 @@
 # Paso 15.0 — Desbloqueo de Hábitats por Cantidad, Capacidad Inicial 6 y Mejoras Uniformes (Nv. 1→10)
 
-* **Estado:** En curso (`paso-15`)
+* **Estado:** Implementado (`v0.16.0`, fusionado en `main` y congelado)
 * **Complejidad:** Baja-Media (Motor económico/hábitats + UI + Tests)
 * **Modelo sugerido:** Gemini 4 Neon / Claude Sonnet 5.5
 

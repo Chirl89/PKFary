@@ -203,3 +203,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Carrusel horizontal compartido para todos los dispositivos en Pasos 3–13.
   - *Causa técnica:* Falta de layout adaptativo Maestro-Detalle en `lg:` para PC y ausencia de campo separado para avistamientos.
   - *Solución Definitiva Comprobada:* Usar un panel lateral `lg:sticky` en cuadrícula **`2×9`** (18 celdas exactas sin scroll) en `HabitatsView.tsx` para PC (`≥ 1024 px`) conservando el carrusel táctil en `< lg` y listas `xl:grid-cols-2`, y almacenar avistamientos en `seenSpeciesIds?: number[]` independiente de `discoveredSpeciesIds`.
+
+
+* **Desajuste de costes heredados en hábitats y migración unidireccional de capacidad en partidas existentes (Paso 15):**
+  - *Problema:* Tras pasar a la economía por capturas en Paso 8 (`2–10 ₽` en comunes), conservar precios fijos por tipo (`600 → 90.000 ₽`) y mejoras acopladas a `config.cost * 0.6` bloqueaba tipos disponibles desde Kanto (Hada, Fantasma, Dragón); además, al bajar la capacidad inicial de `12` a `6` en Nv. 1, `syncHabitatCapacitiesToCurve()` solo actualizaba al alza (`h.capacity < expectedCap`), dejando partidas existentes en `0/12` en Nv. 1.
+  - *Intento preliminar / fallo:* Sincronizar capacidades solo al alza para evitar desbordes en partidas antiguas.
+  - *Causa técnica:* Las partidas `saveVersion: 1` persistían `capacity: 12` en cada hábitat y la condición `<` ignoraba ajustes a la baja de la curva.
+  - *Solución Definitiva Comprobada:* Calcular el coste de desbloqueo dinámicamente por número de hábitats abiertos (`HABITAT_UNLOCK_COSTS` / `getNextHabitatUnlockCost`) con curva uniforme de mejoras (`HABITAT_UPGRADE_COSTS`), y hacer `syncHabitatCapacitiesToCurve()` bidireccional (`h.capacity !== expectedCap`) devolviendo al PC (`location: 'pc', habitatId: null`) cualquier excedente sin perder ejemplares.
