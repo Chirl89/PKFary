@@ -59,10 +59,12 @@ export const BASE_SHINY_CHANCE = 1 / 8192;
 export const ONE_SHINY_PARENT_CHANCE = 1 / 4096;
 export const BOTH_SHINY_PARENTS_CHANCE = 1 / 2048;
 
-/** Probabilidad de que un huevo mute 1 stat tras la herencia 3+3 IVs. */
-export const IV_MUTATION_CHANCE = 0.25;
-/** Probabilidad de que la mutación sea positiva (+1..+4) frente a negativa (-1..-2). */
-export const IV_MUTATION_POSITIVE_BIAS = 0.75;
+/** Número de IVs heredados exactamente de cada progenitor (2 de A + 2 de B; los 2 restantes oscilan). */
+export const IV_INHERITED_PER_PARENT = 2;
+/** Probabilidad de que cada stat variable oscile respecto al progenitor base (50 % exacto / 25 % sube / 25 % baja). */
+export const IV_VARIATION_CHANCE = 0.5;
+/** Magnitud máxima de oscilación (±5 IVs) en los 2 stats variables. */
+export const IV_VARIATION_MAX_DELTA = 5;
 
 /** Probabilidad de heredar naturaleza/habilidad de cada progenitor (40 % A / 40 % B / 20 % aleatoria). */
 export const BREEDING_PARENT_INHERIT_CHANCE = 0.4;

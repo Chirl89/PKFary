@@ -17,37 +17,105 @@ import {
 import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
 import type { SaveState } from '../../src/types';
 
-describe('BreedingEngine: genética 3+3, Ditto, ramas heredables y ciclos', () => {
-  it('aplica herencia 3+3 IVs con mutación controlada en como máximo 1 stat', () => {
+describe('BreedingEngine: genética 2+2+2, Ditto, ramas heredables y ciclos', () => {
+  it('aplica herencia 2+2+2 IVs con base 50/50 y deriva ±5 acotada en 0..31', () => {
     const parentA = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
     const parentB = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
     const rng = createSeededRng(12345);
 
-    let mutationsObserved = 0;
+    let positiveDeltas = 0;
+    let negativeDeltas = 0;
+    let zeroDeltas = 0;
 
-    for (let i = 0; i < 60; i += 1) {
+    for (let i = 0; i < 200; i += 1) {
       const res = inheritIvs(parentA, parentB, rng);
-      expect(res.fromParentA).toHaveLength(3);
-      expect(res.fromParentB).toHaveLength(3);
+      expect(res.fromParentA).toHaveLength(2);
+      expect(res.fromParentB).toHaveLength(2);
+      expect(res.variedStats).toHaveLength(2);
 
+      const variedKeys = res.variedStats.map((entry) => entry.stat);
       // Unión de los 6 stats sin repetidos
-      expect(new Set([...res.fromParentA, ...res.fromParentB]).size).toBe(6);
+      expect(new Set([...res.fromParentA, ...res.fromParentB, ...variedKeys]).size).toBe(6);
 
-      if (res.mutatedStat) {
-        mutationsObserved += 1;
+      for (const key of res.fromParentA) {
+        expect(res.ivs[key]).toBe(31);
       }
-
-      for (const key of IV_KEYS) {
-        expect(res.ivs[key]).toBeGreaterThanOrEqual(0);
-        expect(res.ivs[key]).toBeLessThanOrEqual(31);
-        if (key !== res.mutatedStat) {
-          const expected = res.fromParentA.includes(key) ? 31 : 0;
-          expect(res.ivs[key]).toBe(expected);
-        }
+      for (const key of res.fromParentB) {
+        expect(res.ivs[key]).toBe(0);
+      }
+      for (const entry of res.variedStats) {
+        expect(entry.delta).toBeGreaterThanOrEqual(-5);
+        expect(entry.delta).toBeLessThanOrEqual(5);
+        const base = entry.baseParent === 'A' ? 31 : 0;
+        const expected = Math.max(0, Math.min(31, base + entry.delta));
+        expect(res.ivs[entry.stat]).toBe(expected);
+        if (entry.delta > 0) positiveDeltas += 1;
+        else if (entry.delta < 0) negativeDeltas += 1;
+        else zeroDeltas += 1;
       }
     }
 
-    expect(mutationsObserved).toBeGreaterThan(0);
+    expect(positiveDeltas).toBeGreaterThan(0);
+    expect(negativeDeltas).toBeGreaterThan(0);
+    expect(zeroDeltas).toBeGreaterThan(0);
+  });
+
+  it('produce mayoría de 6×31 (~56,25 %) con padres perfectos y deriva simétrica ±5 con padres medios', () => {
+    const perfect = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+    const rngPerfect = createSeededRng(202638);
+    const samples = 4000;
+
+    let count6x31 = 0;
+    let count5x31 = 0;
+    let count4x31 = 0;
+
+    for (let i = 0; i < samples; i += 1) {
+      const { ivs } = inheritIvs(perfect, perfect, rngPerfect);
+      const perfectStats = IV_KEYS.filter((k) => ivs[k] === 31).length;
+      expect(perfectStats).toBeGreaterThanOrEqual(4);
+      for (const k of IV_KEYS) {
+        expect(ivs[k]).toBeGreaterThanOrEqual(26);
+        expect(ivs[k]).toBeLessThanOrEqual(31);
+      }
+      if (perfectStats === 6) count6x31 += 1;
+      else if (perfectStats === 5) count5x31 += 1;
+      else if (perfectStats === 4) count4x31 += 1;
+    }
+
+    // Teórico: 56,25 % (6×31), 37,5 % (5×31), 6,25 % (4×31)
+    expect(count6x31 / samples).toBeGreaterThan(0.53);
+    expect(count6x31 / samples).toBeLessThan(0.6);
+    expect(count5x31 / samples).toBeGreaterThan(0.34);
+    expect(count5x31 / samples).toBeLessThan(0.41);
+    expect(count4x31 / samples).toBeGreaterThan(0.04);
+    expect(count4x31 / samples).toBeLessThan(0.09);
+
+    // Con padres medios (15), la distribución de los 2 stats variables es simétrica: 50 % igual / 25 % sube / 25 % baja
+    const mid = { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 };
+    const rngMid = createSeededRng(9938);
+    let improved = 0;
+    let worsened = 0;
+    let unchanged = 0;
+
+    for (let i = 0; i < samples; i += 1) {
+      const res = inheritIvs(mid, mid, rngMid);
+      for (const entry of res.variedStats) {
+        const val = res.ivs[entry.stat];
+        expect(val).toBeGreaterThanOrEqual(10);
+        expect(val).toBeLessThanOrEqual(20);
+        if (val > 15) improved += 1;
+        else if (val < 15) worsened += 1;
+        else unchanged += 1;
+      }
+    }
+
+    const totalVaried = samples * 2;
+    expect(unchanged / totalVaried).toBeGreaterThan(0.47);
+    expect(unchanged / totalVaried).toBeLessThan(0.53);
+    expect(improved / totalVaried).toBeGreaterThan(0.22);
+    expect(improved / totalVaried).toBeLessThan(0.28);
+    expect(worsened / totalVaried).toBeGreaterThan(0.22);
+    expect(worsened / totalVaried).toBeLessThan(0.28);
   });
 
   it('valida reglas de emparejamiento: etapa final M+F, Ditto+especie, nunca Ditto+Ditto ni pre-evoluciones', () => {

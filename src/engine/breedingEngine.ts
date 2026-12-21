@@ -15,9 +15,10 @@ import {
   BREEDING_CYCLE_SECONDS,
   BREEDING_PARENT_INHERIT_CHANCE,
   INCUBATION_SECONDS,
+  IV_INHERITED_PER_PARENT,
   IV_KEYS,
-  IV_MUTATION_CHANCE,
-  IV_MUTATION_POSITIVE_BIAS,
+  IV_VARIATION_CHANCE,
+  IV_VARIATION_MAX_DELTA,
   ONE_SHINY_PARENT_CHANCE,
 } from './constants';
 import { getGroupBacklogStats } from './habitatEngine';
@@ -96,19 +97,26 @@ export function findValidBreedingPairs(
   return pairs;
 }
 
+export interface VariedIvEntry {
+  stat: keyof Ivs;
+  baseParent: 'A' | 'B';
+  delta: number;
+}
+
 export interface InheritIvsResult {
   ivs: Ivs;
   fromParentA: (keyof Ivs)[];
   fromParentB: (keyof Ivs)[];
-  mutatedStat: keyof Ivs | null;
-  mutationDelta: number;
+  variedStats: VariedIvEntry[];
 }
 
 /**
- * Herencia genética 3+3 IVs con mutación controlada:
- * - 3 stats heredados del progenitor A
- * - 3 stats heredados del progenitor B
- * - Probabilidad `IV_MUTATION_CHANCE` de mutar 1 stat (+1..+4 o -1..-2)
+ * Herencia genética 2+2+2 IVs con probabilidad de deriva controlada:
+ * - 2 stats heredados exactamente del progenitor A
+ * - 2 stats heredados exactamente del progenitor B
+ * - 2 stats variables: toman como base un progenitor al azar (50 % A / 50 % B)
+ *   y mantienen ese valor (50 %), mejoran +1..+5 (25 %) o empeoran -1..-5 (25 %),
+ *   siempre acotados en 0..31.
  */
 export function inheritIvs(
   parentAIvs: Ivs,
@@ -116,8 +124,12 @@ export function inheritIvs(
   rng: Rng = defaultRng,
 ): InheritIvsResult {
   const shuffledKeys = shuffle(rng, IV_KEYS);
-  const fromParentA = shuffledKeys.slice(0, 3);
-  const fromParentB = shuffledKeys.slice(3, 6);
+  const fromParentA = shuffledKeys.slice(0, IV_INHERITED_PER_PARENT);
+  const fromParentB = shuffledKeys.slice(
+    IV_INHERITED_PER_PARENT,
+    IV_INHERITED_PER_PARENT * 2,
+  );
+  const variableKeys = shuffledKeys.slice(IV_INHERITED_PER_PARENT * 2);
 
   const ivs: Ivs = {
     hp: 0,
@@ -135,22 +147,27 @@ export function inheritIvs(
     ivs[key] = clampIv(parentBIvs[key]);
   }
 
-  let mutatedStat: keyof Ivs | null = null;
-  let mutationDelta = 0;
+  const variedStats: VariedIvEntry[] = [];
 
-  if (rng.next() < IV_MUTATION_CHANCE) {
-    mutatedStat = pickRandom(rng, IV_KEYS);
-    const isPositive = rng.next() < IV_MUTATION_POSITIVE_BIAS;
-    mutationDelta = isPositive ? randomInt(rng, 1, 4) : -randomInt(rng, 1, 2);
-    ivs[mutatedStat] = clampIv(ivs[mutatedStat] + mutationDelta);
+  for (const key of variableKeys) {
+    const baseParent: 'A' | 'B' = rng.next() < 0.5 ? 'A' : 'B';
+    const baseValue = clampIv(baseParent === 'A' ? parentAIvs[key] : parentBIvs[key]);
+
+    let delta = 0;
+    if (rng.next() < IV_VARIATION_CHANCE) {
+      const magnitude = randomInt(rng, 1, IV_VARIATION_MAX_DELTA);
+      delta = rng.next() < 0.5 ? magnitude : -magnitude;
+    }
+
+    ivs[key] = clampIv(baseValue + delta);
+    variedStats.push({ stat: key, baseParent, delta });
   }
 
   return {
     ivs,
     fromParentA,
     fromParentB,
-    mutatedStat,
-    mutationDelta,
+    variedStats,
   };
 }
 
