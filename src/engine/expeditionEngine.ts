@@ -13,7 +13,6 @@ import {
 } from '../data/regions';
 import { getSpeciesById, SPECIES_LIST } from '../data/speciesCatalog';
 import type {
-  GrowthTier,
   Ivs,
   NatureId,
   PokemonGender,
@@ -21,6 +20,8 @@ import type {
   Species,
 } from '../types';
 import {
+  BASE_CATCH_BY_TIER,
+  BASE_FLEE_BY_RARITY,
   BASE_SHINY_CHANCE,
   LEGENDARY_RADAR_PE_COST,
   LEGENDARY_RADAR_WEIGHT_MULTIPLIER,
@@ -153,21 +154,6 @@ export type SafariActionResult =
 const MIN_STAGE = -3;
 const MAX_STAGE = 4;
 
-const BASE_CATCH_BY_TIER: Readonly<Record<GrowthTier, number>> = {
-  fast: 0.56,
-  normal: 0.44,
-  slow: 0.34,
-  special: 0.24,
-  legendary: 0.14,
-};
-
-const BASE_FLEE_BY_RARITY: Readonly<Record<EncounterRarity, number>> = {
-  common: 0.14,
-  uncommon: 0.18,
-  rare: 0.23,
-  special: 0.28,
-};
-
 /** Mapa de pre-evoluciones directas (`speciesId -> [preEvoIds]`) para detectar etapas más tempranas por región. */
 const DIRECT_PRE_EVOS: ReadonlyMap<number, number[]> = (() => {
   const map = new Map<number, number[]>();
@@ -263,24 +249,30 @@ function getStaticBaseZonePool(zone: ExpeditionZone): ZoneEncounterPool {
 
 /**
  * Devuelve el pool de encuentros de una zona.
- * Si se pasa `discoveredSpeciesIds`, excluye automáticamente cualquier Legendario
- * que ya haya sido capturado/descubierto (regla de 1 captura única por especie Legendaria).
+ * Si se pasa `discoveredSpeciesIds`:
+ * - Prioriza los Legendarios de la zona que aún NO han sido capturados.
+ * - Si ya se capturaron todos los Legendarios de esa zona, vuelven a estar
+ *   disponibles todos los Legendarios de la zona para poder criarlos o recapturarlos.
  */
 export function getZoneEncounterPool(
   zone: ExpeditionZone,
   discoveredSpeciesIds?: readonly number[],
 ): ZoneEncounterPool {
   const base = getStaticBaseZonePool(zone);
-  if (!discoveredSpeciesIds) {
+  if (!discoveredSpeciesIds || base.legendaries.length === 0) {
     return base;
   }
 
   const discoveredSet = new Set(discoveredSpeciesIds);
-  const availableLegendaries = base.legendaries.filter(
+  const undiscoveredLegendaries = base.legendaries.filter(
     (sp) => !discoveredSet.has(sp.id),
   );
 
-  if (availableLegendaries.length === base.legendaries.length) {
+  // Si ya no queda ningún Legendario nuevo en la zona, vuelven a salir todos los de la zona
+  if (
+    undiscoveredLegendaries.length === 0 ||
+    undiscoveredLegendaries.length === base.legendaries.length
+  ) {
     return base;
   }
 
@@ -289,13 +281,13 @@ export function getZoneEncounterPool(
     uncommon: base.uncommon,
     rare: base.rare,
     special: base.special,
-    legendaries: availableLegendaries,
+    legendaries: undiscoveredLegendaries,
     all: [
       ...base.common,
       ...base.uncommon,
       ...base.rare,
       ...base.special,
-      ...availableLegendaries,
+      ...undiscoveredLegendaries,
     ],
   };
 }

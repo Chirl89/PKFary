@@ -36,7 +36,7 @@ describe('GameStore (Paso 3)', () => {
 
   it('calcula progreso offline al cargar una partida antigua (>= 60 s)', () => {
     const repo = new LocalSaveRepository(createMemoryStorage());
-    const pastIso = new Date(Date.now() - 180_000).toISOString();
+    const pastIso = new Date(Date.now() - 1_800_000).toISOString();
     const seeded: SaveState = {
       ...createPlayableInitialSaveState(),
       updatedAt: pastIso,
@@ -54,7 +54,7 @@ describe('GameStore (Paso 3)', () => {
     const { state, offlineSummary } = store.getSnapshot();
 
     expect(offlineSummary).not.toBeNull();
-    expect(offlineSummary!.elapsedSeconds).toBeGreaterThanOrEqual(170);
+    expect(offlineSummary!.elapsedSeconds).toBeGreaterThanOrEqual(1700);
     expect(offlineSummary!.moneyEarned).toBeGreaterThan(0);
     expect(state.money).toBeGreaterThan(seeded.money);
   });
@@ -118,7 +118,7 @@ describe('GameStore (Paso 3)', () => {
 
   it('registra capturas de visitantes y acciones en el Log de Actividad y permite marcarlo leído o limpiarlo', () => {
     const repo = new LocalSaveRepository(createMemoryStorage());
-    const pastIso = new Date(Date.now() - 240_000).toISOString();
+    const pastIso = new Date(Date.now() - 3_600_000).toISOString();
     const seeded: SaveState = {
       ...createPlayableInitialSaveState(),
       money: 1000,
@@ -132,10 +132,16 @@ describe('GameStore (Paso 3)', () => {
     const store = new GameStore(new LocalSaveRepository(storage));
     const snap = store.getSnapshot();
 
-    // Las capturas de visitantes durante el periodo offline aparecen formateadas en el log
+    // Las visitas y capturas de visitantes durante el periodo offline aparecen formateadas en el log
     expect(snap.activityLog.length).toBeGreaterThan(0);
     expect(snap.unreadActivityCount).toBeGreaterThan(0);
-    expect(snap.activityLog.some((e) => e.category === 'capture' && e.text.includes('capturado: +'))).toBe(true);
+    expect(
+      snap.activityLog.some(
+        (e) =>
+          (e.category === 'capture' && e.text.includes('capturado: +')) ||
+          e.text.includes('visitante(s) en el Safari'),
+      ),
+    ).toBe(true);
 
     store.markActivityLogRead();
     expect(store.getSnapshot().unreadActivityCount).toBe(0);
@@ -253,8 +259,8 @@ describe('GameStore (Paso 3)', () => {
     expect(repo.load()?.updatedAt).toBe(pastIso);
     expect(store.getSyncAnchorUpdatedAt()).toBe(pastIso);
 
-    // Al recibir una partida de la nube de hace 3 minutos, simula su tiempo offline y muestra el resumen
-    const remotePastIso = new Date(Date.now() - 180_000).toISOString();
+    // Al recibir una partida de la nube de hace 30 minutos, simula su tiempo offline y muestra el resumen
+    const remotePastIso = new Date(Date.now() - 1_800_000).toISOString();
     const remoteState: SaveState = {
       ...createPlayableInitialSaveState(),
       updatedAt: remotePastIso,
@@ -265,6 +271,6 @@ describe('GameStore (Paso 3)', () => {
     const snap = store.getSnapshot();
     expect(snap.state.money).toBeGreaterThan(4000);
     expect(snap.offlineSummary).not.toBeNull();
-    expect(snap.offlineSummary!.elapsedSeconds).toBeGreaterThanOrEqual(170);
+    expect(snap.offlineSummary!.elapsedSeconds).toBeGreaterThanOrEqual(1700);
   });
 });

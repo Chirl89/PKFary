@@ -8,10 +8,17 @@ import type {
   Species,
 } from '../types';
 import {
+  BASE_CATCH_BY_TIER,
+  BASE_FLEE_BY_RARITY,
   BREEDING_CYCLE_SECONDS,
   MAX_HABITAT_CAPTURE_HISTORY,
   MAX_IV_TOTAL,
-  VISITOR_CAPTURE_THRESHOLD,
+  MIN_VISITOR_ARRIVAL_SECONDS,
+  VISITOR_ARRIVAL_BASE_SECONDS,
+  VISITOR_ENTRY_FEE_MAX,
+  VISITOR_ENTRY_FEE_MIN,
+  VISITOR_ENTRY_FEE_VARIETY_CAP,
+  VISITOR_SAFARI_BALLS,
 } from './constants';
 import { getHabitatIncomeMultiplier } from './habitatEngine';
 import {
@@ -63,6 +70,15 @@ export interface HabitatEconomyMetrics {
   visitorRateMultiplier: number;
 }
 
+export interface SatisfactionBreakdown {
+  base: number;
+  occupancy: number;
+  variety: number;
+  quality: number;
+  specials: number;
+  total: number;
+}
+
 export interface SafariEconomySnapshot {
   /** Balance pasivo global en ₽/s (0: nunca se pierde dinero por inactividad). */
   moneyPerSec: number;
@@ -71,10 +87,16 @@ export interface SafariEconomySnapshot {
   specialPointsPerSec: number;
   globalUniqueSpecies: number;
   totalExhibited: number;
+  totalUnlockedCapacity: number;
   legendaryExhibited: number;
   shinyExhibited: number;
   unlockedHabitatsCount: number;
   targetSatisfaction: number;
+  satisfactionBreakdown: SatisfactionBreakdown;
+  /** Tasa de entrada que paga cada visitante (1..20 ₽ según variedad exhibida, 0 si está vacío). */
+  visitorEntryFee: number;
+  /** Intervalo actual estimado entre llegadas de visitantes (segundos). */
+  visitorIntervalSeconds: number;
   byHabitat: Record<HabitatId, HabitatEconomyMetrics>;
 }
 
@@ -208,6 +230,41 @@ export function calculatePokemonAppeal(pokemon: PokemonInstance): number {
   return calculateVisitorCaptureReward(pokemon).money;
 }
 
+/**
+ * Calcula la tasa de entrada fija (1 ₽ → 20 ₽) que paga cada visitante al entrar
+ * en función de la variedad de especies distintas exhibidas en los hábitats.
+ * Usa curva raíz cuadrada sobre 1..1.000 especies para que cada hito temprano se note
+ * y siga escalando hasta completar las 1.000+ especies del catálogo.
+ */
+export function calculateVisitorEntryFee(globalUniqueSpecies: number): number {
+  if (globalUniqueSpecies <= 0) return 0;
+  const normalized =
+    Math.min(globalUniqueSpecies - 1, VISITOR_ENTRY_FEE_VARIETY_CAP - 1) /
+    (VISITOR_ENTRY_FEE_VARIETY_CAP - 1);
+  const fee =
+    VISITOR_ENTRY_FEE_MIN +
+    Math.floor((VISITOR_ENTRY_FEE_MAX - VISITOR_ENTRY_FEE_MIN) * Math.sqrt(normalized));
+  return Math.max(VISITOR_ENTRY_FEE_MIN, Math.min(VISITOR_ENTRY_FEE_MAX, fee));
+}
+
+/**
+ * Calcula el tiempo de espera actual entre visitantes en segundos, combinando:
+ * - Felicidad (`0.5×` en 0 → `1.25×` en 50 → `2.0×` en 100)
+ * - Población exhibida (`0.5 + totalExhibited × 0.03`, autorregulando inicio y endgame)
+ */
+export function calculateVisitorArrivalIntervalSeconds(
+  satisfaction: number,
+  totalExhibited: number,
+): number {
+  const clampedSatisfaction = Math.max(0, Math.min(100, satisfaction));
+  const satisfactionFactor = 0.5 + (clampedSatisfaction / 100) * 1.5;
+  const populationFactor = 0.5 + Math.max(0, totalExhibited) * 0.03;
+  return Math.max(
+    MIN_VISITOR_ARRIVAL_SECONDS,
+    VISITOR_ARRIVAL_BASE_SECONDS / (satisfactionFactor * populationFactor),
+  );
+}
+
 export function calculateHabitatIncomePerSecond(
   state: SaveState,
   habitatId: HabitatId,
@@ -290,6 +347,7 @@ export function calculateSafariEconomySnapshot(
 
   let specialPointsPerSec = 0;
   let totalExhibited = 0;
+  let totalUnlockedCapacity = 0;
   let legendaryExhibited = 0;
   let shinyExhibited = 0;
   let unlockedHabitatsCount = 0;
@@ -303,6 +361,7 @@ export function calculateSafariEconomySnapshot(
 
     if (!metrics.unlocked) continue;
     unlockedHabitatsCount += 1;
+    totalUnlockedCapacity += state.habitats[habitatId].capacity;
     specialPointsPerSec += metrics.specialPointsPerSec;
     totalExhibited += metrics.totalExhibited;
     legendaryExhibited += metrics.legendaryCount;
@@ -317,25 +376,44 @@ export function calculateSafariEconomySnapshot(
   }
 
   const globalUniqueSpecies = globalSpecies.size;
-  const buffSatisfactionBonus = 0;
-  let targetSatisfaction = Math.min(100, 35 + buffSatisfactionBonus);
+  let satisfactionBreakdown: SatisfactionBreakdown = {
+    base: 20,
+    occupancy: 0,
+    variety: 0,
+    quality: 0,
+    specials: 0,
+    total: 20,
+  };
 
   if (totalExhibited > 0) {
     const avgGeneticScore = totalGeneticScore / totalExhibited;
-    const varietyPoints = Math.min(30, globalUniqueSpecies * 4.5);
-    const qualityPoints = Math.min(20, (avgGeneticScore / 180) * 20);
-    const specialPointsBonus = Math.min(
-      15,
-      legendaryExhibited * 8 + shinyExhibited * 4,
-    );
-    targetSatisfaction = Math.max(
+    const fillRatio =
+      totalUnlockedCapacity > 0 ? totalExhibited / totalUnlockedCapacity : 0;
+    const base = 25;
+    const occupancy = Math.min(20, Math.round(fillRatio * 30 * 10) / 10);
+    const variety = Math.min(25, Math.round(globalUniqueSpecies * 2.5 * 10) / 10);
+    const quality = Math.min(15, Math.round((avgGeneticScore / 180) * 15 * 10) / 10);
+    const specials = Math.min(15, legendaryExhibited * 6 + shinyExhibited * 3);
+    const total = Math.max(
       0,
-      Math.min(
-        100,
-        40 + varietyPoints + qualityPoints + specialPointsBonus + buffSatisfactionBonus,
-      ),
+      Math.min(100, Math.round((base + occupancy + variety + quality + specials) * 10) / 10),
     );
+    satisfactionBreakdown = {
+      base,
+      occupancy,
+      variety,
+      quality,
+      specials,
+      total,
+    };
   }
+
+  const targetSatisfaction = satisfactionBreakdown.total;
+  const visitorEntryFee = calculateVisitorEntryFee(globalUniqueSpecies);
+  const visitorIntervalSeconds = calculateVisitorArrivalIntervalSeconds(
+    state.satisfaction,
+    totalExhibited,
+  );
 
   return {
     moneyPerSec: 0,
@@ -344,10 +422,14 @@ export function calculateSafariEconomySnapshot(
     specialPointsPerSec,
     globalUniqueSpecies,
     totalExhibited,
+    totalUnlockedCapacity,
     legendaryExhibited,
     shinyExhibited,
     unlockedHabitatsCount,
     targetSatisfaction,
+    satisfactionBreakdown,
+    visitorEntryFee,
+    visitorIntervalSeconds,
     byHabitat,
   };
 }
@@ -355,16 +437,21 @@ export function calculateSafariEconomySnapshot(
 export interface EconomyTickResult {
   state: SaveState;
   moneyEarned: number;
+  entryFeesEarned: number;
+  visitorsCount: number;
   specialPointsEarned: number;
   visitorCaptures: VisitorCaptureRecord[];
 }
 
 /**
- * Procesa economía del Safari (100 % basada en capturas, sin costes pasivos):
+ * Procesa economía del Safari (100 % basada en visitantes, sin costes pasivos):
  * - El saldo en ₽ nunca decrece por inactividad.
- * - Los visitantes capturan Pokémon sueltos en hábitats (PC y Zona de Cría protegidos)
- *   y pagan un ratio fijo según rareza de especie, nivel, IVs, naturaleza ★, habilidad ★ y shiny.
- * - Las mejoras de hábitat y comida del huerto aceleran la afluencia de visitantes.
+ * - Llega un visitante según felicidad y cantidad de Pokémon exhibidos.
+ * - Al entrar paga una tasa fija (1..20 ₽ según variedad global exhibida).
+ * - Recibe 5 Safari Balls y usa las mismas probabilidades de captura/huida que el jugador:
+ *   empieza por el hábitat más poblado y, tras cada captura, cambia al siguiente hábitat más poblado.
+ * - PC y Zona de Cría permanecen 100 % protegidos; todos los Pokémon en hábitats (incluidos Legendarios)
+ *   son capturables por los visitantes.
  */
 export function processEconomyTick(
   state: SaveState,
@@ -375,6 +462,8 @@ export function processEconomyTick(
     return {
       state,
       moneyEarned: 0,
+      entryFeesEarned: 0,
+      visitorsCount: 0,
       specialPointsEarned: 0,
       visitorCaptures: [],
     };
@@ -396,6 +485,8 @@ export function processEconomyTick(
   let nextMoney = state.money;
   let nextSpecialPoints = state.specialPoints + passiveSpecialPoints;
   let totalMoneyEarned = 0;
+  let totalEntryFeesEarned = 0;
+  let totalVisitorsCount = 0;
   let totalSpecialPointsEarned = passiveSpecialPoints;
 
   let nextHabitats = state.habitats;
@@ -403,108 +494,173 @@ export function processEconomyTick(
   const visitorCaptures: VisitorCaptureRecord[] = [];
   let visitorCaptureProgress = state.visitorCaptureProgress ?? 0;
 
-  const getCapturableUidsInHabitat = (
+  const getPopulatedHabitatsSorted = (
     habitatsMap: typeof nextHabitats,
-    pokemonList: typeof nextPokemon,
-    hId: HabitatId,
-  ): string[] => {
-    const h = habitatsMap[hId];
-    if (!h || !h.unlocked || h.pokemonUids.length === 0) return [];
-    const byUid = new Map(pokemonList.map((p) => [p.uid, p]));
-    return h.pokemonUids.filter((uid) => {
-      const mon = byUid.get(uid);
-      if (!mon) return false;
-      const sp = getSpeciesById(mon.speciesId);
-      // Los Legendarios son de exhibición pura: inmunes a capturas de visitantes
-      return Boolean(sp && !sp.isLegendary);
-    });
+    pokemonMap: Map<string, PokemonInstance>,
+  ): Array<{ id: HabitatId; uids: string[] }> =>
+    (Object.keys(habitatsMap) as HabitatId[])
+      .map((id) => {
+        const h = habitatsMap[id];
+        if (!h || !h.unlocked || h.pokemonUids.length === 0) {
+          return { id, uids: [] as string[] };
+        }
+        const validUids = h.pokemonUids.filter((uid) => pokemonMap.has(uid));
+        return { id, uids: validUids };
+      })
+      .filter((entry) => entry.uids.length > 0)
+      .sort((a, b) => {
+        if (b.uids.length !== a.uids.length) return b.uids.length - a.uids.length;
+        return a.id.localeCompare(b.id);
+      });
+
+  const countUniqueExhibitedSpecies = (
+    populated: ReadonlyArray<{ id: HabitatId; uids: string[] }>,
+    pokemonMap: Map<string, PokemonInstance>,
+  ): number => {
+    const speciesSet = new Set<number>();
+    for (const entry of populated) {
+      for (const uid of entry.uids) {
+        const mon = pokemonMap.get(uid);
+        if (mon) speciesSet.add(mon.speciesId);
+      }
+    }
+    return speciesSet.size;
   };
 
-  const hasCapturableExhibited = (Object.keys(nextHabitats) as HabitatId[]).some(
-    (id) => getCapturableUidsInHabitat(nextHabitats, nextPokemon, id).length > 0,
-  );
-
-  if (hasCapturableExhibited) {
-    const populatedMetrics = Object.values(snapshot.byHabitat).filter(
-      (m) => m.unlocked && m.totalExhibited > 0,
+  if (snapshot.totalExhibited > 0) {
+    const intervalSeconds = calculateVisitorArrivalIntervalSeconds(
+      nextSatisfaction,
+      snapshot.totalExhibited,
     );
-    const avgVisitorRate =
-      populatedMetrics.length > 0
-        ? populatedMetrics.reduce((acc, m) => acc + m.visitorRateMultiplier, 0) /
-          populatedMetrics.length
-        : 1;
+    const arrivalSpeed = VISITOR_ARRIVAL_BASE_SECONDS / intervalSeconds;
+    visitorCaptureProgress += dtSeconds * arrivalSpeed;
 
-    const satisfactionFactor = 0.6 + (nextSatisfaction / 100) * 0.9; // 0.6x..1.5x
-    const occupancyFactor = Math.min(2.2, 0.75 + snapshot.totalExhibited * 0.08);
-    visitorCaptureProgress +=
-      dtSeconds * satisfactionFactor * occupancyFactor * avgVisitorRate;
-
-    while (visitorCaptureProgress >= VISITOR_CAPTURE_THRESHOLD) {
-      const capturableHabitats = (Object.keys(nextHabitats) as HabitatId[])
-        .map((id) => ({
-          id,
-          uids: getCapturableUidsInHabitat(nextHabitats, nextPokemon, id),
-        }))
-        .filter((entry) => entry.uids.length > 0);
-
-      if (capturableHabitats.length === 0) {
+    while (visitorCaptureProgress >= VISITOR_ARRIVAL_BASE_SECONDS) {
+      const pokemonMap = new Map(nextPokemon.map((p) => [p.uid, p]));
+      const initialPopulated = getPopulatedHabitatsSorted(nextHabitats, pokemonMap);
+      if (initialPopulated.length === 0) {
         visitorCaptureProgress = 0;
         break;
       }
 
-      visitorCaptureProgress -= VISITOR_CAPTURE_THRESHOLD;
+      visitorCaptureProgress -= VISITOR_ARRIVAL_BASE_SECONDS;
+      totalVisitorsCount += 1;
 
-      const chosenEntry = pickRandom(rng, capturableHabitats);
-      const chosenHabitatId = chosenEntry.id;
-      const chosenHabitat = nextHabitats[chosenHabitatId];
-      const chosenUid = pickRandom(rng, chosenEntry.uids);
-      const capturedMon = nextPokemon.find((p) => p.uid === chosenUid);
+      // 1. Tasa de entrada fija según variedad de especies sueltas en el Safari (1..20 ₽)
+      const uniqueCount = countUniqueExhibitedSpecies(initialPopulated, pokemonMap);
+      const entryFee = calculateVisitorEntryFee(uniqueCount);
+      nextMoney += entryFee;
+      totalMoneyEarned += entryFee;
+      totalEntryFeesEarned += entryFee;
 
-      if (!capturedMon) {
-        continue;
+      // 2. El visitante entra con 5 Safari Balls y empieza por el hábitat más poblado.
+      //    Tras cada captura cambia al siguiente hábitat más poblado disponible.
+      let ballsRemaining = VISITOR_SAFARI_BALLS;
+      let lastCapturedHabitatId: HabitatId | null = null;
+      let currentHabitatId: HabitatId | null = null;
+      let currentTargetUid: string | null = null;
+
+      while (ballsRemaining > 0) {
+        const currentPokemonMap = new Map(nextPokemon.map((p) => [p.uid, p]));
+        const populated = getPopulatedHabitatsSorted(nextHabitats, currentPokemonMap);
+        if (populated.length === 0) {
+          break;
+        }
+
+        const currentEntry: { id: HabitatId; uids: string[] } | undefined = currentHabitatId
+          ? populated.find((e) => e.id === currentHabitatId)
+          : undefined;
+
+        let activeEntry: { id: HabitatId; uids: string[] } = currentEntry ?? populated[0];
+        if (!currentEntry) {
+          const withoutLast =
+            lastCapturedHabitatId !== null
+              ? populated.filter((e) => e.id !== lastCapturedHabitatId)
+              : populated;
+          activeEntry = withoutLast.length > 0 ? withoutLast[0] : populated[0];
+          currentHabitatId = activeEntry.id;
+          currentTargetUid = null;
+        }
+
+        const resolvedTargetUid: string =
+          currentTargetUid !== null && activeEntry.uids.includes(currentTargetUid)
+            ? currentTargetUid
+            : pickRandom(rng, activeEntry.uids);
+        currentTargetUid = resolvedTargetUid;
+
+        const targetMon = currentPokemonMap.get(resolvedTargetUid);
+        if (!targetMon) {
+          currentTargetUid = null;
+          continue;
+        }
+
+        const species = getSpeciesById(targetMon.speciesId);
+        if (!species) {
+          currentTargetUid = null;
+          continue;
+        }
+
+        ballsRemaining -= 1;
+        const catchChance = BASE_CATCH_BY_TIER[species.growthTier];
+
+        if (rng.next() < catchChance) {
+          const reward = calculateVisitorCaptureReward(targetMon);
+          const geneticScore = calculateGeneticScore(targetMon);
+
+          nextMoney += reward.money;
+          nextSpecialPoints += reward.specialPoints;
+          totalMoneyEarned += reward.money;
+          totalSpecialPointsEarned += reward.specialPoints;
+
+          const chosenHabitatId = activeEntry.id;
+          const chosenHabitat = nextHabitats[chosenHabitatId];
+          const historyEntry: HabitatCaptureRecord = {
+            id: targetMon.uid,
+            speciesId: targetMon.speciesId,
+            level: targetMon.level,
+            isShiny: targetMon.isShiny,
+            geneticScore,
+            moneyEarned: reward.money,
+            specialPointsEarned: reward.specialPoints,
+          };
+          const updatedHistory = appendHabitatCaptureHistory(chosenHabitat, historyEntry);
+
+          nextHabitats = {
+            ...nextHabitats,
+            [chosenHabitatId]: {
+              ...chosenHabitat,
+              pokemonUids: chosenHabitat.pokemonUids.filter((uid) => uid !== targetMon.uid),
+              ...updatedHistory,
+            },
+          };
+          nextPokemon = nextPokemon.filter((p) => p.uid !== targetMon.uid);
+
+          visitorCaptures.push({
+            pokemonUid: targetMon.uid,
+            speciesId: targetMon.speciesId,
+            speciesName: species.name,
+            habitatId: chosenHabitatId,
+            level: targetMon.level,
+            isShiny: targetMon.isShiny,
+            geneticScore,
+            moneyEarned: reward.money,
+            specialPointsEarned: reward.specialPoints,
+          });
+
+          // Tras capturar, cambia al siguiente hábitat más poblado
+          lastCapturedHabitatId = chosenHabitatId;
+          currentHabitatId = null;
+          currentTargetUid = null;
+        } else {
+          // Fallo de captura: comprobación de huida igual que el jugador
+          const rarity = getSpeciesAppearanceRarity(species);
+          const fleeKey = rarity === 'legendary' ? 'special' : rarity;
+          const fleeChance = BASE_FLEE_BY_RARITY[fleeKey];
+          if (rng.next() < fleeChance) {
+            currentTargetUid = null;
+          }
+        }
       }
-
-      const species = getSpeciesById(capturedMon.speciesId);
-      const reward = calculateVisitorCaptureReward(capturedMon);
-      const geneticScore = calculateGeneticScore(capturedMon);
-
-      nextMoney += reward.money;
-      nextSpecialPoints += reward.specialPoints;
-      totalMoneyEarned += reward.money;
-      totalSpecialPointsEarned += reward.specialPoints;
-
-      const historyEntry: HabitatCaptureRecord = {
-        id: capturedMon.uid,
-        speciesId: capturedMon.speciesId,
-        level: capturedMon.level,
-        isShiny: capturedMon.isShiny,
-        geneticScore,
-        moneyEarned: reward.money,
-        specialPointsEarned: reward.specialPoints,
-      };
-      const updatedHistory = appendHabitatCaptureHistory(chosenHabitat, historyEntry);
-
-      nextHabitats = {
-        ...nextHabitats,
-        [chosenHabitatId]: {
-          ...chosenHabitat,
-          pokemonUids: chosenHabitat.pokemonUids.filter((uid) => uid !== chosenUid),
-          ...updatedHistory,
-        },
-      };
-      nextPokemon = nextPokemon.filter((p) => p.uid !== chosenUid);
-
-      visitorCaptures.push({
-        pokemonUid: capturedMon.uid,
-        speciesId: capturedMon.speciesId,
-        speciesName: species?.name ?? `#${capturedMon.speciesId}`,
-        habitatId: chosenHabitatId,
-        level: capturedMon.level,
-        isShiny: capturedMon.isShiny,
-        geneticScore,
-        moneyEarned: reward.money,
-        specialPointsEarned: reward.specialPoints,
-      });
     }
   } else {
     visitorCaptureProgress = 0;
@@ -515,7 +671,7 @@ export function processEconomyTick(
     money: nextMoney,
     specialPoints: nextSpecialPoints,
     satisfaction: nextSatisfaction,
-    visitorCaptureProgress: Math.min(visitorCaptureProgress, VISITOR_CAPTURE_THRESHOLD),
+    visitorCaptureProgress: Math.min(visitorCaptureProgress, VISITOR_ARRIVAL_BASE_SECONDS),
     habitats: nextHabitats,
     pokemon: nextPokemon,
   };
@@ -523,6 +679,8 @@ export function processEconomyTick(
   return {
     state: nextState,
     moneyEarned: totalMoneyEarned,
+    entryFeesEarned: totalEntryFeesEarned,
+    visitorsCount: totalVisitorsCount,
     specialPointsEarned: totalSpecialPointsEarned,
     visitorCaptures,
   };

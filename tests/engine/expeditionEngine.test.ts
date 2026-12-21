@@ -123,7 +123,7 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     expect(canStartExpedition(stateReadyForJohto, 'johto-bosque-encinar').ok).toBe(true);
   });
 
-  it('permite capturar solo 1 Legendario por especie, admite Radar Legendario por 10 PE y los hace inmunes en hábitat', () => {
+  it('prioriza Legendarios nuevos en expedición, los re-habilita al completar el área y los hace capturables en hábitat', () => {
     const rng = createSeededRng(1101);
     const torreMansion = EXPEDITION_ZONES.find((z) => z.id === 'kanto-torre-pokemon')!;
     const cuevaCeleste = EXPEDITION_ZONES.find((z) => z.id === 'kanto-cueva-celeste')!;
@@ -134,10 +134,28 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     expect(getZoneEncounterPool(cuevaCeleste).legendaries.some((s) => s.id === 150)).toBe(true);
     expect(getZoneEncounterPool(centralEnergia).legendaries.some((s) => s.id === 145)).toBe(true);
 
-    // Si ya descubrimos/capturamos a Mew (#151), desaparece del pool de Torre Pokémon y Mansión
+    // En una zona con 1 solo Legendario (Mew), si ya se capturó y no queda otro nuevo, vuelve a estar disponible
     const afterMewPool = getZoneEncounterPool(torreMansion, [151]);
-    expect(afterMewPool.legendaries.some((s) => s.id === 151)).toBe(false);
-    expect(getZoneEncounterPool(cuevaCeleste, [151]).legendaries.some((s) => s.id === 150)).toBe(true);
+    expect(afterMewPool.legendaries.some((s) => s.id === 151)).toBe(true);
+
+    // En una zona con múltiples Legendarios, al capturar uno se priorizan los todavía no capturados
+    const multiLegZone = EXPEDITION_ZONES.find(
+      (z) => getZoneEncounterPool(z).legendaries.length >= 2,
+    );
+    if (multiLegZone) {
+      const allZoneLegs = getZoneEncounterPool(multiLegZone).legendaries;
+      const firstLegId = allZoneLegs[0].id;
+      const partialPool = getZoneEncounterPool(multiLegZone, [firstLegId]);
+      expect(partialPool.legendaries.some((s) => s.id === firstLegId)).toBe(false);
+      expect(partialPool.legendaries.length).toBe(allZoneLegs.length - 1);
+
+      // Al capturar TODOS los Legendarios de esa zona, vuelven a estar disponibles todos
+      const allDiscoveredPool = getZoneEncounterPool(
+        multiLegZone,
+        allZoneLegs.map((s) => s.id),
+      );
+      expect(allDiscoveredPool.legendaries.length).toBe(allZoneLegs.length);
+    }
 
     // Radar Legendario cuesta 10 PE
     const poorPeState: SaveState = {
@@ -161,10 +179,11 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     expect(started.state.specialPoints).toBe(5);
     expect(started.session.legendaryRadarActive).toBe(true);
 
-    // Exhibición inmune en hábitat: los visitantes NO capturan Legendarios
+    // Legendarios SÍ son capturables en hábitat por visitantes (con 14 % por Safari Ball)
     let habitatState: SaveState = {
       ...createInitialSaveState(),
       money: 50_000,
+      satisfaction: 90,
     };
     const unlockedPsi = unlockHabitat(habitatState, 'psiquico');
     expect(unlockedPsi.ok).toBe(true);
@@ -177,10 +196,15 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     expect(placed.ok).toBe(true);
     if (!placed.ok) return;
 
-    const ecoAfter = processEconomyTick(placed.state, VISITOR_CAPTURE_THRESHOLD * 10, rng);
-    expect(ecoAfter.visitorCaptures).toHaveLength(0);
-    expect(ecoAfter.state.habitats.psiquico.pokemonUids).toEqual(['mew_1']);
-    expect(ecoAfter.specialPointsEarned).toBeGreaterThan(0);
+    const ecoAfter = processEconomyTick(
+      placed.state,
+      VISITOR_CAPTURE_THRESHOLD * 3,
+      { next: () => 0.05 }, // < 0.14 captura garantizada
+    );
+    expect(ecoAfter.visitorCaptures).toHaveLength(1);
+    expect(ecoAfter.visitorCaptures[0].speciesId).toBe(151);
+    expect(ecoAfter.state.habitats.psiquico.pokemonUids).toHaveLength(0);
+    expect(ecoAfter.specialPointsEarned).toBeGreaterThanOrEqual(20);
   });
 
   it('ejecuta el bucle clásico Safari (Cebo, Lodo, Safari Ball y Huir) y enruta capturas al PC', () => {

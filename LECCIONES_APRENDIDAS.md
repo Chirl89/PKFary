@@ -268,3 +268,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
   - *Causa técnica:* Confundir ocupación parcial de slots (`breederCount`) con pareja reproductora activa (`validPairsCount`), y desacoplar el indicador visual del ciclo cría → incubación.
   - *Solución Definitiva Comprobada:* Filtrar `Con Cría` estrictamente por `validPairsCount > 0` y mostrar una barra dual en `PcHubView` (verde en cría activa, índigo en incubación, oculta en pausas `5/5` o `⏳ Evo`, con variante ultrafina `h-1` en móvil `< sm`).
+
+
+* **Equilibrio dinámico entre producción (cría/evolución) y consumo (visitantes con Safari Balls) (Paso 25):**
+  - *Problema:* Con capturas garantizadas cada `180 s` (`30–90/h`) frente a cría lenta (`25–135 min`), los hábitats permanecían crónicamente vacíos; por otro lado, un techo fijo de visitas habría saturado los hábitats en endgame con cientos de parejas criando, y una curva XP única con exponente `1.55` atascaba la Reserva (`5/5 ⏳ Esperando evo`) al acelerar la cría.
+  - *Intento preliminar / fallo:* Evaluado y descartado en planificación tanto un intervalo fijo por felicidad como una curva lineal `1..1.000` para la tasa de entrada.
+  - *Causa técnica:* Desacoplamiento entre la cadencia de visitantes y la población exhibida (`totalExhibited`), y curva XP única que castigaba igual los niveles de evolución (`10–55`) que el endgame (`56–100`).
+  - *Solución Definitiva Comprobada:* Simular visitantes reales con `5` Safari Balls compartiendo `BASE_CATCH_BY_TIER`/`BASE_FLEE_BY_RARITY` con `expeditionEngine.ts`, intervalo autorregulado `max(10, 1200 / (factorFelicidad × (0.5 + totalExhibited × 0.03)))`, entrada `1–20 ₽` con curva `sqrt` sobre `1..1.000` especies exhibidas, y curva XP en 2 tramos (`Nv. 1–55` ágil / `Nv. 56–100` endurecida).

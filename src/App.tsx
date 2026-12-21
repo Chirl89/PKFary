@@ -213,8 +213,10 @@ export function App() {
               <div className="text-slate-300">
                 {offlineSummary.moneyEarned >= 0 ? '+' : '-'}
                 {formatMoney(Math.abs(offlineSummary.moneyEarned))}
+                {offlineSummary.visitorsCount > 0 &&
+                  ` · ${offlineSummary.visitorsCount} visita(s) (+${formatMoney(offlineSummary.entryFeesEarned)} entradas)`}
                 {offlineSummary.visitorCapturesCount > 0 &&
-                  ` · ${offlineSummary.visitorCapturesCount} captura(s) de visitantes`}
+                  ` · ${offlineSummary.visitorCapturesCount} captura(s)`}
                 {offlineSummary.hatchedCount > 0 &&
                   ` · ${offlineSummary.hatchedCount} huevo(s) eclosionado(s)`}
                 {offlineSummary.evolvedCount > 0 &&

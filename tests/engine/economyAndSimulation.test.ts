@@ -114,9 +114,11 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
       if (placed.ok) state = placed.state;
     }
 
-    const eco = processEconomyTick(state, 300, rng);
+    const eco = processEconomyTick(state, 1800, rng);
+    expect(eco.visitorsCount).toBeGreaterThan(0);
+    expect(eco.entryFeesEarned).toBeGreaterThan(0);
     expect(eco.moneyEarned).toBeGreaterThan(0);
-    // Los visitantes capturan ejemplares sueltos en el hábitat y pagan por rareza/shiny/IVs
+    // Los visitantes capturan ejemplares sueltos en el hábitat con sus 5 Safari Balls
     expect(eco.visitorCaptures.length).toBeGreaterThan(0);
     expect(eco.state.habitats.bicho.pokemonUids.length).toBeLessThan(3);
   });

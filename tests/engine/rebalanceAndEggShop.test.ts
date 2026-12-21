@@ -6,7 +6,9 @@ import {
   BASE_SHINY_CHANCE,
   BOTH_SHINY_PARENTS_CHANCE,
   buyEggFromShop,
+  calculateVisitorArrivalIntervalSeconds,
   calculateVisitorCaptureReward,
+  calculateVisitorEntryFee,
   canStartExpedition,
   createEggFromParents,
   createEggShopState,
@@ -17,6 +19,7 @@ import {
   getSecondsForNextLevel,
   getStarterExpeditionPasses,
   MAX_HABITAT_CAPTURE_HISTORY,
+  MIN_VISITOR_ARRIVAL_SECONDS,
   movePokemonToPc,
   processEconomyTick,
   processExpeditionPassTick,
@@ -24,6 +27,10 @@ import {
   STARTER_EXPEDITION_MAX_PASSES,
   STARTER_EXPEDITION_PASS_RECHARGE_SECONDS,
   startExpedition,
+  unlockHabitat,
+  VISITOR_ENTRY_FEE_MAX,
+  VISITOR_ENTRY_FEE_MIN,
+  VISITOR_SAFARI_BALLS,
 } from '../../src/engine';
 import { getSpeciesById } from '../../src/data/speciesCatalog';
 import {
@@ -53,14 +60,15 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(twoShinyEgg.isShiny).toBe(true);
   });
 
-  it('curva de XP progresiva: niveles altos cuestan mucho más tiempo que niveles iniciales', () => {
+  it('curva de XP progresiva en 2 tramos: ágil hasta Nv. 55 y dura hacia Nv. 100', () => {
     const lv1Sec = getSecondsForNextLevel(1, 'fast');
     const lv50Sec = getSecondsForNextLevel(50, 'fast');
     const lv99Sec = getSecondsForNextLevel(99, 'fast');
 
-    expect(lv1Sec).toBeGreaterThan(40);
-    expect(lv50Sec).toBeGreaterThan(lv1Sec * 15);
-    expect(lv99Sec).toBeGreaterThan(lv50Sec * 2);
+    expect(lv1Sec).toBeGreaterThan(10);
+    expect(lv1Sec).toBeLessThan(30);
+    expect(lv50Sec).toBeGreaterThan(lv1Sec * 8);
+    expect(lv99Sec).toBeGreaterThan(lv50Sec * 4);
   });
 
   it('visitantes capturan Pokémon sueltos en hábitat pagando más por shiny/calidad y protegen PC y Cría', () => {
@@ -106,10 +114,14 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     const r3 = assignPokemonToBreeding(state, 'breed_mon');
     if (r3.ok) state = r3.state;
 
-    const eco = processEconomyTick(state, 360, rng);
+    // Con 1 Pokémon exhibido, 1 visitante llega en ~1.800 s; simulamos 2.200 s para garantizar 1 visita
+    const eco = processEconomyTick(state, 2200, { next: () => 0.1 });
+    expect(eco.visitorsCount).toBe(1);
+    expect(eco.entryFeesEarned).toBe(1);
     expect(eco.visitorCaptures).toHaveLength(1);
     expect(eco.visitorCaptures[0].pokemonUid).toBe('hab_shiny');
     expect(eco.visitorCaptures[0].moneyEarned).toBe(shinyReward.money);
+    expect(eco.moneyEarned).toBe(1 + shinyReward.money);
     // El shiny suelto en el hábitat fue capturado, mientras PC y Cría permanecen intactos
     expect(eco.state.habitats.bicho.pokemonUids).toHaveLength(0);
     expect(eco.state.pokemon.some((p) => p.uid === 'pc_mon')).toBe(true);
@@ -371,5 +383,67 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
       STARTER_EXPEDITION_PASS_RECHARGE_SECONDS * 20,
     );
     expect(getStarterExpeditionPasses(state)).toBe(STARTER_EXPEDITION_MAX_PASSES);
+  });
+
+  it('Visitantes realistas: entrada 1–20 ₽ por variedad, cadencia por felicidad+población, 5 Safari Balls y rotación por hábitats más poblados', () => {
+    // 1. Curva de tasa de entrada (0 vacío, 1 ₽ con 1 especie -> 20 ₽ con 1000+ especies)
+    expect(calculateVisitorEntryFee(0)).toBe(0);
+    expect(calculateVisitorEntryFee(1)).toBe(VISITOR_ENTRY_FEE_MIN);
+    expect(calculateVisitorEntryFee(50)).toBeGreaterThan(VISITOR_ENTRY_FEE_MIN);
+    expect(calculateVisitorEntryFee(50)).toBeLessThan(VISITOR_ENTRY_FEE_MAX);
+    expect(calculateVisitorEntryFee(1000)).toBe(VISITOR_ENTRY_FEE_MAX);
+    expect(calculateVisitorEntryFee(1052)).toBe(VISITOR_ENTRY_FEE_MAX);
+
+    // 2. Intervalo entre visitantes baja al subir felicidad y al subir cantidad de Pokémon
+    const slowInterval = calculateVisitorArrivalIntervalSeconds(30, 3);
+    const happierInterval = calculateVisitorArrivalIntervalSeconds(90, 3);
+    const crowdedInterval = calculateVisitorArrivalIntervalSeconds(90, 200);
+    const endgameInterval = calculateVisitorArrivalIntervalSeconds(100, 5000);
+    expect(happierInterval).toBeLessThan(slowInterval);
+    expect(crowdedInterval).toBeLessThan(happierInterval);
+    expect(endgameInterval).toBe(MIN_VISITOR_ARRIVAL_SECONDS);
+
+    // 3. Visitante con 5 Safari Balls empieza en el hábitat más poblado y cambia al siguiente tras cada captura
+    const rng = createSeededRng(4242);
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 5000,
+      satisfaction: 80,
+    };
+    const unlockAgua = unlockHabitat(state, 'agua');
+    expect(unlockAgua.ok).toBe(true);
+    if (!unlockAgua.ok) return;
+    state = unlockAgua.state;
+
+    // 4 Butterfree en Bicho (más poblado) y 3 Squirtle en Agua (2.º más poblado)
+    const bugs = Array.from({ length: 4 }, (_, i) =>
+      createPokemonInstance({ speciesId: 12, uid: `bug_${i}`, level: 15 }, rng),
+    );
+    const waters = Array.from({ length: 3 }, (_, i) =>
+      createPokemonInstance({ speciesId: 7, uid: `water_${i}`, level: 15 }, rng),
+    );
+    state = { ...state, pokemon: [...bugs, ...waters] };
+    for (const mon of bugs) {
+      const r = assignPokemonToHabitat(state, mon.uid, 'bicho');
+      if (r.ok) state = r.state;
+    }
+    for (const mon of waters) {
+      const r = assignPokemonToHabitat(state, mon.uid, 'agua');
+      if (r.ok) state = r.state;
+    }
+
+    // Forzamos captura en cada una de las 5 Safari Balls (rng = 0.0) en exactamente 1 visita
+    const eco = processEconomyTick(state, 1400, { next: () => 0.0 });
+    expect(eco.visitorsCount).toBe(1);
+    expect(eco.visitorCaptures).toHaveLength(VISITOR_SAFARI_BALLS);
+    // Alterna entre bicho (4) -> agua (3) -> bicho (3) -> agua (2) -> bicho (2)
+    expect(eco.visitorCaptures.map((c) => c.habitatId)).toEqual([
+      'bicho',
+      'agua',
+      'bicho',
+      'agua',
+      'bicho',
+    ]);
+    expect(eco.entryFeesEarned).toBe(calculateVisitorEntryFee(2));
   });
 });
