@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { getSpeciesById } from '../../src/data/speciesCatalog';
 import {
   assignPokemonToBreeding,
   assignPokemonToHabitat,
   calculateSafariEconomySnapshot,
   createPokemonInstance,
   createSeededRng,
+  getSpeciesAppearanceRarity,
+  getSpeciesBaseCaptureValue,
   MAX_OFFLINE_DT_SECONDS,
   processEconomyTick,
+  REGIONAL_FORM_VALUE_MULTIPLIER,
   simulateTick,
   unlockHabitat,
 } from '../../src/engine';
@@ -165,5 +169,44 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
     expect(longRun.wasClamped).toBe(true);
     expect(longRun.elapsedSeconds).toBe(MAX_OFFLINE_DT_SECONDS);
     expect(longRun.state.eggs.length).toBeLessThanOrEqual(6);
+  });
+
+  it('mantiene paridad económica (×1) en formas regionales sin alterar isRegionalForm ni su rareza de aparición/huida', () => {
+    expect(REGIONAL_FORM_VALUE_MULTIPLIER).toBe(1.0);
+
+    const raichu = getSpeciesById(26)!;
+    const alolanRaichu = getSpeciesById(10000)!;
+    const goodra = getSpeciesById(756)!;
+    const hisuianGoodra = getSpeciesById(10025)!;
+    const ditto = getSpeciesById(132)!;
+    const mewtwo = getSpeciesById(150)!;
+
+    // El identificador isRegionalForm y la rareza de aparición/huida permanecen intactos
+    expect(alolanRaichu.isRegionalForm).toBe(true);
+    expect(hisuianGoodra.isRegionalForm).toBe(true);
+    expect(getSpeciesAppearanceRarity(alolanRaichu)).toBe('special');
+    expect(getSpeciesAppearanceRarity(hisuianGoodra)).toBe('special');
+
+    // Paridad exacta de valor base entre formas normales y regionales
+    expect(getSpeciesBaseCaptureValue(alolanRaichu)).toBeCloseTo(
+      getSpeciesBaseCaptureValue(raichu),
+      6,
+    );
+    expect(getSpeciesBaseCaptureValue(hisuianGoodra)).toBeCloseTo(
+      getSpeciesBaseCaptureValue(goodra),
+      6,
+    );
+    // Goodra de Hisui conserva su tier natural (uncommon > common)
+    expect(getSpeciesBaseCaptureValue(hisuianGoodra)).toBeGreaterThan(
+      getSpeciesBaseCaptureValue(alolanRaichu),
+    );
+
+    // Ditto y Legendarios conservan sus multiplicadores especiales
+    expect(getSpeciesBaseCaptureValue(ditto)).toBeGreaterThan(
+      getSpeciesBaseCaptureValue(raichu) * 3,
+    );
+    expect(getSpeciesBaseCaptureValue(mewtwo)).toBeGreaterThan(
+      getSpeciesBaseCaptureValue(ditto) * 2,
+    );
   });
 });

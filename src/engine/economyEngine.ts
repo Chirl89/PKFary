@@ -52,6 +52,13 @@ const APPEARANCE_RARITY_MULTIPLIER: Readonly<Record<SpeciesAppearanceRarity, num
 };
 
 /**
+ * Multiplicador económico adicional para formas regionales (`species.isRegionalForm`).
+ * Fijado en `1.0` para mantener paridad de precio con sus contrapartes normales
+ * sin perder el identificador ni alterar su rareza de aparición/huida.
+ */
+export const REGIONAL_FORM_VALUE_MULTIPLIER = 1.0;
+
+/**
  * Base fija para una especie común de cría rápida (`fast`).
  * Escalada ×10 (`16.5 ₽`) para evitar colapsos de redondeo entero en especies comunes
  * conservando intactas todas las proporciones de la economía.
@@ -177,17 +184,39 @@ export function getSpeciesAppearanceRarity(species: Species): SpeciesAppearanceR
 }
 
 /**
- * Valor base fijo de captura de la especie derivado de su rareza de aparición
- * y su tiempo de cría (`BREEDING_CYCLE_SECONDS`).
+ * Clasifica la rareza económica base de la especie sin inflar las formas regionales
+ * a `special` (se evalúan por `growthTier` y BST de etapa base, aplicando luego
+ * `REGIONAL_FORM_VALUE_MULTIPLIER`).
+ */
+function getSpeciesEconomicRarity(species: Species): SpeciesAppearanceRarity {
+  if (species.isLegendary) return 'legendary';
+  if (species.isDitto) return 'special';
+
+  const baseSpecies = getSpeciesById(species.baseStageId) ?? species;
+  if (baseSpecies.isLegendary) return 'legendary';
+  if (baseSpecies.isDitto) return 'special';
+  if (species.growthTier === 'special' || baseSpecies.stats.total >= 420) {
+    return 'rare';
+  }
+  if (species.growthTier === 'slow' || baseSpecies.stats.total >= 330) {
+    return 'uncommon';
+  }
+  return 'common';
+}
+
+/**
+ * Valor base fijo de captura de la especie derivado de su rareza económica,
+ * su tiempo de cría (`BREEDING_CYCLE_SECONDS`) y el multiplicador regional (`×1.0`).
  */
 export function getSpeciesBaseCaptureValue(species: Species): number {
-  const rarity = getSpeciesAppearanceRarity(species);
+  const rarity = getSpeciesEconomicRarity(species);
   const rarityFactor = APPEARANCE_RARITY_MULTIPLIER[rarity];
+  const regionalMultiplier = species.isRegionalForm ? REGIONAL_FORM_VALUE_MULTIPLIER : 1.0;
   const breedingRatio =
     BREEDING_CYCLE_SECONDS[species.growthTier] / BREEDING_CYCLE_SECONDS.fast;
   const breedingTimeFactor = Math.pow(breedingRatio, 0.85);
 
-  return BASE_COMMON_FAST_CAPTURE_VALUE * rarityFactor * breedingTimeFactor;
+  return BASE_COMMON_FAST_CAPTURE_VALUE * rarityFactor * regionalMultiplier * breedingTimeFactor;
 }
 
 /**
