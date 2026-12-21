@@ -95,13 +95,28 @@ export function getSpeciesBreedingConfig(
  * reproductores si hubiese ramas distintas mezcladas (ej. Flareon + Vaporeon).
  */
 export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
-  const keys = Object.keys(state.speciesConfigs);
-  if (keys.length === 0) return state;
+  // Limpia cualquier `inheritedBranchId` obsoleto en Pokémon cuya especie ya tiene
+  // una etapa final única (ej. Raichu de Alola evolucionado desde Pikachu con rama Raichu).
+  let sanitizedPokemonChanged = false;
+  const sanitizedPokemon = state.pokemon.map((p) => {
+    if (p.inheritedBranchId !== undefined && resolveSingleFinalStageId(p.speciesId) !== null) {
+      sanitizedPokemonChanged = true;
+      const copy = { ...p };
+      delete copy.inheritedBranchId;
+      return copy;
+    }
+    return p;
+  });
 
-  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+  const keys = Object.keys(state.speciesConfigs);
+  if (keys.length === 0) {
+    return sanitizedPokemonChanged ? { ...state, pokemon: sanitizedPokemon } : state;
+  }
+
+  const pokemonByUid = new Map(sanitizedPokemon.map((p) => [p.uid, p]));
   const nextConfigs: Record<number, SpeciesBreedingConfig> = {};
   const detachedExcessUids = new Set<string>();
-  let changed = false;
+  let changed = sanitizedPokemonChanged;
 
   const selectBestBreedersForLimit = (uids: string[]): string[] => {
     const uniqueUids = Array.from(new Set(uids));
@@ -200,7 +215,36 @@ export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
       if (singleFinal !== oldId || config.speciesId !== singleFinal) {
         changed = true;
       }
-      mergeIntoGroup(singleFinal, config, config.breederUids);
+      const ownGroupUids: string[] = [];
+      const misplacedByGroup = new Map<number, string[]>();
+      for (const uid of config.breederUids) {
+        const mon = pokemonByUid.get(uid);
+        const sp = mon ? getSpeciesById(mon.speciesId) : undefined;
+        if (mon && sp && !sp.isDitto) {
+          const actualGroupId = getPokemonGroupId(mon);
+          if (actualGroupId !== singleFinal) {
+            changed = true;
+            const list = misplacedByGroup.get(actualGroupId) ?? [];
+            list.push(uid);
+            misplacedByGroup.set(actualGroupId, list);
+            continue;
+          }
+        }
+        ownGroupUids.push(uid);
+      }
+      mergeIntoGroup(singleFinal, config, ownGroupUids);
+      for (const [actualGroupId, misplacedUids] of misplacedByGroup.entries()) {
+        mergeIntoGroup(
+          actualGroupId,
+          {
+            ...config,
+            speciesId: actualGroupId,
+            breederUids: [],
+            breedingProgress: 0,
+          },
+          misplacedUids,
+        );
+      }
       continue;
     }
 
@@ -256,12 +300,12 @@ export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
 
   const nextPokemon =
     detachedExcessUids.size > 0
-      ? state.pokemon.map((p) =>
+      ? sanitizedPokemon.map((p) =>
           detachedExcessUids.has(p.uid)
             ? { ...p, location: 'pc' as const, habitatId: null }
             : p,
         )
-      : state.pokemon;
+      : sanitizedPokemon;
 
   return {
     ...state,

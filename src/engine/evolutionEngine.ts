@@ -90,8 +90,14 @@ export function applyEvolutionToInstance(
     pendingEvolution: false,
   };
 
-  // Si ya alcanzó la rama heredada, limpiamos el marcador
-  if (nextInstance.inheritedBranchId === newSpecies.id) {
+  // Si ya alcanzó una etapa final, alcanzó la rama heredada o divergió a otra rama
+  // desde la que ya no es alcanzable, limpiamos el marcador `inheritedBranchId`.
+  if (
+    nextInstance.inheritedBranchId !== undefined &&
+    (nextInstance.inheritedBranchId === newSpecies.id ||
+      newSpecies.isFinalStage ||
+      !canReachEvolutionTarget(newSpecies.id, nextInstance.inheritedBranchId))
+  ) {
     delete nextInstance.inheritedBranchId;
   }
 

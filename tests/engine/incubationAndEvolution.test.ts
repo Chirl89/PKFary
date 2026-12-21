@@ -4,6 +4,9 @@ import {
   chooseEvolutionBranch,
   createPokemonInstance,
   createSeededRng,
+  getEvaluationSpecies,
+  getPokemonGroupId,
+  migrateSpeciesConfigsToFinalStage,
   processIncubationTick,
   processLevelingAndEvolutionTick,
   unlockHabitat,
@@ -184,5 +187,99 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(breedAfter?.level).toBeGreaterThan(14); // Los reproductores suben de nivel en Zona de Cría
     expect(breedAfter?.level).toBe(habAfter?.level); // Mismo ritmo 1x que en Hábitat
     expect(breedAfter?.xpProgress ?? 0).toBeCloseTo(habAfter?.xpProgress ?? 0, 6);
+  });
+
+  it('separa Raichu y Raichu de Alola al evolucionar manualmente un Pikachu con rama heredada de Raichu', () => {
+    const rng = createSeededRng(910);
+    const pikachuFromRaichu = createPokemonInstance(
+      {
+        speciesId: 25, // Pikachu
+        level: 30,
+        uid: 'pika_from_raichu',
+        inheritedBranchId: 26, // Heredó rama Raichu (#26)
+        location: 'pc',
+      },
+      rng,
+    );
+    const raichu = createPokemonInstance(
+      {
+        speciesId: 26, // Raichu
+        level: 35,
+        uid: 'raichu_kanto',
+        location: 'pc',
+      },
+      rng,
+    );
+
+    const state = {
+      ...createInitialSaveState(),
+      pokemon: [raichu, pikachuFromRaichu],
+    };
+
+    // Antes de evolucionar, el Pikachu heredado vive bajo el grupo de Raichu (#26)
+    expect(getPokemonGroupId(pikachuFromRaichu)).toBe(26);
+
+    // El jugador lo evoluciona manualmente a Raichu de Alola (#10000)
+    const chosen = chooseEvolutionBranch(state, 'pika_from_raichu', 10000);
+    expect(chosen.ok).toBe(true);
+    if (!chosen.ok) return;
+
+    const alolaRaichu = chosen.state.pokemon.find((p) => p.uid === 'pika_from_raichu');
+    expect(alolaRaichu?.speciesId).toBe(10000);
+    expect(alolaRaichu?.inheritedBranchId).toBeUndefined();
+    expect(getPokemonGroupId(alolaRaichu!)).toBe(10000);
+    expect(getEvaluationSpecies(alolaRaichu!)?.id).toBe(10000);
+    expect(getPokemonGroupId(raichu)).toBe(26);
+  });
+
+  it('sanea partidas existentes con Raichu de Alola atrapado por un inheritedBranchId obsoleto de Raichu', () => {
+    const rng = createSeededRng(911);
+    const staleAlolaRaichu = createPokemonInstance(
+      {
+        speciesId: 10000, // Raichu de Alola
+        level: 35,
+        uid: 'stale_alola_raichu',
+        inheritedBranchId: 26, // Residuo de bug previo
+        location: 'breeding',
+      },
+      rng,
+    );
+    const kantoRaichu = createPokemonInstance(
+      {
+        speciesId: 26,
+        level: 35,
+        uid: 'kanto_raichu',
+        location: 'breeding',
+      },
+      rng,
+    );
+
+    // Incluso antes de migrar, getPokemonGroupId prioriza la etapa final real (#10000)
+    expect(getPokemonGroupId(staleAlolaRaichu)).toBe(10000);
+
+    const base = createInitialSaveState();
+    const state = {
+      ...base,
+      pokemon: [kantoRaichu, staleAlolaRaichu],
+      speciesConfigs: {
+        ...base.speciesConfigs,
+        26: {
+          speciesId: 26,
+          breederUids: ['kanto_raichu', 'stale_alola_raichu'],
+          autoRelease: false,
+          autoReleaseShinies: false,
+          autoReleaseFinalStageOnly: false,
+          targetHabitatId: null,
+          autoEvolveBranch: true,
+          breedingProgress: 0,
+        },
+      },
+    };
+
+    const migrated = migrateSpeciesConfigsToFinalStage(state);
+    const cleanedAlola = migrated.pokemon.find((p) => p.uid === 'stale_alola_raichu');
+    expect(cleanedAlola?.inheritedBranchId).toBeUndefined();
+    expect(migrated.speciesConfigs[26]?.breederUids).toEqual(['kanto_raichu']);
+    expect(migrated.speciesConfigs[10000]?.breederUids).toEqual(['stale_alola_raichu']);
   });
 });

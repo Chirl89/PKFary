@@ -693,3 +693,22 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 27 queda cerrado y fusionado en `main` en `v0.28.0` (`eslint` 0/0, `vitest` 79/79 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.29.0] - Paso 28.0: Separación de Ramas Evolutivas y Limpieza de `inheritedBranchId`
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Corregido el bug que agrupaba formas regionales o ramas evolutivas distintas (como **Raichu `#26`** y **Raichu de Alola `#10000`**) en la misma tarjeta de Zona de Cría cuando una pre-evolución con `inheritedBranchId` se evolucionaba manualmente hacia otra rama, con saneamiento automático de partidas existentes (locales, importadas y en la nube).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Precedencia de grupo por etapa final real (`src/data/speciesCatalog.ts`):** `getSpeciesGroupId()` resuelve ahora primero `resolveSingleFinalStageId(speciesId)` y solo aplica `inheritedBranchId` mientras el Pokémon siga en una pre-evolución ramificada sin rama física definida (`singleFinal === null`).
+- **Limpieza al evolucionar (`src/engine/evolutionEngine.ts`):** `applyEvolutionToInstance()` borra `inheritedBranchId` siempre que `newSpecies.isFinalStage`, `inheritedBranchId === newSpecies.id` o `!canReachEvolutionTarget(newSpecies.id, inheritedBranchId)`.
+- **Saneamiento de partidas existentes (`src/engine/habitatEngine.ts`):** `migrateSpeciesConfigsToFinalStage()` elimina `inheritedBranchId` obsoletos en Pokémon con etapa final única y separa en su propia tarjeta cualquier ejemplar que hubiera quedado mezclado en `breederUids` de otra rama, manteniendo 100 % compatibilidad con `saveVersion: 1`.
+- **Tests (`tests/engine/incubationAndEvolution.test.ts`):** 2 nuevos tests validando la separación de *Raichu* / *Raichu de Alola*, la evaluación genética correcta (`Miedosa`/`Modesta` + `Cola Surf`) y la migración de saves existentes (**81/81 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 28 queda cerrado y fusionado en `main` en `v0.29.0` (`eslint` 0/0, `vitest` 81/81 y `tsc -b && vite build` PWA en verde).
