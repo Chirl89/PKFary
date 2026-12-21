@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   calculateSafariEconomySnapshot,
   countGroupsNeedingAttention,
+  type StartExpeditionOptions,
 } from './engine';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useGameLoop } from './hooks/useGameLoop';
@@ -110,6 +111,23 @@ export function App() {
     setActivityLogOpen(true);
     store.markActivityLogRead();
   }, [store]);
+
+  const handleStartMateSearch = useCallback(
+    (zoneId: string, options: StartExpeditionOptions): boolean => {
+      const ok = store.startExpedition(zoneId, options);
+      if (ok) {
+        setSelectedFamilyId(null);
+        setActiveTab('expeditions');
+      }
+      return ok;
+    },
+    [store],
+  );
+
+  const handleGoToActiveExpedition = useCallback(() => {
+    setSelectedFamilyId(null);
+    setActiveTab('expeditions');
+  }, []);
 
   useGamepadNav({
     onTabPrev: handleTabPrev,
@@ -273,6 +291,9 @@ export function App() {
         familyId={selectedFamilyId}
         state={state}
         store={store}
+        hasActiveExpedition={activeExpedition !== null}
+        onStartMateSearch={handleStartMateSearch}
+        onGoToActiveExpedition={handleGoToActiveExpedition}
         onClose={() => setSelectedFamilyId(null)}
       />
 

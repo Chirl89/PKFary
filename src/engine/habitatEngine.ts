@@ -1768,3 +1768,42 @@ export function getPokemonExposureWarning(
 
   return null;
 }
+
+export interface LockedHabitatCompatibleStats {
+  /** IDs de especies distintas que posee el jugador compatibles con este hábitat. */
+  compatibleSpeciesIds: number[];
+  /** Subconjunto de esas especies que aún no tienen ningún hábitat desbloqueado compatible. */
+  urgentSpeciesIds: number[];
+}
+
+/**
+ * Calcula cuántas especies distintas que posee el jugador son compatibles con un
+ * hábitat (pensado especialmente para priorizar qué hábitat bloqueado desbloquear antes).
+ */
+export function getLockedHabitatCompatibleStats(
+  state: SaveState,
+  habitatId: HabitatId,
+): LockedHabitatCompatibleStats {
+  const compatibleSet = new Set<number>();
+  const urgentSet = new Set<number>();
+
+  for (const mon of state.pokemon) {
+    if (compatibleSet.has(mon.speciesId)) continue;
+    if (!isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId)) continue;
+
+    compatibleSet.add(mon.speciesId);
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp) continue;
+    const hasAnyUnlockedHabitat = getCompatibleHabitatIds(sp).some(
+      (hId) => state.habitats[hId]?.unlocked,
+    );
+    if (!hasAnyUnlockedHabitat) {
+      urgentSet.add(mon.speciesId);
+    }
+  }
+
+  return {
+    compatibleSpeciesIds: Array.from(compatibleSet).sort((a, b) => a - b),
+    urgentSpeciesIds: Array.from(urgentSet).sort((a, b) => a - b),
+  };
+}

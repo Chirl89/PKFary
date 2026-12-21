@@ -104,6 +104,11 @@ export const STARTER_EXPEDITION_INITIAL_PASSES = 2;
 export const LEGENDARY_RADAR_PE_COST = 10;
 export const LEGENDARY_RADAR_WEIGHT_MULTIPLIER = 5;
 
+/** Impulso opcional con PE para buscar pareja de una especie en expediciones. */
+export const MATE_SEARCH_PE_COST = 5;
+export const MATE_SEARCH_SPECIES_CHANCE = 0.45;
+export const MATE_SEARCH_GENDER_CHANCE = 0.85;
+
 /** Configuración de la Tienda de Huevos estilo PokéFarm Q. */
 export const EGG_SHOP_SIZE = 6;
 export const EGG_SHOP_REFRESH_SECONDS = 1200; // 20 minutos

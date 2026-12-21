@@ -7,13 +7,17 @@ import {
 } from '../data/speciesCatalog';
 import {
   BREEDING_CYCLE_SECONDS,
+  MATE_SEARCH_GENDER_CHANCE,
+  MATE_SEARCH_SPECIES_CHANCE,
   MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
   areBreedersCompatible,
   calculateGeneticScore,
   calculateIvPercent,
+  canStartExpedition,
   evaluateGroupBreedingAttention,
   familyHasBranchedEvolution,
+  findMateSearchInfoForGroup,
   findValidBreedingPairs,
   getAvailableEvolutions,
   getCompatibleHabitatIds,
@@ -22,15 +26,17 @@ import {
   getPokemonExposureWarning,
   getPokemonGroupId,
   getSpeciesBreedingConfig,
+  getStarterExpeditionPasses,
   isBestAbilityForEvaluation,
   isBestNatureForEvaluation,
   isEligibleBreeder,
   isUntouchableInBacklog,
   type PokemonExposureWarning,
+  type StartExpeditionOptions,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { HabitatId, PokemonInstance, SaveState } from '../types';
-import { formatDuration, formatSpeciesNumber } from '../utils/formatters';
+import { formatDuration, formatMoney, formatSpeciesNumber } from '../utils/formatters';
 import { EggGraphic } from './EggGraphic';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
@@ -39,6 +45,9 @@ interface SpeciesDetailSheetProps {
   familyId: number | null;
   state: SaveState;
   store: GameStore;
+  hasActiveExpedition: boolean;
+  onStartMateSearch: (zoneId: string, options: StartExpeditionOptions) => boolean;
+  onGoToActiveExpedition: () => void;
   onClose: () => void;
 }
 
@@ -55,6 +64,9 @@ export function SpeciesDetailSheet({
   familyId,
   state,
   store,
+  hasActiveExpedition,
+  onStartMateSearch,
+  onGoToActiveExpedition,
   onClose,
 }: SpeciesDetailSheetProps) {
   const [confirmReleaseUid, setConfirmReleaseUid] = useState<string | null>(null);
@@ -64,8 +76,10 @@ export function SpeciesDetailSheet({
     warning: PokemonExposureWarning;
   } | null>(null);
   const [expandedHabitatsFamilyId, setExpandedHabitatsFamilyId] = useState<number | null>(null);
+  const [mateBoostFamilyId, setMateBoostFamilyId] = useState<number | null>(null);
 
   const showHabitatMembers = familyId !== null && expandedHabitatsFamilyId === familyId;
+  const matePeBoostEnabled = familyId !== null && mateBoostFamilyId === familyId;
 
   const groupSpecies = familyId !== null ? getSpeciesById(familyId) : undefined;
   const baseSpecies = groupSpecies
@@ -123,6 +137,11 @@ export function SpeciesDetailSheet({
       (p) => getPokemonGroupId(p) === familyId && p.pendingEvolution === true,
     );
   }, [state.pokemon, familyId]);
+
+  const mateSearchInfo = useMemo(
+    () => (familyId !== null ? findMateSearchInfoForGroup(state, familyId) : null),
+    [state, familyId],
+  );
 
   if (familyId === null || !groupSpecies || !baseSpecies || !config) {
     return null;
@@ -508,6 +527,177 @@ export function SpeciesDetailSheet({
               </div>
             </div>
           )}
+
+          {/* Botón de buscar pareja (cuando falta ♂ o ♀ en esta especie) */}
+          {mateSearchInfo && (() => {
+            const genderSymbol = mateSearchInfo.missingGender === 'M' ? '♂' : '♀';
+            const starterPasses = getStarterExpeditionPasses(state);
+            const mateBoostPayload = matePeBoostEnabled
+              ? {
+                  targetSpeciesIds: mateSearchInfo.targetWildSpeciesIds,
+                  targetGender: mateSearchInfo.missingGender,
+                  groupSpeciesId: groupSpecies.id,
+                }
+              : undefined;
+            const freePassCheck = canStartExpedition(state, mateSearchInfo.zone.id, {
+              useFreePass: true,
+              mateSearchBoost: mateBoostPayload,
+            });
+            const paidCheck = canStartExpedition(state, mateSearchInfo.zone.id, {
+              useFreePass: false,
+              mateSearchBoost: mateBoostPayload,
+            });
+            const showDualButtons = starterPasses > 0;
+            const hasEnoughPe = state.specialPoints >= mateSearchInfo.peBoostCost;
+
+            return (
+              <div className="space-y-2.5 rounded-2xl border border-pink-500/35 bg-pink-950/15 p-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-white">
+                      <span>💞 Buscar pareja</span>
+                      <span
+                        className={
+                          mateSearchInfo.missingGender === 'M'
+                            ? 'text-sky-300'
+                            : 'text-pink-300'
+                        }
+                      >
+                        {genderSymbol}
+                      </span>
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                        {mateSearchInfo.zone.icon} {mateSearchInfo.zone.name}
+                      </span>
+                      {mateSearchInfo.isCapturedOriginZone && (
+                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          Zona de captura
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Coste de expedición:{' '}
+                      <strong className="text-amber-300">
+                        {formatMoney(mateSearchInfo.zone.entryCost)}
+                      </strong>
+                      {starterPasses > 0 && (
+                        <>
+                          {' '}·{' '}
+                          <span className="text-emerald-300">
+                            {starterPasses} pase{starterPasses === 1 ? '' : 's'} gratis
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                {hasActiveExpedition ? (
+                  <button
+                    type="button"
+                    onClick={onGoToActiveExpedition}
+                    className="min-h-11 w-full rounded-xl bg-amber-400 px-3 text-xs font-bold text-slate-950 hover:bg-amber-300"
+                  >
+                    Tienes una expedición en curso · Ir a Explorar →
+                  </button>
+                ) : (
+                  <>
+                    <label
+                      className={`flex min-h-10 items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs ${
+                        hasEnoughPe || matePeBoostEnabled
+                          ? 'cursor-pointer border-fuchsia-500/35 bg-fuchsia-950/20'
+                          : 'cursor-not-allowed border-slate-800 bg-slate-900/60 opacity-60'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="font-semibold text-fuchsia-200">
+                          ✨ Cebo de Pareja ({mateSearchInfo.peBoostCost} PE)
+                        </span>
+                        <span className="ml-1.5 text-[11px] text-slate-300">
+                          {Math.round(MATE_SEARCH_SPECIES_CHANCE * 100)}% especie ·{' '}
+                          {Math.round(MATE_SEARCH_GENDER_CHANCE * 100)}% {genderSymbol}
+                        </span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        disabled={!hasEnoughPe && !matePeBoostEnabled}
+                        checked={matePeBoostEnabled}
+                        onChange={(e) =>
+                          setMateBoostFamilyId(e.target.checked ? familyId : null)
+                        }
+                        className="h-4 w-4 shrink-0 accent-fuchsia-400"
+                      />
+                    </label>
+
+                    {showDualButtons ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={!freePassCheck.ok}
+                          title={!freePassCheck.ok ? freePassCheck.error : undefined}
+                          onClick={() =>
+                            onStartMateSearch(mateSearchInfo.zone.id, {
+                              useFreePass: true,
+                              mateSearchBoost: mateBoostPayload,
+                            })
+                          }
+                          className={`min-h-11 w-full rounded-xl px-2.5 text-xs font-bold transition ${
+                            freePassCheck.ok
+                              ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                              : 'cursor-not-allowed bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {matePeBoostEnabled
+                            ? `🎟️ Pase + ${mateSearchInfo.peBoostCost} PE`
+                            : `🎟️ Buscar pareja ${genderSymbol}`}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!paidCheck.ok}
+                          title={!paidCheck.ok ? paidCheck.error : undefined}
+                          onClick={() =>
+                            onStartMateSearch(mateSearchInfo.zone.id, {
+                              useFreePass: false,
+                              mateSearchBoost: mateBoostPayload,
+                            })
+                          }
+                          className={`min-h-11 w-full rounded-xl border px-2.5 text-xs font-bold transition ${
+                            paidCheck.ok
+                              ? 'border-slate-600 bg-slate-800 text-white hover:border-emerald-400 hover:bg-slate-700'
+                              : 'cursor-not-allowed border-slate-800 bg-slate-900/70 text-slate-500'
+                          }`}
+                        >
+                          {matePeBoostEnabled
+                            ? `${formatMoney(mateSearchInfo.zone.entryCost)} + ${mateSearchInfo.peBoostCost} PE`
+                            : `Pagar ${formatMoney(mateSearchInfo.zone.entryCost)}`}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!paidCheck.ok}
+                        title={!paidCheck.ok ? paidCheck.error : undefined}
+                        onClick={() =>
+                          onStartMateSearch(mateSearchInfo.zone.id, {
+                            useFreePass: false,
+                            mateSearchBoost: mateBoostPayload,
+                          })
+                        }
+                        className={`min-h-11 w-full rounded-xl px-4 text-xs font-bold transition ${
+                          paidCheck.ok
+                            ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                            : 'cursor-not-allowed bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {!paidCheck.ok
+                          ? paidCheck.error
+                          : `💞 Buscar pareja ${genderSymbol} (${formatMoney(mateSearchInfo.zone.entryCost)}${matePeBoostEnabled ? ` + ${mateSearchInfo.peBoostCost} PE` : ''})`}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })()}
 
           {/* 3. Automatización del grupo */}
           <div className="grid gap-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4 sm:grid-cols-2">

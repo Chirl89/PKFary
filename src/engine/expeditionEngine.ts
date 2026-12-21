@@ -1,4 +1,5 @@
 import {
+  EXPEDITION_ZONES,
   getExpeditionZoneById,
   type ExpeditionZone,
 } from '../data/expeditions';
@@ -23,12 +24,16 @@ import {
   BASE_SHINY_CHANCE,
   LEGENDARY_RADAR_PE_COST,
   LEGENDARY_RADAR_WEIGHT_MULTIPLIER,
+  MATE_SEARCH_GENDER_CHANCE,
+  MATE_SEARCH_PE_COST,
+  MATE_SEARCH_SPECIES_CHANCE,
   STARTER_EXPEDITION_INITIAL_PASSES,
   STARTER_EXPEDITION_MAX_PASSES,
   STARTER_EXPEDITION_PASS_RECHARGE_SECONDS,
 } from './constants';
 import {
   addPokemonAndRoute,
+  getPokemonGroupId,
   type NewPokemonRouteOutcome,
 } from './habitatEngine';
 import { createPokemonInstance } from './pokemonFactory';
@@ -89,6 +94,21 @@ export interface WildEncounter {
   lastMessage: string;
 }
 
+export interface MateSearchBoost {
+  targetSpeciesIds: number[];
+  targetGender: 'M' | 'F';
+  groupSpeciesId?: number;
+}
+
+export interface MateSearchInfo {
+  groupId: number;
+  missingGender: 'M' | 'F';
+  zone: ExpeditionZone;
+  isCapturedOriginZone: boolean;
+  targetWildSpeciesIds: number[];
+  peBoostCost: number;
+}
+
 export interface ExpeditionSession {
   id: string;
   zoneId: string;
@@ -97,6 +117,7 @@ export interface ExpeditionSession {
   encountersRemaining: number;
   totalEncounters: number;
   legendaryRadarActive: boolean;
+  mateSearchBoost?: MateSearchBoost;
   currentEncounter: WildEncounter | null;
   caughtCount: number;
   fledCount: number;
@@ -111,6 +132,8 @@ export interface StartExpeditionOptions {
    * Si se omite (`undefined`), usa un pase gratuito automáticamente si hay disponibles.
    */
   useFreePass?: boolean;
+  /** Impulso opcional con PE para aumentar la probabilidad de encontrar la pareja de una especie. */
+  mateSearchBoost?: MateSearchBoost;
 }
 
 export type ExpeditionStartResult =
@@ -385,7 +408,10 @@ export function canStartExpedition(
   }
 
   const useLegendaryRadar = Boolean(options.useLegendaryRadar);
-  const peCost = useLegendaryRadar ? LEGENDARY_RADAR_PE_COST : 0;
+  const mateSearchBoost = options.mateSearchBoost;
+  const peCost =
+    (useLegendaryRadar ? LEGENDARY_RADAR_PE_COST : 0) +
+    (mateSearchBoost ? MATE_SEARCH_PE_COST : 0);
 
   if (useLegendaryRadar && pool.legendaries.length === 0) {
     return {
@@ -394,10 +420,24 @@ export function canStartExpedition(
     };
   }
 
+  if (mateSearchBoost) {
+    const hasTargetInPool = pool.all.some((sp) =>
+      mateSearchBoost.targetSpeciesIds.includes(sp.id),
+    );
+    if (!hasTargetInPool) {
+      return {
+        ok: false,
+        error: `La especie objetivo no aparece en ${zone.name}.`,
+      };
+    }
+  }
+
   if (peCost > 0 && state.specialPoints < peCost) {
     return {
       ok: false,
-      error: `Necesitas ${peCost} PE para activar el Radar Legendario.`,
+      error: mateSearchBoost && !useLegendaryRadar
+        ? `Necesitas ${peCost} PE para activar el Cebo de Pareja.`
+        : `Necesitas ${peCost} PE para activar los impulsos de expedición.`,
     };
   }
 
@@ -502,28 +542,156 @@ function pickEncounterRarityAndSpecies(
   return { rarity: chosen.rarity, species };
 }
 
+function resolveSpeciesRarityInPool(
+  pool: ZoneEncounterPool,
+  speciesId: number,
+): EncounterRarity {
+  if (pool.common.some((sp) => sp.id === speciesId)) return 'common';
+  if (pool.uncommon.some((sp) => sp.id === speciesId)) return 'uncommon';
+  if (pool.rare.some((sp) => sp.id === speciesId)) return 'rare';
+  return 'special';
+}
+
+export function findMateSearchInfoForGroup(
+  state: SaveState,
+  groupId: number,
+): MateSearchInfo | null {
+  const groupSpecies = getSpeciesById(groupId);
+  if (
+    !groupSpecies ||
+    !groupSpecies.hasGender ||
+    groupSpecies.isDitto ||
+    groupSpecies.isLegendary
+  ) {
+    return null;
+  }
+
+  const groupMembers = state.pokemon.filter(
+    (mon) => getPokemonGroupId(mon) === groupId,
+  );
+  const hasMale = groupMembers.some((mon) => mon.gender === 'M');
+  const hasFemale = groupMembers.some((mon) => mon.gender === 'F');
+
+  if ((hasMale && hasFemale) || (!hasMale && !hasFemale)) {
+    return null;
+  }
+
+  const missingGender: 'M' | 'F' = hasMale ? 'F' : 'M';
+  const familyBaseId = groupSpecies.baseStageId;
+
+  const getMatchingWildIdsInZone = (zone: ExpeditionZone): number[] =>
+    zone.speciesIds.filter((id) => {
+      const sp = getSpeciesById(id);
+      return Boolean(
+        sp &&
+          !sp.isLegendary &&
+          !sp.isDitto &&
+          sp.hasGender &&
+          sp.baseStageId === familyBaseId,
+      );
+    });
+
+  // 1. Priorizar la zona donde se capturó alguno de los ejemplares de este grupo
+  for (const mon of groupMembers) {
+    if (!mon.capturedZoneId) continue;
+    const originZone = getExpeditionZoneById(mon.capturedZoneId);
+    if (!originZone) continue;
+    if (!isRegionUnlocked(originZone.regionId, state.discoveredSpeciesIds)) continue;
+    const matchingIds = getMatchingWildIdsInZone(originZone);
+    if (matchingIds.length > 0) {
+      return {
+        groupId,
+        missingGender,
+        zone: originZone,
+        isCapturedOriginZone: true,
+        targetWildSpeciesIds: matchingIds,
+        peBoostCost: MATE_SEARCH_PE_COST,
+      };
+    }
+  }
+
+  // 2. Fallback para partidas existentes, starters o nacidos de huevo:
+  // buscar la zona desbloqueada más barata y concentrada donde aparezca su línea evolutiva
+  const candidates = EXPEDITION_ZONES.map((zone) => ({
+    zone,
+    matchingIds: isRegionUnlocked(zone.regionId, state.discoveredSpeciesIds)
+      ? getMatchingWildIdsInZone(zone)
+      : [],
+  }))
+    .filter((entry) => entry.matchingIds.length > 0)
+    .sort((a, b) => {
+      if (a.zone.entryCost !== b.zone.entryCost) {
+        return a.zone.entryCost - b.zone.entryCost;
+      }
+      return a.zone.speciesIds.length - b.zone.speciesIds.length;
+    });
+
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  return {
+    groupId,
+    missingGender,
+    zone: candidates[0].zone,
+    isCapturedOriginZone: false,
+    targetWildSpeciesIds: candidates[0].matchingIds,
+    peBoostCost: MATE_SEARCH_PE_COST,
+  };
+}
+
 export function generateWildEncounter(
   zone: ExpeditionZone,
   rng: Rng = defaultRng,
   options: {
     discoveredSpeciesIds?: readonly number[];
     legendaryRadarActive?: boolean;
+    mateSearchBoost?: MateSearchBoost;
   } = {},
 ): WildEncounter {
-  const { rarity, species } = pickEncounterRarityAndSpecies(
-    zone,
-    rng,
-    options.discoveredSpeciesIds,
-    options.legendaryRadarActive ?? false,
-  );
+  const pool = getZoneEncounterPool(zone, options.discoveredSpeciesIds);
+  const mateBoost = options.mateSearchBoost;
+  const boostedTargets = mateBoost
+    ? pool.all.filter((sp) => mateBoost.targetSpeciesIds.includes(sp.id))
+    : [];
+
+  let rarity: EncounterRarity;
+  let species: Species;
+
+  if (boostedTargets.length > 0 && rng.next() < MATE_SEARCH_SPECIES_CHANCE) {
+    species = pickRandom(rng, boostedTargets);
+    rarity = resolveSpeciesRarityInPool(pool, species.id);
+  } else {
+    const picked = pickEncounterRarityAndSpecies(
+      zone,
+      rng,
+      options.discoveredSpeciesIds,
+      options.legendaryRadarActive ?? false,
+    );
+    rarity = picked.rarity;
+    species = picked.species;
+  }
+
   const level = randomInt(rng, zone.levelRange[0], zone.levelRange[1]);
   const shinyChance = Math.min(0.25, BASE_SHINY_CHANCE * zone.shinyRateMultiplier);
   const isShiny = rng.next() < shinyChance;
+
+  let forcedGender: PokemonGender | undefined;
+  if (
+    mateBoost &&
+    mateBoost.targetSpeciesIds.includes(species.id) &&
+    species.hasGender
+  ) {
+    const opposite: 'M' | 'F' = mateBoost.targetGender === 'M' ? 'F' : 'M';
+    forcedGender =
+      rng.next() < MATE_SEARCH_GENDER_CHANCE ? mateBoost.targetGender : opposite;
+  }
 
   const instance = createPokemonInstance(
     {
       speciesId: species.id,
       level,
+      gender: forcedGender,
       isShiny,
       location: 'pc',
       habitatId: null,
@@ -644,9 +812,11 @@ export function startExpedition(
   }
 
   const { zone, usesFreePass, useLegendaryRadar, peCost } = check;
+  const mateSearchBoost = options.mateSearchBoost;
   const firstEncounter = generateWildEncounter(zone, rng, {
     discoveredSpeciesIds: state.discoveredSpeciesIds,
     legendaryRadarActive: useLegendaryRadar,
+    mateSearchBoost,
   });
   const species = getSpeciesById(firstEncounter.speciesId);
 
@@ -663,6 +833,14 @@ export function startExpedition(
   );
 
   const radarNote = useLegendaryRadar ? ' · ✨ Radar Legendario activo' : '';
+  const mateTargetName = mateSearchBoost
+    ? (getSpeciesById(
+        mateSearchBoost.groupSpeciesId ?? mateSearchBoost.targetSpeciesIds[0],
+      )?.name ?? 'pareja')
+    : '';
+  const mateNote = mateSearchBoost
+    ? ` · 💞 Cebo de Pareja (${mateTargetName} ${mateSearchBoost.targetGender === 'M' ? '♂' : '♀'})`
+    : '';
   const session: ExpeditionSession = {
     id: generateUid(rng, 'exp'),
     zoneId: zone.id,
@@ -671,11 +849,12 @@ export function startExpedition(
     encountersRemaining: Math.max(0, zone.encountersPerRun - 1),
     totalEncounters: zone.encountersPerRun,
     legendaryRadarActive: useLegendaryRadar,
+    mateSearchBoost,
     currentEncounter: firstEncounter,
     caughtCount: 0,
     fledCount: 0,
     log: [
-      `Expedición iniciada en ${zone.name} (${zone.safariBalls} Safari Balls${radarNote}).`,
+      `Expedición iniciada en ${zone.name} (${zone.safariBalls} Safari Balls${radarNote}${mateNote}).`,
       species
         ? `Encuentro 1/${zone.encountersPerRun}: ${species.name} Nv. ${firstEncounter.level}.`
         : firstEncounter.lastMessage,
@@ -719,6 +898,7 @@ export function advanceExpeditionEncounter(
   const nextEncounter = generateWildEncounter(zone, rng, {
     discoveredSpeciesIds: state?.discoveredSpeciesIds,
     legendaryRadarActive: session.legendaryRadarActive,
+    mateSearchBoost: session.mateSearchBoost,
   });
   const species = getSpeciesById(nextEncounter.speciesId);
   const encounterNumber = session.totalEncounters - session.encountersRemaining + 1;
@@ -869,6 +1049,7 @@ export function performSafariAction(
       isShiny: encounter.isShiny,
       location: 'pc' as const,
       habitatId: null,
+      capturedZoneId: session.zoneId,
     };
 
     const routed = addPokemonAndRoute(state, capturedPokemon);

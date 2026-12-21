@@ -7,12 +7,14 @@ import {
   getHabitatCapacityForLevel,
   getHabitatIncomeMultiplier,
   getHabitatUpgradeCost,
+  getLockedHabitatCompatibleStats,
   getNextHabitatUnlockCost,
   getPokemonExposureWarning,
   getPokemonGroupId,
   HABITAT_INCOME_BONUS_PER_LEVEL,
   isSpeciesCompatibleWithHabitat,
   MAX_HABITAT_LEVEL,
+  type LockedHabitatCompatibleStats,
   type PokemonExposureWarning,
   type SafariEconomySnapshot,
 } from '../engine';
@@ -91,6 +93,23 @@ export function HabitatsView({
 
   const nextUnlockCost = getNextHabitatUnlockCost(state);
   const canAffordUnlock = state.money >= nextUnlockCost;
+
+  const lockedHabitatStatsById = useMemo(() => {
+    const map = {} as Record<HabitatId, LockedHabitatCompatibleStats>;
+    for (const h of HABITATS) {
+      if (!state.habitats[h.id].unlocked) {
+        map[h.id] = getLockedHabitatCompatibleStats(state, h.id);
+      }
+    }
+    return map;
+  }, [state]);
+
+  const selectedLockedStats = !selectedState.unlocked
+    ? (lockedHabitatStatsById[selectedHabitatId] ?? {
+        compatibleSpeciesIds: [],
+        urgentSpeciesIds: [],
+      })
+    : null;
   const upgradeCost = getHabitatUpgradeCost(selectedHabitatId, selectedState.level);
   const canAffordUpgrade = upgradeCost !== null && state.money >= upgradeCost;
   const nextLevelCapacity =
@@ -183,8 +202,26 @@ export function HabitatsView({
                         {` · Visitas ×${metrics.visitorRateMultiplier.toFixed(1)}`}
                       </>
                     ) : (
-                      <span className={affordable ? 'font-semibold text-emerald-300' : undefined}>
-                        {formatMoney(nextUnlockCost)}
+                      <span className="flex items-center gap-1">
+                        <span className={affordable ? 'font-semibold text-emerald-300' : undefined}>
+                          {formatMoney(nextUnlockCost)}
+                        </span>
+                        {(() => {
+                          const stats = lockedHabitatStatsById[habitat.id];
+                          const compatCount = stats?.compatibleSpeciesIds.length ?? 0;
+                          const urgentCount = stats?.urgentSpeciesIds.length ?? 0;
+                          if (compatCount === 0) return null;
+                          return (
+                            <span
+                              className={`font-semibold ${
+                                urgentCount > 0 ? 'text-amber-300' : 'text-sky-300'
+                              }`}
+                              title={`${compatCount} especie(s) tuyas compatibles (${urgentCount} sin ningún hábitat abierto)`}
+                            >
+                              · {compatCount} esp.
+                            </span>
+                          );
+                        })()}
                       </span>
                     )}
                   </div>
@@ -245,8 +282,29 @@ export function HabitatsView({
                         {hState.pokemonUids.length}/{hState.capacity}
                       </span>
                     ) : (
-                      <span className={affordable ? 'font-semibold text-emerald-300' : undefined}>
-                        {formatMoney(nextUnlockCost)}
+                      <span className="flex items-center justify-between gap-1">
+                        <span className={affordable ? 'font-semibold text-emerald-300' : undefined}>
+                          {formatMoney(nextUnlockCost)}
+                        </span>
+                        {(() => {
+                          const stats = lockedHabitatStatsById[habitat.id];
+                          const compatCount = stats?.compatibleSpeciesIds.length ?? 0;
+                          const urgentCount = stats?.urgentSpeciesIds.length ?? 0;
+                          return (
+                            <span
+                              className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-bold ${
+                                urgentCount > 0
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : compatCount > 0
+                                    ? 'bg-sky-500/15 text-sky-300'
+                                    : 'text-slate-500'
+                              }`}
+                              title={`${compatCount} especie(s) tuyas compatibles (${urgentCount} sin ningún hábitat abierto)`}
+                            >
+                              {compatCount} esp.
+                            </span>
+                          );
+                        })()}
                       </span>
                     )}
                   </div>
@@ -719,6 +777,62 @@ export function HabitatsView({
               Desbloquear ({formatMoney(nextUnlockCost)})
             </button>
           </div>
+
+          {selectedLockedStats && (
+            <div className="mt-4 space-y-2.5 rounded-xl border border-slate-800/90 bg-slate-950/60 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-white">
+                  Especies compatibles en tu Safari:{' '}
+                  <span
+                    className={
+                      selectedLockedStats.compatibleSpeciesIds.length > 0
+                        ? 'text-emerald-300'
+                        : 'text-slate-400'
+                    }
+                  >
+                    {selectedLockedStats.compatibleSpeciesIds.length}
+                  </span>
+                </span>
+                {selectedLockedStats.urgentSpeciesIds.length > 0 && (
+                  <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+                    {selectedLockedStats.urgentSpeciesIds.length} sin ningún hábitat abierto aún
+                  </span>
+                )}
+              </div>
+
+              {selectedLockedStats.compatibleSpeciesIds.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {selectedLockedStats.compatibleSpeciesIds.map((spId) => {
+                    const sp = getSpeciesById(spId);
+                    if (!sp) return null;
+                    const isUrgent = selectedLockedStats.urgentSpeciesIds.includes(spId);
+                    return (
+                      <div
+                        key={spId}
+                        title={
+                          isUrgent
+                            ? `${sp.name} (Sin ningún hábitat desbloqueado aún)`
+                            : `${sp.name} (Compatible con ${selectedConfig.type})`
+                        }
+                        className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                          isUrgent
+                            ? 'border-amber-500/45 bg-amber-500/10 text-amber-100'
+                            : 'border-slate-800 bg-slate-900/80 text-slate-200'
+                        }`}
+                      >
+                        <PokemonSprite slug={sp.slug} name={sp.name} size={28} />
+                        <span>{sp.name}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-400">
+                  Todavía no tienes Pokémon compatibles con tipo {selectedConfig.type} en tu Safari.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
       </div>

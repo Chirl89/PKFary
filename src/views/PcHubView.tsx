@@ -22,7 +22,14 @@ interface PcHubViewProps {
   onSelectFamily: (groupId: number) => void;
 }
 
-type HubQuickFilter = 'all' | 'attention' | 'breeding' | 'evaluation' | 'pending' | 'shiny';
+type HubQuickFilter =
+  | 'all'
+  | 'attention'
+  | 'no_pair'
+  | 'breeding'
+  | 'evaluation'
+  | 'pending'
+  | 'shiny';
 type HubSortOption = 'attention' | 'pokedex' | 'name' | 'score' | 'count';
 
 interface GroupSummary {
@@ -34,6 +41,8 @@ interface GroupSummary {
   totalCount: number;
   breederCount: number;
   validPairsCount: number;
+  missingPair: boolean;
+  missingGender: 'M' | 'F' | null;
   backlogTotalCount: number;
   backlogPokemonCount: number;
   eggCount: number;
@@ -87,9 +96,13 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
       let habitatCount = 0;
       let managedCount = 0;
       let hasShiny = breeders.some((b) => b.isShiny);
+      let hasOwnedMale = false;
+      let hasOwnedFemale = false;
 
       for (const mon of state.pokemon) {
         if (getPokemonGroupId(mon) !== groupId) continue;
+        if (mon.gender === 'M') hasOwnedMale = true;
+        if (mon.gender === 'F') hasOwnedFemale = true;
         if (mon.location === 'habitat') {
           habitatCount += 1;
         } else {
@@ -97,6 +110,18 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
           if (mon.isShiny) hasShiny = true;
         }
       }
+
+      const missingPair =
+        groupSpecies.hasGender &&
+        !groupSpecies.isDitto &&
+        !groupSpecies.isLegendary &&
+        validPairs.length === 0 &&
+        ((hasOwnedMale && !hasOwnedFemale) || (!hasOwnedMale && hasOwnedFemale));
+      const missingGender: 'M' | 'F' | null = missingPair
+        ? hasOwnedMale
+          ? 'F'
+          : 'M'
+        : null;
 
       const activeBreedingEgg = state.eggs.find(
         (egg) => egg.source === 'breeding' && getEggGroupId(egg) === groupId,
@@ -121,6 +146,8 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         totalCount: managedCount,
         breederCount: breeders.length,
         validPairsCount: validPairs.length,
+        missingPair,
+        missingGender,
         backlogTotalCount: backlogStats.totalCount,
         backlogPokemonCount: backlogStats.backlogCount,
         eggCount: backlogStats.eggCount,
@@ -155,6 +182,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
     const filtered = groups.filter((g) => {
       if (selectedType !== 'ALL' && !g.types.includes(selectedType)) return false;
       if (quickFilter === 'attention' && !g.needsAttention) return false;
+      if (quickFilter === 'no_pair' && !g.missingPair) return false;
       if (quickFilter === 'breeding' && g.breederCount === 0) return false;
       if (quickFilter === 'evaluation' && g.backlogPokemonCount === 0) return false;
       if (quickFilter === 'pending' && g.pendingEvoCount === 0) return false;
@@ -193,6 +221,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
 
   const pendingGroups = groups.filter((g) => g.pendingEvoCount > 0);
   const attentionCount = groups.filter((g) => g.needsAttention).length;
+  const noPairCount = groups.filter((g) => g.missingPair).length;
   const managedPokemonTotal = useMemo(
     () => groups.reduce((acc, g) => acc + g.totalCount, 0),
     [groups],
@@ -267,6 +296,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
               [
                 ['all', 'Todas'],
                 ['attention', `Atención${attentionCount > 0 ? ` (${attentionCount})` : ''}`],
+                ['no_pair', `Sin pareja${noPairCount > 0 ? ` (${noPairCount})` : ''}`],
                 ['breeding', 'Con Cría'],
                 ['evaluation', 'Reserva'],
                 ['pending', 'Evolución'],
