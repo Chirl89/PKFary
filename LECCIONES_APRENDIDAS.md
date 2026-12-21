@@ -304,3 +304,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Usar `state.satisfaction` suavizada en `calculateSafariEconomySnapshot()` y no mostrar una cuenta atrás separada para la próxima visita.
   - *Causa técnica:* Mezclar el valor suavizado en transición (`state.satisfaction`) dentro de una métrica de cadencia en UI, y acoplar la felicidad a la capacidad actual en vez de a techos globales del juego.
   - *Solución Definitiva Comprobada:* Basar la felicidad en techos globales absolutos con curvas `sqrt` (coherentes con el 50–60 % de ocupación objetivo: `1.000` población, `1.000` variedad, `18` hábitats), calcular `visitorIntervalSeconds` sobre `targetSatisfaction` junto con un termostato `calculateVisitorOccupancyFactor()` sobre hábitats poblados, y exponer `nextVisitorInSeconds` como cuenta atrás real en `SafariHeader.tsx`.
+
+
+
+* **Colisión de iconos `★`, desempates entre perfectos y especies sin habilidades listadas como `#851 Magearna` (Paso 30):**
+  - *Problema:* Reutilizar `★` a la vez para Shiny, Naturaleza óptima y Habilidad óptima generaba ambigüedad visual al añadir una estrella para Pokémon Perfectos; además, en empates de `calculateGeneticScore` (`222`/`262`) el orden era arbitrario (sin priorizar etapa evolutiva ni nivel), y `#851 Magearna` tiene `abilities: []` / `bestAbilities: []` en `species.json`, provocando error en `pickRandom(rng, species.abilities)` al instanciarla y haciendo inalcanzable la condición de perfección.
+  - *Intento preliminar / fallo:* El test unitario de `isPerfectPokemon` con `#851 Magearna` destapó inmediatamente la excepción de `pickRandom` sobre array vacío en `createPokemonInstance`.
+  - *Causa técnica:* Falta de guarda `species.abilities.length > 0` en `createPokemonInstance()` y ausencia de comparador de desempate compartido.
+  - *Solución Definitiva Comprobada:* Separar la iconografía en `★` (Naturaleza/Habilidad), `⭐`/`🌟` (1 / 2+ Perfectos), `✨`/`💫` (Shiny / pareja doble-Shiny) y `🔮` (evolución pendiente); centralizar `isPerfectPokemon()` (tratando `bestAbilities.length === 0` como satisfecho) y `comparePokemonQualityDesc()` en `src/engine/pokemonFactory.ts`; y añadir fallback seguro en `createPokemonInstance()` cuando `species.abilities.length === 0`.

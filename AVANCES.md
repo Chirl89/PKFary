@@ -737,3 +737,30 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 29 queda cerrado y fusionado en `main` en `v0.30.0` (`eslint` 0/0, `vitest` 83/83 y `tsc -b && vite build` PWA en verde).
+
+
+
+
+---
+
+## [v0.31.0] - Paso 30.0: Marca de Perfectos (`⭐`/`🌟`), Desempates Deterministas y Tasa Shiny Escalonada
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Añadida la **marca de Pokémon Perfectos** (`6×31` IVs + Naturaleza ★ + Habilidad ★, ignorando Shiny) con **`⭐`** (1 perfecto) y **`🌟`** (2+ perfectos) en Zona de Cría, implementado un **desempate determinista unificado** para empates en el techo genético (`222`/`262`), migrados todos los iconos de **Shiny** a **`✨`** (con **`💫`** para parejas doble-Shiny) y escalonada la probabilidad shiny de cría a **`1/8192` → `1/4096` → `1/2048`**.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor puro (`src/engine/pokemonFactory.ts`, `src/engine/habitatEngine.ts`, `src/engine/constants.ts`, `src/engine/breedingEngine.ts`):**
+  - Añadidos `isPerfectPokemon()` (con guarda para `#851 Magearna` sin `bestAbilities` y exclusión de pre-evoluciones ramificadas sin rama) y `comparePokemonQualityDesc()` (`score` → `isPerfectPokemon` → etapa evolutiva → `level` → `uid`), más guarda en `createPokemonInstance()` para especies sin habilidades listadas.
+  - Conectado el desempate en `enforceAutoReleaseForGroup()`, `evaluateGroupBreedingAttention()` y `migrateSpeciesConfigsToFinalStage()`.
+  - Añadidas `ONE_SHINY_PARENT_CHANCE = 1 / 4096`, `BOTH_SHINY_PARENTS_CHANCE = 1 / 2048` y `getBreedingShinyChance()`.
+- **UI (`src/views/PcHubView.tsx`, `src/components/SpeciesDetailSheet.tsx`, `src/views/HabitatsView.tsx`, `src/components/HabitatScene.tsx`, `src/components/CaptureScene.tsx`, `src/components/SafariHeader.tsx`, `src/engine/expeditionEngine.ts`):**
+  - Tarjetas de Zona de Cría (PC y móvil `< sm`) con `⭐` / `🌟`, `✨` / `💫` y filtro rápido `⭐ Perfectos`.
+  - Cabecera de Cría en `SpeciesDetailSheet` con badges `✨ 1× Shiny · 1/4096` y `💫 2× Shiny · 1/2048`, badge `⭐ Perfecto` en ejemplares y ordenación con `comparePokemonQualityDesc`.
+  - Unificación global de Shiny a `✨` (y `🔮 Evo` para evoluciones pendientes) evitando colisiones visuales con `★` (Naturaleza/Habilidad).
+- **Tests (`tests/engine/rebalanceAndEggShop.test.ts`, `tests/engine/pokemonFactoryAndHabitats.test.ts`):**
+  - 2 nuevos tests y ampliación de la suite shiny (**85/85 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 30 queda cerrado y fusionado en `main` en `v0.31.0` (`eslint` 0/0, `vitest` 85/85 y `tsc -b && vite build` PWA en verde).

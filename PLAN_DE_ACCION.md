@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.30.0`
+* **Versión Activa:** `0.31.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -41,11 +41,12 @@
 | 27.0 | Hábitats estilo Rutas Pokémon SoulSilver y Sprites Acompañantes | Extracción de los `1.052/1.052` sprites acompañantes de ChirlGold (normal + shiny, 4 direcciones × 2 frames), 18 mapas de ruta pixel-art SoulSilver (`768×384` WebP) con máscaras de colisión `24×12` individuales, renderizado Canvas 2D `640×320` a escala entera 1:1, cartel de madera HGSS, Top 10 especies únicas más caras con relleno hasta 10 y caché PWA `CacheFirst` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 28.0 | Separación de Ramas Evolutivas y Limpieza de `inheritedBranchId` | Priorización de `resolveSingleFinalStageId(speciesId)` sobre `inheritedBranchId` en `getSpeciesGroupId()`, limpieza de `inheritedBranchId` al alcanzar etapa final o divergir de rama en `applyEvolutionToInstance()`, y saneamiento automático de partidas existentes en `migrateSpeciesConfigsToFinalStage()` (separando Raichu y Raichu de Alola y cualquier rama regional/alternativa) | Gemini 4 Neon / Carbon | implementado |
 | 29.0 | Autosuelta Opción A, Felicidad Global y Termostato de Visitantes 50–60 % | Fallback de `autoRelease` a 2.º hábitat compatible (doble tipo) y sustitución del ejemplar más barato no-Shiny/no-Legendario si está lleno, reajuste de Felicidad (`😊`) a techos globales absolutos sin penalización al expandir (`15` hábitats + `25` población + `35` variedad + `15` genética + `10` especiales), termostato de visitantes centrado en `55 %` de ocupación por hábitat con suelo `2 s`, encuentros equiprobables por ejemplar y cuenta atrás real `Próximo visitante` en `SafariHeader` | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
+| 30.0 | Marca de Perfectos (`⭐`/`🌟`), Desempates Deterministas y Tasa Shiny Escalonada | Detección de Pokémon Perfectos (`6×31` + Nat ★ + Hab ★ ignorando Shiny, con guarda para `#851 Magearna` y pre-evoluciones ramificadas sin rama), comparador determinista `comparePokemonQualityDesc` (score → perfecto → etapa evolutiva → nivel → `uid`), tasa shiny escalonada en cría (`1/8192` → `1/4096` con 1 padre shiny → `1/2048` con 2 padres shiny), iconografía diferenciada (`⭐`/`🌟` para 1/2+ perfectos, `✨`/`💫` para 1/2 padres shiny) y filtro `⭐ Perfectos` en Zona de Cría | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.30.0`)
-* **Estado:** Los 30 hitos (`Paso 0.0` → `Paso 29.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (83/83) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.31.0`)
+* **Estado:** Los 31 hitos (`Paso 0.0` → `Paso 30.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (85/85) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.
