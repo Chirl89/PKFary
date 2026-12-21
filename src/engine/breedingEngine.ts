@@ -13,6 +13,7 @@ import {
   BASE_SHINY_CHANCE,
   BOTH_SHINY_PARENTS_CHANCE,
   BREEDING_CYCLE_SECONDS,
+  BREEDING_PARENT_INHERIT_CHANCE,
   INCUBATION_SECONDS,
   IV_KEYS,
   IV_MUTATION_CHANCE,
@@ -21,8 +22,6 @@ import {
 import { getGroupBacklogStats } from './habitatEngine';
 import {
   clampIv,
-  isBestAbility,
-  isBestNature,
   rollGender,
 } from './pokemonFactory';
 import {
@@ -154,36 +153,57 @@ export function inheritIvs(
   };
 }
 
+/**
+ * Herencia de naturaleza:
+ * - 40 % del progenitor A
+ * - 40 % del progenitor B
+ * - 20 % aleatoria pura entre las 25 naturalezas
+ */
 export function inheritNature(
   parentA: PokemonInstance,
   parentB: PokemonInstance,
-  childSpecies: Species,
   rng: Rng = defaultRng,
 ): NatureId {
-  const starParents: NatureId[] = [];
-  if (isBestNature(childSpecies, parentA.nature)) starParents.push(parentA.nature);
-  if (isBestNature(childSpecies, parentB.nature)) starParents.push(parentB.nature);
-
   const roll = rng.next();
 
-  // Si al menos un progenitor tiene naturaleza ★, 60 % de probabilidad de heredarla
-  if (starParents.length > 0 && roll < 0.6) {
-    return pickRandom(rng, starParents);
+  if (roll < BREEDING_PARENT_INHERIT_CHANCE) {
+    return parentA.nature;
   }
 
-  // 25 % de heredar la naturaleza de cualquiera de los padres
-  if (roll < 0.85) {
-    return rng.next() < 0.5 ? parentA.nature : parentB.nature;
-  }
-
-  // 5 % de descubrir una naturaleza ★ espontáneamente si existe
-  if (roll < 0.9 && childSpecies.bestNatures.length > 0) {
-    return pickRandom(rng, childSpecies.bestNatures);
+  if (roll < BREEDING_PARENT_INHERIT_CHANCE * 2) {
+    return parentB.nature;
   }
 
   return pickRandom(rng, NATURES);
 }
 
+function mapParentAbilityToChild(
+  parent: PokemonInstance,
+  childSpecies: Species,
+): string | null {
+  const parentSpecies = getSpeciesById(parent.speciesId);
+  if (!parentSpecies || parentSpecies.isDitto) {
+    return null;
+  }
+
+  if (childSpecies.abilities.includes(parent.ability)) {
+    return parent.ability;
+  }
+
+  const slotIndex = parentSpecies.abilities.indexOf(parent.ability);
+  if (slotIndex >= 0 && slotIndex < childSpecies.abilities.length) {
+    return childSpecies.abilities[slotIndex];
+  }
+
+  return null;
+}
+
+/**
+ * Herencia de habilidad:
+ * - Pareja estándar: 40 % progenitor A / 40 % progenitor B / 20 % aleatoria pura de la especie base
+ *   (mapeando por nombre exacto o por índice de slot cuando la evolución cambia el nombre de la habilidad).
+ * - Con Ditto: 40 % del progenitor de la especie / 60 % aleatoria pura de la especie base.
+ */
 export function inheritAbility(
   parentA: PokemonInstance,
   parentB: PokemonInstance,
@@ -194,24 +214,16 @@ export function inheritAbility(
     return childSpecies.abilities[0];
   }
 
-  const speciesA = getSpeciesById(parentA.speciesId);
-  const speciesB = getSpeciesById(parentB.speciesId);
-
-  const parentHasStarAbility =
-    Boolean(speciesA && !speciesA.isDitto && isBestAbility(speciesA, parentA.ability)) ||
-    Boolean(speciesB && !speciesB.isDitto && isBestAbility(speciesB, parentB.ability));
-
+  const mappedA = mapParentAbilityToChild(parentA, childSpecies);
+  const mappedB = mapParentAbilityToChild(parentB, childSpecies);
   const roll = rng.next();
-  if (parentHasStarAbility && childSpecies.bestAbilities.length > 0 && roll < 0.65) {
-    return pickRandom(rng, childSpecies.bestAbilities);
+
+  if (roll < BREEDING_PARENT_INHERIT_CHANCE) {
+    return mappedA ?? pickRandom(rng, childSpecies.abilities);
   }
 
-  // Si alguno de los padres comparte habilidad válida con la especie base, puede heredarla
-  const matchingParentAbilities = [parentA.ability, parentB.ability].filter((ab) =>
-    childSpecies.abilities.includes(ab),
-  );
-  if (matchingParentAbilities.length > 0 && roll < 0.85) {
-    return pickRandom(rng, matchingParentAbilities);
+  if (roll < BREEDING_PARENT_INHERIT_CHANCE * 2) {
+    return mappedB ?? pickRandom(rng, childSpecies.abilities);
   }
 
   return pickRandom(rng, childSpecies.abilities);
@@ -269,7 +281,7 @@ export function createEggFromParents(
   const baseSpecies = getSpeciesById(nonDittoSpecies.baseStageId) ?? nonDittoSpecies;
 
   const { ivs } = inheritIvs(parentA.ivs, parentB.ivs, rng);
-  const nature = inheritNature(parentA, parentB, baseSpecies, rng);
+  const nature = inheritNature(parentA, parentB, rng);
   const ability = inheritAbility(parentA, parentB, baseSpecies, rng);
   const gender = rollGender(baseSpecies, rng);
 

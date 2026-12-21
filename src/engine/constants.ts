@@ -41,6 +41,9 @@ export const IV_MUTATION_CHANCE = 0.25;
 /** Probabilidad de que la mutación sea positiva (+1..+4) frente a negativa (-1..-2). */
 export const IV_MUTATION_POSITIVE_BIAS = 0.75;
 
+/** Probabilidad de heredar naturaleza/habilidad de cada progenitor (40 % A / 40 % B / 20 % aleatoria). */
+export const BREEDING_PARENT_INHERIT_CHANCE = 0.4;
+
 /** Ciclos de cría realistas en segundos (15 min fast → 6 h legendary). */
 export const BREEDING_CYCLE_SECONDS: Readonly<Record<GrowthTier, number>> = {
   fast: 900,

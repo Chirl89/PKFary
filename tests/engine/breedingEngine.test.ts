@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getSpeciesById } from '../../src/data/speciesCatalog';
 import {
   assignPokemonToBreeding,
   BREEDING_CYCLE_SECONDS,
@@ -6,7 +7,9 @@ import {
   createEggFromParents,
   createPokemonInstance,
   createSeededRng,
+  inheritAbility,
   inheritIvs,
+  inheritNature,
   IV_KEYS,
   processBreedingTick,
   resolveInheritedBranchId,
@@ -114,5 +117,90 @@ describe('BreedingEngine: genética 3+3, Ditto, ramas heredables y ciclos', () =
     expect(tick.state.eggs).toHaveLength(1);
     expect(tick.state.eggs[0].speciesId).toBe(10); // Caterpie (baseStageId)
     expect(tick.state.speciesConfigs[12].breedingProgress ?? 0).toBe(0);
+  });
+
+  it('hereda naturaleza con reparto 40 % padre A / 40 % padre B / 20 % aleatoria pura', () => {
+    const rng = createSeededRng(404020);
+    const parentA = createPokemonInstance({ speciesId: 12, gender: 'M', nature: 'Firme' }, rng);
+    const parentB = createPokemonInstance({ speciesId: 12, gender: 'F', nature: 'Modesta' }, rng);
+
+    const samples = 4000;
+    let countA = 0;
+    let countB = 0;
+    const distinctNewNatures = new Set<string>();
+
+    for (let i = 0; i < samples; i += 1) {
+      const nature = inheritNature(parentA, parentB, rng);
+      if (nature === 'Firme') {
+        countA += 1;
+      } else if (nature === 'Modesta') {
+        countB += 1;
+      } else {
+        distinctNewNatures.add(nature);
+      }
+    }
+
+    const rateA = countA / samples;
+    const rateB = countB / samples;
+    const newRate = (samples - countA - countB) / samples;
+
+    // 40 % + (20 % / 25) = 40.8 % por padre; 20 % * 23/25 = 18.4 % nuevas naturalezas
+    expect(rateA).toBeGreaterThan(0.37);
+    expect(rateA).toBeLessThan(0.45);
+    expect(rateB).toBeGreaterThan(0.37);
+    expect(rateB).toBeLessThan(0.45);
+    expect(newRate).toBeGreaterThan(0.15);
+    expect(newRate).toBeLessThan(0.22);
+    expect(distinctNewNatures.size).toBeGreaterThanOrEqual(15);
+  });
+
+  it('hereda habilidad 40/40/20 mapeando slots entre etapa final y base, y 40/60 con Ditto', () => {
+    const rng = createSeededRng(9001);
+    const caterpie = getSpeciesById(10)!; // ['Polvo Escudo', 'Cromolente']
+    // Butterfree (#12) tiene ['Ojo Compuesto', 'Cromolente'] -> slot 0 mapea a 'Polvo Escudo'
+    const bfSlot0M = createPokemonInstance(
+      { speciesId: 12, gender: 'M', ability: 'Ojo Compuesto' },
+      rng,
+    );
+    const bfSlot0F = createPokemonInstance(
+      { speciesId: 12, gender: 'F', ability: 'Ojo Compuesto' },
+      rng,
+    );
+    const ditto = createPokemonInstance({ speciesId: 132, ability: 'Flexibilidad' }, rng);
+
+    const samples = 4000;
+
+    // 1. Ambos padres con slot 0 ('Ojo Compuesto' -> 'Polvo Escudo'):
+    // 80 % heredado + 10 % (mitad del 20 % aleatorio) = ~90 % 'Polvo Escudo', ~10 % 'Cromolente'
+    let unlockedHiddenCount = 0;
+    for (let i = 0; i < samples; i += 1) {
+      const ab = inheritAbility(bfSlot0M, bfSlot0F, caterpie, rng);
+      expect(caterpie.abilities).toContain(ab);
+      if (ab === 'Cromolente') {
+        unlockedHiddenCount += 1;
+      }
+    }
+    const unlockedRate = unlockedHiddenCount / samples;
+    expect(unlockedRate).toBeGreaterThan(0.07);
+    expect(unlockedRate).toBeLessThan(0.13);
+
+    // 2. Pareja con Ditto (Opción B: 40 % padre especie / 60 % aleatoria pura):
+    // En 2 habilidades: 40 % + 30 % = ~70 % 'Polvo Escudo', ~30 % 'Cromolente' (simétrico A/B)
+    for (const [pA, pB] of [
+      [bfSlot0M, ditto],
+      [ditto, bfSlot0M],
+    ] as const) {
+      let otherCount = 0;
+      for (let i = 0; i < samples; i += 1) {
+        const ab = inheritAbility(pA, pB, caterpie, rng);
+        expect(caterpie.abilities).toContain(ab);
+        if (ab === 'Cromolente') {
+          otherCount += 1;
+        }
+      }
+      const otherRate = otherCount / samples;
+      expect(otherRate).toBeGreaterThan(0.26);
+      expect(otherRate).toBeLessThan(0.34);
+    }
   });
 });
