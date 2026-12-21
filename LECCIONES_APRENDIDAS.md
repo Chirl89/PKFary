@@ -373,3 +373,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
   - *Causa técnica:* Mezclar ejemplares descartables en espera con pre-evoluciones protegidas en `getGroupBacklogStats()`, no distinguir a `Ditto` del grupo anfitrión en `replaceBreederInGroup()`, y recorrer grupos en orden estático al drenar plazas libres.
   - *Solución Definitiva Comprobada:* Exponer `pendingAutoReleaseCount` en `getGroupBacklogStats()` evaluando `waiting_evolution` solo sobre `untouchableCount + waitingEvolutionCount + eggCount >= MAX_BACKLOG_PER_GROUP`; usar `forceDisplaceUids` en `replaceBreederInGroup()` excluyendo explícitamente `Ditto` y respetando `isUntouchableInBacklog` (Shinies); y drenar hábitats mediante `drainPendingAutoReleaseToHabitats()` seleccionando en cada plaza libre a la especie con la cola `pendingAutoRelease` más larga (desempate por valor en `₽` y calidad).
+
+
+
+* **Distribución real de IVs `2+2+2` con deriva `±5` y elección de base entre progenitores (Paso 38):**
+  - *Problema:* Aplicar una distribución uniforme `U(-5..+5)` directamente sobre 2 stats independientes hace que incluso con padres `6×31` cada stat solo mantenga el `31` en `6/11` casos (`54,5 %`), desplomando la probabilidad conjunta de `6×31` a `(6/11)² = 29,75 %` (minoría en lugar de mayoría); además, usar la media `(A + B) / 2` como base cuando los padres difieren provoca regresión a la media e impide alcanzar `31` si el otro padre es bajo.
+  - *Intento preliminar / fallo:* Evitado preventivamente mediante cálculo probabilístico exacto previo al `"procede"`.
+  - *Causa técnica:* Independencia multiplicativa de dos variables uniformes (`p²`) y compresión hacia el promedio al combinar valores extremos.
+  - *Solución Definitiva Comprobada:* Usar base `50/50` entre progenitor A o B en los 2 stats variables y aplicar deriva con probabilidad `IV_VARIATION_CHANCE = 0.5` (`50 %` exacto / `25 %` `+1..+5` / `25 %` `-1..-5`), logrando `0,75² = 56,25 %` de `6×31` con padres perfectos y progresión 100 % simétrica en padres imperfectos.

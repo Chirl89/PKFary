@@ -945,3 +945,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 37 queda cerrado y fusionado en `main` en `v0.38.0` (`eslint` 0/0, `vitest` 93/93 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+
+---
+
+## [v0.39.0] - Paso 38.0: Herencia de IVs `2+2+2` con Deriva Simétrica `±5`
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituida la herencia genética de IVs `3+3` + mutación 25 % (`93,75 %` de crías `6×31` con padres perfectos) por un modelo **`2+2+2` con deriva simétrica `±5`** (Opción B), logrando que con padres `6×31` la mayoría de crías sigan saliendo perfectas (`56,25 %`) pero con variabilidad real (`37,5 %` `5×31`, `6,25 %` `4×31`) y un margen mucho más dinámico y simétrico de mejora/empeora al criar desde padres imperfectos.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Constantes de dominio (`src/engine/constants.ts`):**
+  - Reemplazadas `IV_MUTATION_CHANCE` y `IV_MUTATION_POSITIVE_BIAS` por `IV_INHERITED_PER_PARENT = 2`, `IV_VARIATION_CHANCE = 0.5` e `IV_VARIATION_MAX_DELTA = 5`.
+- **Motor de Cría (`src/engine/breedingEngine.ts`):**
+  - Actualizados `InheritIvsResult` (`variedStats: VariedIvEntry[]`) e `inheritIvs()` para heredar `2` stats exactos de A, `2` de B y resolver los `2` restantes tomando un progenitor base al azar (`50 %` A / `50 %` B) con `50 %` de mantener el valor, `25 %` de mejorar `+1..+5` y `25 %` de empeorar `-1..-5` (acotado en `0..31`), sin tocar `saveVersion: 1`.
+- **Tests (`tests/engine/breedingEngine.test.ts`):**
+  - Actualizado el test estructural `2+2+2` y añadido test estadístico determinista (`4.000` muestras) validando la distribución `56,25 % / 37,5 % / 6,25 %` con padres `6×31` y la simetría `50/25/25` con padres medios (**94/94 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 38 queda cerrado y fusionado en `main` en `v0.39.0` (`eslint` 0/0, `vitest` 94/94 y `tsc -b && vite build` PWA 53 entradas en verde).
