@@ -26,13 +26,18 @@ export const HABITAT_CAPACITY_BY_LEVEL: readonly number[] = [
 export const HABITAT_CAPACITY_PER_UPGRADE = 6;
 export const HABITAT_INCOME_BONUS_PER_LEVEL = 0.15;
 
+/** Factor de escala global de la economía en ₽ (10 = resolución ×10 respecto a v0.8–v0.34). */
+export const ECONOMY_SCALE = 10;
+/** Dinero inicial en ₽ de una partida nueva. */
+export const INITIAL_MONEY = 150 * ECONOMY_SCALE;
+
 /**
  * Coste progresivo de desbloqueo de hábitats según el número de hábitats ya
  * desbloqueados (del 2.º al 18.º), totalmente independiente del tipo elegido.
  */
 export const HABITAT_UNLOCK_COSTS: readonly number[] = [
-  200, 320, 480, 700, 950, 1250, 1600, 2000, 2500, 3100, 3800, 4600, 5600, 6800,
-  8200, 9800, 12000,
+  2000, 3200, 4800, 7000, 9500, 12500, 16000, 20000, 25000, 31000, 38000, 46000,
+  56000, 68000, 82000, 98000, 120000,
 ] as const;
 
 /**
@@ -40,7 +45,7 @@ export const HABITAT_UNLOCK_COSTS: readonly number[] = [
  * calibrado a la economía por capturas de visitantes.
  */
 export const HABITAT_UPGRADE_COSTS: readonly number[] = [
-  250, 450, 750, 1200, 1850, 2800, 4100, 5800, 8000,
+  2500, 4500, 7500, 12000, 18500, 28000, 41000, 58000, 80000,
 ] as const;
 
 /** Tope máximo de progreso offline por llamada a simulateTick (8 horas). */
@@ -125,9 +130,9 @@ export const SATISFACTION_VARIETY_CAP = 1000;
 export const SATISFACTION_SPECIALS_CAP = 50;
 /** Número de Safari Balls que trae cada visitante al entrar al Safari. */
 export const VISITOR_SAFARI_BALLS = 5;
-/** Tasa de entrada fija escalada por variedad de especies exhibidas (1 ₽ → 20 ₽ sobre 1.000 especies). */
-export const VISITOR_ENTRY_FEE_MIN = 1;
-export const VISITOR_ENTRY_FEE_MAX = 20;
+/** Tasa de entrada fija escalada por variedad de especies exhibidas (10 ₽ → 200 ₽ sobre 1.000 especies). */
+export const VISITOR_ENTRY_FEE_MIN = 10;
+export const VISITOR_ENTRY_FEE_MAX = 200;
 export const VISITOR_ENTRY_FEE_VARIETY_CAP = 1000;
 /** Número máximo de registros por lista en el historial de capturas de cada hábitat. */
 export const MAX_HABITAT_CAPTURE_HISTORY = 10;
@@ -149,7 +154,7 @@ export const MATE_SEARCH_GENDER_CHANCE = 0.85;
 /** Configuración de la Tienda de Huevos estilo PokéFarm Q. */
 export const EGG_SHOP_SIZE = 6;
 export const EGG_SHOP_REFRESH_SECONDS = 1200; // 20 minutos
-export const EGG_SHOP_MANUAL_REFRESH_COST = 250;
+export const EGG_SHOP_MANUAL_REFRESH_COST = 2500;
 
 export type ActionResult<T> =
   | { ok: true; state: T }

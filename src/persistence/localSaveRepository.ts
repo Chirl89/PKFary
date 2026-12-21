@@ -1,5 +1,9 @@
 import { HABITATS } from '../data/habitats';
-import { HABITAT_CAPACITY_BY_LEVEL } from '../engine/constants';
+import {
+  ECONOMY_SCALE,
+  HABITAT_CAPACITY_BY_LEVEL,
+  INITIAL_MONEY,
+} from '../engine/constants';
 import type {
   HabitatId,
   HabitatState,
@@ -37,7 +41,8 @@ export function createInitialSaveState(): SaveState {
     saveVersion: CURRENT_SAVE_VERSION,
     appVersion: APP_VERSION,
     updatedAt: new Date().toISOString(),
-    money: 150,
+    economyScale: ECONOMY_SCALE,
+    money: INITIAL_MONEY,
     specialPoints: 0,
     satisfaction: 50,
     starterExpeditionPasses: 2,

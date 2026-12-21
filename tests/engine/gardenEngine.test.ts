@@ -53,7 +53,7 @@ function createBaseStateWithMoney(money = 2000): SaveState {
 describe('gardenEngine — Módulo puro de Huerto (desactivado en UI/bucle principal desde Paso 11)', () => {
   it('permite plantar, crecer con processGardenAndBuffsTick, cosechar y desbloquear parcelas', () => {
     const rng = createSeededRng(42);
-    let state: SaveState = createBaseStateWithMoney(1000);
+    let state: SaveState = createBaseStateWithMoney(10_000);
 
     expect(getGardenPlots(state).filter((p) => p.unlocked)).toHaveLength(4);
 
@@ -66,7 +66,7 @@ describe('gardenEngine — Módulo puro de Huerto (desactivado en UI/bucle princ
     expect(p2.ok).toBe(true);
     if (!p2.ok) return;
     state = p2.state;
-    expect(state.money).toBe(955);
+    expect(state.money).toBe(9550);
 
     const mid = processGardenAndBuffsTick(state, 30);
     state = mid.state;

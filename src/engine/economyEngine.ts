@@ -11,6 +11,7 @@ import {
   BASE_CATCH_BY_TIER,
   BASE_FLEE_BY_RARITY,
   BREEDING_CYCLE_SECONDS,
+  ECONOMY_SCALE,
   MAX_HABITAT_CAPTURE_HISTORY,
   MAX_IV_TOTAL,
   MIN_VISITOR_ARRIVAL_SECONDS,
@@ -51,11 +52,11 @@ const APPEARANCE_RARITY_MULTIPLIER: Readonly<Record<SpeciesAppearanceRarity, num
 };
 
 /**
- * Base fija para una especie común de cría rápida (`fast` = 15 min).
- * Calibrada para que incluso un Butterfree Nv. 100, 6×31 IVs, Nat ★, Hab ★ y Shiny
- * dé como máximo exactamente 10 ₽ (`1.65 × 1.5 × 1.5 × 1.15 × 1.15 × 2 = 9.82 → 10 ₽`).
+ * Base fija para una especie común de cría rápida (`fast`).
+ * Escalada ×10 (`16.5 ₽`) para evitar colapsos de redondeo entero en especies comunes
+ * conservando intactas todas las proporciones de la economía.
  */
-const BASE_COMMON_FAST_CAPTURE_VALUE = 1.65;
+const BASE_COMMON_FAST_CAPTURE_VALUE = 16.5;
 
 export interface HabitatEconomyMetrics {
   habitatId: HabitatId;
@@ -222,7 +223,7 @@ export function calculateVisitorCaptureReward(
     abilityMultiplier *
     shinyMultiplier;
 
-  const evolutionBonus = getEvolutionStageIndex(species.id);
+  const evolutionBonus = getEvolutionStageIndex(species.id) * ECONOMY_SCALE;
   const money = Math.max(1, Math.round(rawMoney) + evolutionBonus);
 
   let specialPoints = 0;
@@ -238,7 +239,72 @@ export function calculatePokemonAppeal(pokemon: PokemonInstance): number {
 }
 
 /**
- * Calcula la tasa de entrada fija (1 ₽ → 20 ₽) que paga cada visitante al entrar
+ * Migra de forma idempotente el dinero y los historiales económicos de una partida
+ * antigua (escala `1`) a la escala económica actual (`ECONOMY_SCALE = 10`),
+ * manteniendo intacto el poder adquisitivo del jugador y `saveVersion: 1`.
+ */
+export function migrateEconomyScaleToCurrent(state: SaveState): SaveState {
+  const currentScale =
+    typeof state.economyScale === 'number' && Number.isFinite(state.economyScale) && state.economyScale > 0
+      ? state.economyScale
+      : 1;
+
+  if (currentScale >= ECONOMY_SCALE) {
+    return state.economyScale === ECONOMY_SCALE
+      ? state
+      : { ...state, economyScale: ECONOMY_SCALE };
+  }
+
+  const factor = ECONOMY_SCALE / currentScale;
+  const migratedHabitats = { ...state.habitats };
+  for (const habitatId of Object.keys(state.habitats) as HabitatId[]) {
+    const h = state.habitats[habitatId];
+    if (!h) continue;
+    const hasRecent = Array.isArray(h.recentVisitorCaptures) && h.recentVisitorCaptures.length > 0;
+    const hasTop = Array.isArray(h.topVisitorCaptures) && h.topVisitorCaptures.length > 0;
+    if (!hasRecent && !hasTop) continue;
+    migratedHabitats[habitatId] = {
+      ...h,
+      ...(hasRecent
+        ? {
+            recentVisitorCaptures: h.recentVisitorCaptures!.map((rec) => ({
+              ...rec,
+              moneyEarned: Math.round(rec.moneyEarned * factor),
+            })),
+          }
+        : {}),
+      ...(hasTop
+        ? {
+            topVisitorCaptures: h.topVisitorCaptures!.map((rec) => ({
+              ...rec,
+              moneyEarned: Math.round(rec.moneyEarned * factor),
+            })),
+          }
+        : {}),
+    };
+  }
+
+  const migratedEggShop = state.eggShop
+    ? {
+        ...state.eggShop,
+        offers: state.eggShop.offers.map((offer) => ({
+          ...offer,
+          priceMoney: Math.round(offer.priceMoney * factor),
+        })),
+      }
+    : undefined;
+
+  return {
+    ...state,
+    economyScale: ECONOMY_SCALE,
+    money: Math.round(state.money * factor),
+    habitats: migratedHabitats,
+    ...(migratedEggShop ? { eggShop: migratedEggShop } : {}),
+  };
+}
+
+/**
+ * Calcula la tasa de entrada fija (10 ₽ → 200 ₽) que paga cada visitante al entrar
  * en función de la variedad de especies distintas exhibidas en los hábitats.
  * Usa curva raíz cuadrada sobre 1..1.000 especies para que cada hito temprano se note
  * y siga escalando hasta completar las 1.000+ especies del catálogo.

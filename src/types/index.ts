@@ -261,6 +261,8 @@ export interface SaveState {
   saveVersion: number;
   appVersion: string;
   updatedAt: string;
+  /** Escala económica aplicada a `money` e historiales (1 = legacy, 10 = escala actual ×10). */
+  economyScale?: number;
   money: number;
   specialPoints: number;
   satisfaction: number;

@@ -950,7 +950,7 @@ export const EXPEDITION_ZONES: readonly ExpeditionZone[] = RAW_ZONES.map((raw) =
   const isStarter = raw.id === 'kanto-bosque-verde';
   const entryCost = isStarter
     ? region.baseCost
-    : Math.round((region.baseCost * raw.costMultiplier) / 10) * 10;
+    : Math.round((region.baseCost * raw.costMultiplier) / 100) * 100;
 
   return {
     id: raw.id,

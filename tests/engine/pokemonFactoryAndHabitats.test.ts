@@ -106,23 +106,23 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     const failRes = unlockHabitat(initial, 'dragon');
     expect(failRes.ok).toBe(false);
 
-    // Desbloquear Dragón como 2.º hábitat cuesta 200 ₽ (mismo precio que Normal)
-    const richState = { ...initial, money: 5000 };
+    // Desbloquear Dragón como 2.º hábitat cuesta 2.000 ₽ (mismo precio que Normal)
+    const richState = { ...initial, money: 50_000 };
     const okRes = unlockHabitat(richState, 'dragon');
     expect(okRes.ok).toBe(true);
     if (!okRes.ok) return;
 
     expect(okRes.state.habitats.dragon.unlocked).toBe(true);
     expect(okRes.state.habitats.dragon.capacity).toBe(6);
-    expect(okRes.state.money).toBe(5000 - HABITAT_UNLOCK_COSTS[0]);
+    expect(okRes.state.money).toBe(50_000 - HABITAT_UNLOCK_COSTS[0]);
     expect(okRes.state.unlockedHms).toEqual([]);
 
-    // El 3.º hábitat (cualquier tipo, ej. Planta) sube al siguiente tramo (320 ₽)
+    // El 3.º hábitat (cualquier tipo, ej. Planta) sube al siguiente tramo (3.200 ₽)
     expect(getNextHabitatUnlockCost(okRes.state)).toBe(HABITAT_UNLOCK_COSTS[1]);
     const okRes2 = unlockHabitat(okRes.state, 'planta');
     expect(okRes2.ok).toBe(true);
     if (!okRes2.ok) return;
-    expect(okRes2.state.money).toBe(5000 - HABITAT_UNLOCK_COSTS[0] - HABITAT_UNLOCK_COSTS[1]);
+    expect(okRes2.state.money).toBe(50_000 - HABITAT_UNLOCK_COSTS[0] - HABITAT_UNLOCK_COSTS[1]);
 
     // Costes de mejora uniformes entre tipos y progresión 6 -> 100 en Nv. 10
     expect(getHabitatUpgradeCost('dragon', 1)).toBe(HABITAT_UPGRADE_COSTS[0]);
@@ -130,7 +130,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(getHabitatCapacityForLevel(1)).toBe(6);
     expect(getHabitatCapacityForLevel(MAX_HABITAT_LEVEL)).toBe(100);
 
-    let upgradedState = { ...okRes2.state, money: 100_000 };
+    let upgradedState = { ...okRes2.state, money: 1_000_000 };
     for (let lvl = 1; lvl < MAX_HABITAT_LEVEL; lvl += 1) {
       const up = upgradeHabitat(upgradedState, 'dragon');
       expect(up.ok).toBe(true);
