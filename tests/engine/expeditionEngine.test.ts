@@ -1,252 +1,246 @@
 import { describe, expect, it } from 'vitest';
+import { EXPEDITION_ZONES, getExpeditionZonesByRegion } from '../../src/data/expeditions';
 import {
-  EXPEDITION_ZONES,
-  getExpeditionZoneById,
-} from '../../src/data/expeditions';
-import { getSpeciesById } from '../../src/data/speciesCatalog';
+  getRegionDexProgress,
+  getRegionSpecies,
+  getSpeciesRegionId,
+  isRegionUnlocked,
+  REGIONS,
+} from '../../src/data/regions';
+import { getSpeciesById, SPECIES_LIST } from '../../src/data/speciesCatalog';
 import {
   advanceExpeditionEncounter,
+  assignPokemonToHabitat,
   calculateCaptureChance,
   calculateFleeChance,
-  calculateHabitatIncomePerSecond,
   canStartExpedition,
   createPokemonInstance,
   createSeededRng,
-  getHabitatIncomeMultiplier,
-  getHabitatUpgradeCost,
+  generateWildEncounter,
   getZoneEncounterPool,
-  HABITAT_CAPACITY_PER_UPGRADE,
-  MAX_HABITAT_LEVEL,
+  LEGENDARY_RADAR_PE_COST,
   performSafariAction,
+  processEconomyTick,
   startExpedition,
   unlockHabitat,
   upgradeHabitat,
-  type Rng,
+  VISITOR_CAPTURE_THRESHOLD,
 } from '../../src/engine';
 import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
 import type { SaveState } from '../../src/types';
 
-function createFixedRng(values: number[]): Rng {
-  let idx = 0;
-  return {
-    next() {
-      const value = values[idx % values.length];
-      idx += 1;
-      return value;
-    },
-  };
-}
+describe('ExpeditionEngine por Región/Bioma, Legendarios Únicos y Mejoras (Paso 11)', () => {
+  it('cubre las 1.052 especies sin soft-locks: toda especie es capturable o alcanzable por evolución desde su región o anteriores', () => {
+    expect(REGIONS).toHaveLength(9);
+    expect(EXPEDITION_ZONES).toHaveLength(36);
 
-describe('expeditionEngine y mejoras de hábitat', () => {
-  it('genera pools válidos y no vacíos para todas las zonas respetando reglas de rareza', () => {
-    for (const zone of EXPEDITION_ZONES) {
-      const pool = getZoneEncounterPool(zone);
-      expect(pool.all.length).toBeGreaterThan(0);
+    // Verificar que cada especie del catálogo pertenece a exactamente 1 región
+    const totalInRegions = REGIONS.reduce(
+      (acc, r) => acc + getRegionSpecies(r.id).length,
+      0,
+    );
+    expect(totalInRegions).toBe(SPECIES_LIST.length);
 
-      if (zone.legendaryOnly) {
-        expect(pool.all.every((sp) => sp.isLegendary)).toBe(true);
+    // Simular progresión región por región: las capturables de la región + evoluciones alcanzables
+    const obtainableIds = new Set<number>();
+
+    for (const region of REGIONS) {
+      const zones = getExpeditionZonesByRegion(region.id);
+      for (const zone of zones) {
+        const pool = getZoneEncounterPool(zone);
+        for (const sp of pool.all) {
+          expect(getSpeciesRegionId(sp)).toBe(region.id);
+          obtainableIds.add(sp.id);
+        }
       }
-      if (!zone.allowLegendaries) {
-        expect(pool.all.some((sp) => sp.isLegendary)).toBe(false);
+
+      // Cierre transitivo por evoluciones alcanzables (y bebés vía cría de etapa final)
+      let added = true;
+      while (added) {
+        added = false;
+        for (const sp of SPECIES_LIST) {
+          if (!obtainableIds.has(sp.id)) continue;
+          for (const evo of sp.evolvesTo) {
+            if (!obtainableIds.has(evo.id)) {
+              obtainableIds.add(evo.id);
+              added = true;
+            }
+          }
+        }
       }
-      if (!zone.allowDitto) {
-        expect(pool.all.some((sp) => sp.isDitto)).toBe(false);
-      }
-      if (!zone.includeRegionalForms) {
-        expect(pool.all.some((sp) => sp.isRegionalForm)).toBe(false);
-      }
+
+      // Al terminar esta región, el 100 % de la Pokédex de esta región debe ser alcanzable (cero soft-locks)
+      const regionSpecies = getRegionSpecies(region.id);
+      const missing = regionSpecies.filter((sp) => !obtainableIds.has(sp.id));
+      expect(
+        missing.map((m) => `${m.id}:${m.name}`),
+        `Soft-lock en región ${region.name}`,
+      ).toEqual([]);
     }
 
-    const vientoPool = getZoneEncounterPool(
-      getExpeditionZoneById('risco-vientos')!,
-    );
-    expect(vientoPool.special.some((sp) => sp.isDitto)).toBe(true);
+    expect(obtainableIds.size).toBe(SPECIES_LIST.length);
   });
 
-  it('valida requisitos de MOs, dinero y puntos especiales al iniciar expediciones', () => {
-    let state: SaveState = {
+  it('desbloquea cada región únicamente al completar el 100 % de la Pokédex de la región anterior (Legendarios incluidos)', () => {
+    const initial = createInitialSaveState();
+
+    // Kanto siempre desbloqueada; Johto bloqueada al principio
+    expect(isRegionUnlocked('kanto', initial.discoveredSpeciesIds)).toBe(true);
+    expect(isRegionUnlocked('johto', initial.discoveredSpeciesIds)).toBe(false);
+    expect(canStartExpedition({ ...initial, money: 5000 }, 'johto-pradera').ok).toBe(false);
+
+    // Todas las especies de Kanto MENOS Mew (#151) -> Johto sigue bloqueada
+    const kantoIds = getRegionSpecies('kanto').map((s) => s.id);
+    const kantoWithoutMew = kantoIds.filter((id) => id !== 151);
+    expect(getRegionDexProgress('kanto', kantoWithoutMew).completed).toBe(false);
+    expect(isRegionUnlocked('johto', kantoWithoutMew)).toBe(false);
+
+    // Al añadir Mew (#151) -> Kanto 100 % -> Johto desbloqueada, Hoenn sigue bloqueada
+    expect(getRegionDexProgress('kanto', kantoIds).completed).toBe(true);
+    expect(isRegionUnlocked('johto', kantoIds)).toBe(true);
+    expect(isRegionUnlocked('hoenn', kantoIds)).toBe(false);
+
+    const stateReadyForJohto: SaveState = {
+      ...initial,
+      money: 5000,
+      discoveredSpeciesIds: kantoIds,
+    };
+    expect(canStartExpedition(stateReadyForJohto, 'johto-pradera').ok).toBe(true);
+  });
+
+  it('permite capturar solo 1 Legendario por especie, admite Radar Legendario por 10 PE y los hace inmunes en hábitat', () => {
+    const rng = createSeededRng(1101);
+    const kantoMistico = EXPEDITION_ZONES.find((z) => z.id === 'kanto-mistico')!;
+    const fullPool = getZoneEncounterPool(kantoMistico);
+    // Mewtwo (#150) y Mew (#151) son Psíquico de Kanto -> deben estar en kanto-mistico
+    expect(fullPool.legendaries.some((s) => s.id === 150)).toBe(true);
+    expect(fullPool.legendaries.some((s) => s.id === 151)).toBe(true);
+
+    // Si ya descubrimos/capturamos a Mew (#151), desaparece del pool; Mewtwo (#150) sigue disponible
+    const afterMewPool = getZoneEncounterPool(kantoMistico, [151]);
+    expect(afterMewPool.legendaries.some((s) => s.id === 151)).toBe(false);
+    expect(afterMewPool.legendaries.some((s) => s.id === 150)).toBe(true);
+
+    // Radar Legendario cuesta 10 PE
+    const poorPeState: SaveState = {
       ...createInitialSaveState(),
       money: 5000,
-      specialPoints: 0,
+      specialPoints: LEGENDARY_RADAR_PE_COST - 1,
     };
+    expect(
+      canStartExpedition(poorPeState, 'kanto-mistico', { useLegendaryRadar: true }).ok,
+    ).toBe(false);
 
-    // Ruta inicial gratuita siempre disponible
-    expect(canStartExpedition(state, 'claro-inicial').ok).toBe(true);
-
-    // Bosque Oculto requiere MO01 Corte
-    const blocked = canStartExpedition(state, 'bosque-oculto');
-    expect(blocked.ok).toBe(false);
-
-    // Al comprar Bosque Esmeralda se desbloquea MO01 Corte
-    const unlocked = unlockHabitat(state, 'planta');
-    expect(unlocked.ok).toBe(true);
-    if (!unlocked.ok) return;
-    state = unlocked.state;
-    expect(state.unlockedHms).toContain('MO01 Corte');
-    expect(canStartExpedition(state, 'bosque-oculto').ok).toBe(true);
-
-    // Santuario Legendario requiere MOs + 15 PE
-    const stateWithHms: SaveState = {
-      ...state,
-      money: 5000,
-      specialPoints: 5,
-      unlockedHms: ['MO03 Surf', 'MO07 Cascada', 'MO08 Treparrocas'],
+    const richPeState: SaveState = {
+      ...poorPeState,
+      specialPoints: LEGENDARY_RADAR_PE_COST + 5,
     };
-    expect(canStartExpedition(stateWithHms, 'santuario-legendario').ok).toBe(
-      false,
-    );
-
-    const started = startExpedition(
-      { ...stateWithHms, specialPoints: 20 },
-      'santuario-legendario',
-      createSeededRng(42),
-    );
+    const started = startExpedition(richPeState, 'kanto-mistico', rng, {
+      useLegendaryRadar: true,
+    });
     expect(started.ok).toBe(true);
     if (!started.ok) return;
-    expect(started.state.money).toBe(2500);
     expect(started.state.specialPoints).toBe(5);
-    const encSpecies = getSpeciesById(started.session.currentEncounter!.speciesId);
-    expect(encSpecies?.isLegendary).toBe(true);
-  });
+    expect(started.session.legendaryRadarActive).toBe(true);
 
-  it('aplica mecánicas clásicas de Cebo, Lodo, Pokéball y enruta capturas correctamente', () => {
-    const state: SaveState = createInitialSaveState();
-    const startRes = startExpedition(state, 'claro-inicial', createSeededRng(7));
-    expect(startRes.ok).toBe(true);
-    if (!startRes.ok) return;
-
-    const initialEnc = startRes.session.currentEncounter!;
-    const baseCatch = calculateCaptureChance(initialEnc);
-    const baseFlee = calculateFleeChance(initialEnc);
-
-    // Cebo: reduce huida y reduce captura (RNG alto evita huida)
-    const afterBait = performSafariAction(
-      startRes.state,
-      startRes.session,
-      'throw_bait',
-      { rng: createFixedRng([0.99]) },
-    );
-    expect(afterBait.ok).toBe(true);
-    if (!afterBait.ok) return;
-    expect(calculateFleeChance(afterBait.session.currentEncounter!)).toBeLessThan(
-      baseFlee,
-    );
-    expect(
-      calculateCaptureChance(afterBait.session.currentEncounter!),
-    ).toBeLessThan(baseCatch);
-
-    // Lodo (x2): sube captura y sube huida
-    const afterMud1 = performSafariAction(
-      afterBait.state,
-      afterBait.session,
-      'throw_mud',
-      { rng: createFixedRng([0.99]) },
-    );
-    expect(afterMud1.ok).toBe(true);
-    if (!afterMud1.ok) return;
-    const afterMud2 = performSafariAction(
-      afterMud1.state,
-      afterMud1.session,
-      'throw_mud',
-      { rng: createFixedRng([0.99]) },
-    );
-    expect(afterMud2.ok).toBe(true);
-    if (!afterMud2.ok) return;
-    expect(
-      calculateCaptureChance(afterMud2.session.currentEncounter!),
-    ).toBeGreaterThan(baseCatch);
-    expect(
-      calculateFleeChance(afterMud2.session.currentEncounter!),
-    ).toBeGreaterThan(baseFlee);
-
-    // Captura garantizada con RNG = 0.01
-    const caughtRes = performSafariAction(
-      afterMud2.state,
-      afterMud2.session,
-      'throw_ball',
-      { rng: createFixedRng([0.01]) },
-    );
-    expect(caughtRes.ok).toBe(true);
-    if (!caughtRes.ok) return;
-    expect(caughtRes.session.caughtCount).toBe(1);
-    expect(caughtRes.session.ballsRemaining).toBe(
-      startRes.session.totalBalls - 1,
-    );
-    expect(caughtRes.session.currentEncounter?.status).toBe('caught');
-    expect(caughtRes.state.pokemon.length).toBe(1);
-    expect(caughtRes.state.discoveredSpeciesIds).toContain(
-      initialEnc.speciesId,
-    );
-
-    // Avanzar al siguiente encuentro
-    const nextSession = advanceExpeditionEncounter(
-      caughtRes.session,
-      createSeededRng(99),
-    );
-    expect(nextSession.finished).toBe(false);
-    expect(nextSession.currentEncounter?.status).toBe('active');
-    expect(nextSession.encountersRemaining).toBe(
-      startRes.session.encountersRemaining - 1,
-    );
-  });
-
-  it('permite mejorar áreas de hábitat aumentando capacidad e ingresos hasta el nivel máximo', () => {
-    const mon = createPokemonInstance(
-      {
-        speciesId: 12,
-        level: 15,
-        location: 'habitat',
-        habitatId: 'bicho',
-      },
-      createSeededRng(10),
-    );
-
-    let state: SaveState = {
+    // Exhibición inmune en hábitat: los visitantes NO capturan Legendarios
+    let habitatState: SaveState = {
       ...createInitialSaveState(),
-      money: 100_000,
-      pokemon: [mon],
-      habitats: {
-        ...createInitialSaveState().habitats,
-        bicho: {
-          ...createInitialSaveState().habitats.bicho,
-          pokemonUids: [mon.uid],
-        },
-      },
+      money: 50_000,
+    };
+    const unlockedPsi = unlockHabitat(habitatState, 'psiquico');
+    expect(unlockedPsi.ok).toBe(true);
+    if (!unlockedPsi.ok) return;
+    habitatState = unlockedPsi.state;
+
+    const mew = createPokemonInstance({ speciesId: 151, uid: 'mew_1', level: 50 }, rng);
+    habitatState = { ...habitatState, pokemon: [mew] };
+    const placed = assignPokemonToHabitat(habitatState, 'mew_1', 'psiquico');
+    expect(placed.ok).toBe(true);
+    if (!placed.ok) return;
+
+    const ecoAfter = processEconomyTick(placed.state, VISITOR_CAPTURE_THRESHOLD * 10, rng);
+    expect(ecoAfter.visitorCaptures).toHaveLength(0);
+    expect(ecoAfter.state.habitats.psiquico.pokemonUids).toEqual(['mew_1']);
+    expect(ecoAfter.specialPointsEarned).toBeGreaterThan(0);
+  });
+
+  it('ejecuta el bucle clásico Safari (Cebo, Lodo, Safari Ball y Huir) y enruta capturas al PC', () => {
+    const rng = createSeededRng(2026);
+    const state: SaveState = {
+      ...createInitialSaveState(),
+      money: 1000,
     };
 
-    const baseCapacity = state.habitats.bicho.capacity;
-    const baseIncome = calculateHabitatIncomePerSecond(state, 'bicho').ticketIncomePerSec;
-    const lv1Cost = getHabitatUpgradeCost('bicho', 1);
-    expect(lv1Cost).toBe(500);
+    const started = startExpedition(state, 'kanto-pradera', rng);
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
 
-    const upRes = upgradeHabitat(state, 'bicho');
-    expect(upRes.ok).toBe(true);
-    if (!upRes.ok) return;
-    state = upRes.state;
+    const initialEncounter = started.session.currentEncounter!;
+    const baseCatch = calculateCaptureChance(initialEncounter);
+    const baseFlee = calculateFleeChance(initialEncounter);
 
-    expect(state.habitats.bicho.level).toBe(2);
-    expect(state.habitats.bicho.capacity).toBe(
-      baseCapacity + HABITAT_CAPACITY_PER_UPGRADE,
+    // Cebo baja captura y baja huida
+    const afterBait = performSafariAction(
+      started.state,
+      started.session,
+      'throw_bait',
+      { rng: createSeededRng(10) },
     );
-    expect(state.money).toBe(100_000 - 500);
-
-    const upgradedIncome = calculateHabitatIncomePerSecond(
-      state,
-      'bicho',
-    ).ticketIncomePerSec;
-    expect(upgradedIncome).toBeCloseTo(
-      baseIncome * getHabitatIncomeMultiplier(2),
-      5,
-    );
-
-    // Subir hasta MAX_HABITAT_LEVEL y verificar tope
-    for (let lv = 2; lv < MAX_HABITAT_LEVEL; lv += 1) {
-      const res = upgradeHabitat(state, 'bicho');
-      expect(res.ok).toBe(true);
-      if (res.ok) state = res.state;
+    expect(afterBait.ok).toBe(true);
+    if (afterBait.ok && afterBait.session.currentEncounter?.status === 'active') {
+      expect(calculateCaptureChance(afterBait.session.currentEncounter)).toBeLessThan(
+        baseCatch,
+      );
+      expect(calculateFleeChance(afterBait.session.currentEncounter)).toBeLessThan(
+        baseFlee,
+      );
     }
-    expect(state.habitats.bicho.level).toBe(MAX_HABITAT_LEVEL);
-    expect(getHabitatUpgradeCost('bicho', MAX_HABITAT_LEVEL)).toBeNull();
+
+    // Lodo sube captura y sube huida
+    const kantoPradera = EXPEDITION_ZONES.find((z) => z.id === 'kanto-pradera')!;
+    const freshEncounter = generateWildEncounter(kantoPradera, createSeededRng(55));
+    const mudSession = { ...started.session, currentEncounter: freshEncounter };
+    const afterMud = performSafariAction(started.state, mudSession, 'throw_mud', {
+      rng: { next: () => 0.99 },
+    });
+    expect(afterMud.ok).toBe(true);
+    if (afterMud.ok && afterMud.session.currentEncounter) {
+      expect(calculateCaptureChance(afterMud.session.currentEncounter)).toBeGreaterThan(
+        calculateCaptureChance(freshEncounter),
+      );
+    }
+
+    // Captura garantizada (rng = 0.0) descuenta 1 Safari Ball y envía directo al PC
+    const catchRes = performSafariAction(started.state, mudSession, 'throw_ball', {
+      rng: { next: () => 0.0 },
+    });
+    expect(catchRes.ok).toBe(true);
+    if (!catchRes.ok) return;
+    expect(catchRes.caughtOutcome).toBe('pc');
+    expect(catchRes.session.ballsRemaining).toBe(mudSession.ballsRemaining - 1);
+    expect(catchRes.state.pokemon.some((p) => p.uid === freshEncounter.uid && p.location === 'pc')).toBe(
+      true,
+    );
+
+    // Avanzar encuentro pasa al siguiente Pokémon y verifica que Pikachu (#25) es salvaje en Kanto
+    const nextSession = advanceExpeditionEncounter(catchRes.session, rng, catchRes.state);
+    expect(nextSession.currentEncounter).not.toBeNull();
+    const kantoMontana = EXPEDITION_ZONES.find((z) => z.id === 'kanto-montana')!;
+    expect(getZoneEncounterPool(kantoMontana).all.some((s) => s.id === 25)).toBe(true);
+    expect(getSpeciesById(25)?.name).toBe('Pikachu');
+  });
+
+  it('permite mejorar hábitats desbloqueados ampliando capacidad hasta 100', () => {
+    let state: SaveState = { ...createInitialSaveState(), money: 200_000 };
+    for (let targetLevel = 2; targetLevel <= 10; targetLevel += 1) {
+      const up = upgradeHabitat(state, 'bicho');
+      expect(up.ok).toBe(true);
+      if (!up.ok) return;
+      state = up.state;
+      expect(state.habitats.bicho.level).toBe(targetLevel);
+    }
+    expect(state.habitats.bicho.capacity).toBe(100);
     expect(upgradeHabitat(state, 'bicho').ok).toBe(false);
   });
 });

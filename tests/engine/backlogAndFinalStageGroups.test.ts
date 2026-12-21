@@ -173,9 +173,9 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     const newborn = createPokemonInstance({ speciesId: 10, uid: 'new_cat' }, rng);
     const routed = addPokemonAndRoute(state, newborn);
 
-    expect(routed.outcome).toBe('evaluation');
+    expect(routed.outcome).toBe('pc');
     expect(routed.state.habitats.bicho.pokemonUids).toHaveLength(0);
-    expect(routed.state.pokemon[0].location).toBe('evaluation');
+    expect(routed.state.pokemon[0].location).toBe('pc');
   });
 
   it('con autoRelease=true conserva los 5 mejores rotando al alza y envía el 6º desplazado al hábitat destino si hay hueco', () => {
@@ -220,8 +220,10 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     );
 
     const routed = addPokemonAndRoute(state, better);
-    expect(routed.outcome).toBe('evaluation');
-    const backlogAfter = routed.state.pokemon.filter((p) => p.location === 'evaluation');
+    expect(routed.outcome).toBe('pc');
+    const backlogAfter = routed.state.pokemon.filter(
+      (p) => p.location === 'pc' || p.location === 'evaluation',
+    );
     expect(backlogAfter).toHaveLength(5);
     expect(backlogAfter.some((p) => p.uid === 'better_1')).toBe(true);
     expect(backlogAfter.some((p) => p.uid === 'b_0')).toBe(false);
@@ -288,8 +290,10 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
       rng,
     );
     const rotated = addPokemonAndRoute(state, betterShiny);
-    expect(rotated.outcome).toBe('evaluation');
-    const evalShinies = rotated.state.pokemon.filter((p) => p.location === 'evaluation');
+    expect(rotated.outcome).toBe('pc');
+    const evalShinies = rotated.state.pokemon.filter(
+      (p) => p.location === 'pc' || p.location === 'evaluation',
+    );
     expect(evalShinies).toHaveLength(5);
     expect(evalShinies.some((p) => p.uid === 'sh_best')).toBe(true);
     expect(evalShinies.some((p) => p.uid === 'sh_0')).toBe(false);

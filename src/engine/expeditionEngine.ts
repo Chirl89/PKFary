@@ -2,6 +2,14 @@ import {
   getExpeditionZoneById,
   type ExpeditionZone,
 } from '../data/expeditions';
+import {
+  getRegionById,
+  getRegionDexProgress,
+  getRegionOrder,
+  getSpeciesRegionId,
+  isRegionUnlocked,
+  type RegionId,
+} from '../data/regions';
 import { getSpeciesById, SPECIES_LIST } from '../data/speciesCatalog';
 import type {
   GrowthTier,
@@ -13,16 +21,13 @@ import type {
 } from '../types';
 import {
   BASE_SHINY_CHANCE,
+  LEGENDARY_RADAR_PE_COST,
+  LEGENDARY_RADAR_WEIGHT_MULTIPLIER,
   STARTER_EXPEDITION_INITIAL_PASSES,
   STARTER_EXPEDITION_MAX_PASSES,
   STARTER_EXPEDITION_PASS_RECHARGE_SECONDS,
   STARTER_EXPEDITION_ZONE_ID,
 } from './constants';
-import {
-  consumeInventoryItem,
-  getInventoryCount,
-  getTotalSpecialBallsCount,
-} from './gardenEngine';
 import {
   addPokemonAndRoute,
   type NewPokemonRouteOutcome,
@@ -36,15 +41,7 @@ import {
   type Rng,
 } from './rng';
 
-/**
- * Contrato extensible de Pokéballs para expediciones.
- * En el Paso 4 se usa `safari_ball`; en el Paso 5 se conectarán las bolas crafteables.
- */
-export type PokeballId =
-  | 'safari_ball'
-  | 'ultra_safari_ball'
-  | 'calm_ball'
-  | 'heavy_ball';
+export type PokeballId = 'safari_ball';
 
 export interface PokeballSpec {
   id: PokeballId;
@@ -60,24 +57,6 @@ export const POKEBALL_SPECS: Readonly<Record<PokeballId, PokeballSpec>> = {
     catchMultiplier: 1.0,
     fleeMultiplierOnMiss: 1.0,
   },
-  ultra_safari_ball: {
-    id: 'ultra_safari_ball',
-    name: 'Ultra Safari Ball',
-    catchMultiplier: 1.45,
-    fleeMultiplierOnMiss: 0.9,
-  },
-  calm_ball: {
-    id: 'calm_ball',
-    name: 'Cebo Ball',
-    catchMultiplier: 1.15,
-    fleeMultiplierOnMiss: 0.65,
-  },
-  heavy_ball: {
-    id: 'heavy_ball',
-    name: 'Peso Ball',
-    catchMultiplier: 1.35,
-    fleeMultiplierOnMiss: 1.0,
-  },
 };
 
 export type EncounterRarity = 'common' | 'uncommon' | 'rare' | 'special';
@@ -88,6 +67,7 @@ export interface ZoneEncounterPool {
   uncommon: Species[];
   rare: Species[];
   special: Species[];
+  legendaries: Species[];
   all: Species[];
 }
 
@@ -117,11 +97,16 @@ export interface ExpeditionSession {
   totalBalls: number;
   encountersRemaining: number;
   totalEncounters: number;
+  legendaryRadarActive: boolean;
   currentEncounter: WildEncounter | null;
   caughtCount: number;
   fledCount: number;
   log: string[];
   finished: boolean;
+}
+
+export interface StartExpeditionOptions {
+  useLegendaryRadar?: boolean;
 }
 
 export type ExpeditionStartResult =
@@ -156,53 +141,78 @@ const BASE_FLEE_BY_RARITY: Readonly<Record<EncounterRarity, number>> = {
   special: 0.28,
 };
 
-const poolCache = new Map<string, ZoneEncounterPool>();
+/** Mapa de pre-evoluciones directas (`speciesId -> [preEvoIds]`) para detectar etapas más tempranas por región. */
+const DIRECT_PRE_EVOS: ReadonlyMap<number, number[]> = (() => {
+  const map = new Map<number, number[]>();
+  for (const sp of SPECIES_LIST) {
+    for (const evo of sp.evolvesTo) {
+      const list = map.get(evo.id) ?? [];
+      list.push(sp.id);
+      map.set(evo.id, list);
+    }
+  }
+  return map;
+})();
 
-export function getZoneEncounterPool(zone: ExpeditionZone): ZoneEncounterPool {
-  const cached = poolCache.get(zone.id);
+/**
+ * Determina si una especie no legendaria puede aparecer salvaje en su región:
+ * - Siempre si es etapa base (`species.id === species.baseStageId`).
+ * - También si todas sus pre-evoluciones directas pertenecen a regiones POSTERIORES
+ *   (ej. Pikachu en Kanto cuya pre-evolución Pichu pertenece a Johto), evitando soft-locks
+ *   al exigir el 100 % de la Pokédex de cada región antes de abrir la siguiente.
+ */
+export function isWildEligibleInOwnRegion(species: Species): boolean {
+  if (species.isLegendary || species.isDitto) {
+    return true;
+  }
+  if (species.id === species.baseStageId) {
+    return true;
+  }
+  const regionOrder = getRegionOrder(getSpeciesRegionId(species));
+  const directPreEvos = DIRECT_PRE_EVOS.get(species.id) ?? [];
+  if (directPreEvos.length === 0) {
+    return true;
+  }
+  return directPreEvos.every((preId) => {
+    const pre = getSpeciesById(preId);
+    if (!pre) return true;
+    return getRegionOrder(getSpeciesRegionId(pre)) > regionOrder;
+  });
+}
+
+const basePoolCache = new Map<string, ZoneEncounterPool>();
+
+function getStaticBaseZonePool(zone: ExpeditionZone): ZoneEncounterPool {
+  const cached = basePoolCache.get(zone.id);
   if (cached) return cached;
 
   const common: Species[] = [];
   const uncommon: Species[] = [];
   const rare: Species[] = [];
   const special: Species[] = [];
+  const legendaries: Species[] = [];
 
   for (const species of SPECIES_LIST) {
-    if (zone.legendaryOnly) {
-      if (species.isLegendary) {
-        special.push(species);
-      }
-      continue;
-    }
-
-    if (species.isDitto) {
-      if (zone.allowDitto) {
-        special.push(species);
-      }
-      continue;
-    }
-
-    if (species.isLegendary) {
-      if (zone.allowLegendaries) {
-        const matchesType = species.types.some((t) => zone.types.includes(t));
-        if (matchesType) {
-          special.push(species);
-        }
-      }
-      continue;
-    }
-
-    // Solo etapas base para preservar el bucle de cría y evolución
-    if (species.id !== species.baseStageId) {
-      continue;
-    }
-
-    if (species.isRegionalForm && !zone.includeRegionalForms) {
+    if (getSpeciesRegionId(species) !== zone.regionId) {
       continue;
     }
 
     const matchesType = species.types.some((t) => zone.types.includes(t));
     if (!matchesType) {
+      continue;
+    }
+
+    if (species.isLegendary) {
+      legendaries.push(species);
+      continue;
+    }
+
+    if (species.isDitto) {
+      special.push(species);
+      continue;
+    }
+
+    if (!isWildEligibleInOwnRegion(species)) {
       continue;
     }
 
@@ -217,17 +227,75 @@ export function getZoneEncounterPool(zone: ExpeditionZone): ZoneEncounterPool {
     }
   }
 
-  const all = [...common, ...uncommon, ...rare, ...special];
-  const pool: ZoneEncounterPool = { common, uncommon, rare, special, all };
-  poolCache.set(zone.id, pool);
+  const all = [...common, ...uncommon, ...rare, ...special, ...legendaries];
+  const pool: ZoneEncounterPool = {
+    common,
+    uncommon,
+    rare,
+    special,
+    legendaries,
+    all,
+  };
+  basePoolCache.set(zone.id, pool);
   return pool;
 }
 
-export function getMissingHmsForZone(
-  state: SaveState,
+/**
+ * Devuelve el pool de encuentros de una zona.
+ * Si se pasa `discoveredSpeciesIds`, excluye automáticamente cualquier Legendario
+ * que ya haya sido capturado/descubierto (regla de 1 captura única por especie Legendaria).
+ */
+export function getZoneEncounterPool(
   zone: ExpeditionZone,
-): string[] {
-  return zone.requiredHms.filter((hm) => !state.unlockedHms.includes(hm));
+  discoveredSpeciesIds?: readonly number[],
+): ZoneEncounterPool {
+  const base = getStaticBaseZonePool(zone);
+  if (!discoveredSpeciesIds) {
+    return base;
+  }
+
+  const discoveredSet = new Set(discoveredSpeciesIds);
+  const availableLegendaries = base.legendaries.filter(
+    (sp) => !discoveredSet.has(sp.id),
+  );
+
+  if (availableLegendaries.length === base.legendaries.length) {
+    return base;
+  }
+
+  return {
+    common: base.common,
+    uncommon: base.uncommon,
+    rare: base.rare,
+    special: base.special,
+    legendaries: availableLegendaries,
+    all: [
+      ...base.common,
+      ...base.uncommon,
+      ...base.rare,
+      ...base.special,
+      ...availableLegendaries,
+    ],
+  };
+}
+
+export function getRegionLockReason(
+  state: SaveState,
+  regionId: RegionId,
+): string | null {
+  if (isRegionUnlocked(regionId, state.discoveredSpeciesIds)) {
+    return null;
+  }
+  const region = getRegionById(regionId);
+  if (!region.unlockRequiresRegionId) {
+    return null;
+  }
+  const prevRegion = getRegionById(region.unlockRequiresRegionId);
+  const progress = getRegionDexProgress(
+    prevRegion.id,
+    state.discoveredSpeciesIds,
+  );
+  return `Completa la Pokédex de ${prevRegion.name} (${progress.discovered}/${progress.total}) para desbloquear ${region.name}.`;
 }
 
 export function getStarterExpeditionPasses(state: SaveState): number {
@@ -290,19 +358,48 @@ export function processExpeditionPassTick(
 export function canStartExpedition(
   state: SaveState,
   zoneId: string,
+  options: StartExpeditionOptions = {},
 ):
-  | { ok: true; zone: ExpeditionZone; usesFreePass: boolean }
+  | {
+      ok: true;
+      zone: ExpeditionZone;
+      usesFreePass: boolean;
+      useLegendaryRadar: boolean;
+      peCost: number;
+    }
   | { ok: false; error: string } {
   const zone = getExpeditionZoneById(zoneId);
   if (!zone) {
     return { ok: false, error: `Ruta de expedición desconocida: ${zoneId}.` };
   }
 
-  const missingHms = getMissingHmsForZone(state, zone);
-  if (missingHms.length > 0) {
+  const lockReason = getRegionLockReason(state, zone.regionId);
+  if (lockReason) {
+    return { ok: false, error: lockReason };
+  }
+
+  const pool = getZoneEncounterPool(zone, state.discoveredSpeciesIds);
+  if (pool.all.length === 0) {
     return {
       ok: false,
-      error: `Necesitas desbloquear ${missingHms.join(' y ')} para acceder a ${zone.name}.`,
+      error: `No hay especies disponibles en ${zone.name}.`,
+    };
+  }
+
+  const useLegendaryRadar = Boolean(options.useLegendaryRadar);
+  const peCost = useLegendaryRadar ? LEGENDARY_RADAR_PE_COST : 0;
+
+  if (useLegendaryRadar && pool.legendaries.length === 0) {
+    return {
+      ok: false,
+      error: `Ya has capturado todos los Legendarios disponibles en ${zone.name}.`,
+    };
+  }
+
+  if (peCost > 0 && state.specialPoints < peCost) {
+    return {
+      ok: false,
+      error: `Necesitas ${peCost} PE para activar el Radar Legendario.`,
     };
   }
 
@@ -320,35 +417,58 @@ export function canStartExpedition(
     };
   }
 
-  if (state.specialPoints < zone.specialPointsCost) {
-    return {
-      ok: false,
-      error: `Necesitas ${zone.specialPointsCost} PE para entrar en ${zone.name}.`,
-    };
-  }
-
-  const pool = getZoneEncounterPool(zone);
-  if (pool.all.length === 0) {
-    return {
-      ok: false,
-      error: `No hay especies disponibles en ${zone.name}.`,
-    };
-  }
-
-  return { ok: true, zone, usesFreePass };
+  return { ok: true, zone, usesFreePass, useLegendaryRadar, peCost };
 }
 
 function pickEncounterRarityAndSpecies(
   zone: ExpeditionZone,
   rng: Rng,
+  discoveredSpeciesIds?: readonly number[],
+  legendaryRadarActive = false,
 ): { rarity: EncounterRarity; species: Species } {
-  const pool = getZoneEncounterPool(zone);
+  const pool = getZoneEncounterPool(zone, discoveredSpeciesIds);
+  const nonLegendarySpecial = pool.special;
+  const availableLegendaries = pool.legendaries;
+
   const rawBuckets: { rarity: EncounterRarity; weight: number; list: Species[] }[] = [
     { rarity: 'common', weight: zone.rarityWeights.common, list: pool.common },
     { rarity: 'uncommon', weight: zone.rarityWeights.uncommon, list: pool.uncommon },
     { rarity: 'rare', weight: zone.rarityWeights.rare, list: pool.rare },
-    { rarity: 'special', weight: zone.rarityWeights.special, list: pool.special },
   ];
+
+  if (nonLegendarySpecial.length > 0 && availableLegendaries.length > 0) {
+    const baseSpecialWeight = zone.rarityWeights.special;
+    const legendaryWeight = legendaryRadarActive
+      ? baseSpecialWeight * LEGENDARY_RADAR_WEIGHT_MULTIPLIER
+      : Math.max(2, Math.round(baseSpecialWeight * 0.5));
+    const otherSpecialWeight = Math.max(2, Math.round(baseSpecialWeight * 0.5));
+    rawBuckets.push({
+      rarity: 'special',
+      weight: otherSpecialWeight,
+      list: nonLegendarySpecial,
+    });
+    rawBuckets.push({
+      rarity: 'special',
+      weight: legendaryWeight,
+      list: availableLegendaries,
+    });
+  } else if (availableLegendaries.length > 0) {
+    const legendaryWeight = legendaryRadarActive
+      ? zone.rarityWeights.special * LEGENDARY_RADAR_WEIGHT_MULTIPLIER
+      : zone.rarityWeights.special;
+    rawBuckets.push({
+      rarity: 'special',
+      weight: legendaryWeight,
+      list: availableLegendaries,
+    });
+  } else if (nonLegendarySpecial.length > 0) {
+    rawBuckets.push({
+      rarity: 'special',
+      weight: zone.rarityWeights.special,
+      list: nonLegendarySpecial,
+    });
+  }
+
   const buckets = rawBuckets.filter(
     (entry) => entry.weight > 0 && entry.list.length > 0,
   );
@@ -376,8 +496,17 @@ function pickEncounterRarityAndSpecies(
 export function generateWildEncounter(
   zone: ExpeditionZone,
   rng: Rng = defaultRng,
+  options: {
+    discoveredSpeciesIds?: readonly number[];
+    legendaryRadarActive?: boolean;
+  } = {},
 ): WildEncounter {
-  const { rarity, species } = pickEncounterRarityAndSpecies(zone, rng);
+  const { rarity, species } = pickEncounterRarityAndSpecies(
+    zone,
+    rng,
+    options.discoveredSpeciesIds,
+    options.legendaryRadarActive ?? false,
+  );
   const level = randomInt(rng, zone.levelRange[0], zone.levelRange[1]);
   const shinyChance = Math.min(0.25, BASE_SHINY_CHANCE * zone.shinyRateMultiplier);
   const isShiny = rng.next() < shinyChance;
@@ -387,14 +516,18 @@ export function generateWildEncounter(
       speciesId: species.id,
       level,
       isShiny,
-      location: 'evaluation',
+      location: 'pc',
       habitatId: null,
     },
     rng,
   );
 
   const prefix = isShiny ? '¡Un ' : '¡Ha aparecido un ';
-  const shinyTag = isShiny ? ' variocolor (★) salvaje ha aparecido!' : ' salvaje!';
+  const shinyTag = isShiny
+    ? ' variocolor (★) salvaje ha aparecido!'
+    : species.isLegendary
+      ? ' Legendario salvaje!'
+      : ' salvaje!';
 
   return {
     uid: instance.uid,
@@ -438,7 +571,9 @@ export function calculateFleeChance(
     encounter.fleeStage >= 0
       ? 1 + encounter.fleeStage * 0.28
       : 1 / (1 + Math.abs(encounter.fleeStage) * 0.35);
-  const ballFleeMod = ballId ? (POKEBALL_SPECS[ballId]?.fleeMultiplierOnMiss ?? 1.0) : 1.0;
+  const ballFleeMod = ballId
+    ? (POKEBALL_SPECS[ballId]?.fleeMultiplierOnMiss ?? 1.0)
+    : 1.0;
 
   return Math.max(0.03, Math.min(0.75, base * stageFactor * ballFleeMod));
 }
@@ -454,8 +589,9 @@ function describeRouteOutcome(
   switch (outcome) {
     case 'habitat':
       return `¡${speciesName} capturado! Enviado directo al hábitat.`;
+    case 'pc':
     case 'evaluation':
-      return `¡${speciesName} capturado! Enviado a Evaluación en el PC Hub.`;
+      return `¡${speciesName} capturado! Enviado al PC Hub.`;
     case 'released':
       return `¡${speciesName} capturado! Liberado automáticamente según tu regla de especie.`;
   }
@@ -465,25 +601,30 @@ export function startExpedition(
   state: SaveState,
   zoneId: string,
   rng: Rng = defaultRng,
+  options: StartExpeditionOptions = {},
 ): ExpeditionStartResult {
-  const check = canStartExpedition(state, zoneId);
+  const check = canStartExpedition(state, zoneId, options);
   if (!check.ok) {
     return check;
   }
 
-  const { zone, usesFreePass } = check;
-  const firstEncounter = generateWildEncounter(zone, rng);
+  const { zone, usesFreePass, useLegendaryRadar, peCost } = check;
+  const firstEncounter = generateWildEncounter(zone, rng, {
+    discoveredSpeciesIds: state.discoveredSpeciesIds,
+    legendaryRadarActive: useLegendaryRadar,
+  });
   const species = getSpeciesById(firstEncounter.speciesId);
 
   const nextState: SaveState = {
     ...state,
     money: usesFreePass ? state.money : state.money - zone.entryCost,
-    specialPoints: state.specialPoints - zone.specialPointsCost,
+    specialPoints: state.specialPoints - peCost,
     starterExpeditionPasses: usesFreePass
       ? getStarterExpeditionPasses(state) - 1
       : state.starterExpeditionPasses,
   };
 
+  const radarNote = useLegendaryRadar ? ' · ✨ Radar Legendario activo' : '';
   const session: ExpeditionSession = {
     id: generateUid(rng, 'exp'),
     zoneId: zone.id,
@@ -491,12 +632,15 @@ export function startExpedition(
     totalBalls: zone.safariBalls,
     encountersRemaining: Math.max(0, zone.encountersPerRun - 1),
     totalEncounters: zone.encountersPerRun,
+    legendaryRadarActive: useLegendaryRadar,
     currentEncounter: firstEncounter,
     caughtCount: 0,
     fledCount: 0,
     log: [
-      `Expedición iniciada en ${zone.name} (${zone.safariBalls} Safari Balls).`,
-      species ? `Encuentro 1/${zone.encountersPerRun}: ${species.name} Nv. ${firstEncounter.level}.` : firstEncounter.lastMessage,
+      `Expedición iniciada en ${zone.name} (${zone.safariBalls} Safari Balls${radarNote}).`,
+      species
+        ? `Encuentro 1/${zone.encountersPerRun}: ${species.name} Nv. ${firstEncounter.level}.`
+        : firstEncounter.lastMessage,
     ],
     finished: false,
   };
@@ -513,8 +657,7 @@ export function advanceExpeditionEncounter(
     return session;
   }
 
-  const hasSpecialBalls = state ? getTotalSpecialBallsCount(state) > 0 : false;
-  const outOfBalls = session.ballsRemaining <= 0 && !hasSpecialBalls;
+  const outOfBalls = session.ballsRemaining <= 0;
 
   if (outOfBalls || session.encountersRemaining <= 0) {
     return {
@@ -523,7 +666,7 @@ export function advanceExpeditionEncounter(
       finished: true,
       log: [
         outOfBalls
-          ? 'Te quedaste sin Pokéballs disponibles. Fin de la expedición.'
+          ? 'Te quedaste sin Safari Balls disponibles. Fin de la expedición.'
           : 'Has recorrido toda la ruta. Fin de la expedición.',
         ...session.log,
       ].slice(0, 12),
@@ -535,7 +678,10 @@ export function advanceExpeditionEncounter(
     return { ...session, currentEncounter: null, finished: true };
   }
 
-  const nextEncounter = generateWildEncounter(zone, rng);
+  const nextEncounter = generateWildEncounter(zone, rng, {
+    discoveredSpeciesIds: state?.discoveredSpeciesIds,
+    legendaryRadarActive: session.legendaryRadarActive,
+  });
   const species = getSpeciesById(nextEncounter.speciesId);
   const encounterNumber = session.totalEncounters - session.encountersRemaining + 1;
 
@@ -559,7 +705,7 @@ export function performSafariAction(
   options: { ballId?: PokeballId; rng?: Rng } = {},
 ): SafariActionResult {
   const rng = options.rng ?? defaultRng;
-  const ballId = options.ballId ?? 'safari_ball';
+  const ballId: PokeballId = options.ballId ?? 'safari_ball';
 
   if (session.finished || !session.currentEncounter) {
     return { ok: false, error: 'La expedición ya ha finalizado.' };
@@ -576,8 +722,7 @@ export function performSafariAction(
   const species = getSpeciesById(encounter.speciesId);
   const speciesName = species?.name ?? `#${encounter.speciesId}`;
 
-  const hasAnyBallsNow =
-    session.ballsRemaining > 0 || getTotalSpecialBallsCount(state) > 0;
+  const hasAnyBallsNow = session.ballsRemaining > 0;
 
   if (action === 'flee') {
     const msg = `Te alejaste con cuidado de ${speciesName}.`;
@@ -666,31 +811,11 @@ export function performSafariAction(
 
   // action === 'throw_ball'
   const ballName = POKEBALL_SPECS[ballId]?.name ?? 'Safari Ball';
-  let ballsAfter = session.ballsRemaining;
-  let stateAfterBall = state;
-
-  if (ballId === 'safari_ball') {
-    if (session.ballsRemaining <= 0) {
-      return { ok: false, error: 'No te quedan Safari Balls en esta expedición.' };
-    }
-    ballsAfter = session.ballsRemaining - 1;
-  } else {
-    const stock = getInventoryCount(state, ballId);
-    if (stock <= 0) {
-      return {
-        ok: false,
-        error: `No te quedan unidades de ${ballName} en tu mochila.`,
-      };
-    }
-    const consumed = consumeInventoryItem(state, ballId, 1);
-    if (!consumed.ok) {
-      return consumed;
-    }
-    stateAfterBall = consumed.state;
+  if (session.ballsRemaining <= 0) {
+    return { ok: false, error: 'No te quedan Safari Balls en esta expedición.' };
   }
-
-  const hasBallsRemainingAfter =
-    ballsAfter > 0 || getTotalSpecialBallsCount(stateAfterBall) > 0;
+  const ballsAfter = session.ballsRemaining - 1;
+  const hasBallsRemainingAfter = ballsAfter > 0;
   const catchChance = calculateCaptureChance(encounter, ballId);
 
   if (rng.next() < catchChance) {
@@ -704,11 +829,11 @@ export function performSafariAction(
       nature: encounter.nature,
       ability: encounter.ability,
       isShiny: encounter.isShiny,
-      location: 'evaluation' as const,
+      location: 'pc' as const,
       habitatId: null,
     };
 
-    const routed = addPokemonAndRoute(stateAfterBall, capturedPokemon);
+    const routed = addPokemonAndRoute(state, capturedPokemon);
     const msg = describeRouteOutcome(speciesName, routed.outcome);
     const finished = !hasBallsRemainingAfter || session.encountersRemaining <= 0;
 
@@ -735,10 +860,10 @@ export function performSafariAction(
 
   // Falló la captura
   if (!hasBallsRemainingAfter) {
-    const msg = `${speciesName} escapó de la ${ballName} y te quedaste sin Pokéballs.`;
+    const msg = `${speciesName} escapó de la ${ballName} y te quedaste sin Safari Balls.`;
     return {
       ok: true,
-      state: stateAfterBall,
+      state,
       session: {
         ...session,
         ballsRemaining: ballsAfter,
@@ -764,7 +889,7 @@ export function performSafariAction(
 
   return {
     ok: true,
-    state: stateAfterBall,
+    state,
     session: {
       ...session,
       ballsRemaining: ballsAfter,

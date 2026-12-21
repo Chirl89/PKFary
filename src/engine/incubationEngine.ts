@@ -35,7 +35,7 @@ export function hatchEggToPokemon(egg: Egg, rng: Rng = defaultRng): PokemonInsta
       nature: egg.nature,
       ability: egg.ability,
       isShiny: egg.isShiny,
-      location: 'evaluation',
+      location: 'pc',
       habitatId: null,
       inheritedBranchId: egg.inheritedBranchId,
     },

@@ -47,9 +47,9 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(calculateGeneticScore(baseMon)).toBe(262);
   });
 
-  it('desbloquea hábitats validando saldo y activa su MO en unlockedHms', () => {
+  it('desbloquea hábitats validando saldo sin activar MOs', () => {
     const initial = createInitialSaveState();
-    // Bosque Esmeralda (planta) cuesta 1200 y da MO01 Corte; inicio tiene 1000
+    // Bosque Esmeralda (planta) cuesta 1200; inicio tiene 150
     const failRes = unlockHabitat(initial, 'planta');
     expect(failRes.ok).toBe(false);
 
@@ -60,7 +60,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
 
     expect(okRes.state.habitats.planta.unlocked).toBe(true);
     expect(okRes.state.money).toBe(3800);
-    expect(okRes.state.unlockedHms).toContain('MO01 Corte');
+    expect(okRes.state.unlockedHms).toEqual([]);
   });
 
   it('soporta doble tipo al alojar en hábitats y mantiene consistencia atómica al reubicar', () => {
@@ -207,7 +207,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       rng,
     );
     const rShiny = addPokemonAndRoute(rWeak.state, shinyChild);
-    expect(rShiny.outcome).toBe('evaluation');
+    expect(rShiny.outcome).toBe('pc');
     expect(rShiny.state.pokemon.some((p) => p.uid === 'shiny_1')).toBe(true);
 
     // 3. Cría con IVs 31x6 -> entra al Top 5 desplazando al peor rotable
@@ -221,7 +221,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       rng,
     );
     const rTop = addPokemonAndRoute(rShiny.state, superiorChild);
-    expect(rTop.outcome).toBe('evaluation');
+    expect(rTop.outcome).toBe('pc');
     expect(rTop.state.pokemon.some((p) => p.uid === 'top_1')).toBe(true);
   });
 });

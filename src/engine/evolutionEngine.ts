@@ -145,7 +145,7 @@ function ensureHabitatCompatibilityAfterEvolution(
     },
     pokemon: state.pokemon.map((p) =>
       p.uid === evolvedPokemon.uid
-        ? { ...evolvedPokemon, location: 'evaluation' as const, habitatId: null }
+        ? { ...evolvedPokemon, location: 'pc' as const, habitatId: null }
         : p,
     ),
   };

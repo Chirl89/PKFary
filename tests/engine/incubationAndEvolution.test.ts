@@ -43,13 +43,13 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(mid.hatched).toHaveLength(0);
     expect(mid.state.eggs[0].ticksRemaining).toBe(15);
 
-    // +20s: eclosiona y entra a Evaluación (no se suelta ni va al hábitat sin autoRelease)
+    // +20s: eclosiona y entra directo al PC (no se suelta ni va al hábitat sin autoRelease)
     const done = processIncubationTick(mid.state, 20, rng);
     expect(done.hatched).toHaveLength(1);
-    expect(done.hatched[0].outcome).toBe('evaluation');
+    expect(done.hatched[0].outcome).toBe('pc');
     expect(done.state.eggs).toHaveLength(0);
     expect(done.state.habitats.bicho.pokemonUids).toHaveLength(0);
-    expect(done.state.pokemon[0].location).toBe('evaluation');
+    expect(done.state.pokemon[0].location).toBe('pc');
     expect(done.state.discoveredSpeciesIds).toContain(10);
   });
 
@@ -138,7 +138,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
     const evolved = chosen.state.pokemon[0];
     expect(evolved.speciesId).toBe(197);
     expect(evolved.pendingEvolution).toBe(false);
-    expect(evolved.location).toBe('evaluation');
+    expect(evolved.location).toBe('pc');
     expect(evolved.habitatId).toBeNull();
     expect(chosen.state.habitats.normal.pokemonUids).toEqual([]);
   });

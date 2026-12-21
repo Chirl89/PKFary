@@ -406,10 +406,10 @@ export function SpeciesDetailSheet({
                         </div>
                         <button
                           type="button"
-                          onClick={() => store.moveToEvaluation(mon.uid)}
+                          onClick={() => store.moveToPc(mon.uid)}
                           className="min-h-9 shrink-0 rounded-lg bg-slate-800 px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
                         >
-                          Retirar
+                          Retirar al PC
                         </button>
                       </div>
 

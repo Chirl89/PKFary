@@ -5,13 +5,11 @@ import {
   processEconomyTick,
   type VisitorCaptureRecord,
 } from './economyEngine';
-import { processEggShopTick } from './eggShopEngine';
 import { processExpeditionPassTick } from './expeditionEngine';
 import {
   processLevelingAndEvolutionTick,
   type EvolutionRecord,
 } from './evolutionEngine';
-import { processGardenAndBuffsTick } from './gardenEngine';
 import {
   processIncubationTick,
   type HatchedEggRecord,
@@ -70,13 +68,12 @@ export function simulateTick(
   const hatched: HatchedEggRecord[] = [];
   const evolved: EvolutionRecord[] = [];
   const pendingEvolutionSet = new Set<string>();
-  let plotsMaturedCount = 0;
 
   while (remaining > 0) {
     const step = Math.min(remaining, SIMULATION_STEP_SECONDS);
     remaining -= step;
 
-    // 1. Economía (entradas - mantenimiento) y capturas de visitantes en hábitats
+    // 1. Economía (capturas de visitantes en hábitats y PE pasivos de exhibición)
     const eco = processEconomyTick(state, step, rng);
     state = eco.state;
     moneyEarned += eco.moneyEarned;
@@ -85,8 +82,7 @@ export function simulateTick(
       visitorCaptures.push(...eco.visitorCaptures);
     }
 
-    // 2. Rotación de la Tienda de Huevos y recarga de pases de expedición inicial
-    state = processEggShopTick(state, step, rng);
+    // 2. Recarga de pases de expedición inicial
     state = processExpeditionPassTick(state, step);
 
     // 3. Cría en Zona de Cría por especie
@@ -112,11 +108,6 @@ export function simulateTick(
     for (const uid of evo.pendingEvolutionUids) {
       pendingEvolutionSet.add(uid);
     }
-
-    // 6. Crecimiento del huerto y decaimiento de buffs temporales (invariante a dt)
-    const garden = processGardenAndBuffsTick(state, step);
-    state = garden.state;
-    plotsMaturedCount += garden.plotsMaturedCount;
   }
 
   return {
@@ -130,6 +121,6 @@ export function simulateTick(
     hatched,
     evolved,
     pendingEvolutionUids: Array.from(pendingEvolutionSet),
-    plotsMaturedCount,
+    plotsMaturedCount: 0,
   };
 }
