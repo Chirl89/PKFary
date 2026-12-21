@@ -21,6 +21,8 @@ export interface TickResult {
   elapsedSeconds: number;
   wasClamped: boolean;
   moneyEarned: number;
+  entryFeesEarned: number;
+  visitorsCount: number;
   specialPointsEarned: number;
   eggsCreated: Egg[];
   visitorCaptures: VisitorCaptureRecord[];
@@ -46,6 +48,8 @@ export function simulateTick(
       elapsedSeconds: 0,
       wasClamped: false,
       moneyEarned: 0,
+      entryFeesEarned: 0,
+      visitorsCount: 0,
       specialPointsEarned: 0,
       eggsCreated: [],
       visitorCaptures: [],
@@ -62,6 +66,8 @@ export function simulateTick(
   let state = initialState;
   let remaining = elapsedSeconds;
   let moneyEarned = 0;
+  let entryFeesEarned = 0;
+  let visitorsCount = 0;
   let specialPointsEarned = 0;
   const eggsCreated: Egg[] = [];
   const visitorCaptures: VisitorCaptureRecord[] = [];
@@ -73,10 +79,12 @@ export function simulateTick(
     const step = Math.min(remaining, SIMULATION_STEP_SECONDS);
     remaining -= step;
 
-    // 1. Economía (capturas de visitantes en hábitats y PE pasivos de exhibición)
+    // 1. Economía (visitas, entradas, capturas con Safari Balls y PE pasivos)
     const eco = processEconomyTick(state, step, rng);
     state = eco.state;
     moneyEarned += eco.moneyEarned;
+    entryFeesEarned += eco.entryFeesEarned;
+    visitorsCount += eco.visitorsCount;
     specialPointsEarned += eco.specialPointsEarned;
     if (eco.visitorCaptures.length > 0) {
       visitorCaptures.push(...eco.visitorCaptures);
@@ -115,6 +123,8 @@ export function simulateTick(
     elapsedSeconds,
     wasClamped,
     moneyEarned,
+    entryFeesEarned,
+    visitorsCount,
     specialPointsEarned,
     eggsCreated,
     visitorCaptures,

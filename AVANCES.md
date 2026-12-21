@@ -620,3 +620,32 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 24 queda cerrado y fusionado en `main` en `v0.25.0` (`eslint` 0/0, `vitest` 75/75 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.26.0] - Paso 25.0: Visitantes Realistas (5 Safari Balls), Cría/Evolución Ágiles y Legendarios Capturables
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Corregido el desequilibrio que vaciaba los hábitats y rediseñado el sistema de visitantes hacia una simulación realista: cada visitante llega según **felicidad × población exhibida**, paga una **tasa de entrada escalada (`1–20 ₽`) según la variedad global exhibida**, trae **5 Safari Balls** con las mismas probabilidades de captura/huida que el jugador y rota tras cada captura al **siguiente hábitat más poblado**. Además, se aceleraron **cría/incubación** y **evolución (curva XP en 2 tramos)**, se añadió un **modal interactivo de desglose de Felicidad (`😊`)** en el HUD y se habilitaron los **Legendarios capturables en hábitat** con re-aparición en expediciones al completar los Legendarios del área.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Cría, Incubación y Curva XP en 2 tramos (`src/engine/constants.ts`, `src/engine/evolutionEngine.ts`):**
+  - Acelerados `BREEDING_CYCLE_SECONDS` + `INCUBATION_SECONDS`: `fast` `8+5=13 min`, `normal` `14+10=24 min`, `slow` `25+20=45 min`, `special` `40+30=70 min` y `legendary` `4h+3h=7h`.
+  - Rediseñada `getSecondsForNextLevel()` en 2 tramos: ágil en `Nv. 1–55` (`20 × tierMult × (1 + lv^1.35 × 0.06)`) para evolucionar sin atascar la Reserva de 5 huecos (`autoReleaseFinalStageOnly`), y endurecida en `Nv. 56–100` (`+(lv - 55)^1.8 × 0.08`) manteniendo Nv. 100 como objetivo de largo plazo (`11–31 h`).
+- **Simulación realista de Visitantes y Felicidad (`src/engine/economyEngine.ts`, `src/engine/simulationEngine.ts`):**
+  - Centralizadas `BASE_CATCH_BY_TIER` y `BASE_FLEE_BY_RARITY` en `src/engine/constants.ts` como fuente única compartida entre jugador (`expeditionEngine.ts`) y visitantes (`economyEngine.ts`).
+  - `calculateVisitorEntryFee()` escala de `1` a `20 ₽` con curva `sqrt` sobre `1..1.000` especies distintas exhibidas (`0 ₽` si vacío).
+  - `calculateVisitorArrivalIntervalSeconds()` aplica `max(10, 1200 / (factorFelicidad × factorPoblación))` (`0.5..2.0×` por felicidad y `0.5 + totalExhibited × 0.03` por población) para equilibrar inicio y endgame masivo sin saturar hábitats.
+  - Cada visitante lanza sus `5` Safari Balls empezando por el hábitat más poblado y cambiando tras cada captura al siguiente más poblado; `targetSatisfaction` se recalibra en `SatisfactionBreakdown` (`25` base + `20` ocupación + `25` variedad + `15` genética + `15` especiales).
+- **Legendarios Capturables y Expediciones (`src/engine/economyEngine.ts`, `src/engine/expeditionEngine.ts`, `src/engine/habitatEngine.ts`):**
+  - Eliminada la inmunidad de Legendarios en hábitat (`14 %` por ball, recompensa alta + `20 PE`) y reactivado el aviso de seguridad `getPokemonExposureWarning()` al alojar el último Legendario o el último de su género.
+  - `getZoneEncounterPool()` prioriza Legendarios no capturados del área y vuelve a habilitar todos los Legendarios de la zona cuando ya no queda ninguno nuevo por capturar.
+- **UI, Store y Tests (`src/components/SafariHeader.tsx`, `src/views/HabitatsView.tsx`, `src/store/gameStore.ts`, `src/App.tsx`, `tests/`):**
+  - Modal interactivo al pulsar `😊` en `SafariHeader` con desglose completo de felicidad, cadencia de visitantes y tasa de entrada; registro de visitas/entradas en `ActivityLogModal` y `OfflineSummary`.
+  - Suite ampliada a **76/76 tests Vitest** en verde.
+
+### 3. Resultado Operativo
+- El Paso 25 queda cerrado y fusionado en `main` en `v0.26.0` (`eslint` 0/0, `vitest` 76/76 y `tsc -b && vite build` PWA en verde).

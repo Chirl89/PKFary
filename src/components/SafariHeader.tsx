@@ -1,7 +1,13 @@
+import { useState } from 'react';
 import { APP_VERSION } from '../persistence/localSaveRepository';
 import type { CloudSyncStatus } from '../persistence/cloudSaveRepository';
-import type { SafariEconomySnapshot } from '../engine';
 import {
+  VISITOR_ENTRY_FEE_MAX,
+  VISITOR_SAFARI_BALLS,
+  type SafariEconomySnapshot,
+} from '../engine';
+import {
+  formatDuration,
   formatMoney,
   formatSpecialPoints,
 } from '../utils/formatters';
@@ -35,6 +41,7 @@ export function SafariHeader({
   onOpenSettings,
   onGoToPendingEvolutions,
 }: SafariHeaderProps) {
+  const [showSatisfactionInfo, setShowSatisfactionInfo] = useState(false);
   const cloudIndicator = !cloudSignedIn
     ? null
     : cloudSyncStatus === 'syncing'
@@ -87,14 +94,16 @@ export function SafariHeader({
           <div
             className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-1.5"
             aria-label="Saldo del Safari"
-            title="Ingresos 100 % por capturas de visitantes en tus hábitats (sin costes pasivos)"
+            title="Ingresos por tasa de entrada (1–20 ₽ según variedad) y capturas de visitantes (sin costes pasivos)"
           >
             <div className="text-right leading-tight">
               <div className="text-xs font-bold text-amber-300 sm:text-sm">
                 {formatMoney(money)}
               </div>
               <div className="text-[10px] font-medium text-emerald-300">
-                Por capturas
+                {economy.totalExhibited > 0
+                  ? `Entrada ${formatMoney(economy.visitorEntryFee)}`
+                  : 'Sin visitas'}
               </div>
             </div>
           </div>
@@ -109,16 +118,19 @@ export function SafariHeader({
             </span>
           </div>
 
-          <div
-            className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 text-xs"
-            title={`Satisfacción del Safari (objetivo: ${Math.round(economy.targetSatisfaction)}/100)`}
+          <button
+            type="button"
+            onClick={() => setShowSatisfactionInfo((prev) => !prev)}
+            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 text-xs transition hover:border-slate-700 hover:bg-slate-800"
+            aria-label="Ver desglose de felicidad y visitas"
+            title={`Felicidad del Safari (objetivo: ${Math.round(economy.targetSatisfaction)}/100). Pulsa para ver el desglose.`}
           >
             <span aria-hidden="true">😊</span>
             <span className={`font-bold ${satisfactionColor}`}>
               {roundedSatisfaction}
             </span>
             <span className="hidden text-[10px] text-slate-500 sm:inline">/100</span>
-          </div>
+          </button>
 
           {pendingEvolutionsCount > 0 && (
             <button
@@ -172,6 +184,102 @@ export function SafariHeader({
           </button>
         </div>
       </div>
+
+      {showSatisfactionInfo && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/75 p-4 pt-16 backdrop-blur-sm"
+          onClick={() => setShowSatisfactionInfo(false)}
+        >
+          <div
+            data-focus-scope="modal"
+            className="w-full max-w-md space-y-3 rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-lg" aria-hidden="true">😊</span>
+                <div>
+                  <h2 className="text-sm font-bold text-white">
+                    Felicidad y Visitantes del Safari
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    Actual: {roundedSatisfaction}/100 · Objetivo: {Math.round(economy.targetSatisfaction)}/100
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSatisfactionInfo(false)}
+                className="min-h-10 min-w-10 rounded-xl bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700"
+                aria-label="Cerrar desglose de felicidad"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
+              <div className="flex items-center justify-between text-slate-300">
+                <span>Base del Safari</span>
+                <span className="font-mono font-bold text-white">
+                  +{economy.satisfactionBreakdown.base}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-slate-300">
+                <span>
+                  Ocupación ({economy.totalExhibited}/{economy.totalUnlockedCapacity} plazas)
+                </span>
+                <span className="font-mono font-bold text-emerald-300">
+                  +{economy.satisfactionBreakdown.occupancy.toFixed(1)} / 20
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-slate-300">
+                <span>
+                  Variedad ({economy.globalUniqueSpecies} especies sueltas)
+                </span>
+                <span className="font-mono font-bold text-sky-300">
+                  +{economy.satisfactionBreakdown.variety.toFixed(1)} / 25
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-slate-300">
+                <span>Calidad genética media (IVs y ★)</span>
+                <span className="font-mono font-bold text-amber-300">
+                  +{economy.satisfactionBreakdown.quality.toFixed(1)} / 15
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-slate-300">
+                <span>
+                  Especiales (★ {economy.shinyExhibited} · ♛ {economy.legendaryExhibited})
+                </span>
+                <span className="font-mono font-bold text-fuchsia-300">
+                  +{economy.satisfactionBreakdown.specials.toFixed(1)} / 15
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs text-slate-300">
+              <div className="flex items-center justify-between">
+                <span>Cadencia de visitantes</span>
+                <span className="font-mono font-bold text-emerald-300">
+                  {economy.totalExhibited > 0
+                    ? `1 cada ${formatDuration(Math.round(economy.visitorIntervalSeconds))}`
+                    : 'Pausada (hábitats vacíos)'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Tasa de entrada (1–{VISITOR_ENTRY_FEE_MAX} ₽)</span>
+                <span className="font-mono font-bold text-amber-300">
+                  {economy.totalExhibited > 0
+                    ? `${formatMoney(economy.visitorEntryFee)} (${economy.globalUniqueSpecies} esp.)`
+                    : '0 ₽'}
+                </span>
+              </div>
+              <p className="pt-1 text-[11px] leading-relaxed text-slate-400">
+                Cada visitante llega con <strong>{VISITOR_SAFARI_BALLS} Safari Balls</strong> y tu misma probabilidad de captura/huida. Empieza por el hábitat más poblado y cambia al siguiente tras cada captura. La felicidad y la cantidad de Pokémon exhibidos aceleran la llegada de visitantes.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

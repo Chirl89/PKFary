@@ -557,9 +557,9 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(getPokemonExposureWarning(mixedState, 'm1', 'habitat')?.kind).toBe('last_pokemon');
     expect(getPokemonExposureWarning(mixedState, 'm_hab', 'habitat')).toBeNull();
 
-    // 5. Legendarios son inmunes en hábitat (sin aviso al alojar), pero sí avisan al soltar
+    // 5. Legendarios también son capturables en hábitat, así que avisan tanto al alojar como al soltar
     const legState = { ...createInitialSaveState(), pokemon: [articuno] };
-    expect(getPokemonExposureWarning(legState, 'leg_1', 'habitat')).toBeNull();
+    expect(getPokemonExposureWarning(legState, 'leg_1', 'habitat')?.kind).toBe('last_pokemon');
     expect(getPokemonExposureWarning(legState, 'leg_1', 'release')?.kind).toBe('last_pokemon');
   });
 });

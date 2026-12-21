@@ -1718,12 +1718,9 @@ export function getPokemonExposureWarning(
   const species = getSpeciesById(mon.speciesId);
   if (!species) return null;
 
-  // En hábitats, los Legendarios son inmunes a capturas de visitantes; además,
-  // mover un Pokémon que ya estaba en otro hábitat no reduce los ejemplares protegidos.
-  if (action === 'habitat') {
-    if (species.isLegendary || mon.location === 'habitat') {
-      return null;
-    }
+  // Mover un Pokémon que ya estaba en otro hábitat no reduce los ejemplares protegidos.
+  if (action === 'habitat' && mon.location === 'habitat') {
+    return null;
   }
 
   const groupId = getPokemonGroupId(mon);

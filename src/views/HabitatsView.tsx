@@ -5,13 +5,11 @@ import {
   calculateIvPercent,
   calculateVisitorCaptureReward,
   getHabitatCapacityForLevel,
-  getHabitatIncomeMultiplier,
   getHabitatUpgradeCost,
   getLockedHabitatCompatibleStats,
   getNextHabitatUnlockCost,
   getPokemonExposureWarning,
   getPokemonGroupId,
-  HABITAT_INCOME_BONUS_PER_LEVEL,
   isSpeciesCompatibleWithHabitat,
   MAX_HABITAT_LEVEL,
   type LockedHabitatCompatibleStats,
@@ -20,7 +18,7 @@ import {
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { HabitatCaptureRecord, HabitatId, PokemonInstance, SaveState } from '../types';
-import { formatMoney } from '../utils/formatters';
+import { formatDuration, formatMoney } from '../utils/formatters';
 import { HabitatScene } from '../components/HabitatScene';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeBadge } from '../components/TypeBadge';
@@ -117,12 +115,6 @@ export function HabitatsView({
       ? getHabitatCapacityForLevel(selectedState.level + 1)
       : selectedState.capacity;
   const nextCapacityGain = Math.max(0, nextLevelCapacity - selectedState.capacity);
-  const currentIncomeBonusPct = Math.round(
-    (getHabitatIncomeMultiplier(selectedState.level) - 1) * 100,
-  );
-  const nextIncomeBonusPct = Math.round(
-    HABITAT_INCOME_BONUS_PER_LEVEL * 100,
-  );
 
   return (
     <section className="space-y-4 lg:grid lg:grid-cols-[296px_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
@@ -153,7 +145,6 @@ export function HabitatsView({
           {visibleHabitats.map((habitat) => {
             const hState = state.habitats[habitat.id];
             const isSelected = habitat.id === selectedHabitatId;
-            const metrics = economy.byHabitat[habitat.id];
             const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
             const affordable = !hState.unlocked && state.money >= nextUnlockCost;
 
@@ -199,7 +190,7 @@ export function HabitatsView({
                         <span className={isFull ? 'font-semibold text-amber-300' : undefined}>
                           {hState.pokemonUids.length}/{hState.capacity}
                         </span>
-                        {` · Visitas ×${metrics.visitorRateMultiplier.toFixed(1)}`}
+                        {` plazas`}
                       </>
                     ) : (
                       <span className="flex items-center gap-1">
@@ -330,12 +321,14 @@ export function HabitatsView({
           {/* Métricas del hábitat */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
-              <div className="text-[11px] text-slate-400">Afluencia visitas</div>
+              <div className="text-[11px] text-slate-400">Visitantes Safari</div>
               <div className="mt-0.5 text-sm font-bold text-emerald-300">
-                ×{selectedMetrics.visitorRateMultiplier.toFixed(2)}
+                {economy.totalExhibited > 0
+                  ? `1 / ${formatDuration(Math.round(economy.visitorIntervalSeconds))}`
+                  : 'Pausados'}
               </div>
               <div className="mt-0.5 text-[10px] text-slate-500">
-                Sin costes pasivos
+                Entrada {formatMoney(economy.visitorEntryFee)} · 5 Balls
               </div>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
@@ -366,13 +359,13 @@ export function HabitatsView({
                   Mejora de Área · Nivel {selectedState.level}/{MAX_HABITAT_LEVEL}
                 </span>
                 <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  +{currentIncomeBonusPct}% afluencia
+                  {selectedState.capacity} plazas
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
                 {upgradeCost !== null
-                  ? `Siguiente nivel: +${nextCapacityGain} capacidad (hasta ${nextLevelCapacity}) y +${nextIncomeBonusPct}% velocidad de visitas en este hábitat.`
-                  : 'Este hábitat ha alcanzado su nivel máximo de desarrollo.'}
+                  ? `Siguiente nivel: +${nextCapacityGain} plazas (hasta ${nextLevelCapacity}) para alojar más variedad y atraer visitas más rápido.`
+                  : 'Este hábitat ha alcanzado su capacidad máxima de 100 plazas.'}
               </p>
             </div>
 
@@ -443,18 +436,11 @@ export function HabitatsView({
                             </div>
                             <div className="text-[11px] text-slate-400">
                               Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% ·{' '}
-                              {sp.isLegendary ? (
-                                <span className="font-semibold text-fuchsia-300">
-                                  ♛ Exhibición (inmune)
-                                </span>
-                              ) : (
-                                <>
-                                  Captura{' '}
-                                  <span className="font-semibold text-amber-300">
-                                    {formatMoney(calculateVisitorCaptureReward(mon).money)}
-                                  </span>
-                                </>
-                              )}
+                              {sp.isLegendary && <span className="text-fuchsia-300">♛ </span>}
+                              Captura{' '}
+                              <span className="font-semibold text-amber-300">
+                                {formatMoney(calculateVisitorCaptureReward(mon).money)}
+                              </span>
                             </div>
                           </div>
                         </button>

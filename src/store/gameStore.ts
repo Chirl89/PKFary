@@ -64,6 +64,8 @@ export interface OfflineSummary {
   elapsedSeconds: number;
   wasClamped: boolean;
   moneyEarned: number;
+  entryFeesEarned: number;
+  visitorsCount: number;
   specialPointsEarned: number;
   eggsCreatedCount: number;
   visitorCapturesCount: number;
@@ -316,6 +318,8 @@ export class GameStore {
       elapsedSeconds: result.elapsedSeconds,
       wasClamped: result.wasClamped,
       moneyEarned: result.moneyEarned,
+      entryFeesEarned: result.entryFeesEarned,
+      visitorsCount: result.visitorsCount,
       specialPointsEarned: result.specialPointsEarned,
       eggsCreatedCount: result.eggsCreated.length,
       visitorCapturesCount: result.visitorCaptures.length,
@@ -372,6 +376,17 @@ export class GameStore {
   private extractActivityFromTick(result: TickResult): ActivityLogEntry[] {
     const entries: ActivityLogEntry[] = [];
     const nowIso = new Date().toISOString();
+
+    if (result.visitorsCount > 0 && result.entryFeesEarned > 0) {
+      entries.push(
+        this.createActivityEntry(
+          'other',
+          '🎫',
+          `${result.visitorsCount} visitante(s) en el Safari: +${result.entryFeesEarned} ₽ entradas`,
+          nowIso,
+        ),
+      );
+    }
 
     for (const cap of result.visitorCaptures) {
       const shinyPrefix = cap.isShiny ? '✨ ' : '';

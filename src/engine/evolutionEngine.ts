@@ -20,10 +20,11 @@ import {
 import { remapAbilityForEvolution } from './pokemonFactory';
 
 /**
- * Curva progresiva de tiempo (en segundos de hábitat) necesario para subir 1 nivel.
- * - Niveles bajos (1..10): ~1-2 min/nivel para evolucionar etapas iniciales con agilidad.
- * - Niveles medios (30..50): ~15-30 min/nivel.
- * - Niveles altos (80..100): >1 h/nivel (Nv. 100 es un hito de largo plazo).
+ * Curva progresiva en 2 tramos de tiempo (en segundos) necesario para subir 1 nivel:
+ * - Niveles 1..55: crecimiento ágil (`base 20 s`, `exp 1.35`) para evolucionar líneas
+ *   iniciales y pseudo-legendarios sin atascar la Reserva de 5 huecos.
+ * - Niveles 56..100: tramo endurecido (`(nivel - 55)^1.8`) para que Nv. 100 siga siendo
+ *   un objetivo real de largo plazo (11 h fast → 31 h legendary).
  */
 export function getSecondsForNextLevel(
   currentLevel: number,
@@ -31,7 +32,9 @@ export function getSecondsForNextLevel(
 ): number {
   const safeLevel = Math.max(1, Math.min(MAX_LEVEL, currentLevel));
   const tierMult = LEVEL_XP_MULTIPLIER[growthTier];
-  return 60 * tierMult * (1 + Math.pow(safeLevel, 1.55) * 0.08);
+  const highLevelExtra =
+    safeLevel > 55 ? Math.pow(safeLevel - 55, 1.8) * 0.08 : 0;
+  return 20 * tierMult * (1 + Math.pow(safeLevel, 1.35) * 0.06 + highLevelExtra);
 }
 
 export function getAvailableEvolutions(pokemon: PokemonInstance): EvolutionOption[] {

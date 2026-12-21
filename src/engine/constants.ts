@@ -61,22 +61,22 @@ export const IV_MUTATION_POSITIVE_BIAS = 0.75;
 /** Probabilidad de heredar naturaleza/habilidad de cada progenitor (40 % A / 40 % B / 20 % aleatoria). */
 export const BREEDING_PARENT_INHERIT_CHANCE = 0.4;
 
-/** Ciclos de cría realistas en segundos (15 min fast → 6 h legendary). */
+/** Ciclos de cría ágiles en segundos (8 min fast → 4 h legendary). */
 export const BREEDING_CYCLE_SECONDS: Readonly<Record<GrowthTier, number>> = {
-  fast: 900,
-  normal: 1500,
-  slow: 2700,
-  special: 4500,
-  legendary: 21_600,
+  fast: 480,
+  normal: 840,
+  slow: 1500,
+  special: 2400,
+  legendary: 14_400,
 };
 
-/** Tiempos de incubación realistas en segundos (10 min fast → 4 h legendary). */
+/** Tiempos de incubación ágiles en segundos (5 min fast → 3 h legendary). */
 export const INCUBATION_SECONDS: Readonly<Record<GrowthTier, number>> = {
-  fast: 600,
-  normal: 1200,
-  slow: 2400,
-  special: 3600,
-  legendary: 14_400,
+  fast: 300,
+  normal: 600,
+  slow: 1200,
+  special: 1800,
+  legendary: 10_800,
 };
 
 export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
@@ -90,8 +90,37 @@ export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
 /** Factor de velocidad de XP en Zona de Cría (0: los reproductores no suben de nivel mientras crían). */
 export const BREEDING_XP_RATE_FACTOR = 0;
 
-/** Umbral de progreso para que un visitante capture un Pokémon de un hábitat (segundos base). */
-export const VISITOR_CAPTURE_THRESHOLD = 180;
+/** Probabilidades base de captura por Safari Ball (compartidas entre jugador y visitantes). */
+export const BASE_CATCH_BY_TIER: Readonly<Record<GrowthTier, number>> = {
+  fast: 0.56,
+  normal: 0.44,
+  slow: 0.34,
+  special: 0.24,
+  legendary: 0.14,
+};
+
+/** Probabilidades base de huida tras fallar una Safari Ball (compartidas entre jugador y visitantes). */
+export const BASE_FLEE_BY_RARITY: Readonly<
+  Record<'common' | 'uncommon' | 'rare' | 'special', number>
+> = {
+  common: 0.14,
+  uncommon: 0.18,
+  rare: 0.23,
+  special: 0.28,
+};
+
+/** Intervalo base de llegada de un visitante al Safari (20 min base, modulado por felicidad y población). */
+export const VISITOR_ARRIVAL_BASE_SECONDS = 1200;
+/** Suelo mínimo de intervalo entre visitantes (segundos) para estabilidad en endgame masivo. */
+export const MIN_VISITOR_ARRIVAL_SECONDS = 10;
+/** Alias retrocompatible del umbral de progreso de visita. */
+export const VISITOR_CAPTURE_THRESHOLD = VISITOR_ARRIVAL_BASE_SECONDS;
+/** Número de Safari Balls que trae cada visitante al entrar al Safari. */
+export const VISITOR_SAFARI_BALLS = 5;
+/** Tasa de entrada fija escalada por variedad de especies exhibidas (1 ₽ → 20 ₽ sobre 1.000 especies). */
+export const VISITOR_ENTRY_FEE_MIN = 1;
+export const VISITOR_ENTRY_FEE_MAX = 20;
+export const VISITOR_ENTRY_FEE_VARIETY_CAP = 1000;
 /** Número máximo de registros por lista en el historial de capturas de cada hábitat. */
 export const MAX_HABITAT_CAPTURE_HISTORY = 10;
 

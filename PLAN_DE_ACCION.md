@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.25.0`
+* **Versión Activa:** `0.26.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -36,11 +36,12 @@
 | 22.0 | Pases Gratuitos Universales de Expedición y Doble Botón (Pase / Pagar) | Pases gratuitos (`1/4 h`, máx. `6`) válidos en cualquier zona desbloqueada de cualquier región, opción explícita `useFreePass?: boolean` en el motor manteniendo bloqueo regional y Radar (`10 PE`), y doble botón (`🎟️ Pase gratis` / `Pagar X ₽`) en `ExpeditionView` con retrocompatibilidad `saveVersion: 1` | Gemini 4 Carbon / Hydrogen | implementado |
 | 23.0 | Búsqueda de Pareja con PE, Filtro Sin Pareja y Compatibles en Hábitats Bloqueados | Botón `💞 Buscar pareja` en `SpeciesDetailSheet` que redirige a la zona de captura (`capturedZoneId` con fallback automático) mostrando coste y opción de **Cebo de Pareja (`5 PE`: `45 %` especie y `85 %` género contrario)**, filtro rápido `Sin pareja` en Zona de Cría y contador de especies compatibles/urgentes con vista de sprites en hábitats sin desbloquear | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 | 24.0 | Filtro "Con Cría" Estricto (2/2) y Barra de Progreso Global en Zona de Cría | Filtro rápido `Con Cría (N)` restringido a parejas válidas (`validPairsCount > 0`, excluyendo `1/2`) y barra de progreso en vivo en las tarjetas de `PcHubView` (verde en cría con `%` y cuenta atrás en PC, índigo en incubación y barra ultrafina `h-1` en móvil) | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
+| 25.0 | Visitantes Realistas (5 Safari Balls), Cría/Evolución Ágiles y Legendarios Capturables | Rebalanceo integral del bucle: visitantes con `5` Safari Balls y probabilidades reales de captura/huida rotando por hábitats más poblados, tasa de entrada `1–20 ₽` por variedad (`sqrt` sobre `1..1.000`), intervalo dinámico por felicidad × población exhibida, modal de desglose `😊`, cría/incubación aceleradas (`13/24/45/70 min`), curva XP en 2 tramos (`Nv. 1–55` ágil / `56–100` dura) y Legendarios capturables en hábitat con re-aparición en expediciones al completar el área | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.25.0`)
-* **Estado:** Los 25 hitos (`Paso 0.0` → `Paso 24.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (75/75) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.26.0`)
+* **Estado:** Los 26 hitos (`Paso 0.0` → `Paso 25.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (76/76) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.
