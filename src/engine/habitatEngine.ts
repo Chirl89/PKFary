@@ -17,6 +17,8 @@ import type {
 import {
   HABITAT_CAPACITY_BY_LEVEL,
   HABITAT_INCOME_BONUS_PER_LEVEL,
+  HABITAT_UNLOCK_COSTS,
+  HABITAT_UPGRADE_COSTS,
   MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
   MAX_HABITAT_LEVEL,
@@ -310,6 +312,40 @@ function detachPokemonFromContainers(
   };
 }
 
+export function getUnlockedHabitatsCount(state: SaveState): number {
+  let count = 0;
+  for (const h of Object.values(state.habitats)) {
+    if (h.unlocked) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Devuelve el precio del siguiente hábitat a desbloquear según cuántos hábitats
+ * tenga ya activos el jugador (sin importar qué tipo elija).
+ */
+export function getNextHabitatUnlockCost(state: SaveState): number {
+  const unlockedCount = getUnlockedHabitatsCount(state);
+  if (unlockedCount <= 0) {
+    return 0;
+  }
+  const idx = Math.min(unlockedCount - 1, HABITAT_UNLOCK_COSTS.length - 1);
+  return HABITAT_UNLOCK_COSTS[idx];
+}
+
+export function getHabitatUnlockCost(
+  state: SaveState,
+  habitatId: HabitatId,
+): number {
+  const habitatState = state.habitats[habitatId];
+  if (!habitatState || habitatState.unlocked) {
+    return 0;
+  }
+  return getNextHabitatUnlockCost(state);
+}
+
 export function unlockHabitat(
   state: SaveState,
   habitatId: HabitatId,
@@ -324,23 +360,25 @@ export function unlockHabitat(
     return { ok: false, error: `El hábitat ${config.name} ya está desbloqueado.` };
   }
 
-  if (state.money < config.cost) {
+  const unlockCost = getHabitatUnlockCost(state, habitatId);
+  if (state.money < unlockCost) {
     return {
       ok: false,
-      error: `Saldo insuficiente para desbloquear ${config.name} (cuesta ${config.cost}, disponible ${state.money}).`,
+      error: `Saldo insuficiente para desbloquear ${config.name} (cuesta ${unlockCost}, disponible ${state.money}).`,
     };
   }
 
   const nextHabitat: HabitatState = {
     ...habitatState,
     unlocked: true,
+    capacity: getHabitatCapacityForLevel(habitatState.level),
   };
 
   return {
     ok: true,
     state: {
       ...state,
-      money: state.money - config.cost,
+      money: state.money - unlockCost,
       habitats: {
         ...state.habitats,
         [habitatId]: nextHabitat,
@@ -357,16 +395,47 @@ export function getHabitatCapacityForLevel(level: number): number {
 export function syncHabitatCapacitiesToCurve(state: SaveState): SaveState {
   let changed = false;
   const nextHabitats = { ...state.habitats };
+  const evictedToPc = new Set<string>();
+
   for (const hId of Object.keys(state.habitats) as HabitatId[]) {
     const h = state.habitats[hId];
     if (!h) continue;
     const expectedCap = getHabitatCapacityForLevel(h.level);
-    if (h.capacity < expectedCap) {
-      nextHabitats[hId] = { ...h, capacity: expectedCap };
+    const hasExcess = h.pokemonUids.length > expectedCap;
+    if (h.capacity !== expectedCap || hasExcess) {
+      const keptUids = hasExcess ? h.pokemonUids.slice(0, expectedCap) : h.pokemonUids;
+      if (hasExcess) {
+        for (const uid of h.pokemonUids.slice(expectedCap)) {
+          evictedToPc.add(uid);
+        }
+      }
+      nextHabitats[hId] = {
+        ...h,
+        capacity: expectedCap,
+        pokemonUids: keptUids,
+      };
       changed = true;
     }
   }
-  return changed ? { ...state, habitats: nextHabitats } : state;
+
+  if (!changed) {
+    return state;
+  }
+
+  const nextPokemon =
+    evictedToPc.size > 0
+      ? state.pokemon.map((p) =>
+          evictedToPc.has(p.uid)
+            ? { ...p, location: 'pc' as const, habitatId: null }
+            : p,
+        )
+      : state.pokemon;
+
+  return {
+    ...state,
+    habitats: nextHabitats,
+    pokemon: nextPokemon,
+  };
 }
 
 export function getHabitatIncomeMultiplier(level: number): number {
@@ -381,8 +450,8 @@ export function getHabitatUpgradeCost(
   if (!config || currentLevel >= MAX_HABITAT_LEVEL) {
     return null;
   }
-  const baseCost = Math.max(500, Math.round(config.cost * 0.6));
-  return Math.round(baseCost * Math.pow(1.55, Math.max(0, currentLevel - 1)));
+  const idx = Math.max(0, Math.min(HABITAT_UPGRADE_COSTS.length - 1, Math.floor(currentLevel) - 1));
+  return HABITAT_UPGRADE_COSTS[idx];
 }
 
 export function upgradeHabitat(
@@ -421,7 +490,7 @@ export function upgradeHabitat(
   const nextHabitat: HabitatState = {
     ...habitatState,
     level: nextLevel,
-    capacity: Math.max(habitatState.capacity, getHabitatCapacityForLevel(nextLevel)),
+    capacity: getHabitatCapacityForLevel(nextLevel),
   };
 
   return {

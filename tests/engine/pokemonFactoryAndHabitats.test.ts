@@ -10,10 +10,19 @@ import {
   createPokemonInstance,
   createSeededRng,
   getCompatibleHabitatIds,
+  getHabitatCapacityForLevel,
+  getHabitatUnlockCost,
+  getHabitatUpgradeCost,
+  getNextHabitatUnlockCost,
+  HABITAT_UNLOCK_COSTS,
+  HABITAT_UPGRADE_COSTS,
+  MAX_HABITAT_LEVEL,
   movePokemonToEvaluation,
   releasePokemon,
+  syncHabitatCapacitiesToCurve,
   unlockHabitat,
   updateSpeciesBreedingConfig,
+  upgradeHabitat,
 } from '../../src/engine';
 import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
 
@@ -47,20 +56,90 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(calculateGeneticScore(baseMon)).toBe(262);
   });
 
-  it('desbloquea hábitats validando saldo sin activar MOs', () => {
+  it('desbloquea hábitats por cantidad (no por tipo) con 6 plazas iniciales y mejoras uniformes hasta 100', () => {
     const initial = createInitialSaveState();
-    // Bosque Esmeralda (planta) cuesta 1200; inicio tiene 150
-    const failRes = unlockHabitat(initial, 'planta');
+    // 2.º hábitat cuesta HABITAT_UNLOCK_COSTS[0] (200 ₽) independientemente del tipo; inicio tiene 150 ₽
+    expect(initial.habitats.bicho.capacity).toBe(6);
+    expect(getNextHabitatUnlockCost(initial)).toBe(HABITAT_UNLOCK_COSTS[0]);
+    expect(getHabitatUnlockCost(initial, 'dragon')).toBe(HABITAT_UNLOCK_COSTS[0]);
+    expect(getHabitatUnlockCost(initial, 'normal')).toBe(HABITAT_UNLOCK_COSTS[0]);
+
+    const failRes = unlockHabitat(initial, 'dragon');
     expect(failRes.ok).toBe(false);
 
+    // Desbloquear Dragón como 2.º hábitat cuesta 200 ₽ (mismo precio que Normal)
     const richState = { ...initial, money: 5000 };
-    const okRes = unlockHabitat(richState, 'planta');
+    const okRes = unlockHabitat(richState, 'dragon');
     expect(okRes.ok).toBe(true);
     if (!okRes.ok) return;
 
-    expect(okRes.state.habitats.planta.unlocked).toBe(true);
-    expect(okRes.state.money).toBe(3800);
+    expect(okRes.state.habitats.dragon.unlocked).toBe(true);
+    expect(okRes.state.habitats.dragon.capacity).toBe(6);
+    expect(okRes.state.money).toBe(5000 - HABITAT_UNLOCK_COSTS[0]);
     expect(okRes.state.unlockedHms).toEqual([]);
+
+    // El 3.º hábitat (cualquier tipo, ej. Planta) sube al siguiente tramo (320 ₽)
+    expect(getNextHabitatUnlockCost(okRes.state)).toBe(HABITAT_UNLOCK_COSTS[1]);
+    const okRes2 = unlockHabitat(okRes.state, 'planta');
+    expect(okRes2.ok).toBe(true);
+    if (!okRes2.ok) return;
+    expect(okRes2.state.money).toBe(5000 - HABITAT_UNLOCK_COSTS[0] - HABITAT_UNLOCK_COSTS[1]);
+
+    // Costes de mejora uniformes entre tipos y progresión 6 -> 100 en Nv. 10
+    expect(getHabitatUpgradeCost('dragon', 1)).toBe(HABITAT_UPGRADE_COSTS[0]);
+    expect(getHabitatUpgradeCost('bicho', 1)).toBe(HABITAT_UPGRADE_COSTS[0]);
+    expect(getHabitatCapacityForLevel(1)).toBe(6);
+    expect(getHabitatCapacityForLevel(MAX_HABITAT_LEVEL)).toBe(100);
+
+    let upgradedState = { ...okRes2.state, money: 100_000 };
+    for (let lvl = 1; lvl < MAX_HABITAT_LEVEL; lvl += 1) {
+      const up = upgradeHabitat(upgradedState, 'dragon');
+      expect(up.ok).toBe(true);
+      if (!up.ok) return;
+      upgradedState = up.state;
+    }
+    expect(upgradedState.habitats.dragon.level).toBe(MAX_HABITAT_LEVEL);
+    expect(upgradedState.habitats.dragon.capacity).toBe(100);
+    expect(getHabitatUpgradeCost('dragon', MAX_HABITAT_LEVEL)).toBeNull();
+  });
+
+  it('syncHabitatCapacitiesToCurve ajusta partidas antiguas (12 -> 6) y devuelve excedentes al PC sin pérdida', () => {
+    const rng = createSeededRng(77);
+    const mons = Array.from({ length: 8 }, (_, idx) =>
+      createPokemonInstance(
+        {
+          speciesId: 10,
+          uid: `old_bug_${idx}`,
+          location: 'habitat',
+          habitatId: 'bicho',
+        },
+        rng,
+      ),
+    );
+    const legacyState = {
+      ...createInitialSaveState(),
+      pokemon: mons,
+      habitats: {
+        ...createInitialSaveState().habitats,
+        bicho: {
+          ...createInitialSaveState().habitats.bicho,
+          level: 1,
+          capacity: 12,
+          pokemonUids: mons.map((m) => m.uid),
+        },
+      },
+    };
+
+    const synced = syncHabitatCapacitiesToCurve(legacyState);
+    expect(synced.habitats.bicho.capacity).toBe(6);
+    expect(synced.habitats.bicho.pokemonUids).toHaveLength(6);
+    expect(synced.pokemon).toHaveLength(8);
+    expect(synced.pokemon.filter((p) => p.location === 'pc')).toHaveLength(2);
+    expect(
+      synced.pokemon
+        .filter((p) => p.location === 'pc')
+        .every((p) => p.habitatId === null),
+    ).toBe(true);
   });
 
   it('soporta doble tipo al alojar en hábitats y mantiene consistencia atómica al reubicar', () => {
