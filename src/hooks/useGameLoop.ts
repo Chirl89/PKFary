@@ -22,19 +22,19 @@ export function useGameLoop(): void {
     }, LIVE_TICK_INTERVAL_MS);
 
     const saveTimer = window.setInterval(() => {
-      store.persistNow();
+      store.persistNow({ passive: true });
     }, AUTOSAVE_INTERVAL_MS);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        store.persistNow();
+        store.persistNow({ passive: true });
       } else if (document.visibilityState === 'visible') {
         store.handleVisibilityResume();
       }
     };
 
     const handlePageHide = () => {
-      store.persistNow();
+      store.persistNow({ passive: true });
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -45,7 +45,7 @@ export function useGameLoop(): void {
       window.clearInterval(saveTimer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pagehide', handlePageHide);
-      store.persistNow();
+      store.persistNow({ passive: true });
     };
   }, []);
 }

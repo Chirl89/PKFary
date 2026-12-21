@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut as firebaseSignOut, type User } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocFromServer, serverTimestamp, setDoc } from 'firebase/firestore';
 import type { SaveState } from '../types';
 import {
   getFirebaseServices,
@@ -43,6 +43,64 @@ export interface CloudConflict {
   remoteState: SaveState;
   localUpdatedAt: string;
   remoteUpdatedAt: string;
+}
+
+export interface CloudSyncMeta {
+  uid: string | null;
+  lastSyncedRemoteUpdatedAt: string | null;
+  hasUnsyncedUserAction: boolean;
+  lastUserActionAt: string | null;
+}
+
+export const CLOUD_SYNC_META_STORAGE_KEY = 'pkfary_cloud_meta_v1';
+
+export function loadCloudSyncMeta(): CloudSyncMeta {
+  const empty: CloudSyncMeta = {
+    uid: null,
+    lastSyncedRemoteUpdatedAt: null,
+    hasUnsyncedUserAction: false,
+    lastUserActionAt: null,
+  };
+  if (typeof globalThis.localStorage === 'undefined') return empty;
+  try {
+    const raw = globalThis.localStorage.getItem(CLOUD_SYNC_META_STORAGE_KEY);
+    if (!raw) return empty;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return empty;
+    const rec = parsed as Record<string, unknown>;
+    return {
+      uid: typeof rec.uid === 'string' && rec.uid.length > 0 ? rec.uid : null,
+      lastSyncedRemoteUpdatedAt:
+        typeof rec.lastSyncedRemoteUpdatedAt === 'string' && rec.lastSyncedRemoteUpdatedAt.length > 0
+          ? rec.lastSyncedRemoteUpdatedAt
+          : null,
+      hasUnsyncedUserAction: rec.hasUnsyncedUserAction === true,
+      lastUserActionAt:
+        typeof rec.lastUserActionAt === 'string' && rec.lastUserActionAt.length > 0
+          ? rec.lastUserActionAt
+          : null,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+export function saveCloudSyncMeta(meta: CloudSyncMeta): void {
+  if (typeof globalThis.localStorage === 'undefined') return;
+  try {
+    globalThis.localStorage.setItem(CLOUD_SYNC_META_STORAGE_KEY, JSON.stringify(meta));
+  } catch {
+    // Ignorar errores de cuota o modo privado en Safari iOS
+  }
+}
+
+export function clearCloudSyncMeta(): void {
+  if (typeof globalThis.localStorage === 'undefined') return;
+  try {
+    globalThis.localStorage.removeItem(CLOUD_SYNC_META_STORAGE_KEY);
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
 }
 
 export interface CloudSaveRepository {
@@ -126,7 +184,16 @@ export class FirebaseCloudSaveRepository implements CloudSaveRepository {
     }
 
     const ref = doc(services.db, 'saves', uid);
-    const snap = await getDoc(ref);
+    let snap;
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      try {
+        snap = await getDocFromServer(ref);
+      } catch {
+        snap = await getDoc(ref);
+      }
+    } else {
+      snap = await getDoc(ref);
+    }
     if (!snap.exists()) return null;
 
     const data = snap.data();
@@ -215,8 +282,13 @@ export function compareLocalAndRemoteSave(
   const localMs = Date.parse(options?.localUpdatedAtOverride ?? localState.updatedAt);
   const remoteMs = Date.parse(remoteState.updatedAt);
 
+  const localUnlockedHabitats = Object.values(localState.habitats).filter((h) => h.unlocked).length;
+  const remoteUnlockedHabitats = Object.values(remoteState.habitats).filter((h) => h.unlocked).length;
+
   const sameProgress =
     Math.floor(localState.money) === Math.floor(remoteState.money) &&
+    Math.floor(localState.specialPoints) === Math.floor(remoteState.specialPoints) &&
+    localUnlockedHabitats === remoteUnlockedHabitats &&
     localState.pokemon.length === remoteState.pokemon.length &&
     localState.eggs.length === remoteState.eggs.length &&
     localState.discoveredSpeciesIds.length === remoteState.discoveredSpeciesIds.length;
@@ -225,11 +297,15 @@ export function compareLocalAndRemoteSave(
     return sameProgress ? 'equal' : 'conflict';
   }
 
-  // Si otro dispositivo subió una versión posterior a la última conocida por esta sesión:
+  // Si otro dispositivo subió una versión posterior a la última conocida por este dispositivo
+  // (incluso por menos de 5 s, y sobreviviendo a F5/reapertura gracias a pkfary_cloud_meta_v1):
   if (options?.lastKnownRemoteUpdatedAt) {
     const lastKnownMs = Date.parse(options.lastKnownRemoteUpdatedAt);
-    if (Number.isFinite(lastKnownMs) && remoteMs > lastKnownMs + TIMESTAMP_TOLERANCE_MS) {
-      if (options.localHasUserChanges && !sameProgress) {
+    const remoteChanged =
+      remoteState.updatedAt !== options.lastKnownRemoteUpdatedAt &&
+      (!Number.isFinite(lastKnownMs) || remoteMs > lastKnownMs);
+    if (remoteChanged) {
+      if (options.localHasUserChanges) {
         return 'conflict';
       }
       return 'remote_newer';

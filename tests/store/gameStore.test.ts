@@ -236,4 +236,35 @@ describe('GameStore (Paso 3)', () => {
       resumedStore.getSnapshot().state.updatedAt,
     );
   });
+
+  it('no envenena el updatedAt de localStorage al arrancar y conserva/muestra el progreso offline al descargar desde la nube', () => {
+    const storage = createMemoryStorage();
+    const pastIso = new Date(Date.now() - 180_000).toISOString();
+    const seeded: SaveState = {
+      ...createPlayableInitialSaveState(),
+      updatedAt: pastIso,
+      money: 500,
+    };
+    const repo = new LocalSaveRepository(storage);
+    repo.save(seeded);
+
+    // Al instanciar GameStore, simula el progreso offline en memoria pero NO pisa localStorage.updatedAt
+    const store = new GameStore(repo);
+    expect(repo.load()?.updatedAt).toBe(pastIso);
+    expect(store.getSyncAnchorUpdatedAt()).toBe(pastIso);
+
+    // Al recibir una partida de la nube de hace 3 minutos, simula su tiempo offline y muestra el resumen
+    const remotePastIso = new Date(Date.now() - 180_000).toISOString();
+    const remoteState: SaveState = {
+      ...createPlayableInitialSaveState(),
+      updatedAt: remotePastIso,
+      money: 4000,
+    };
+    store.replaceStateFromCloud(remoteState);
+
+    const snap = store.getSnapshot();
+    expect(snap.state.money).toBeGreaterThan(4000);
+    expect(snap.offlineSummary).not.toBeNull();
+    expect(snap.offlineSummary!.elapsedSeconds).toBeGreaterThanOrEqual(170);
+  });
 });

@@ -102,4 +102,34 @@ describe('CloudSaveRepository & conflict detection', () => {
       }),
     ).toBe('conflict');
   });
+
+  it('detecta cambios en la nube incluso menores a 5 s tras F5 si local solo avanzó con ticks pasivos', () => {
+    const base = createPlayableInitialSaveState();
+    const lastSynced = '2026-12-21T10:00:00.000Z';
+    const remote2sLater = {
+      ...base,
+      updatedAt: '2026-12-21T10:00:02.000Z',
+      // Mismo dinero y cantidad de Pokémon, pero otro dispositivo subió un cambio real (ej. cría)
+    };
+    const localAfterF5 = {
+      ...base,
+      updatedAt: '2026-12-21T10:05:00.000Z',
+    };
+
+    expect(
+      compareLocalAndRemoteSave(localAfterF5, remote2sLater, {
+        preferNewer: true,
+        lastKnownRemoteUpdatedAt: lastSynced,
+        localHasUserChanges: false,
+      }),
+    ).toBe('remote_newer');
+
+    expect(
+      compareLocalAndRemoteSave(localAfterF5, remote2sLater, {
+        preferNewer: true,
+        lastKnownRemoteUpdatedAt: lastSynced,
+        localHasUserChanges: true,
+      }),
+    ).toBe('conflict');
+  });
 });

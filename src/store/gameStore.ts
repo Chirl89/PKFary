@@ -44,6 +44,10 @@ import {
   type VisitorCaptureRecord,
 } from '../engine';
 import {
+  loadCloudSyncMeta,
+  saveCloudSyncMeta,
+} from '../persistence/cloudSaveRepository';
+import {
   createInitialSaveState,
   LocalSaveRepository,
 } from '../persistence/localSaveRepository';
@@ -249,6 +253,11 @@ export class GameStore {
       : [];
     let unreadActivityCount = 0;
 
+    if (this.persistActivityLog) {
+      const cloudMeta = loadCloudSyncMeta();
+      this.hasLocalUserChangesSinceCloudSync = cloudMeta.hasUnsyncedUserAction;
+    }
+
     if (loaded) {
       this.bootLoadedUpdatedAt = loaded.updatedAt;
       const migrated = syncHabitatCapacitiesToCurve(
@@ -281,7 +290,10 @@ export class GameStore {
         if (elapsedSeconds >= OFFLINE_BANNER_MIN_SECONDS) {
           offlineSummary = this.buildOfflineSummary(tickResult);
         }
-        this.repository.save(initialState);
+        // No sobrescribimos localStorage todavía para conservar el updatedAt real en disco
+        // si el usuario refresca (F5) antes de completar la reconciliación inicial con la nube.
+        this.dirtySinceLastSave = true;
+        this.cloudDirty = true;
       }
       this.isFreshStarterSave = false;
     } else {
@@ -474,6 +486,14 @@ export class GameStore {
     if (isUserAction) {
       this.isFreshStarterSave = false;
       this.hasLocalUserChangesSinceCloudSync = true;
+      if (this.persistActivityLog) {
+        const currentMeta = loadCloudSyncMeta();
+        saveCloudSyncMeta({
+          ...currentMeta,
+          hasUnsyncedUserAction: true,
+          lastUserActionAt: new Date().toISOString(),
+        });
+      }
     }
     this.mutationSeq += 1;
     const event: CloudMutationEvent = {
@@ -504,8 +524,19 @@ export class GameStore {
     return this.snapshot;
   };
 
-  persistNow = (): void => {
+  persistNow = (options?: { passive?: boolean }): void => {
     if (!this.dirtySinceLastSave) return;
+    if (
+      options?.passive &&
+      this.persistActivityLog &&
+      !this.hasSyncedCloudThisSession &&
+      !this.hasLocalUserChangesSinceCloudSync &&
+      loadCloudSyncMeta().uid !== null
+    ) {
+      // Mientras aún no se ha reconciliado con la nube en esta sesión y no hubo acciones del jugador,
+      // evitamos pisar el updatedAt real de localStorage con ticks pasivos (ej. al pulsar F5).
+      return;
+    }
     const stamped: SaveState = {
       ...this.snapshot.state,
       updatedAt: new Date().toISOString(),
@@ -1232,6 +1263,12 @@ export class GameStore {
       ...migrated,
       eggShop: ensureEggShopState(migrated),
     };
+    let offlineSummary: OfflineSummary | null = null;
+    let recentHatches: RecentHatchEvent[] = [];
+    let recentVisitorCaptures: RecentVisitorCaptureEvent[] = [];
+    let activityLog = this.snapshot.activityLog;
+    let unreadActivityCount = this.snapshot.unreadActivityCount;
+
     const elapsedSeconds = this.computeElapsedSecondsSince(remoteState.updatedAt);
     if (elapsedSeconds >= 2) {
       const tickResult = simulateTick(nextState, elapsedSeconds);
@@ -1239,6 +1276,19 @@ export class GameStore {
         ...tickResult.state,
         updatedAt: new Date().toISOString(),
       };
+      recentHatches = this.extractHatchEvents(tickResult);
+      recentVisitorCaptures = this.extractCaptureEvents(tickResult);
+      const tickActivities = this.extractActivityFromTick(tickResult);
+      if (tickActivities.length > 0) {
+        activityLog = this.mergeActivityEntries(activityLog, tickActivities);
+        unreadActivityCount = Math.min(
+          MAX_ACTIVITY_LOG_ENTRIES,
+          unreadActivityCount + tickActivities.length,
+        );
+      }
+      if (elapsedSeconds >= OFFLINE_BANNER_MIN_SECONDS) {
+        offlineSummary = this.buildOfflineSummary(tickResult);
+      }
     }
     this.repository.save(nextState);
     this.lastTickAtMs = Date.now();
@@ -1251,11 +1301,11 @@ export class GameStore {
     this.resumeAnchorUpdatedAt = null;
     this.snapshot = {
       state: nextState,
-      offlineSummary: null,
-      recentHatches: [],
-      recentVisitorCaptures: [],
-      activityLog: this.snapshot.activityLog,
-      unreadActivityCount: this.snapshot.unreadActivityCount,
+      offlineSummary,
+      recentHatches,
+      recentVisitorCaptures,
+      activityLog,
+      unreadActivityCount,
       activeExpedition: null,
       feedback: {
         kind: 'ok',
