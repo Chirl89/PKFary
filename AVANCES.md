@@ -501,3 +501,27 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 19 queda cerrado y fusionado en `main` en `v0.20.0` (`eslint` 0/0, `vitest` 71/71 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.21.0] - Paso 20.0: Historial de Capturas de Visitantes por Hábitat (10 Últimas + Top 10 Más Caras)
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Dividido el bloque de **capturas de visitantes** en la vista de hábitats en dos paneles independientes guardados **por hábitat**: **🕒 10 últimas capturas** (orden cronológico inverso) y **💎 Top 10 más caras** (ranking histórico `#1–#10`), persistidos dentro de `SaveState` para sobrevivir a refrescos (`F5`), cierres de iOS PWA y sincronización en nube.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Tipos y Persistencia (`src/types/index.ts`):**
+  - Definida interfaz compacta `HabitatCaptureRecord` (`id`, `speciesId`, `level`, `isShiny`, `geneticScore`, `moneyEarned`, `specialPointsEarned`) y añadidos los campos opcionales `recentVisitorCaptures?` y `topVisitorCaptures?` en `HabitatState` (100 % retrocompatible con `saveVersion: 1` y ~75 KB en el peor caso con los 18 hábitats llenos, muy por debajo del límite de `800 KB` en `firestore.rules`).
+- **Motor Económico (`src/engine/constants.ts`, `src/engine/economyEngine.ts`):**
+  - Añadida `MAX_HABITAT_CAPTURE_HISTORY = 10` y la función pura `appendHabitatCaptureHistory()` invocada en `processEconomyTick()` al registrar cada captura (Top 10 ordenado por `moneyEarned` → `specialPointsEarned` → `level` → `geneticScore` → recencia).
+- **Store y UI (`src/store/gameStore.ts`, `src/App.tsx`, `src/views/HabitatsView.tsx`):**
+  - Eliminado el array global redundante `recentVisitorCaptures` en RAM del store y su prop en `App.tsx`, manteniendo `ActivityLogModal` (`📜`) como registro global.
+  - Rediseñada la sección inferior de `HabitatsView` en `grid-cols-1 xl:grid-cols-2` leyendo directamente `selectedState.recentVisitorCaptures` y `selectedState.topVisitorCaptures`.
+- **Tests (`tests/engine/rebalanceAndEggShop.test.ts`):**
+  - Añadido test de aislamiento por hábitat, tope de 10, orden cronológico, retención del Top 10 histórico, desempates y persistencia en exportar/importar JSON (**72/72 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 20 queda cerrado, fusionado en `main` y subido a GitHub en `v0.21.0` (`eslint` 0/0, `vitest` 72/72 y `tsc -b && vite build` PWA en verde).

@@ -236,3 +236,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente durante el análisis crítico previo al `"procede"`.
   - *Causa técnica:* Separar la clasificación de mejoras respecto a los padres del filtro de etapa final, y depender solo de `addPokemonAndRoute()` para ejecutar la autosuelta.
   - *Solución Definitiva Comprobada:* Clasificar primero qué ejemplares merecen quedarse (intocables + mejoras reales de reproductores por género, con salvaguarda Top 5 solo si hay `0` reproductores) en `enforceAutoReleaseForGroup()`, filtrar después los excedentes por `isFinalStage` cuando `autoReleaseFinalStageOnly = true`, invocar el barrido automáticamente al evolucionar a etapa final en `evolutionEngine.ts` (pausando solo en `waiting_evolution` al llenar `5/5`), y sumar `+getEvolutionStageIndex(species.id)` (`+0/+1/+2 ₽`) en `calculateVisitorCaptureReward()`.
+
+
+* **Historial de capturas de visitantes por hábitat persistido en `HabitatState` (Paso 20):**
+  - *Problema:* Mantener `recentVisitorCaptures` solo en RAM dentro de `GameStoreSnapshot` hacía que se perdiera tras `F5` o cierres de iOS PWA, mezclaba todos los hábitats y además los ticks offline en `constructor()`/`replaceStateFromCloud()` no invertían ni recortaban el orden cronológico.
+  - *Intento preliminar / fallo:* Evitado preventivamente durante el análisis arquitectónico previo al `"procede"`.
+  - *Causa técnica:* Duplicación de estado efímero en `GameStore` desconectado de `SaveState` y del motor puro `economyEngine.ts`.
+  - *Solución Definitiva Comprobada:* Persistir `recentVisitorCaptures?` y `topVisitorCaptures?` (máx. `10` entradas compactas `HabitatCaptureRecord`, ~75 KB en el peor caso de 18 hábitats frente al tope de `800 KB` en `firestore.rules`) directamente en `HabitatState` mediante `appendHabitatCaptureHistory()` dentro de `processEconomyTick()`, asegurando determinismo, aislamiento por hábitat y sincronización cloud automática.
