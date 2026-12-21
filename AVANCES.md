@@ -919,3 +919,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 36 queda cerrado y fusionado en `main` en `v0.37.0` (`eslint` 0/0, `vitest` 90/90 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+
+---
+
+## [v0.38.0] - Paso 37.0: Cola de Espera para Hábitats, Drenaje por Cola Más Larga y Envío al Cambiar Reproductor
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituida la liberación inmediata de excedentes cuando un hábitat está lleno o aún no existe un área compatible desbloqueada por una **cola de espera en Reserva** (`pendingAutoRelease: true`, máx. `5` por especie) con drenaje automático equitativo por **cola más larga primero** al abrirse/ampliarse un hábitat o quedar plazas libres; además, al **reemplazar un reproductor** con `autoRelease` activo, el ejemplar saliente se envía directamente al hábitat correspondiente (o a la cola de espera) protegiendo siempre a **Ditto** y a **Shinies intocables**.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Tipos retrocompatibles (`src/types/index.ts`):**
+  - Añadido `pendingAutoRelease?: boolean` opcional en `PokemonInstance` sin alterar `saveVersion: 1`.
+- **Motor de Hábitats y Simulación (`src/engine/habitatEngine.ts`, `src/engine/simulationEngine.ts`):**
+  - Actualizado `enforceAutoReleaseForGroup()` para operar en modo automático cuando `targetHabitatId === null`, ordenar desplazables por valor en `₽` descendente y encolar excedentes no alojados con `pendingAutoRelease: true` hasta `MAX_BACKLOG_PER_GROUP` (`5`), liberando únicamente los sobrantes por encima de `5`.
+  - Implementado `drainPendingAutoReleaseToHabitats()` con selección iterativa de la especie con mayor longitud de cola `pendingAutoRelease` (desempate por valor `₽` y calidad), conectado en `unlockHabitat()`, `upgradeHabitat()`, `simulateTick()` (tras capturas de visitantes), `updateSpeciesBreedingConfig()` y movimientos/sueltas desde hábitat.
+  - Actualizado `replaceBreederInGroup()` con `forceDisplaceUids` para enviar al reproductor sustituido directo al hábitat/cola cuando `autoRelease` está activo, excluyendo `Ditto` y respetando `isUntouchableInBacklog` (Shinies).
+  - Ajustado `getGroupBacklogStats()` (`pendingAutoReleaseCount`) para que ejemplares en cola descartables no bloqueen falsamente `waiting_evolution`.
+- **UI y Tests (`src/components/SpeciesDetailSheet.tsx`, `src/views/PcHubView.tsx`, `tests/engine/backlogAndFinalStageGroups.test.ts`, `tests/engine/pokemonFactoryAndHabitats.test.ts`):**
+  - Añadidos badge `⏳ En espera de hábitat` en tarjetas de Reserva, indicador `⏳ N` en tarjetas de Zona de Cría y actualización del texto del selector `Automático (esperar hábitat compatible)`.
+  - Añadidos 3 tests unitarios validando cola llena/drenaje, reemplazo de reproductores (normal, Ditto y Shiny) y desbloqueo de hábitat con 6 especies en cola `5` → `6×4` + `1` de cada en hábitat (**93/93 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 37 queda cerrado y fusionado en `main` en `v0.38.0` (`eslint` 0/0, `vitest` 93/93 y `tsc -b && vite build` PWA 53 entradas en verde).

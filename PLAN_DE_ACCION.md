@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.37.0`
+* **Versión Activa:** `0.38.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -48,11 +48,12 @@
 | 34.0 | Reescalado Económico Global `×10` y Migración Idempotente | Multiplicación `×10` de toda la economía en `₽` (`BASE_COMMON_FAST_CAPTURE_VALUE = 16.5`, bono evo `+0/+10/+20 ₽`, entrada `10–200 ₽`, saldo inicial `1.500 ₽`, desbloqueos/mejoras de hábitats, 72 expediciones y tienda/huerto) para eliminar el colapso por redondeo entero en especies comunes preservando el 100 % de las proporciones, más migración idempotente `economyScale: 10` (`saveVersion: 1`) para partidas locales, JSON y Firebase | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 | 35.0 | Paridad Económica `×1` en Formas Regionales | Desacoplo de la rareza económica (`getSpeciesEconomicRarity` + `REGIONAL_FORM_VALUE_MULTIPLIER = 1.0`) respecto a la rareza de aparición/huida (`getSpeciesAppearanceRarity`), eliminando el bono `×6` de formas regionales sin perder `isRegionalForm` ni alterar las tasas de captura/huida ni penalizar formas regionales de tiers `slow`/`rare` | Gemini 4 Carbon / Hydrogen | implementado |
 | 36.0 | Visitantes por Hábitat Más Lleno y Reporte Detallado por Visitante | Presión de ocupación basada 100 % en el hábitat más lleno (`maxFillRatio`), eliminación de la rotación forzada (`withoutLast`) para drenar primero zonas saturadas sin vaciar hábitats con `1` ejemplar, y sustitución del antiguo Registro de Actividad (`ActivityLogModal`) por `VisitorReportModal` (`🎫`) con desglose completo por visitante (entrada, capturas, fugas, sin balls y pagos) | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
+| 37.0 | Cola de Espera para Hábitats, Drenaje por Cola Más Larga y Envío al Cambiar Reproductor | Retención en cola de Reserva (`pendingAutoRelease: true`, máx. `5`) de excedentes de autosuelta cuando el hábitat está lleno o sin área compatible desbloqueada (liberando solo al superar `5`), drenaje equitativo priorizando siempre la cola más larga al abrir/ampliar hábitats o liberarse plazas, envío directo al hábitat al sustituir reproductor con `autoRelease` (protegiendo Ditto y Shinies intocables) y badges `⏳ En espera de hábitat` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.37.0`)
-* **Estado:** Los 37 hitos (`Paso 0.0` → `Paso 36.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (90/90) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.38.0`)
+* **Estado:** Los 38 hitos (`Paso 0.0` → `Paso 37.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (93/93) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.
