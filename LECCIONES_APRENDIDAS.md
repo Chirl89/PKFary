@@ -327,3 +327,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente mediante inspección de la página y descarga local verificada antes de escribir componentes UI.
   - *Causa técnica:* Dependencia de CDN externo no precacheado y URLs percent-encoded con variantes regionales en WikiDex.
   - *Solución Definitiva Comprobada:* Descargar y validar los 18 badges LPZA (`150×36` px) y 18 iconos EP SVG (`39,8 KB` totales) en `public/types/` mediante `scripts/fetch-wikidex-types.mjs` con nombres ASCII limpios (`electrico`, `psiquico`, `dragon`), referenciarlos con `${import.meta.env.BASE_URL}types/...` desde `src/utils/typeAssets.ts` y dejar que Workbox los precachee automáticamente para uso 100 % offline en local y `/PKFary/`.
+
+
+
+* **Fuga indirecta de ubicación de Legendarios en contadores `X/Y` de zonas de expedición (Paso 33):**
+  - *Problema:* Al bloquear la aparición de Legendarios en expediciones hasta completar el 100 % de no-legendarios de la región, ocultar únicamente el badge `♛` y el Radar dejaba igualmente al descubierto dónde estaban los Legendarios porque el contador `Capturados: X/Y` de cada zona usaba `fullPool.all.length` (ej. `7/8` en *Central de Energía*), induciendo además a gastar pases buscando un Pokémon aún bloqueado.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
+  - *Causa técnica:* Mezclar el denominador de especies visibles en la tarjeta de zona con el pool estático completo (`fullPool.all`) en lugar de filtrarlo según `legendariesUnlocked`.
+  - *Solución Definitiva Comprobada:* Mantener `X/total` (ej. `X/151`) en la cabecera regional y derivar `visiblePoolSpecies` en cada tarjeta de zona excluyendo Legendarios mientras `!legendariesUnlocked`, sincronizado con `getZoneEncounterPool(zone, discoveredSpeciesIds)` y `areRegionLegendariesUnlocked()`.

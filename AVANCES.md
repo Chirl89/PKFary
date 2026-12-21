@@ -805,3 +805,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 32 queda cerrado y fusionado en `main` en `v0.33.0` (`eslint` 0/0, `vitest` 87/87 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+
+---
+
+## [v0.34.0] - Paso 33.0: Desbloqueo de Legendarios tras Completar No-Legendarios por Región
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Restringida la aparición y visibilidad de ubicación de los Pokémon Legendarios/Singulares en expediciones en las **9 regiones** hasta que el jugador haya capturado el **100 % de las especies no-legendarias** de esa región (`146/146` en Kanto, `94` Johto, `125` Hoenn, `93` Sinnoh, `143` Teselia, `66` Kalos, `82` Alola, `101` Galar/Hisui y `108` Paldea), manteniendo `X/total` en la cabecera regional sin revelar en qué zonas se esconden hasta el desbloqueo.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Progreso de no-legendarios (`src/data/regions.ts`):**
+  - Ampliada la interfaz `RegionDexProgress` con `nonLegendaryDiscovered`, `nonLegendaryTotal` y `legendariesUnlocked`, y exportado el helper `areRegionLegendariesUnlocked(regionId, discoveredSpeciesIds)`.
+- **Motor de expediciones (`src/engine/expeditionEngine.ts`):**
+  - Actualizado `getZoneEncounterPool(zone, discoveredSpeciesIds)` para excluir completamente los Legendarios del pool (`legendaries: []`) mientras `!areRegionLegendariesUnlocked(zone.regionId, discoveredSpeciesIds)`, conservando el pool estático completo cuando se invoca sin `discoveredSpeciesIds`.
+  - Actualizado `canStartExpedition()` para rechazar `useLegendaryRadar: true` antes de completar los no-legendarios de la región.
+- **Vista sin spoilers de zona (`src/views/ExpeditionView.tsx`):**
+  - Conservado `X/total` en la cabecera regional y filtrado `visiblePoolSpecies`, `totalLegendaries` y `radarEnabled` en cada tarjeta de zona para que, mientras `!legendariesUnlocked`, no se muestre el badge `♛`, no aparezca el toggle `✨ Radar Legendario` y los contadores `Vistos / Capturados` y `✓ 100%` solo cuenten especies no-legendarias.
+- **Tests (`tests/engine/expeditionEngine.test.ts`, `tests/engine/rebalanceAndEggShop.test.ts`):**
+  - Añadido test específico verificando bloqueo con `145/146`, 0 encuentros Legendarios en 200 tiradas, desbloqueo exacto al llegar a `146/146` en Kanto y ausencia de zonas vacías en las 72 zonas (**88/88 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 33 queda cerrado y fusionado en `main` en `v0.34.0` (`eslint` 0/0, `vitest` 88/88 y `tsc -b && vite build` PWA 53 entradas en verde).

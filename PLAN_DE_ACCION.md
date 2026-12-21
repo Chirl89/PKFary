@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.33.0`
+* **Versión Activa:** `0.34.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -44,11 +44,12 @@
 | 30.0 | Marca de Perfectos (`⭐`/`🌟`), Desempates Deterministas y Tasa Shiny Escalonada | Detección de Pokémon Perfectos (`6×31` + Nat ★ + Hab ★ ignorando Shiny, con guarda para `#851 Magearna` y pre-evoluciones ramificadas sin rama), comparador determinista `comparePokemonQualityDesc` (score → perfecto → etapa evolutiva → nivel → `uid`), tasa shiny escalonada en cría (`1/8192` → `1/4096` con 1 padre shiny → `1/2048` con 2 padres shiny), iconografía diferenciada (`⭐`/`🌟` para 1/2+ perfectos, `✨`/`💫` para 1/2 padres shiny) y filtro `⭐ Perfectos` en Zona de Cría | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 | 31.0 | Reemplazo en Hábitat Lleno con Fallback Compatible | Extensión del Paso 3 de `enforceAutoReleaseForGroup()` para que, cuando todos los hábitats compatibles están llenos y existe `targetHabitatId`, el ejemplar desplazado compita por sustituir al ocupante más barato (no-Shiny/no-Legendario) primero en `targetHabitatId` (si es compatible) y luego en sus hábitats compatibles de fallback (ej. Charmander en Fuego cuando Charizard apunta a Volador, o 2.º tipo en doble tipo) | Gemini 4 Carbon / Hydrogen | implementado |
 | 32.0 | Imágenes Oficiales de Tipos Pokémon desde WikiDex | Descarga local reproducible (`scripts/fetch-wikidex-types.mjs`, `39,8 KB` totales, precaché PWA) de los 18 cartuchos LPZA (`public/types/*.png`, variante España) y los 18 iconos vectoriales EP (`public/types/icons/*.svg`), actualización de `TypeBadge`, creación de `TypeIcon` y reemplazo completo de emojis de tipo en `HabitatsView`, `HabitatScene`, `CaptureScene` y `SpeciesDetailSheet` | Claude Sonnet 5.5 / Gemini 4 Carbon | implementado |
+| 33.0 | Desbloqueo de Legendarios tras Completar No-Legendarios por Región | Bloqueo de aparición, badges `♛`, Radar Legendario (`10 PE`) y contadores de zona de Legendarios en las 9 regiones hasta capturar el 100 % de las especies no-legendarias de esa región (`146/146` en Kanto, `94` Johto, `125` Hoenn, `93` Sinnoh, `143` Teselia, `66` Kalos, `82` Alola, `101` Galar/Hisui, `108` Paldea), manteniendo `X/total` en la cabecera regional sin revelar en qué zonas se ocultan | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.33.0`)
-* **Estado:** Los 33 hitos (`Paso 0.0` → `Paso 32.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (87/87) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.34.0`)
+* **Estado:** Los 34 hitos (`Paso 0.0` → `Paso 33.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (88/88) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.
