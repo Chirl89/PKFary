@@ -1,3 +1,7 @@
+import {
+  EXPEDITION_ENCOUNTERS_PER_RUN,
+  EXPEDITION_SAFARI_BALLS,
+} from '../engine/constants';
 import type { PokemonType } from '../types';
 import { REGION_MAP, type RegionId } from './regions';
 import { getSpeciesById } from './speciesCatalog';
@@ -80,8 +84,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Frondoso bosque inicial de Kanto, repleto de insectos y pequeños Pokémon salvajes.',
     costMultiplier: 1.0,
-    safariBalls: 8,
-    encountersPerRun: 5,
     rarityWeights: STARTER_WEIGHTS,
     speciesIds: [10, 13, 16, 19, 21, 25, 43, 69, 46, 48, 23, 1],
   },
@@ -138,7 +140,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Reserva clásica de Ciudad Fucsia con praderas, lagunas y fauna variada.',
     costMultiplier: 1.38,
-    safariBalls: 12,
     speciesIds: [29, 32, 102, 111, 114, 108, 83, 84, 123, 127, 128, 115, 113, 133, 147],
   },
   {
@@ -162,7 +163,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Laberinto profundo reservado a los exploradores más experimentados de Kanto.',
     costMultiplier: 1.62,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [132, 113, 108, 111, 79, 63, 54, 143, 150],
   },
@@ -257,7 +257,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Cumbre escarpada reservada a campeones en la frontera de la región.',
     costMultiplier: 1.43,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [246, 215, 200, 216, 231, 207, 227, 228],
   },
@@ -352,7 +351,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Torre ancestral que se alza sobre el mar hasta tocar las nubes.',
     costMultiplier: 1.41,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [333, 371, 302, 303, 343, 384, 386],
   },
@@ -447,7 +445,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Cúspide ancestral del Monte Corona envuelta en una energía sobrecogedora.',
     costMultiplier: 1.44,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [459, 436, 443, 447, 483, 484, 493],
   },
@@ -542,7 +539,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Fortaleza final al término de la Calle Victoria de Teselia.',
     costMultiplier: 1.4,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [683, 660, 674, 681, 682, 677, 679, 689, 693, 694],
   },
@@ -637,7 +633,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Profundidades ocultas donde confluye la energía natural de Kalos.',
     costMultiplier: 1.4,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [764, 753, 754, 766, 767, 768],
   },
@@ -720,7 +715,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Santuario ancestral en lo alto de la isla bajo un cielo despejado.',
     costMultiplier: 1.31,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [839, 840, 841, 842, 850, 858, 859, 824, 832],
   },
@@ -733,7 +727,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Dimensión inexplorada más allá de los portales dimensionales.',
     costMultiplier: 1.38,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [843, 844, 845, 846, 847, 848, 849, 853, 855, 856],
   },
@@ -828,7 +821,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Epicentro de energía desbordante en las alturas de Galar.',
     costMultiplier: 1.35,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [935, 934, 909, 906, 940],
   },
@@ -912,7 +904,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Abismo profundo del Gran Cráter envuelto en brumas ancestrales.',
     costMultiplier: 1.27,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [1034, 1035, 1036, 1037, 1038, 1039, 1055, 1059, 1070, 1071, 1057],
   },
@@ -925,7 +916,6 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'Cavernas cristalinas en lo más hondo del Gran Cráter de Paldea.',
     costMultiplier: 1.27,
-    safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [1040, 1041, 1042, 1043, 1044, 1045, 1056, 1060, 1072, 1073, 1058, 1074],
   },
@@ -961,8 +951,8 @@ export const EXPEDITION_ZONES: readonly ExpeditionZone[] = RAW_ZONES.map((raw) =
     accentColor: raw.accentColor,
     description: raw.description,
     entryCost,
-    safariBalls: raw.safariBalls ?? 10,
-    encountersPerRun: raw.encountersPerRun ?? 6,
+    safariBalls: raw.safariBalls ?? EXPEDITION_SAFARI_BALLS,
+    encountersPerRun: raw.encountersPerRun ?? EXPEDITION_ENCOUNTERS_PER_RUN,
     levelRange: region.levelRange,
     speciesIds: raw.speciesIds,
     types: deriveZoneTypes(raw.speciesIds),

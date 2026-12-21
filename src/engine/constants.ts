@@ -131,7 +131,12 @@ export const SATISFACTION_POPULATION_CAP = 1000;
 export const SATISFACTION_VARIETY_CAP = 1000;
 export const SATISFACTION_SPECIALS_CAP = 50;
 /** Número de Safari Balls que trae cada visitante al entrar al Safari. */
-export const VISITOR_SAFARI_BALLS = 5;
+export const VISITOR_SAFARI_BALLS = 10;
+/** Número máximo de encuentros por visita al Safari (paridad con expediciones). */
+export const VISITOR_MAX_ENCOUNTERS = 6;
+/** Número estándar de Safari Balls y encuentros en todas las expediciones. */
+export const EXPEDITION_SAFARI_BALLS = 10;
+export const EXPEDITION_ENCOUNTERS_PER_RUN = 6;
 /** Tasa de entrada fija escalada por variedad de especies exhibidas (10 ₽ → 200 ₽ sobre 1.000 especies). */
 export const VISITOR_ENTRY_FEE_MIN = 10;
 export const VISITOR_ENTRY_FEE_MAX = 200;

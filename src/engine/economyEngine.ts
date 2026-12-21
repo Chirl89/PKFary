@@ -23,6 +23,7 @@ import {
   VISITOR_ENTRY_FEE_MAX,
   VISITOR_ENTRY_FEE_MIN,
   VISITOR_ENTRY_FEE_VARIETY_CAP,
+  VISITOR_MAX_ENCOUNTERS,
   VISITOR_SAFARI_BALLS,
   VISITOR_TARGET_OCCUPANCY,
 } from './constants';
@@ -779,8 +780,8 @@ export function processEconomyTick(
       totalMoneyEarned += entryFee;
       totalEntryFeesEarned += entryFee;
 
-      // 2. El visitante entra con 5 Safari Balls y prioriza siempre el hábitat más lleno
-      //    (mayor fillRatio), drenando primero las zonas saturadas antes de tocar las vacías.
+      // 2. El visitante entra con 10 Safari Balls para hasta 6 encuentros y prioriza siempre
+      //    el hábitat más lleno (mayor fillRatio), drenando primero las zonas saturadas.
       let ballsRemaining = VISITOR_SAFARI_BALLS;
       let ballsUsed = 0;
       let visitCapturesMoney = 0;
@@ -801,6 +802,9 @@ export function processEconomyTick(
       } | null = null;
 
       while (ballsRemaining > 0) {
+        if (!activeEncounter && visitEncounters.length >= VISITOR_MAX_ENCOUNTERS) {
+          break;
+        }
         const currentPokemonMap = new Map(nextPokemon.map((p) => [p.uid, p]));
         const populated = getPopulatedHabitatsSorted(nextHabitats, currentPokemonMap);
         if (populated.length === 0) {

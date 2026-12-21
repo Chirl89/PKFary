@@ -6,6 +6,7 @@ import {
   SATISFACTION_POPULATION_CAP,
   SATISFACTION_VARIETY_CAP,
   VISITOR_ENTRY_FEE_MAX,
+  VISITOR_MAX_ENCOUNTERS,
   VISITOR_SAFARI_BALLS,
   type SafariEconomySnapshot,
 } from '../engine';
@@ -287,7 +288,7 @@ export function SafariHeader({
                 </span>
               </div>
               <p className="pt-1 text-[11px] leading-relaxed text-slate-400">
-                Cada visitante llega con <strong>{VISITOR_SAFARI_BALLS} Safari Balls</strong> y encuentros equiprobables entre los Pokémon del hábitat. La velocidad de llegada se rige por el <strong>hábitat más lleno</strong> (termostato en <strong>50–60 %</strong>) y los visitantes drenan siempre primero la zona más saturada, mientras la felicidad escala sobre objetivos globales sin penalizar al expandir.
+                Cada visitante llega con <strong>{VISITOR_SAFARI_BALLS} Safari Balls</strong> para hasta <strong>{VISITOR_MAX_ENCOUNTERS} encuentros</strong> equiprobables entre los Pokémon del hábitat. La velocidad de llegada se rige por el <strong>hábitat más lleno</strong> (termostato en <strong>50–60 %</strong>) y los visitantes drenan siempre primero la zona más saturada, mientras la felicidad escala sobre objetivos globales sin penalizar al expandir.
               </p>
             </div>
           </div>
