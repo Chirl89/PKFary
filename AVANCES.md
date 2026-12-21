@@ -649,3 +649,23 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 25 queda cerrado y fusionado en `main` en `v0.26.0` (`eslint` 0/0, `vitest` 76/76 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.27.0] - Paso 26.0: Ganancia de XP (`1×`) en Zona de Cría
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Activada la subida orgánica de nivel a ritmo **`1×`** para todos los Pokémon asignados a la **Zona de Cría** (`location === 'breeding'`), funcionando de forma idéntica tanto en tiempo real como durante los saltos de simulación offline.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor de XP (`src/engine/constants.ts`, `src/engine/evolutionEngine.ts`):**
+  - Actualizado `BREEDING_XP_RATE_FACTOR` de `0` a `1` y conectado directamente dentro de `processLevelingAndEvolutionTick()` para aplicar `dtSeconds * BREEDING_XP_RATE_FACTOR` a `location === 'breeding'`.
+  - Mantenida compatibilidad 100 % con `saveVersion: 1` y sincronización cloud sin añadir campos nuevos.
+- **Tests (`tests/engine/incubationAndEvolution.test.ts`):**
+  - Actualizado el test de progresión de XP para validar paridad exacta (`1×`) entre Zona de Cría y Hábitat (**76/76 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 26 queda cerrado y fusionado en `main` en `v0.27.0` (`eslint` 0/0, `vitest` 76/76 y `tsc -b && vite build` PWA en verde).
