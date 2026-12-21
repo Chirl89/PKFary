@@ -8,6 +8,8 @@ import {
   getHabitatUpgradeCost,
   getLockedHabitatCompatibleStats,
   getNextHabitatUnlockCost,
+  getOrderedHabitatIds,
+  getOrderedUnlockedHabitatIds,
   getPokemonExposureWarning,
   getPokemonGroupId,
   isPerfectPokemon,
@@ -40,32 +42,54 @@ export function HabitatsView({
   store,
   onInspectFamily,
 }: HabitatsViewProps) {
+  const orderedHabitatIds = useMemo(() => getOrderedHabitatIds(state), [state]);
+  const unlockedOrderIds = useMemo(() => getOrderedUnlockedHabitatIds(state), [state]);
+
   const [selectedHabitatId, setSelectedHabitatId] = useState<HabitatId>(
-    () => HABITATS.find((h) => state.habitats[h.id].unlocked)?.id ?? 'bicho',
+    () => getOrderedUnlockedHabitatIds(state)[0] ?? HABITATS[0].id,
   );
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
+  const [isMobileDropdownOpen, setIsMobileDropdownOpen] = useState(false);
+  const [isReordering, setIsReordering] = useState(false);
   const [confirmHouse, setConfirmHouse] = useState<{
     uid: string;
     habitatId: HabitatId;
     warning: PokemonExposureWarning;
   } | null>(null);
 
+  const canReorder = unlockedOrderIds.length >= 2;
+  const reorderingActive = isReordering && canReorder;
+
+  const unlockedIndexById = useMemo(() => {
+    const map = new Map<HabitatId, number>();
+    unlockedOrderIds.forEach((id, idx) => map.set(id, idx));
+    return map;
+  }, [unlockedOrderIds]);
+
   const visibleHabitats = useMemo(
     () =>
-      onlyUnlocked
-        ? HABITATS.filter((h) => state.habitats[h.id].unlocked)
-        : HABITATS,
-    [onlyUnlocked, state.habitats],
+      orderedHabitatIds
+        .filter((id) => !onlyUnlocked || state.habitats[id].unlocked)
+        .map((id) => HABITAT_MAP[id]),
+    [orderedHabitatIds, onlyUnlocked, state.habitats],
   );
 
   const handleToggleOnlyUnlocked = () => {
     const next = !onlyUnlocked;
     setOnlyUnlocked(next);
     if (next && !state.habitats[selectedHabitatId].unlocked) {
-      const firstUnlocked = HABITATS.find((h) => state.habitats[h.id].unlocked);
+      const firstUnlocked = unlockedOrderIds[0];
       if (firstUnlocked) {
-        setSelectedHabitatId(firstUnlocked.id);
+        setSelectedHabitatId(firstUnlocked);
       }
+    }
+  };
+
+  const handleToggleReordering = () => {
+    const next = !reorderingActive;
+    setIsReordering(next);
+    if (next) {
+      setIsMobileDropdownOpen(true);
     }
   };
 
@@ -124,7 +148,7 @@ export function HabitatsView({
 
   return (
     <section className="space-y-4 lg:grid lg:grid-cols-[296px_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
-      {/* Selector de hábitats: carrusel táctil en móvil/tablet y panel lateral 2×9 en PC */}
+      {/* Selector de hábitats: desplegable en móvil/tablet y panel lateral 2×9 en PC */}
       <aside className="space-y-2 lg:sticky lg:top-4 lg:rounded-2xl lg:border lg:border-slate-800 lg:bg-slate-900/70 lg:p-3">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -133,99 +157,219 @@ export function HabitatsView({
               {economy.unlockedHabitatsCount}/18 desbloqueados
             </span>
           </div>
-          <button
-            type="button"
-            onClick={handleToggleOnlyUnlocked}
-            className={`min-h-9 rounded-xl border px-2.5 text-[11px] font-semibold transition ${
-              onlyUnlocked
-                ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:border-slate-600 hover:text-white'
-            }`}
-          >
-            {onlyUnlocked ? 'Solo activos' : 'Ver todos'}
-          </button>
+          <div className="flex items-center gap-1.5">
+            {canReorder && (
+              <button
+                type="button"
+                onClick={handleToggleReordering}
+                className={`min-h-9 rounded-xl border px-2.5 text-[11px] font-semibold transition ${
+                  reorderingActive
+                    ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
+                    : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:border-slate-600 hover:text-white'
+                }`}
+              >
+                {reorderingActive ? '✓ Listo' : '↕️ Ordenar'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleToggleOnlyUnlocked}
+              className={`min-h-9 rounded-xl border px-2.5 text-[11px] font-semibold transition ${
+                onlyUnlocked
+                  ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                  : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:border-slate-600 hover:text-white'
+              }`}
+            >
+              {onlyUnlocked ? 'Solo activos' : 'Ver todos'}
+            </button>
+          </div>
         </div>
 
-        {/* Carrusel horizontal táctil (< lg) */}
-        <div className="flex gap-2 overflow-x-auto pb-1.5 lg:hidden">
-          {visibleHabitats.map((habitat) => {
-            const hState = state.habitats[habitat.id];
-            const isSelected = habitat.id === selectedHabitatId;
-            const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
-            const affordable = !hState.unlocked && state.money >= nextUnlockCost;
+        {/* Desplegable en móvil/tablet (< lg) */}
+        <div className="space-y-2 lg:hidden">
+          {(() => {
+            const isSelectedFull =
+              selectedState.unlocked &&
+              selectedState.pokemonUids.length >= selectedState.capacity;
+            const isSelectedAffordable = !selectedState.unlocked && state.money >= nextUnlockCost;
 
             return (
               <button
-                key={habitat.id}
                 type="button"
-                onClick={() => setSelectedHabitatId(habitat.id)}
-                className={`flex min-h-14 shrink-0 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left transition ${
-                  isSelected
-                    ? 'border-emerald-400 bg-slate-800/95 shadow-sm'
-                    : hState.unlocked
-                      ? 'border-slate-800 bg-slate-900/80 hover:border-slate-700'
-                      : affordable
-                        ? 'border-emerald-500/40 bg-slate-950/85 hover:border-emerald-400/70'
-                        : 'border-slate-800/70 bg-slate-950/80 opacity-80 hover:opacity-100'
-                }`}
+                aria-expanded={isMobileDropdownOpen || reorderingActive}
+                onClick={() => setIsMobileDropdownOpen((prev) => !prev)}
+                className="flex min-h-14 w-full items-center justify-between gap-2.5 rounded-2xl border border-emerald-400/70 bg-slate-900/95 px-3 py-2 text-left shadow-sm transition hover:border-emerald-400"
               >
-                <span
-                  className="flex h-9 w-9 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: `${habitat.accentColor}28` }}
-                >
-                  <TypeIcon type={habitat.type} size={22} />
-                </span>
-                <div className="min-w-24">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-xs font-bold text-white">
-                      {habitat.type}
-                    </span>
-                    {hState.unlocked ? (
-                      <span className="rounded bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-emerald-300">
-                        Nv.{hState.level}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                    style={{ backgroundColor: `${selectedConfig.accentColor}28` }}
+                  >
+                    <TypeIcon type={selectedConfig.type} size={24} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-bold text-white">
+                        {selectedConfig.type}
                       </span>
-                    ) : (
-                      <span className="text-[10px] text-slate-400" aria-label="Bloqueado">
-                        🔒
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-slate-400">
-                    {hState.unlocked ? (
-                      <>
-                        <span className={isFull ? 'font-semibold text-amber-300' : undefined}>
-                          {hState.pokemonUids.length}/{hState.capacity}
+                      {selectedState.unlocked ? (
+                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          Nv.{selectedState.level}
                         </span>
-                        {` plazas`}
-                      </>
-                    ) : (
-                      <span className="flex items-center gap-1">
-                        <span className={affordable ? 'font-semibold text-emerald-300' : undefined}>
-                          {formatMoney(nextUnlockCost)}
+                      ) : (
+                        <span className="text-[11px] text-slate-400" aria-label="Bloqueado">
+                          🔒
                         </span>
-                        {(() => {
-                          const stats = lockedHabitatStatsById[habitat.id];
-                          const compatCount = stats?.compatibleSpeciesIds.length ?? 0;
-                          const urgentCount = stats?.urgentSpeciesIds.length ?? 0;
-                          if (compatCount === 0) return null;
-                          return (
-                            <span
-                              className={`font-semibold ${
-                                urgentCount > 0 ? 'text-amber-300' : 'text-sky-300'
-                              }`}
-                              title={`${compatCount} especie(s) tuyas compatibles (${urgentCount} sin ningún hábitat abierto)`}
-                            >
-                              · {compatCount} esp.
-                            </span>
-                          );
-                        })()}
-                      </span>
-                    )}
+                      )}
+                    </div>
+                    <div className="truncate text-xs text-slate-400">
+                      {selectedState.unlocked ? (
+                        <>
+                          <span className={isSelectedFull ? 'font-semibold text-amber-300' : undefined}>
+                            {selectedState.pokemonUids.length}/{selectedState.capacity}
+                          </span>
+                          {` plazas · ${selectedConfig.name}`}
+                        </>
+                      ) : (
+                        <span className={isSelectedAffordable ? 'font-semibold text-emerald-300' : undefined}>
+                          Desbloquear · {formatMoney(nextUnlockCost)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
+                <span className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-200">
+                  <span>{isMobileDropdownOpen || reorderingActive ? '▴' : '▾'}</span>
+                </span>
               </button>
             );
-          })}
+          })()}
+
+          {(isMobileDropdownOpen || reorderingActive) && (
+            <div className="max-h-[58dvh] space-y-1.5 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/95 p-2 shadow-xl">
+              {reorderingActive && (
+                <p className="px-1.5 pb-1 text-[11px] text-sky-300">
+                  Usa ↑ / ↓ para cambiar el orden de tus hábitats desbloqueados.
+                </p>
+              )}
+              {visibleHabitats.map((habitat) => {
+                const hState = state.habitats[habitat.id];
+                const isSelected = habitat.id === selectedHabitatId;
+                const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
+                const affordable = !hState.unlocked && state.money >= nextUnlockCost;
+                const orderIdx = unlockedIndexById.get(habitat.id);
+                const canMoveUp = orderIdx !== undefined && orderIdx > 0;
+                const canMoveDown =
+                  orderIdx !== undefined && orderIdx < unlockedOrderIds.length - 1;
+
+                return (
+                  <div
+                    key={habitat.id}
+                    className={`flex items-center gap-2 rounded-xl border p-1.5 transition ${
+                      isSelected
+                        ? 'border-emerald-400 bg-slate-800/95 shadow-sm'
+                        : hState.unlocked
+                          ? 'border-slate-800 bg-slate-900/80'
+                          : affordable
+                            ? 'border-emerald-500/40 bg-slate-950/85'
+                            : 'border-slate-800/70 bg-slate-950/75 opacity-80'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedHabitatId(habitat.id);
+                        if (!reorderingActive) {
+                          setIsMobileDropdownOpen(false);
+                        }
+                      }}
+                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-1 text-left"
+                    >
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: `${habitat.accentColor}28` }}
+                      >
+                        <TypeIcon type={habitat.type} size={22} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-xs font-bold text-white">
+                            {habitat.type}
+                          </span>
+                          {hState.unlocked ? (
+                            <span className="rounded bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-emerald-300">
+                              Nv.{hState.level}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-slate-400" aria-label="Bloqueado">
+                              🔒
+                            </span>
+                          )}
+                        </div>
+                        <div className="truncate text-[11px] text-slate-400">
+                          {hState.unlocked ? (
+                            <>
+                              <span className={isFull ? 'font-semibold text-amber-300' : undefined}>
+                                {hState.pokemonUids.length}/{hState.capacity}
+                              </span>
+                              {` plazas`}
+                            </>
+                          ) : (
+                            <span className="flex items-center gap-1">
+                              <span
+                                className={affordable ? 'font-semibold text-emerald-300' : undefined}
+                              >
+                                {formatMoney(nextUnlockCost)}
+                              </span>
+                              {(() => {
+                                const stats = lockedHabitatStatsById[habitat.id];
+                                const compatCount = stats?.compatibleSpeciesIds.length ?? 0;
+                                const urgentCount = stats?.urgentSpeciesIds.length ?? 0;
+                                if (compatCount === 0) return null;
+                                return (
+                                  <span
+                                    className={`font-semibold ${
+                                      urgentCount > 0 ? 'text-amber-300' : 'text-sky-300'
+                                    }`}
+                                    title={`${compatCount} especie(s) tuyas compatibles (${urgentCount} sin ningún hábitat abierto)`}
+                                  >
+                                    · {compatCount} esp.
+                                  </span>
+                                );
+                              })()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+
+                    {reorderingActive && hState.unlocked && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={!canMoveUp}
+                          aria-label={`Subir ${habitat.type}`}
+                          onClick={() => store.moveHabitatOrder(habitat.id, -1)}
+                          className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-sm font-bold text-slate-200 hover:border-sky-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canMoveDown}
+                          aria-label={`Bajar ${habitat.type}`}
+                          onClick={() => store.moveHabitatOrder(habitat.id, 1)}
+                          className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-sm font-bold text-slate-200 hover:border-sky-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                        >
+                          ↓
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Panel lateral 2×9 en PC (lg+) */}
@@ -235,6 +379,59 @@ export function HabitatsView({
             const isSelected = habitat.id === selectedHabitatId;
             const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
             const affordable = !hState.unlocked && state.money >= nextUnlockCost;
+            const orderIdx = unlockedIndexById.get(habitat.id);
+            const canMovePrev = orderIdx !== undefined && orderIdx > 0;
+            const canMoveNext =
+              orderIdx !== undefined && orderIdx < unlockedOrderIds.length - 1;
+
+            if (reorderingActive && hState.unlocked) {
+              return (
+                <div
+                  key={habitat.id}
+                  title={`${habitat.name} (${habitat.type})`}
+                  className={`flex min-h-12 flex-col justify-between gap-1.5 rounded-xl border px-2 py-1.5 text-left transition ${
+                    isSelected
+                      ? 'border-emerald-400 bg-slate-800/95 shadow-sm ring-1 ring-emerald-400/30'
+                      : 'border-sky-500/40 bg-slate-950/85'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+                      style={{ backgroundColor: `${habitat.accentColor}28` }}
+                    >
+                      <TypeIcon type={habitat.type} size={18} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-white">
+                      {habitat.type}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] text-sky-300">
+                      #{(orderIdx ?? 0) + 1}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      disabled={!canMovePrev}
+                      aria-label={`Mover ${habitat.type} antes`}
+                      onClick={() => store.moveHabitatOrder(habitat.id, -1)}
+                      className="min-h-7 rounded-lg border border-slate-700 bg-slate-900 text-xs font-bold text-slate-200 hover:border-sky-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      ◀
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canMoveNext}
+                      aria-label={`Mover ${habitat.type} después`}
+                      onClick={() => store.moveHabitatOrder(habitat.id, 1)}
+                      className="min-h-7 rounded-lg border border-slate-700 bg-slate-900 text-xs font-bold text-slate-200 hover:border-sky-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      ▶
+                    </button>
+                  </div>
+                </div>
+              );
+            }
 
             return (
               <button

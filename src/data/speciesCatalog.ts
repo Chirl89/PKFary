@@ -138,3 +138,35 @@ export function groupHasPreEvolutions(groupId: number): boolean {
   if (!species) return false;
   return species.id !== species.baseStageId || !species.isFinalStage;
 }
+
+const GROUP_SEARCH_SPECIES_MAP: ReadonlyMap<number, readonly Species[]> = (() => {
+  const map = new Map<number, Species[]>();
+  const addToGroup = (groupId: number, species: Species) => {
+    const list = map.get(groupId);
+    if (!list) {
+      map.set(groupId, [species]);
+    } else if (!list.some((s) => s.id === species.id)) {
+      list.push(species);
+    }
+  };
+
+  for (const species of SPECIES_LIST) {
+    addToGroup(getSpeciesGroupId(species.id), species);
+    for (const finalId of computeReachableFinalStageIds(species.id)) {
+      addToGroup(finalId, species);
+    }
+  }
+
+  return map;
+})();
+
+/**
+ * Devuelve todas las especies de la línea evolutiva asociadas a `groupId`
+ * (pre-evoluciones + etapa final) para búsquedas por nombre o ID en Zona de Cría.
+ */
+export function getSearchableSpeciesForGroup(groupId: number): readonly Species[] {
+  const list = GROUP_SEARCH_SPECIES_MAP.get(groupId);
+  if (list && list.length > 0) return list;
+  const fallback = SPECIES_BY_ID.get(groupId);
+  return fallback ? [fallback] : [];
+}

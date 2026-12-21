@@ -19,6 +19,7 @@ import {
   markSpeciesSeen,
   migrateEconomyScaleToCurrent,
   migrateSpeciesConfigsToFinalStage,
+  moveHabitatOrder,
   movePokemonToEvaluation,
   movePokemonToPc,
   performSafariAction,
@@ -664,6 +665,10 @@ export class GameStore {
       upgradeHabitat(this.snapshot.state, habitatId),
       '¡Área del hábitat mejorada!',
     );
+  };
+
+  moveHabitatOrder = (habitatId: HabitatId, delta: -1 | 1): boolean => {
+    return this.applyEngineResult(moveHabitatOrder(this.snapshot.state, habitatId, delta));
   };
 
   unlockGardenPlot = (plotId: number): boolean => {

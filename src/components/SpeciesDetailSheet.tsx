@@ -22,6 +22,7 @@ import {
   findValidBreedingPairs,
   getAvailableEvolutions,
   getCompatibleHabitatIds,
+  getDisplaySpeciesForGroup,
   getEggGroupId,
   getGroupBacklogStats,
   getPokemonExposureWarning,
@@ -151,6 +152,7 @@ export function SpeciesDetailSheet({
   }
 
   const isUnbranched = isUnbranchedPreEvoGroup(familyId);
+  const displaySpecies = getDisplaySpeciesForGroup(state, familyId) ?? groupSpecies;
   const hasPreEvolutions = groupHasPreEvolutions(familyId);
   const validPairs = findValidBreedingPairs(breeders);
   const backlogStats = getGroupBacklogStats(state, familyId);
@@ -205,25 +207,25 @@ export function SpeciesDetailSheet({
       role="dialog"
       aria-modal="true"
       data-focus-scope="modal"
-      aria-label={`Detalle de grupo ${groupSpecies.name}`}
+      aria-label={`Detalle de grupo ${displaySpecies.name}`}
     >
       <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-slate-800 bg-slate-900 shadow-2xl sm:rounded-2xl">
         {/* Cabecera fija */}
         <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/80 px-4 py-3">
           <div className="flex items-center gap-3">
-            <PokemonSprite slug={groupSpecies.slug} name={groupSpecies.name} size={52} />
+            <PokemonSprite slug={displaySpecies.slug} name={displaySpecies.name} size={52} />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs text-slate-400">
-                  {formatSpeciesNumber(groupSpecies.id)}
+                  {formatSpeciesNumber(displaySpecies.id)}
                 </span>
                 <h2 className="text-base font-bold text-white">
-                  {groupSpecies.name}
+                  {displaySpecies.name}
                   {isUnbranched ? ' (Sin rama)' : ''}
                 </h2>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-1">
-                {groupSpecies.types.map((t) => (
+                {displaySpecies.types.map((t) => (
                   <TypeBadge key={t} type={t} />
                 ))}
                 {isBranched && (
