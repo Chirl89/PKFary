@@ -20,8 +20,11 @@ import {
   processBreedingTick,
   processIncubationTick,
   processLevelingAndEvolutionTick,
+  releasePokemon,
+  replaceBreederInGroup,
   unlockHabitat,
   updateSpeciesBreedingConfig,
+  upgradeHabitat,
 } from '../../src/engine';
 import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
 import type { SaveState } from '../../src/types';
@@ -739,5 +742,285 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     expect(resSwap.state.habitats.bicho.pokemonUids).toContain('bf_rich');
     expect(resSwap.state.habitats.bicho.pokemonUids).toContain('fill_0'); // Shiny intacto
     expect(resSwap.state.habitats.bicho.pokemonUids).toHaveLength(6);
+  });
+
+  it('Paso 37: si el hábitat está lleno, el excedente queda en cola (pendingAutoRelease) hasta 5, libera al 6.º y drena al abrirse hueco', () => {
+    const rng = createSeededRng(3701);
+    const bfM = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        uid: 'bf_m',
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      },
+      rng,
+    );
+    const bfF = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'F',
+        uid: 'bf_f',
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      },
+      rng,
+    );
+    // Llenamos Bicho (6/6) con Butterfrees Nv. 50 caros para que Caterpies Nv. 1 no puedan reemplazarlos
+    const blockers = Array.from({ length: 6 }, (_, i) =>
+      createPokemonInstance(
+        {
+          speciesId: 12,
+          level: 50,
+          uid: `blk_${i}`,
+          ivs: { hp: 30, atk: 30, def: 30, spa: 30, spd: 30, spe: 30 },
+          location: 'habitat',
+          habitatId: 'bicho',
+        },
+        rng,
+      ),
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 10000,
+      pokemon: [bfM, bfF, ...blockers],
+    };
+    state.habitats.bicho.pokemonUids = blockers.map((b) => b.uid);
+
+    const a1 = assignPokemonToBreeding(state, 'bf_m');
+    if (!a1.ok) return;
+    const a2 = assignPokemonToBreeding(a1.state, 'bf_f');
+    if (!a2.ok) return;
+    const cfg = updateSpeciesBreedingConfig(a2.state, 12, {
+      autoRelease: true,
+      targetHabitatId: 'bicho',
+    });
+    if (!cfg.ok) return;
+    state = cfg.state;
+
+    // Llegan 5 Caterpies peores que los padres: como Bicho está lleno (y no superan en ₽), quedan en cola con pendingAutoRelease
+    for (let i = 0; i < 5; i += 1) {
+      const cat = createPokemonInstance(
+        {
+          speciesId: 10,
+          level: 1 + i,
+          gender: 'M',
+          uid: `q_${i}`,
+          ivs: { hp: 5 + i, atk: 5, def: 5, spa: 5, spd: 5, spe: 5 },
+          nature: 'Seria',
+        },
+        rng,
+      );
+      const res = addPokemonAndRoute(state, cat);
+      expect(res.outcome).toBe('pc');
+      state = res.state;
+    }
+
+    const stats5 = getGroupBacklogStats(state, 12);
+    expect(stats5.backlogCount).toBe(5);
+    expect(stats5.pendingAutoReleaseCount).toBe(5);
+    expect(stats5.pauseReason).toBeNull(); // No pausa la cría
+
+    // Llega un 6.º Caterpie aún más flojo -> la cola ya está en 5/5, se libera inmediatamente
+    const cat6 = createPokemonInstance(
+      {
+        speciesId: 10,
+        level: 1,
+        gender: 'M',
+        uid: 'q_weak_6',
+        ivs: { hp: 1, atk: 1, def: 1, spa: 1, spd: 1, spe: 1 },
+        nature: 'Seria',
+      },
+      rng,
+    );
+    const res6 = addPokemonAndRoute(state, cat6);
+    expect(res6.outcome).toBe('released');
+    state = res6.state;
+    expect(getGroupBacklogStats(state, 12).pendingAutoReleaseCount).toBe(5);
+
+    // Al liberar 1 hueco en Bicho -> entra automáticamente el mejor de la cola (q_4, Nv. 5) y limpia su marca
+    const rel = releasePokemon(state, 'blk_0');
+    expect(rel.ok).toBe(true);
+    if (!rel.ok) return;
+    state = rel.state;
+    expect(state.habitats.bicho.pokemonUids).toHaveLength(6);
+    expect(state.habitats.bicho.pokemonUids).toContain('q_4');
+    const movedMon = state.pokemon.find((p) => p.uid === 'q_4');
+    expect(movedMon?.location).toBe('habitat');
+    expect(movedMon?.pendingAutoRelease).toBeUndefined();
+    expect(getGroupBacklogStats(state, 12).pendingAutoReleaseCount).toBe(4);
+
+    // Al mejorar el hábitat Bicho (+6 plazas) -> drenan los 4 restantes
+    const upg = upgradeHabitat(state, 'bicho');
+    expect(upg.ok).toBe(true);
+    if (!upg.ok) return;
+    expect(getGroupBacklogStats(upg.state, 12).pendingAutoReleaseCount).toBe(0);
+    expect(upg.state.habitats.bicho.pokemonUids).toHaveLength(10);
+  });
+
+  it('Paso 37: al cambiar un miembro de la pareja con autoRelease activo va directo al hábitat (protegiendo Ditto y Shinies intocables)', () => {
+    const rng = createSeededRng(3702);
+    const bfOld = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        uid: 'bf_old',
+        ivs: { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 },
+      },
+      rng,
+    );
+    const bfF = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'F',
+        uid: 'bf_f',
+        ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+      },
+      rng,
+    );
+    const bfNew = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        uid: 'bf_new',
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      },
+      rng,
+    );
+    const bfShiny = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'F',
+        uid: 'bf_shiny',
+        isShiny: true,
+        ivs: { hp: 25, atk: 25, def: 25, spa: 25, spd: 25, spe: 25 },
+      },
+      rng,
+    );
+    const ditto = createPokemonInstance({ speciesId: 132, uid: 'dit_1' }, rng);
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      pokemon: [bfOld, bfF, bfNew, bfShiny, ditto],
+    };
+    const a1 = assignPokemonToBreeding(state, 'bf_old');
+    if (!a1.ok) return;
+    const a2 = assignPokemonToBreeding(a1.state, 'bf_f');
+    if (!a2.ok) return;
+    const cfg = updateSpeciesBreedingConfig(a2.state, 12, {
+      autoRelease: true,
+      autoReleaseShinies: false,
+      targetHabitatId: 'bicho',
+    });
+    if (!cfg.ok) return;
+    state = cfg.state;
+
+    // 1. Reemplazamos bf_old por bf_new -> bf_old va directo al hábitat Bicho
+    const rep1 = replaceBreederInGroup(state, 'bf_new', 'bf_old');
+    expect(rep1.ok).toBe(true);
+    if (!rep1.ok) return;
+    state = rep1.state;
+    expect(state.habitats.bicho.pokemonUids).toContain('bf_old');
+    expect(state.pokemon.find((p) => p.uid === 'bf_old')?.location).toBe('habitat');
+
+    // 2. Reemplazamos bf_f por bf_shiny -> bf_f va directo a Bicho; luego reemplazamos bf_shiny por ditto -> bf_shiny queda protegido en PC
+    const rep2 = replaceBreederInGroup(state, 'bf_shiny', 'bf_f');
+    expect(rep2.ok).toBe(true);
+    if (!rep2.ok) return;
+    state = rep2.state;
+    expect(state.habitats.bicho.pokemonUids).toContain('bf_f');
+
+    const rep3 = replaceBreederInGroup(state, 'dit_1', 'bf_shiny', 12);
+    expect(rep3.ok).toBe(true);
+    if (!rep3.ok) return;
+    state = rep3.state;
+    const shinyAfter = state.pokemon.find((p) => p.uid === 'bf_shiny');
+    expect(shinyAfter?.location).toBe('pc');
+    expect(shinyAfter?.pendingAutoRelease).toBeUndefined();
+
+    // 3. Reemplazamos ditto por bf_shiny -> ditto vuelve a salvo al PC (jamás se suelta por la autosuelta de Butterfree)
+    const rep4 = replaceBreederInGroup(state, 'bf_shiny', 'dit_1');
+    expect(rep4.ok).toBe(true);
+    if (!rep4.ok) return;
+    const dittoAfter = rep4.state.pokemon.find((p) => p.uid === 'dit_1');
+    expect(dittoAfter?.location).toBe('pc');
+    expect(dittoAfter?.pendingAutoRelease).toBeUndefined();
+  });
+
+  it('Paso 37: sin hábitat compatible desbloqueado guarda hasta 5 en espera y al construirlo reparte 1 de cada especie por cola más larga (6×5 → 6×4)', () => {
+    const rng = createSeededRng(3703);
+    // 6 especies puras de tipo Fuego (hábitat Fuego bloqueado inicialmente):
+    // #38 Ninetales, #59 Arcanine, #78 Rapidash, #126 Magmar, #136 Flareon, #157 Typhlosion
+    const fireSpeciesIds = [38, 59, 78, 126, 136, 157];
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 50000,
+      pokemon: [],
+    };
+
+    for (const spId of fireSpeciesIds) {
+      const pM = createPokemonInstance(
+        {
+          speciesId: spId,
+          gender: 'M',
+          uid: `m_${spId}`,
+          ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+        },
+        rng,
+      );
+      const pF = createPokemonInstance(
+        {
+          speciesId: spId,
+          gender: 'F',
+          uid: `f_${spId}`,
+          ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+        },
+        rng,
+      );
+      state = { ...state, pokemon: [...state.pokemon, pM, pF] };
+      const r1 = assignPokemonToBreeding(state, pM.uid);
+      if (!r1.ok) return;
+      const r2 = assignPokemonToBreeding(r1.state, pF.uid);
+      if (!r2.ok) return;
+      const rc = updateSpeciesBreedingConfig(r2.state, spId, {
+        autoRelease: true,
+        targetHabitatId: null,
+      });
+      if (!rc.ok) return;
+      state = rc.state;
+
+      // Añadimos 6 excedentes por especie: 5 quedan en cola con pendingAutoRelease y el 6.º se libera
+      for (let i = 0; i < 6; i += 1) {
+        const extra = createPokemonInstance(
+          {
+            speciesId: spId,
+            gender: 'M',
+            uid: `q_${spId}_${i}`,
+            ivs: { hp: 5 + i, atk: 5, def: 5, spa: 5, spd: 5, spe: 5 },
+          },
+          rng,
+        );
+        state = addPokemonAndRoute(state, extra).state;
+      }
+
+      expect(getGroupBacklogStats(state, spId).pendingAutoReleaseCount).toBe(5);
+    }
+
+    // Abrimos el hábitat Fuego (capacidad inicial 6): debe entrar exactamente 1 de cada una de las 6 especies y quedar todas con cola 4
+    const unlocked = unlockHabitat(state, 'fuego');
+    expect(unlocked.ok).toBe(true);
+    if (!unlocked.ok) return;
+
+    const fuegoUids = unlocked.state.habitats.fuego.pokemonUids;
+    expect(fuegoUids).toHaveLength(6);
+
+    const fuegoSpeciesSet = new Set(
+      fuegoUids.map((uid) => unlocked.state.pokemon.find((p) => p.uid === uid)?.speciesId),
+    );
+    expect(fuegoSpeciesSet.size).toBe(6);
+
+    for (const spId of fireSpeciesIds) {
+      expect(fuegoSpeciesSet.has(spId)).toBe(true);
+      expect(getGroupBacklogStats(unlocked.state, spId).pendingAutoReleaseCount).toBe(4);
+    }
   });
 });

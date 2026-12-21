@@ -174,6 +174,8 @@ export interface PokemonInstance {
   pendingEvolution?: boolean;
   /** ID de la zona de expedición donde fue capturado (opcional, retrocompatible con v1). */
   capturedZoneId?: string;
+  /** Marcado en cola de Reserva esperando hueco o desbloqueo de un hábitat compatible. */
+  pendingAutoRelease?: boolean;
 }
 
 export interface SpeciesBreedingConfig {

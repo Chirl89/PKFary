@@ -11,6 +11,7 @@ import {
   processLevelingAndEvolutionTick,
   type EvolutionRecord,
 } from './evolutionEngine';
+import { drainPendingAutoReleaseToHabitats } from './habitatEngine';
 import {
   processIncubationTick,
   type HatchedEggRecord,
@@ -92,6 +93,8 @@ export function simulateTick(
     specialPointsEarned += eco.specialPointsEarned;
     if (eco.visitorCaptures.length > 0) {
       visitorCaptures.push(...eco.visitorCaptures);
+      const freedHabitats = Array.from(new Set(eco.visitorCaptures.map((c) => c.habitatId)));
+      state = drainPendingAutoReleaseToHabitats(state, freedHabitats);
     }
     if (eco.visitorReports.length > 0) {
       visitorReports.push(...eco.visitorReports);

@@ -321,7 +321,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     if (!cfg.ok) return;
     state = cfg.state;
 
-    // 1. Cría débil no shiny (6º peor) -> se suelta automáticamente
+    // 1. Cría débil no shiny -> con el hábitat Bicho libre entra en modo automático al hábitat
     const weakChild = createPokemonInstance(
       {
         speciesId: 10,
@@ -332,8 +332,8 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       rng,
     );
     const rWeak = addPokemonAndRoute(state, weakChild);
-    expect(rWeak.outcome).toBe('released');
-    expect(rWeak.state.pokemon.some((p) => p.uid === 'weak_1')).toBe(false);
+    expect(rWeak.outcome).toBe('habitat');
+    expect(rWeak.state.habitats.bicho.pokemonUids).toContain('weak_1');
 
     // 2. Cría débil pero SHINY -> intocable por defecto (entra y desplaza uno de los 5 normales)
     const shinyChild = createPokemonInstance(
@@ -824,7 +824,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(resReplace.state.habitats.fuego.pokemonUids).toContain('charm_val');
     expect(resReplace.state.habitats.fuego.pokemonUids).not.toContain('vulpix_cheap');
 
-    // 3. Fuego lleno solo con Shiny + Legendario -> no sustituye a ninguno y se suelta
+    // 3. Fuego lleno solo con Shiny + Legendario -> no sustituye a ninguno y queda en cola de espera (pendingAutoRelease)
     const moltres = createPokemonInstance(
       {
         uid: 'moltres_leg',
@@ -850,8 +850,11 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       pokemon: [breederM, breederF, shinyVulpix, moltres],
     };
     const resBlocked = addPokemonAndRoute(stateProtectedFire, valuableCharmander);
-    expect(resBlocked.outcome).toBe('released');
+    expect(resBlocked.outcome).toBe('pc');
     expect(resBlocked.state.habitats.fuego.pokemonUids).toEqual(['vulpix_shiny', 'moltres_leg']);
+    expect(
+      resBlocked.state.pokemon.find((p) => p.uid === 'charm_val')?.pendingAutoRelease,
+    ).toBe(true);
   });
 
   it('autoRelease en doble tipo (Charizard) con destino Volador lleno de ejemplares más caros sustituye al más barato en Fuego', () => {

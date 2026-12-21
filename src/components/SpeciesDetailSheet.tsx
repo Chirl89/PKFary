@@ -734,8 +734,9 @@ export function SpeciesDetailSheet({
                   Suelta automática (solo mejoras)
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Conserva en Reserva solo ejemplares que mejoren a tus reproductores (máx.{' '}
-                  {MAX_BACKLOG_PER_GROUP}) y envía el resto al hábitat destino o lo suelta.
+                  Conserva en Reserva solo mejoras de tus reproductores y envía el resto al
+                  hábitat compatible. Si está lleno o bloqueado, espera en cola (máx.{' '}
+                  {MAX_BACKLOG_PER_GROUP}) antes de liberar.
                 </div>
               </div>
               <input
@@ -824,7 +825,7 @@ export function SpeciesDetailSheet({
                 }
                 className="min-h-10 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-white focus:border-emerald-400 focus:outline-none disabled:cursor-not-allowed"
               >
-                <option value="">Ninguno (liberar excedentes)</option>
+                <option value="">Automático (esperar hábitat compatible)</option>
                 {unlockedCompatibleHabitats.map((hId) => (
                   <option key={hId} value={hId}>
                     {HABITAT_MAP[hId].icon} {HABITAT_MAP[hId].name} ({HABITAT_MAP[hId].type})
@@ -933,6 +934,14 @@ export function SpeciesDetailSheet({
                           <span className="text-xs font-medium text-slate-400">
                             Nv.{mon.level}
                           </span>
+                          {mon.pendingAutoRelease && (
+                            <span
+                              className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 ring-1 ring-sky-400/35"
+                              title="En cola esperando hueco o desbloqueo de un hábitat compatible"
+                            >
+                              ⏳ En espera de hábitat
+                            </span>
+                          )}
                           {upgradeInfo && (
                             <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
                               ⬆️ {upgradeInfo.label}
@@ -992,6 +1001,8 @@ export function SpeciesDetailSheet({
                             <TypeIcon type={HABITAT_MAP[mon.habitatId].type} size={14} />
                             <span>{HABITAT_MAP[mon.habitatId].type}</span>
                           </>
+                        ) : mon.pendingAutoRelease ? (
+                          <span className="text-sky-200">⏳ En cola</span>
                         ) : (
                           'Reserva'
                         )}

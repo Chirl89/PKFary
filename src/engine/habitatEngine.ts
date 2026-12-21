@@ -328,6 +328,13 @@ export function registerDiscoveredSpecies(
   return [...discoveredIds, speciesId];
 }
 
+function clearPendingAutoReleaseFlag(p: PokemonInstance): PokemonInstance {
+  if (!p.pendingAutoRelease) return p;
+  const copy = { ...p };
+  delete copy.pendingAutoRelease;
+  return copy;
+}
+
 /**
  * Elimina cualquier referencia del Pokémon en hábitats y zonas de cría
  * para garantizar consistencia absoluta entre contenedores y PokemonInstance.
@@ -433,16 +440,18 @@ export function unlockHabitat(
     capacity: getHabitatCapacityForLevel(habitatState.level),
   };
 
+  const unlockedState: SaveState = {
+    ...state,
+    money: state.money - unlockCost,
+    habitats: {
+      ...state.habitats,
+      [habitatId]: nextHabitat,
+    },
+  };
+
   return {
     ok: true,
-    state: {
-      ...state,
-      money: state.money - unlockCost,
-      habitats: {
-        ...state.habitats,
-        [habitatId]: nextHabitat,
-      },
-    },
+    state: drainPendingAutoReleaseToHabitats(unlockedState, [habitatId]),
   };
 }
 
@@ -552,16 +561,18 @@ export function upgradeHabitat(
     capacity: getHabitatCapacityForLevel(nextLevel),
   };
 
+  const upgradedState: SaveState = {
+    ...state,
+    money: state.money - upgradeCost,
+    habitats: {
+      ...state.habitats,
+      [habitatId]: nextHabitat,
+    },
+  };
+
   return {
     ok: true,
-    state: {
-      ...state,
-      money: state.money - upgradeCost,
-      habitats: {
-        ...state.habitats,
-        [habitatId]: nextHabitat,
-      },
-    },
+    state: drainPendingAutoReleaseToHabitats(upgradedState, [habitatId]),
   };
 }
 
@@ -600,6 +611,7 @@ export function assignPokemonToHabitat(
     };
   }
 
+  const prevHabitatId = pokemon.location === 'habitat' ? pokemon.habitatId : null;
   const { habitats, speciesConfigs } = detachPokemonFromContainers(state, pokemonUid);
   const targetHabitat = habitats[habitatId];
 
@@ -613,18 +625,23 @@ export function assignPokemonToHabitat(
 
   const nextPokemon = state.pokemon.map((p) =>
     p.uid === pokemonUid
-      ? { ...p, location: 'habitat' as const, habitatId }
+      ? clearPendingAutoReleaseFlag({ ...p, location: 'habitat' as const, habitatId })
       : p,
   );
 
+  const updatedState: SaveState = {
+    ...state,
+    habitats: nextHabitats,
+    speciesConfigs,
+    pokemon: nextPokemon,
+  };
+
   return {
     ok: true,
-    state: {
-      ...state,
-      habitats: nextHabitats,
-      speciesConfigs,
-      pokemon: nextPokemon,
-    },
+    state:
+      prevHabitatId && prevHabitatId !== habitatId
+        ? drainPendingAutoReleaseToHabitats(updatedState, [prevHabitatId])
+        : updatedState,
   };
 }
 
@@ -728,6 +745,7 @@ export function assignPokemonToBreeding(
     }
   }
 
+  const prevHabitatId = pokemon.location === 'habitat' ? pokemon.habitatId : null;
   const { habitats, speciesConfigs } = detachPokemonFromContainers(state, pokemonUid);
   const currentConfig = speciesConfigs[groupId] ?? getSpeciesBreedingConfig(state, groupId);
 
@@ -759,24 +777,30 @@ export function assignPokemonToBreeding(
 
   const nextPokemon = state.pokemon.map((p) =>
     p.uid === pokemonUid
-      ? { ...p, location: 'breeding' as const, habitatId: null }
+      ? clearPendingAutoReleaseFlag({ ...p, location: 'breeding' as const, habitatId: null })
       : p,
   );
 
+  const updatedState: SaveState = {
+    ...state,
+    habitats,
+    speciesConfigs: nextConfigs,
+    pokemon: nextPokemon,
+  };
+
   return {
     ok: true,
-    state: {
-      ...state,
-      habitats,
-      speciesConfigs: nextConfigs,
-      pokemon: nextPokemon,
-    },
+    state: prevHabitatId
+      ? drainPendingAutoReleaseToHabitats(updatedState, [prevHabitatId])
+      : updatedState,
   };
 }
 
 /**
- * Reemplaza atómicamente a un reproductor actual por un candidato compatible,
- * devolviendo el reproductor sustituido a la reserva ('pc').
+ * Reemplaza atómicamente a un reproductor actual por un candidato compatible.
+ * Si el grupo tiene `autoRelease` activo y el reproductor sustituido no es Ditto
+ * (ni Shiny intocable), se envía directamente al hábitat correspondiente (o a la
+ * cola de espera si está lleno / sin área).
  */
 export function replaceBreederInGroup(
   state: SaveState,
@@ -793,6 +817,8 @@ export function replaceBreederInGroup(
     return { ok: false, error: 'El reproductor a sustituir ya no está en la Zona de Cría.' };
   }
 
+  const isReplacedDitto = Boolean(getSpeciesById(replaced.speciesId)?.isDitto);
+
   const retiredRes = movePokemonToPc(state, replacedBreederUid);
   if (!retiredRes.ok) {
     return retiredRes;
@@ -803,6 +829,23 @@ export function replaceBreederInGroup(
     return assignedRes;
   }
 
+  if (!isReplacedDitto) {
+    const groupId = getPokemonGroupId(replaced);
+    const config = getSpeciesBreedingConfig(assignedRes.state, groupId);
+    if (config.autoRelease) {
+      const swept = enforceAutoReleaseForGroup(
+        assignedRes.state,
+        groupId,
+        replacedBreederUid,
+        { forceDisplaceUids: [replacedBreederUid] },
+      );
+      return {
+        ok: true,
+        state: swept.state,
+      };
+    }
+  }
+
   return assignedRes;
 }
 
@@ -810,26 +853,31 @@ export function movePokemonToEvaluation(
   state: SaveState,
   pokemonUid: string,
 ): ActionResult<SaveState> {
-  const exists = state.pokemon.some((p) => p.uid === pokemonUid);
-  if (!exists) {
+  const pokemon = state.pokemon.find((p) => p.uid === pokemonUid);
+  if (!pokemon) {
     return { ok: false, error: `Pokémon no encontrado: ${pokemonUid}.` };
   }
 
+  const prevHabitatId = pokemon.location === 'habitat' ? pokemon.habitatId : null;
   const { habitats, speciesConfigs } = detachPokemonFromContainers(state, pokemonUid);
   const nextPokemon = state.pokemon.map((p) =>
     p.uid === pokemonUid
-      ? { ...p, location: 'evaluation' as const, habitatId: null }
+      ? clearPendingAutoReleaseFlag({ ...p, location: 'evaluation' as const, habitatId: null })
       : p,
   );
 
+  const updatedState: SaveState = {
+    ...state,
+    habitats,
+    speciesConfigs,
+    pokemon: nextPokemon,
+  };
+
   return {
     ok: true,
-    state: {
-      ...state,
-      habitats,
-      speciesConfigs,
-      pokemon: nextPokemon,
-    },
+    state: prevHabitatId
+      ? drainPendingAutoReleaseToHabitats(updatedState, [prevHabitatId])
+      : updatedState,
   };
 }
 
@@ -837,26 +885,31 @@ export function movePokemonToPc(
   state: SaveState,
   pokemonUid: string,
 ): ActionResult<SaveState> {
-  const exists = state.pokemon.some((p) => p.uid === pokemonUid);
-  if (!exists) {
+  const pokemon = state.pokemon.find((p) => p.uid === pokemonUid);
+  if (!pokemon) {
     return { ok: false, error: `Pokémon no encontrado: ${pokemonUid}.` };
   }
 
+  const prevHabitatId = pokemon.location === 'habitat' ? pokemon.habitatId : null;
   const { habitats, speciesConfigs } = detachPokemonFromContainers(state, pokemonUid);
   const nextPokemon = state.pokemon.map((p) =>
     p.uid === pokemonUid
-      ? { ...p, location: 'pc' as const, habitatId: null }
+      ? clearPendingAutoReleaseFlag({ ...p, location: 'pc' as const, habitatId: null })
       : p,
   );
 
+  const updatedState: SaveState = {
+    ...state,
+    habitats,
+    speciesConfigs,
+    pokemon: nextPokemon,
+  };
+
   return {
     ok: true,
-    state: {
-      ...state,
-      habitats,
-      speciesConfigs,
-      pokemon: nextPokemon,
-    },
+    state: prevHabitatId
+      ? drainPendingAutoReleaseToHabitats(updatedState, [prevHabitatId])
+      : updatedState,
   };
 }
 
@@ -876,17 +929,22 @@ export function releasePokemon(
     };
   }
 
+  const prevHabitatId = pokemon.location === 'habitat' ? pokemon.habitatId : null;
   const { habitats, speciesConfigs } = detachPokemonFromContainers(state, pokemonUid);
   const nextPokemon = state.pokemon.filter((p) => p.uid !== pokemonUid);
 
+  const updatedState: SaveState = {
+    ...state,
+    habitats,
+    speciesConfigs,
+    pokemon: nextPokemon,
+  };
+
   return {
     ok: true,
-    state: {
-      ...state,
-      habitats,
-      speciesConfigs,
-      pokemon: nextPokemon,
-    },
+    state: prevHabitatId
+      ? drainPendingAutoReleaseToHabitats(updatedState, [prevHabitatId])
+      : updatedState,
   };
 }
 
@@ -919,8 +977,23 @@ export function updateSpeciesBreedingConfig(
     speciesId: groupId,
   };
 
+  let nextPokemon = state.pokemon;
+  if (patch.autoRelease === false) {
+    const hasPendingInGroup = state.pokemon.some(
+      (p) => p.pendingAutoRelease && getPokemonGroupId(p) === groupId,
+    );
+    if (hasPendingInGroup) {
+      nextPokemon = state.pokemon.map((p) =>
+        p.pendingAutoRelease && getPokemonGroupId(p) === groupId
+          ? clearPendingAutoReleaseFlag(p)
+          : p,
+      );
+    }
+  }
+
   let nextState: SaveState = {
     ...state,
+    pokemon: nextPokemon,
     speciesConfigs: {
       ...state.speciesConfigs,
       [groupId]: nextConfig,
@@ -931,7 +1004,8 @@ export function updateSpeciesBreedingConfig(
     nextConfig.autoRelease &&
     (patch.autoRelease === true ||
       patch.autoReleaseFinalStageOnly === false ||
-      patch.autoReleaseShinies === true);
+      patch.autoReleaseShinies === true ||
+      patch.targetHabitatId !== undefined);
 
   if (shouldSweepNow) {
     nextState = enforceAutoReleaseForGroup(nextState, groupId).state;
@@ -968,6 +1042,7 @@ export interface GroupBacklogStats {
   totalCount: number;
   untouchableCount: number;
   waitingEvolutionCount: number;
+  pendingAutoReleaseCount: number;
   maxBacklog: number;
   pauseReason: BreedingPauseReason;
 }
@@ -988,6 +1063,7 @@ export function getGroupBacklogStats(
   let backlogCount = 0;
   let untouchableCount = 0;
   let waitingEvolutionCount = 0;
+  let pendingAutoReleaseCount = 0;
 
   for (const mon of state.pokemon) {
     if (mon.location !== 'evaluation' && mon.location !== 'pc') continue;
@@ -996,6 +1072,8 @@ export function getGroupBacklogStats(
     const isUntouchable = isUntouchableInBacklog(mon, config);
     if (isUntouchable) {
       untouchableCount += 1;
+    } else if (mon.pendingAutoRelease) {
+      pendingAutoReleaseCount += 1;
     } else if (!getSpeciesById(mon.speciesId)?.isFinalStage) {
       waitingEvolutionCount += 1;
     }
@@ -1023,7 +1101,7 @@ export function getGroupBacklogStats(
   } else if (
     config.autoRelease &&
     (config.autoReleaseFinalStageOnly ?? false) &&
-    totalCount >= MAX_BACKLOG_PER_GROUP &&
+    untouchableCount + waitingEvolutionCount + eggCount >= MAX_BACKLOG_PER_GROUP &&
     waitingEvolutionCount > 0
   ) {
     pauseReason = 'waiting_evolution';
@@ -1036,6 +1114,7 @@ export function getGroupBacklogStats(
     totalCount,
     untouchableCount,
     waitingEvolutionCount,
+    pendingAutoReleaseCount,
     maxBacklog: MAX_BACKLOG_PER_GROUP,
     pauseReason,
   };
@@ -1063,6 +1142,11 @@ export interface AutoReleaseSweepResult {
   newcomerOutcome: NewPokemonRouteOutcome;
 }
 
+export interface AutoReleaseOptions {
+  /** UIDs forzados a desplazarse al hábitat/cola (ej. reproductor sustituido), respetando Shinies intocables. */
+  forceDisplaceUids?: readonly string[];
+}
+
 /**
  * Aplica las reglas de `autoRelease` sobre la Reserva (`pc` + `evaluation`) de un grupo:
  * - Si hay reproductores activos: conserva únicamente Shinies intocables y ejemplares que
@@ -1070,14 +1154,18 @@ export interface AutoReleaseSweepResult {
  *   Todo el resto es excedente.
  * - Si no hay reproductores activos (0): conserva el Top 5 por puntuación genética para
  *   permitir formar la primera pareja.
- * - Si `autoReleaseFinalStageOnly` está activado: solo desplaza al hábitat destino (o suelta)
+ * - Si `autoReleaseFinalStageOnly` está activado: solo desplaza al hábitat destino (o cola)
  *   excedentes que ya estén en su última etapa evolutiva; los pre-evolucionados esperan en
  *   Reserva hasta evolucionar.
+ * - Si ningún hábitat compatible está libre (o no hay ninguno desbloqueado) y no sustituye
+ *   al ocupante más barato, los excedentes quedan en cola de Reserva marcados con
+ *   `pendingAutoRelease: true` hasta llenar el tope de 5; solo al superar 5 se liberan.
  */
 export function enforceAutoReleaseForGroup(
   state: SaveState,
   speciesOrGroupId: number,
   newcomerUid?: string,
+  options?: AutoReleaseOptions,
 ): AutoReleaseSweepResult {
   const groupId = getSpeciesGroupId(speciesOrGroupId);
   const config = getSpeciesBreedingConfig(state, groupId);
@@ -1106,6 +1194,8 @@ export function enforceAutoReleaseForGroup(
     };
   }
 
+  const poolUidSet = new Set(pool.map((p) => p.uid));
+  const forceDisplaceSet = new Set(options?.forceDisplaceUids ?? []);
   const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
   const currentBreeders = config.breederUids
     .map((uid) => pokemonByUid.get(uid))
@@ -1137,6 +1227,7 @@ export function enforceAutoReleaseForGroup(
     if (missingGender) {
       let bestScore = -1;
       for (const mon of pool) {
+        if (forceDisplaceSet.has(mon.uid)) continue;
         if (mon.gender !== missingGender) continue;
         const sc = scoreByUid.get(mon.uid) ?? 0;
         if (sc > bestScore) {
@@ -1222,22 +1313,32 @@ export function enforceAutoReleaseForGroup(
 
   if (currentBreeders.length === 0) {
     // Sin reproductores todavía: conservamos el Top 5 para poder montar pareja
-    if (pool.length > MAX_BACKLOG_PER_GROUP) {
-      const rotatables = pool
+    // (salvo desplazamientos forzados explícitos, respetando intocables).
+    const forced = pool.filter(
+      (p) => forceDisplaceSet.has(p.uid) && !isUntouchableInBacklog(p, config),
+    );
+    const remainingPool = pool.filter((p) => !forced.includes(p));
+    let overflow: PokemonInstance[] = [];
+    if (remainingPool.length > MAX_BACKLOG_PER_GROUP) {
+      const rotatables = remainingPool
         .filter((p) => !isUntouchableInBacklog(p, config))
         .sort(compareWorstFirst);
-      const excessCount = pool.length - MAX_BACKLOG_PER_GROUP;
-      surplus = rotatables.slice(0, Math.min(excessCount, rotatables.length));
+      const excessCount = remainingPool.length - MAX_BACKLOG_PER_GROUP;
+      overflow = rotatables.slice(0, Math.min(excessCount, rotatables.length));
     }
+    surplus = [...forced, ...overflow];
   } else {
     // Con reproductores activos: solo conservamos intocables + mejoras reales de padres (máx. 5)
     const untouchables: PokemonInstance[] = [];
+    const forced: PokemonInstance[] = [];
     const upgrades: PokemonInstance[] = [];
     const nonUpgrades: PokemonInstance[] = [];
 
     for (const mon of pool) {
       if (isUntouchableInBacklog(mon, config)) {
         untouchables.push(mon);
+      } else if (forceDisplaceSet.has(mon.uid)) {
+        forced.push(mon);
       } else if (getBreederUpgradePriority(mon).isUpgrade) {
         upgrades.push(mon);
       } else {
@@ -1252,41 +1353,69 @@ export function enforceAutoReleaseForGroup(
       overflowUpgrades = sortedUpgrades.slice(0, upgrades.length - maxKeptUpgrades);
     }
 
-    surplus = [...nonUpgrades, ...overflowUpgrades].sort(compareWorstFirst);
+    surplus = [...forced, ...nonUpgrades, ...overflowUpgrades].sort(compareWorstFirst);
   }
 
   const finalStageOnly = config.autoReleaseFinalStageOnly ?? false;
   const toDisplace = finalStageOnly
-    ? surplus.filter((p) => Boolean(getSpeciesById(p.speciesId)?.isFinalStage))
+    ? surplus.filter(
+        (p) => Boolean(getSpeciesById(p.speciesId)?.isFinalStage) || forceDisplaceSet.has(p.uid),
+      )
     : surplus;
 
   if (toDisplace.length === 0) {
+    const hasStalePending = pool.some((p) => p.pendingAutoRelease);
+    if (!hasStalePending) {
+      return {
+        state,
+        movedToHabitatUids: [],
+        releasedUids: [],
+        newcomerOutcome: 'pc',
+      };
+    }
     return {
-      state,
+      state: {
+        ...state,
+        pokemon: state.pokemon.map((p) =>
+          poolUidSet.has(p.uid) ? clearPendingAutoReleaseFlag(p) : p,
+        ),
+      },
       movedToHabitatUids: [],
       releasedUids: [],
       newcomerOutcome: 'pc',
     };
   }
 
+  const compareBestValueFirst = (a: PokemonInstance, b: PokemonInstance): number => {
+    const valDiff =
+      calculateVisitorCaptureReward(b).money - calculateVisitorCaptureReward(a).money;
+    if (valDiff !== 0) return valDiff;
+    return comparePokemonQualityDesc(a, b);
+  };
+
+  // Ordenamos los desplazables de mayor a menor valor en ₽ para que los mejores
+  // entren primero al hábitat (o conserven su plaza en cola si se desborda de 5).
+  const toDisplaceSorted = [...toDisplace].sort(compareBestValueFirst);
+
   const findAvailableHabitat = (
     habitats: Record<HabitatId, HabitatState>,
     mon: PokemonInstance,
   ): HabitatId | null => {
     const preferredId = config.targetHabitatId;
-    if (!preferredId) return null;
 
     // 1. Prioridad: hábitat destino elegido por el jugador si está desbloqueado y tiene hueco
-    const preferredHabitat = habitats[preferredId];
-    if (
-      preferredHabitat?.unlocked &&
-      preferredHabitat.pokemonUids.length < preferredHabitat.capacity &&
-      isSpeciesCompatibleWithHabitat(mon.speciesId, preferredId)
-    ) {
-      return preferredId;
+    if (preferredId) {
+      const preferredHabitat = habitats[preferredId];
+      if (
+        preferredHabitat?.unlocked &&
+        preferredHabitat.pokemonUids.length < preferredHabitat.capacity &&
+        isSpeciesCompatibleWithHabitat(mon.speciesId, preferredId)
+      ) {
+        return preferredId;
+      }
     }
 
-    // 2. Fallback para especies de doble tipo: segundo hábitat compatible desbloqueado con hueco
+    // 2. Fallback (o modo automático sin área fija): hábitat compatible desbloqueado con menor llenado
     const monSpecies = getSpeciesById(mon.speciesId);
     if (!monSpecies) return null;
     const compatibleIds = getCompatibleHabitatIds(monSpecies).filter((id) => id !== preferredId);
@@ -1307,8 +1436,9 @@ export function enforceAutoReleaseForGroup(
   let nextHabitats = state.habitats;
   const releasedUids = new Set<string>();
   const movedToHabitatMap = new Map<string, HabitatId>();
+  const unplacedDisplaced: PokemonInstance[] = [];
 
-  for (const displaced of toDisplace) {
+  for (const displaced of toDisplaceSorted) {
     const habitatId = findAvailableHabitat(nextHabitats, displaced);
     if (habitatId) {
       const target = nextHabitats[habitatId];
@@ -1323,16 +1453,15 @@ export function enforceAutoReleaseForGroup(
       continue;
     }
 
-    // 3. Si todos los hábitats compatibles están llenos, comprobamos si el recién llegado
-    //    vale más ₽ que el ejemplar más barato (no Shiny ni Legendario) primero en el hábitat
-    //    destino elegido (si es compatible) y, en su defecto, en el resto de hábitats compatibles
-    //    desbloqueados (ej. Charmander en Fuego cuando Charizard apunta a Volador, o 2.º tipo).
+    // 3. Si todos los hábitats compatibles desbloqueados están llenos, comprobamos si el candidato
+    //    vale más ₽ que el ocupante más barato (no Shiny ni Legendario) primero en el hábitat
+    //    destino elegido (si existe y es compatible) y luego en sus demás hábitats compatibles.
     const preferredId = config.targetHabitatId;
     const displacedSpecies = getSpeciesById(displaced.speciesId);
-    if (preferredId && displacedSpecies) {
+    if (displacedSpecies) {
       const compatibleIds = getCompatibleHabitatIds(displacedSpecies);
       const replacementHabitatIds: HabitatId[] = [];
-      if (compatibleIds.includes(preferredId)) {
+      if (preferredId && compatibleIds.includes(preferredId)) {
         replacementHabitatIds.push(preferredId);
       }
       for (const hId of compatibleIds) {
@@ -1394,19 +1523,43 @@ export function enforceAutoReleaseForGroup(
       }
     }
 
-    releasedUids.add(displaced.uid);
+    // No pudo entrar en ningún hábitat: pasa a evaluación de cola de espera (hasta 5)
+    unplacedDisplaced.push(displaced);
+  }
+
+  // 4. Cola de espera de hábitat: conservamos hasta llenar MAX_BACKLOG_PER_GROUP (5) en Reserva
+  //    marcados con `pendingAutoRelease: true`; solo liberamos el sobrante que excede 5.
+  const protectedInPoolCount = pool.length - toDisplace.length;
+  const availableQueueSlots = Math.max(0, MAX_BACKLOG_PER_GROUP - protectedInPoolCount);
+  const queuedPendingSet = new Set<string>();
+
+  for (let i = 0; i < unplacedDisplaced.length; i += 1) {
+    const mon = unplacedDisplaced[i];
+    if (i < availableQueueSlots) {
+      queuedPendingSet.add(mon.uid);
+    } else {
+      releasedUids.add(mon.uid);
+    }
   }
 
   const nextPokemon: PokemonInstance[] = state.pokemon
     .filter((p) => !releasedUids.has(p.uid))
     .map((p) => {
       const targetHabitatId = movedToHabitatMap.get(p.uid);
-      if (!targetHabitatId) return p;
-      return {
-        ...p,
-        location: 'habitat' as const,
-        habitatId: targetHabitatId,
-      };
+      if (targetHabitatId) {
+        return clearPendingAutoReleaseFlag({
+          ...p,
+          location: 'habitat' as const,
+          habitatId: targetHabitatId,
+        });
+      }
+      if (queuedPendingSet.has(p.uid)) {
+        return p.pendingAutoRelease ? p : { ...p, pendingAutoRelease: true };
+      }
+      if (poolUidSet.has(p.uid) && p.pendingAutoRelease) {
+        return clearPendingAutoReleaseFlag(p);
+      }
+      return p;
     });
 
   let newcomerOutcome: NewPokemonRouteOutcome = 'pc';
@@ -1427,6 +1580,161 @@ export function enforceAutoReleaseForGroup(
     movedToHabitatUids: Array.from(movedToHabitatMap.keys()),
     releasedUids: Array.from(releasedUids),
     newcomerOutcome,
+  };
+}
+
+/**
+ * Drena equitativamente los Pokémon en cola de espera (`pendingAutoRelease: true`)
+ * hacia los hábitats compatibles con plazas libres, priorizando en cada plaza a la
+ * especie con la **cola de espera más larga** (desempate por mayor valor en ₽ y calidad).
+ */
+export function drainPendingAutoReleaseToHabitats(
+  state: SaveState,
+  candidateHabitatIds?: readonly HabitatId[],
+): SaveState {
+  // Fast-path: si no hay ningún ejemplar en espera de hábitat, no hacemos trabajo extra.
+  const hasAnyPending = state.pokemon.some(
+    (p) => p.pendingAutoRelease && (p.location === 'pc' || p.location === 'evaluation'),
+  );
+  if (!hasAnyPending) {
+    return state;
+  }
+
+  const habitatIdsToCheck: HabitatId[] = candidateHabitatIds
+    ? Array.from(new Set(candidateHabitatIds))
+    : (Object.keys(state.habitats) as HabitatId[]);
+
+  const openHabitats = habitatIdsToCheck.filter((hId) => {
+    const h = state.habitats[hId];
+    return Boolean(h && h.unlocked && h.capacity > 0 && h.pokemonUids.length < h.capacity);
+  });
+
+  if (openHabitats.length === 0) {
+    return state;
+  }
+
+  // Agrupamos los ejemplares en espera por especie (`groupId`), ordenando cada cola de mayor a menor valor en ₽
+  const queuesByGroup = new Map<number, PokemonInstance[]>();
+  for (const mon of state.pokemon) {
+    if (!mon.pendingAutoRelease) continue;
+    if (mon.location !== 'pc' && mon.location !== 'evaluation') continue;
+    const groupId = getPokemonGroupId(mon);
+    const config = getSpeciesBreedingConfig(state, groupId);
+    if (!config.autoRelease) continue;
+    const list = queuesByGroup.get(groupId) ?? [];
+    list.push(mon);
+    queuesByGroup.set(groupId, list);
+  }
+
+  if (queuesByGroup.size === 0) {
+    return state;
+  }
+
+  const valueByUid = new Map<string, number>();
+  for (const queue of queuesByGroup.values()) {
+    for (const mon of queue) {
+      valueByUid.set(mon.uid, calculateVisitorCaptureReward(mon).money);
+    }
+    queue.sort((a, b) => {
+      const valDiff = (valueByUid.get(b.uid) ?? 0) - (valueByUid.get(a.uid) ?? 0);
+      if (valDiff !== 0) return valDiff;
+      return comparePokemonQualityDesc(a, b);
+    });
+  }
+
+  let nextHabitats = state.habitats;
+  const movedToHabitatMap = new Map<string, HabitatId>();
+
+  for (const hId of openHabitats) {
+    let habitat = nextHabitats[hId];
+    let freeSlots = habitat.capacity - habitat.pokemonUids.length;
+    if (freeSlots <= 0) continue;
+
+    const addedUids: string[] = [];
+
+    while (freeSlots > 0) {
+      let chosenGroupId: number | null = null;
+      let chosenIndex = -1;
+      let chosenQueueLength = -1;
+      let chosenMon: PokemonInstance | null = null;
+      let chosenValue = -1;
+
+      for (const [groupId, queue] of queuesByGroup.entries()) {
+        if (queue.length === 0) continue;
+        // Como la cola ya está ordenada por mayor valor ₽, el primer ejemplar compatible es el mejor de este grupo
+        const compatIdx = queue.findIndex((mon) =>
+          isSpeciesCompatibleWithHabitat(mon.speciesId, hId),
+        );
+        if (compatIdx === -1) continue;
+
+        const candidateMon = queue[compatIdx];
+        const candidateVal = valueByUid.get(candidateMon.uid) ?? 0;
+
+        let isBetterGroup = false;
+        if (queue.length > chosenQueueLength) {
+          isBetterGroup = true;
+        } else if (queue.length === chosenQueueLength) {
+          if (candidateVal > chosenValue) {
+            isBetterGroup = true;
+          } else if (
+            candidateVal === chosenValue &&
+            chosenMon !== null &&
+            comparePokemonQualityDesc(candidateMon, chosenMon) < 0
+          ) {
+            isBetterGroup = true;
+          }
+        }
+
+        if (isBetterGroup) {
+          chosenGroupId = groupId;
+          chosenIndex = compatIdx;
+          chosenQueueLength = queue.length;
+          chosenMon = candidateMon;
+          chosenValue = candidateVal;
+        }
+      }
+
+      if (chosenGroupId === null || chosenMon === null || chosenIndex === -1) {
+        break;
+      }
+
+      const chosenQueue = queuesByGroup.get(chosenGroupId)!;
+      chosenQueue.splice(chosenIndex, 1);
+      addedUids.push(chosenMon.uid);
+      movedToHabitatMap.set(chosenMon.uid, hId);
+      freeSlots -= 1;
+    }
+
+    if (addedUids.length > 0) {
+      habitat = {
+        ...habitat,
+        pokemonUids: [...habitat.pokemonUids, ...addedUids],
+      };
+      nextHabitats = {
+        ...nextHabitats,
+        [hId]: habitat,
+      };
+    }
+  }
+
+  if (movedToHabitatMap.size === 0) {
+    return state;
+  }
+
+  const nextPokemon = state.pokemon.map((p) => {
+    const targetHabitatId = movedToHabitatMap.get(p.uid);
+    if (!targetHabitatId) return p;
+    return clearPendingAutoReleaseFlag({
+      ...p,
+      location: 'habitat' as const,
+      habitatId: targetHabitatId,
+    });
+  });
+
+  return {
+    ...state,
+    habitats: nextHabitats,
+    pokemon: nextPokemon,
   };
 }
 
