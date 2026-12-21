@@ -18,6 +18,7 @@ import {
   IV_KEYS,
   IV_MUTATION_CHANCE,
   IV_MUTATION_POSITIVE_BIAS,
+  ONE_SHINY_PARENT_CHANCE,
 } from './constants';
 import { getGroupBacklogStats } from './habitatEngine';
 import {
@@ -264,6 +265,25 @@ export function resolveInheritedBranchId(
   return undefined;
 }
 
+/**
+ * Devuelve la probabilidad shiny de un huevo según cuántos progenitores son shiny:
+ * - 0 progenitores shiny: 1/8192
+ * - 1 progenitor shiny:   1/4096
+ * - 2 progenitores shiny: 1/2048
+ */
+export function getBreedingShinyChance(
+  parentA: Pick<PokemonInstance, 'isShiny'>,
+  parentB: Pick<PokemonInstance, 'isShiny'>,
+): number {
+  if (parentA.isShiny && parentB.isShiny) {
+    return BOTH_SHINY_PARENTS_CHANCE;
+  }
+  if (parentA.isShiny || parentB.isShiny) {
+    return ONE_SHINY_PARENT_CHANCE;
+  }
+  return BASE_SHINY_CHANCE;
+}
+
 export function createEggFromParents(
   parentA: PokemonInstance,
   parentB: PokemonInstance,
@@ -285,10 +305,7 @@ export function createEggFromParents(
   const ability = inheritAbility(parentA, parentB, baseSpecies, rng);
   const gender = rollGender(baseSpecies, rng);
 
-  const bothParentsShiny = parentA.isShiny && parentB.isShiny;
-  const shinyChance = bothParentsShiny
-    ? BOTH_SHINY_PARENTS_CHANCE
-    : BASE_SHINY_CHANCE;
+  const shinyChance = getBreedingShinyChance(parentA, parentB);
   const isShiny = rng.next() < shinyChance;
 
   const totalTicks = INCUBATION_SECONDS[baseSpecies.growthTier];

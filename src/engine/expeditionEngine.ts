@@ -693,7 +693,7 @@ export function generateWildEncounter(
 
   const prefix = isShiny ? '¡Un ' : '¡Ha aparecido un ';
   const shinyTag = isShiny
-    ? ' variocolor (★) salvaje ha aparecido!'
+    ? ' variocolor (✨) salvaje ha aparecido!'
     : species.isLegendary
       ? ' Legendario salvaje!'
       : ' salvaje!';

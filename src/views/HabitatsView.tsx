@@ -10,6 +10,7 @@ import {
   getNextHabitatUnlockCost,
   getPokemonExposureWarning,
   getPokemonGroupId,
+  isPerfectPokemon,
   isSpeciesCompatibleWithHabitat,
   MAX_HABITAT_LEVEL,
   type LockedHabitatCompatibleStats,
@@ -346,7 +347,7 @@ export function HabitatsView({
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
               <div className="text-[11px] text-slate-400">Especiales</div>
               <div className="mt-0.5 text-sm font-bold text-amber-300">
-                ★ {selectedMetrics.shinyCount} · ♛ {selectedMetrics.legendaryCount}
+                ✨ {selectedMetrics.shinyCount} · ♛ {selectedMetrics.legendaryCount}
               </div>
             </div>
           </div>
@@ -432,7 +433,14 @@ export function HabitatsView({
                                   {mon.gender === 'M' ? '♂' : '♀'}
                                 </span>
                               )}
-                              {mon.isShiny && <span className="text-amber-300">★</span>}
+                              {isPerfectPokemon(mon) && (
+                                <span title="Perfecto (6×31 + Nat ★ + Hab ★)">⭐</span>
+                              )}
+                              {mon.isShiny && (
+                                <span className="text-amber-300" title="Shiny">
+                                  ✨
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-slate-400">
                               Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% ·{' '}
@@ -638,7 +646,7 @@ export function HabitatsView({
                             <span className="min-w-0 truncate font-semibold text-white">
                               {sp?.name ?? `#${cap.speciesId}`} Nv.{cap.level}{' '}
                               {cap.isShiny && (
-                                <span className="text-amber-300">★ Shiny</span>
+                                <span className="text-amber-300">✨ Shiny</span>
                               )}
                             </span>
                             <span className="shrink-0 font-mono font-bold text-emerald-300">
@@ -700,7 +708,7 @@ export function HabitatsView({
                               <span className="truncate">
                                 {sp?.name ?? `#${cap.speciesId}`} Nv.{cap.level}{' '}
                                 {cap.isShiny && (
-                                  <span className="text-amber-300">★ Shiny</span>
+                                  <span className="text-amber-300">✨ Shiny</span>
                                 )}
                               </span>
                             </span>
