@@ -7,6 +7,7 @@ import {
   calculateGeneticScore,
   calculateIvPercent,
   calculateIvTotal,
+  comparePokemonQualityDesc,
   countGroupsNeedingAttention,
   createPokemonInstance,
   createSeededRng,
@@ -20,6 +21,7 @@ import {
   HABITAT_UNLOCK_COSTS,
   HABITAT_UPGRADE_COSTS,
   isBestNatureForEvaluation,
+  isPerfectPokemon,
   MAX_HABITAT_LEVEL,
   migrateSpeciesConfigsToFinalStage,
   movePokemonToEvaluation,
@@ -561,5 +563,132 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     const legState = { ...createInitialSaveState(), pokemon: [articuno] };
     expect(getPokemonExposureWarning(legState, 'leg_1', 'habitat')?.kind).toBe('last_pokemon');
     expect(getPokemonExposureWarning(legState, 'leg_1', 'release')?.kind).toBe('last_pokemon');
+  });
+
+  it('isPerfectPokemon evalúa 6×31 + Naturaleza ★ + Habilidad ★ ignorando Shiny y contempla Magearna y pre-evos ramificadas', () => {
+    const rng = createSeededRng(888);
+    const butterfree = getSpeciesById(12)!;
+    const perfectIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+
+    const perfectNormal = createPokemonInstance(
+      {
+        speciesId: 12,
+        ivs: perfectIvs,
+        nature: butterfree.bestNatures[0],
+        ability: butterfree.bestAbilities[0],
+        isShiny: false,
+      },
+      rng,
+    );
+    const perfectShiny = createPokemonInstance(
+      {
+        speciesId: 12,
+        ivs: perfectIvs,
+        nature: butterfree.bestNatures[0],
+        ability: butterfree.bestAbilities[0],
+        isShiny: true,
+      },
+      rng,
+    );
+    const missingOneIv = createPokemonInstance(
+      {
+        speciesId: 12,
+        ivs: { ...perfectIvs, spe: 30 },
+        nature: butterfree.bestNatures[0],
+        ability: butterfree.bestAbilities[0],
+        isShiny: true,
+      },
+      rng,
+    );
+    const wrongNature = createPokemonInstance(
+      {
+        speciesId: 12,
+        ivs: perfectIvs,
+        nature: 'Seria',
+        ability: butterfree.bestAbilities[0],
+        isShiny: false,
+      },
+      rng,
+    );
+    const unbranchedEevee = createPokemonInstance(
+      {
+        speciesId: 133,
+        ivs: perfectIvs,
+        nature: getSpeciesById(133)!.bestNatures[0],
+        ability: getSpeciesById(133)!.bestAbilities[0],
+        isShiny: false,
+      },
+      rng,
+    );
+    const magearnaSpecies = getSpeciesById(851)!;
+    const perfectMagearna = createPokemonInstance(
+      {
+        speciesId: 851,
+        ivs: perfectIvs,
+        nature: magearnaSpecies.bestNatures[0],
+        isShiny: false,
+      },
+      rng,
+    );
+
+    expect(isPerfectPokemon(perfectNormal)).toBe(true);
+    expect(isPerfectPokemon(perfectShiny)).toBe(true);
+    expect(isPerfectPokemon(missingOneIv)).toBe(false);
+    expect(isPerfectPokemon(wrongNature)).toBe(false);
+    expect(isPerfectPokemon(unbranchedEevee)).toBe(false);
+    expect(isPerfectPokemon(perfectMagearna)).toBe(true);
+  });
+
+  it('comparePokemonQualityDesc desempata dos Shinies perfectos por etapa evolutiva y luego por mayor nivel', () => {
+    const rng = createSeededRng(889);
+    const butterfree = getSpeciesById(12)!;
+    const caterpie = getSpeciesById(10)!;
+    const perfectIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+
+    const shinyCaterpieLv90 = createPokemonInstance(
+      {
+        uid: 'a_cat',
+        speciesId: 10,
+        level: 90,
+        ivs: perfectIvs,
+        nature: butterfree.bestNatures[0],
+        ability: caterpie.abilities[0],
+        isShiny: true,
+      },
+      rng,
+    );
+    const shinyButterfreeLv20 = createPokemonInstance(
+      {
+        uid: 'b_bf20',
+        speciesId: 12,
+        level: 20,
+        ivs: perfectIvs,
+        nature: butterfree.bestNatures[0],
+        ability: butterfree.bestAbilities[0],
+        isShiny: true,
+      },
+      rng,
+    );
+    const shinyButterfreeLv80 = createPokemonInstance(
+      {
+        uid: 'c_bf80',
+        speciesId: 12,
+        level: 80,
+        ivs: perfectIvs,
+        nature: butterfree.bestNatures[0],
+        ability: butterfree.bestAbilities[0],
+        isShiny: true,
+      },
+      rng,
+    );
+
+    expect(calculateGeneticScore(shinyCaterpieLv90)).toBe(262);
+    expect(calculateGeneticScore(shinyButterfreeLv20)).toBe(262);
+    expect(calculateGeneticScore(shinyButterfreeLv80)).toBe(262);
+
+    const sorted = [shinyCaterpieLv90, shinyButterfreeLv20, shinyButterfreeLv80].sort(
+      comparePokemonQualityDesc,
+    );
+    expect(sorted.map((p) => p.uid)).toEqual(['c_bf80', 'b_bf20', 'a_cat']);
   });
 });

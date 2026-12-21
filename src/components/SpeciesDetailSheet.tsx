@@ -15,6 +15,7 @@ import {
   calculateGeneticScore,
   calculateIvPercent,
   canStartExpedition,
+  comparePokemonQualityDesc,
   evaluateGroupBreedingAttention,
   familyHasBranchedEvolution,
   findMateSearchInfoForGroup,
@@ -30,6 +31,7 @@ import {
   isBestAbilityForEvaluation,
   isBestNatureForEvaluation,
   isEligibleBreeder,
+  isPerfectPokemon,
   isUntouchableInBacklog,
   type PokemonExposureWarning,
   type StartExpeditionOptions,
@@ -118,8 +120,8 @@ export function SpeciesDetailSheet({
       }
     }
 
-    reserve.sort((a, b) => calculateGeneticScore(b) - calculateGeneticScore(a));
-    habitat.sort((a, b) => calculateGeneticScore(b) - calculateGeneticScore(a));
+    reserve.sort(comparePokemonQualityDesc);
+    habitat.sort(comparePokemonQualityDesc);
 
     return { reserveMembers: reserve, habitatMembers: habitat };
   }, [state.pokemon, familyId]);
@@ -342,6 +344,22 @@ export function SpeciesDetailSheet({
                       ♂ + ♀ o Ditto
                     </span>
                   )}
+                  {validPairs.length > 0 && breeders.filter((b) => b.isShiny).length >= 2 && (
+                    <span
+                      className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-200 ring-1 ring-amber-400/40"
+                      title="Ambos progenitores son Shiny: probabilidad 1/2048"
+                    >
+                      💫 2× Shiny · 1/2048
+                    </span>
+                  )}
+                  {validPairs.length > 0 && breeders.filter((b) => b.isShiny).length === 1 && (
+                    <span
+                      className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200"
+                      title="1 progenitor Shiny: probabilidad 1/4096"
+                    >
+                      ✨ 1× Shiny · 1/4096
+                    </span>
+                  )}
                 </div>
 
                 {canAssignDittoHere && (
@@ -417,6 +435,7 @@ export function SpeciesDetailSheet({
                   if (!sp) return null;
                   const starNature = isBestNatureForEvaluation(mon);
                   const starAbility = isBestAbilityForEvaluation(mon);
+                  const isPerfect = isPerfectPokemon(mon);
                   const ivPct = calculateIvPercent(mon.ivs);
                   const score = calculateGeneticScore(mon);
 
@@ -449,7 +468,14 @@ export function SpeciesDetailSheet({
                               <span className="font-mono text-[11px] font-medium text-slate-400">
                                 Nv.{mon.level}
                               </span>
-                              {mon.isShiny && <span className="text-amber-300">★</span>}
+                              {isPerfect && (
+                                <span title="Perfecto (6×31 + Nat ★ + Hab ★)">⭐</span>
+                              )}
+                              {mon.isShiny && (
+                                <span className="text-amber-300" title="Shiny">
+                                  ✨
+                                </span>
+                              )}
                             </div>
                             <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
                               <span className="font-mono font-bold text-emerald-300">
@@ -838,6 +864,7 @@ export function SpeciesDetailSheet({
 
               const starNature = isBestNatureForEvaluation(mon);
               const starAbility = isBestAbilityForEvaluation(mon);
+              const isPerfect = isPerfectPokemon(mon);
               const ivPct = calculateIvPercent(mon.ivs);
               const score = calculateGeneticScore(mon);
               const upgradeInfo = attention.candidateUpgrades[mon.uid];
@@ -915,9 +942,17 @@ export function SpeciesDetailSheet({
                               ⚠️ {habitatWarning.title}
                             </span>
                           )}
+                          {isPerfect && (
+                            <span
+                              className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 ring-1 ring-amber-400/35"
+                              title="6×31 IVs + Naturaleza ★ + Habilidad ★"
+                            >
+                              ⭐ Perfecto
+                            </span>
+                          )}
                           {mon.isShiny && (
                             <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
-                              ★ Shiny{isUntouchable ? ' · 🔒' : ''}
+                              ✨ Shiny{isUntouchable ? ' · 🔒' : ''}
                             </span>
                           )}
                           {inheritedBranch && (

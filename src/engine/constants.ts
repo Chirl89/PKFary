@@ -49,9 +49,10 @@ export const MAX_OFFLINE_DT_SECONDS = 28_800;
 /** Sub-paso máximo interno de simulación para mantener determinismo y evitar saltos bruscos. */
 export const SIMULATION_STEP_SECONDS = 60;
 
-/** Tasa clásica Pokémon: 1/8192 base; baja a 1/4096 solo cuando AMBOS progenitores son shiny. */
+/** Tasa shiny: 1/8192 base, 1/4096 con 1 progenitor shiny y 1/2048 con ambos progenitores shiny. */
 export const BASE_SHINY_CHANCE = 1 / 8192;
-export const BOTH_SHINY_PARENTS_CHANCE = 1 / 4096;
+export const ONE_SHINY_PARENT_CHANCE = 1 / 4096;
+export const BOTH_SHINY_PARENTS_CHANCE = 1 / 2048;
 
 /** Probabilidad de que un huevo mute 1 stat tras la herencia 3+3 IVs. */
 export const IV_MUTATION_CHANCE = 0.25;

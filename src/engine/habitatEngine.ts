@@ -1,5 +1,6 @@
 import { HABITAT_BY_TYPE, HABITAT_MAP } from '../data/habitats';
 import {
+  getEvolutionStageIndex,
   getSpeciesById,
   getSpeciesGroupId,
   isUnbranchedPreEvoGroup,
@@ -25,7 +26,11 @@ import {
   type ActionResult,
 } from './constants';
 import { calculateVisitorCaptureReward } from './economyEngine';
-import { calculateGeneticScore } from './pokemonFactory';
+import {
+  calculateGeneticScore,
+  comparePokemonQualityDesc,
+  isPerfectPokemon,
+} from './pokemonFactory';
 
 export function getCompatibleHabitatIds(species: Species): HabitatId[] {
   const result: HabitatId[] = [];
@@ -158,9 +163,7 @@ export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
     }
 
     // Si no existe ninguna pareja válida (ej. 2 del mismo género), conservamos solo el de mayor puntuación
-    const bestSingle = [...mons].sort(
-      (a, b) => calculateGeneticScore(b) - calculateGeneticScore(a),
-    )[0];
+    const bestSingle = [...mons].sort(comparePokemonQualityDesc)[0];
 
     const kept = bestPair ? [...bestPair] : bestSingle ? [bestSingle.uid] : [];
     const keptSet = new Set(kept);
@@ -1198,6 +1201,15 @@ export function enforceAutoReleaseForGroup(
     }
     const scoreDiff = (scoreByUid.get(a.uid) ?? 0) - (scoreByUid.get(b.uid) ?? 0);
     if (scoreDiff !== 0) return scoreDiff;
+    const perfectDiff = (isPerfectPokemon(a) ? 1 : 0) - (isPerfectPokemon(b) ? 1 : 0);
+    if (perfectDiff !== 0) return perfectDiff;
+    const finalDiff =
+      (getSpeciesById(a.speciesId)?.isFinalStage ? 1 : 0) -
+      (getSpeciesById(b.speciesId)?.isFinalStage ? 1 : 0);
+    if (finalDiff !== 0) return finalDiff;
+    const stageDiff = getEvolutionStageIndex(a.speciesId) - getEvolutionStageIndex(b.speciesId);
+    if (stageDiff !== 0) return stageDiff;
+    if (a.level !== b.level) return a.level - b.level;
     if (a.isShiny !== b.isShiny) return a.isShiny ? 1 : -1;
     if (newcomerUid) {
       if (a.uid === newcomerUid) return -1;
@@ -1543,13 +1555,13 @@ export function evaluateGroupBreedingAttention(
   if (!isUnbranched && groupSpecies && !groupSpecies.isDitto && readyCandidates.length > 0) {
     const males = readyCandidates
       .filter((m) => m.gender === 'M')
-      .sort((a, b) => calculateGeneticScore(b) - calculateGeneticScore(a));
+      .sort(comparePokemonQualityDesc);
     const females = readyCandidates
       .filter((m) => m.gender === 'F')
-      .sort((a, b) => calculateGeneticScore(b) - calculateGeneticScore(a));
+      .sort(comparePokemonQualityDesc);
     const genderless = readyCandidates
       .filter((m) => m.gender === null)
-      .sort((a, b) => calculateGeneticScore(b) - calculateGeneticScore(a));
+      .sort(comparePokemonQualityDesc);
 
     if (breeders.length === 0) {
       // Sin reproductores: solo avisamos si hay pareja válida lista (♂ + ♀)

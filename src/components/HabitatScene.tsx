@@ -556,7 +556,7 @@ export function HabitatScene({
     const hit = findWalkerAtClientPoint(event.clientX, event.clientY);
     if (hit) {
       const reward = calculateVisitorCaptureReward(hit.pokemon);
-      const shinyTag = hit.pokemon.isShiny ? ' ★' : '';
+      const shinyTag = hit.pokemon.isShiny ? ' ✨' : '';
       const peTag = reward.specialPoints > 0 ? ` +${reward.specialPoints} PE` : '';
       setHoveredInfo(
         `${hit.speciesName}${shinyTag} Nv.${hit.pokemon.level} · ${formatMoney(reward.money)}${peTag}`,

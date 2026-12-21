@@ -1,4 +1,5 @@
 import {
+  getEvolutionStageIndex,
   getSpeciesById,
   getSpeciesGroupId,
   isUnbranchedPreEvoGroup,
@@ -182,6 +183,74 @@ export function isBestAbilityForEvaluation(
 }
 
 /**
+ * Indica si un ejemplar es genéticamente perfecto (ignorando Shiny):
+ * - 6×31 IVs (100 % = 186)
+ * - Naturaleza ★ proyectada a su especie de evaluación (o sin bestNatures definidas)
+ * - Habilidad ★ proyectada a su especie de evaluación (o sin bestAbilities definidas, ej. Magearna)
+ * Las pre-evoluciones ramificadas sin rama definida (`Eevee`/`Pikachu` salvaje) no reciben marca
+ * hasta tener rama o etapa final concreta.
+ */
+export function isPerfectPokemon(
+  pokemon: Pick<
+    PokemonInstance,
+    'speciesId' | 'ivs' | 'nature' | 'ability' | 'inheritedBranchId'
+  >,
+): boolean {
+  const groupId = getSpeciesGroupId(pokemon.speciesId, pokemon.inheritedBranchId);
+  if (isUnbranchedPreEvoGroup(groupId)) {
+    return false;
+  }
+  if (calculateIvTotal(pokemon.ivs) !== MAX_IV_TOTAL) {
+    return false;
+  }
+  const evalSpecies = getEvaluationSpecies(pokemon);
+  if (!evalSpecies) return false;
+  const natureOk =
+    evalSpecies.bestNatures.length === 0 || isBestNatureForEvaluation(pokemon);
+  if (!natureOk) return false;
+  const abilityOk =
+    evalSpecies.bestAbilities.length === 0 || isBestAbilityForEvaluation(pokemon);
+  return abilityOk;
+}
+
+/**
+ * Comparador determinista de calidad entre dos ejemplares (mejor primero):
+ * 1. Mayor puntuación genética (`calculateGeneticScore`)
+ * 2. Marca de Perfecto (`isPerfectPokemon`)
+ * 3. Etapa evolutiva más avanzada (`isFinalStage` / `getEvolutionStageIndex`)
+ * 4. Mayor nivel (`level`)
+ * 5. Orden determinista por `uid`
+ */
+export function comparePokemonQualityDesc(
+  a: Pick<
+    PokemonInstance,
+    'uid' | 'speciesId' | 'level' | 'ivs' | 'nature' | 'ability' | 'isShiny' | 'inheritedBranchId'
+  >,
+  b: Pick<
+    PokemonInstance,
+    'uid' | 'speciesId' | 'level' | 'ivs' | 'nature' | 'ability' | 'isShiny' | 'inheritedBranchId'
+  >,
+): number {
+  const scoreDiff = calculateGeneticScore(b) - calculateGeneticScore(a);
+  if (scoreDiff !== 0) return scoreDiff;
+
+  const perfectA = isPerfectPokemon(a) ? 1 : 0;
+  const perfectB = isPerfectPokemon(b) ? 1 : 0;
+  if (perfectB !== perfectA) return perfectB - perfectA;
+
+  const finalA = getSpeciesById(a.speciesId)?.isFinalStage ? 1 : 0;
+  const finalB = getSpeciesById(b.speciesId)?.isFinalStage ? 1 : 0;
+  if (finalB !== finalA) return finalB - finalA;
+
+  const stageDiff = getEvolutionStageIndex(b.speciesId) - getEvolutionStageIndex(a.speciesId);
+  if (stageDiff !== 0) return stageDiff;
+
+  if (b.level !== a.level) return b.level - a.level;
+
+  return a.uid.localeCompare(b.uid);
+}
+
+/**
  * Puntuación genética unificada usada para economía del Safari, comparación de cría y suelta automática.
  * Evalúa naturaleza ★ y habilidad ★ proyectadas a la última etapa evolutiva del grupo.
  * Combina IVs (0..186), naturaleza ★ (+18), habilidad ★ (+18) y shiny (+40).
@@ -241,7 +310,9 @@ export function createPokemonInstance(
   const ability =
     options.ability && species.abilities.includes(options.ability)
       ? options.ability
-      : pickRandom(rng, species.abilities);
+      : species.abilities.length > 0
+        ? pickRandom(rng, species.abilities)
+        : (options.ability ?? '—');
 
   const shinyChance = options.shinyChance ?? BASE_SHINY_CHANCE;
   const isShiny = options.isShiny ?? rng.next() < shinyChance;

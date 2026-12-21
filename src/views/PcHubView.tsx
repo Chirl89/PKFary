@@ -10,6 +10,7 @@ import {
   getGroupBacklogStats,
   getPokemonGroupId,
   getSpeciesBreedingConfig,
+  isPerfectPokemon,
   type BreederUpgradeInfo,
   type BreedingPauseReason,
 } from '../engine';
@@ -28,6 +29,7 @@ type HubQuickFilter =
   | 'attention'
   | 'no_pair'
   | 'breeding'
+  | 'perfect'
   | 'evaluation'
   | 'pending'
   | 'shiny';
@@ -50,6 +52,8 @@ interface GroupSummary {
   habitatCount: number;
   pendingEvoCount: number;
   hasShiny: boolean;
+  shinyBreederCount: number;
+  perfectCount: number;
   autoRelease: boolean;
   pauseReason: BreedingPauseReason;
   breedingProgressPct: number;
@@ -99,7 +103,9 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
 
       let habitatCount = 0;
       let managedCount = 0;
-      let hasShiny = breeders.some((b) => b.isShiny);
+      const shinyBreederCount = breeders.filter((b) => b.isShiny).length;
+      let hasShiny = shinyBreederCount > 0;
+      let perfectCount = 0;
       let hasOwnedMale = false;
       let hasOwnedFemale = false;
 
@@ -112,6 +118,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         } else {
           managedCount += 1;
           if (mon.isShiny) hasShiny = true;
+          if (isPerfectPokemon(mon)) perfectCount += 1;
         }
       }
 
@@ -185,6 +192,8 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         habitatCount,
         pendingEvoCount: attention.pendingEvoCount,
         hasShiny,
+        shinyBreederCount,
+        perfectCount,
         autoRelease: config.autoRelease,
         pauseReason,
         breedingProgressPct,
@@ -213,6 +222,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
       if (quickFilter === 'attention' && !g.needsAttention) return false;
       if (quickFilter === 'no_pair' && !g.missingPair) return false;
       if (quickFilter === 'breeding' && g.validPairsCount === 0) return false;
+      if (quickFilter === 'perfect' && g.perfectCount === 0) return false;
       if (quickFilter === 'evaluation' && g.backlogPokemonCount === 0) return false;
       if (quickFilter === 'pending' && g.pendingEvoCount === 0) return false;
       if (quickFilter === 'shiny' && !g.hasShiny) return false;
@@ -252,6 +262,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
   const attentionCount = groups.filter((g) => g.needsAttention).length;
   const noPairCount = groups.filter((g) => g.missingPair).length;
   const breedingCount = groups.filter((g) => g.validPairsCount > 0).length;
+  const perfectGroupsCount = groups.filter((g) => g.perfectCount > 0).length;
   const managedPokemonTotal = useMemo(
     () => groups.reduce((acc, g) => acc + g.totalCount, 0),
     [groups],
@@ -328,9 +339,10 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                 ['attention', `Atención${attentionCount > 0 ? ` (${attentionCount})` : ''}`],
                 ['no_pair', `Sin pareja${noPairCount > 0 ? ` (${noPairCount})` : ''}`],
                 ['breeding', `Con Cría${breedingCount > 0 ? ` (${breedingCount})` : ''}`],
+                ['perfect', `⭐ Perfectos${perfectGroupsCount > 0 ? ` (${perfectGroupsCount})` : ''}`],
                 ['evaluation', 'Reserva'],
                 ['pending', 'Evolución'],
-                ['shiny', 'Shiny'],
+                ['shiny', '✨ Shiny'],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -390,7 +402,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
               ? (group.incubatingProgressPct ?? 0)
               : group.breedingProgressPct;
             const mobilePriorityBadge = group.pendingEvoCount > 0
-              ? { label: '✨ Evo', cls: 'bg-fuchsia-500/25 text-fuchsia-200' }
+              ? { label: '🔮 Evo', cls: 'bg-fuchsia-500/25 text-fuchsia-200' }
               : group.canCompletePair
                 ? { label: '💞 Pareja', cls: 'bg-emerald-500/25 text-emerald-200' }
                 : group.betterMaleCandidate
@@ -451,8 +463,33 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                     </div>
                   </div>
 
-                  <div className="min-w-0">
+                  <div className="flex min-w-0 items-center gap-1">
                     <h3 className="truncate text-xs font-bold text-white">{group.name}</h3>
+                    {group.perfectCount >= 2 ? (
+                      <span className="shrink-0 text-xs" title="2+ Pokémon perfectos">
+                        🌟
+                      </span>
+                    ) : group.perfectCount === 1 ? (
+                      <span className="shrink-0 text-xs" title="1 Pokémon perfecto">
+                        ⭐
+                      </span>
+                    ) : null}
+                    {group.shinyBreederCount >= 2 ? (
+                      <span className="shrink-0 text-xs" title="Pareja doble Shiny (1/2048)">
+                        💫
+                      </span>
+                    ) : group.hasShiny ? (
+                      <span
+                        className="shrink-0 text-xs text-amber-300"
+                        title={
+                          group.shinyBreederCount === 1
+                            ? '1 padre Shiny (1/4096)'
+                            : 'Shiny en este grupo'
+                        }
+                      >
+                        ✨
+                      </span>
+                    ) : null}
                   </div>
 
                   {showCycleBar && (
@@ -519,6 +556,40 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <h3 className="text-sm font-bold text-white">{group.name}</h3>
+                          {group.perfectCount >= 2 ? (
+                            <span
+                              className="text-sm"
+                              title="2+ Pokémon perfectos (6×31 + Nat ★ + Hab ★)"
+                            >
+                              🌟
+                            </span>
+                          ) : group.perfectCount === 1 ? (
+                            <span
+                              className="text-sm"
+                              title="1 Pokémon perfecto (6×31 + Nat ★ + Hab ★)"
+                            >
+                              ⭐
+                            </span>
+                          ) : null}
+                          {group.shinyBreederCount >= 2 ? (
+                            <span
+                              className="text-sm"
+                              title="Pareja doble Shiny (probabilidad 1/2048)"
+                            >
+                              💫
+                            </span>
+                          ) : group.hasShiny ? (
+                            <span
+                              className="text-xs text-amber-300"
+                              title={
+                                group.shinyBreederCount === 1
+                                  ? '1 padre Shiny (probabilidad 1/4096)'
+                                  : 'Shiny en este grupo'
+                              }
+                            >
+                              ✨
+                            </span>
+                          ) : null}
                           {group.isUnbranched && (
                             <span className="rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-fuchsia-200">
                               Sin rama
@@ -539,7 +610,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                       </span>
                       {group.pendingEvoCount > 0 && (
                         <span className="rounded-md bg-fuchsia-500/25 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
-                          ✨ Evo
+                          🔮 Evo
                         </span>
                       )}
                       {group.canCompletePair && (

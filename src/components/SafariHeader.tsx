@@ -253,7 +253,7 @@ export function SafariHeader({
               </div>
               <div className="flex items-center justify-between text-slate-300">
                 <span>
-                  Especiales (★ {economy.shinyExhibited} · ♛ {economy.legendaryExhibited})
+                  Especiales (✨ {economy.shinyExhibited} · ♛ {economy.legendaryExhibited})
                 </span>
                 <span className="font-mono font-bold text-fuchsia-300">
                   +{economy.satisfactionBreakdown.specials.toFixed(1)} / 10

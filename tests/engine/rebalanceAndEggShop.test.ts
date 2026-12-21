@@ -19,11 +19,13 @@ import {
   createSeededRng,
   EGG_SHOP_MANUAL_REFRESH_COST,
   EGG_SHOP_SIZE,
+  getBreedingShinyChance,
   getSecondsForNextLevel,
   getStarterExpeditionPasses,
   MAX_HABITAT_CAPTURE_HISTORY,
   MIN_VISITOR_ARRIVAL_SECONDS,
   movePokemonToPc,
+  ONE_SHINY_PARENT_CHANCE,
   processEconomyTick,
   processExpeditionPassTick,
   refreshEggShop,
@@ -44,23 +46,34 @@ import {
 import type { HabitatCaptureRecord, SaveState } from '../../src/types';
 
 describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de Huevos', () => {
-  it('tasa shiny clásica 1/8192 base y 1/4096 únicamente cuando ambos padres son shiny', () => {
+  it('tasa shiny escalonada: 1/8192 sin shiny, 1/4096 con 1 padre shiny y 1/2048 con ambos padres shiny', () => {
     expect(BASE_SHINY_CHANCE).toBeCloseTo(1 / 8192, 10);
-    expect(BOTH_SHINY_PARENTS_CHANCE).toBeCloseTo(1 / 4096, 10);
+    expect(ONE_SHINY_PARENT_CHANCE).toBeCloseTo(1 / 4096, 10);
+    expect(BOTH_SHINY_PARENTS_CHANCE).toBeCloseTo(1 / 2048, 10);
 
     const rng = createSeededRng(101);
+    const normalM = createPokemonInstance({ speciesId: 12, gender: 'M', isShiny: false }, rng);
     const shinyM = createPokemonInstance({ speciesId: 12, gender: 'M', isShiny: true }, rng);
     const normalF = createPokemonInstance({ speciesId: 12, gender: 'F', isShiny: false }, rng);
     const shinyF = createPokemonInstance({ speciesId: 12, gender: 'F', isShiny: true }, rng);
 
-    // RNG fijo justo entre 1/8192 (0.00012207) y 1/4096 (0.00024414):
-    // Con 1 solo padre shiny -> NO sale shiny; con ambos padres shiny -> SÍ sale shiny.
-    const fixedMidRng = { next: () => 0.00018 };
-    const oneShinyEgg = createEggFromParents(shinyM, normalF, fixedMidRng);
-    const twoShinyEgg = createEggFromParents(shinyM, shinyF, fixedMidRng);
+    expect(getBreedingShinyChance(normalM, normalF)).toBeCloseTo(1 / 8192, 10);
+    expect(getBreedingShinyChance(shinyM, normalF)).toBeCloseTo(1 / 4096, 10);
+    expect(getBreedingShinyChance(normalM, shinyF)).toBeCloseTo(1 / 4096, 10);
+    expect(getBreedingShinyChance(shinyM, shinyF)).toBeCloseTo(1 / 2048, 10);
 
-    expect(oneShinyEgg.isShiny).toBe(false);
-    expect(twoShinyEgg.isShiny).toBe(true);
+    // RNG justo entre 1/8192 (0.00012207) y 1/4096 (0.00024414):
+    // 0 padres shiny -> NO; 1 padre shiny -> SÍ; 2 padres shiny -> SÍ.
+    const rngBetweenBaseAndOne = { next: () => 0.00018 };
+    expect(createEggFromParents(normalM, normalF, rngBetweenBaseAndOne).isShiny).toBe(false);
+    expect(createEggFromParents(shinyM, normalF, rngBetweenBaseAndOne).isShiny).toBe(true);
+    expect(createEggFromParents(shinyM, shinyF, rngBetweenBaseAndOne).isShiny).toBe(true);
+
+    // RNG justo entre 1/4096 (0.00024414) y 1/2048 (0.00048828):
+    // 1 padre shiny -> NO; 2 padres shiny -> SÍ.
+    const rngBetweenOneAndTwo = { next: () => 0.00035 };
+    expect(createEggFromParents(shinyM, normalF, rngBetweenOneAndTwo).isShiny).toBe(false);
+    expect(createEggFromParents(shinyM, shinyF, rngBetweenOneAndTwo).isShiny).toBe(true);
   });
 
   it('curva de XP progresiva en 2 tramos: ágil hasta Nv. 55 y dura hacia Nv. 100', () => {
