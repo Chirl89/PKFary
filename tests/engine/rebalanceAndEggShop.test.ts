@@ -196,7 +196,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(idleTick.state.money).toBe(250);
   });
 
-  it('Kanto · Pradera y Bosque cuesta 80 ₽ con 1 pase gratuito cada 4 h acumulable hasta 6 máx.', () => {
+  it('Kanto · Bosque Verde cuesta 80 ₽ con 1 pase gratuito cada 4 h acumulable hasta 6 máx.', () => {
     const rng = createSeededRng(303);
     let state: SaveState = {
       ...createInitialSaveState(),
@@ -206,11 +206,11 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     };
 
     // Con 1 pase gratuito y solo 50 ₽ (< 80 ₽), entra usando el pase sin gastar dinero
-    const checkWithPass = canStartExpedition(state, 'kanto-pradera');
+    const checkWithPass = canStartExpedition(state, 'kanto-bosque-verde');
     expect(checkWithPass.ok).toBe(true);
     if (checkWithPass.ok) expect(checkWithPass.usesFreePass).toBe(true);
 
-    const startedFree = startExpedition(state, 'kanto-pradera', rng);
+    const startedFree = startExpedition(state, 'kanto-bosque-verde', rng);
     expect(startedFree.ok).toBe(true);
     if (!startedFree.ok) return;
     state = startedFree.state;
@@ -218,11 +218,11 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(getStarterExpeditionPasses(state)).toBe(0);
 
     // Sin pases y con 50 ₽ (< 80 ₽) queda bloqueado
-    expect(canStartExpedition(state, 'kanto-pradera').ok).toBe(false);
+    expect(canStartExpedition(state, 'kanto-bosque-verde').ok).toBe(false);
 
     // Con 100 ₽ y sin pases, paga 80 ₽
     state = { ...state, money: 100 };
-    const startedPaid = startExpedition(state, 'kanto-pradera', rng);
+    const startedPaid = startExpedition(state, 'kanto-bosque-verde', rng);
     expect(startedPaid.ok).toBe(true);
     if (!startedPaid.ok) return;
     state = startedPaid.state;
