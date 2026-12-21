@@ -20,6 +20,7 @@ import {
   getSpriteUrl,
 } from '../utils/sprites';
 import { getRenderedHabitatMap, type RenderedHabitatMap } from './habitatTilemaps';
+import { TypeIcon } from './TypeIcon';
 
 /**
  * Resolución lógica 640×320 (exacta 2:1):
@@ -588,9 +589,11 @@ export function HabitatScene({
         style={{ imageRendering: 'pixelated' }}
       >
         <span className="h-1.5 w-1.5 rounded-full bg-[#5a3518] shadow-[inset_0_1px_0_rgba(255,220,170,0.45)]" />
-        <span aria-hidden="true" className="text-xs leading-none drop-shadow-[0_1px_0_rgba(0,0,0,0.5)]">
-          {habitat.icon}
-        </span>
+        <TypeIcon
+          type={habitat.type}
+          size={15}
+          className="drop-shadow-[0_1px_0_rgba(0,0,0,0.5)]"
+        />
         <span className="text-[11px] font-extrabold tracking-wide text-[#fff8e7] drop-shadow-[0_1px_0_#4a280e] sm:text-xs">
           {habitat.name}
         </span>
@@ -623,9 +626,9 @@ export function HabitatScene({
       {visiblePokemon.length === 0 && (
         <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center">
           <div className="rounded-xl border-2 border-[#4e2d12] bg-[#2a1a0e]/85 px-4 py-3 shadow-lg backdrop-blur-sm">
-            <span className="text-2xl" aria-hidden="true">
-              {habitat.icon}
-            </span>
+            <div className="flex justify-center">
+              <TypeIcon type={habitat.type} size={28} />
+            </div>
             <p className="mt-1 text-xs font-bold text-[#fff8e7] sm:text-sm">
               Ruta sin Pokémon exhibidos
             </p>
