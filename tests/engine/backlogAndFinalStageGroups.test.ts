@@ -622,4 +622,122 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     expect(afterEvo.state.habitats.bicho.pokemonUids).toContain('w_0');
     expect(getGroupBacklogStats(afterEvo.state, 12).pauseReason).toBeNull();
   });
+
+  it('Paso 29 (Opción A): si el hábitat destino está lleno, usa el 2.º hábitat compatible o sustituye al más barato (sin tocar Shinies)', () => {
+    const rng = createSeededRng(2902);
+    // Pareja Butterfree (Bicho/Volador) con IVs altos
+    const bfM = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        uid: 'bf_m',
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      },
+      rng,
+    );
+    const bfF = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'F',
+        uid: 'bf_f',
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      },
+      rng,
+    );
+
+    // Llenamos Bicho (6/6) con 5 Caterpies Nv.1 baratos + 1 Shiny Nv.1
+    const fillers = Array.from({ length: 6 }, (_, i) =>
+      createPokemonInstance(
+        {
+          speciesId: 10,
+          level: 1,
+          uid: `fill_${i}`,
+          ivs: { hp: 5, atk: 5, def: 5, spa: 5, spd: 5, spe: 5 },
+          nature: 'Seria',
+          isShiny: i === 0,
+          location: 'habitat',
+          habitatId: 'bicho',
+        },
+        rng,
+      ),
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 5000,
+      pokemon: [bfM, bfF, ...fillers],
+    };
+    state.habitats.bicho.pokemonUids = fillers.map((f) => f.uid);
+    const uVol = unlockHabitat(state, 'volador');
+    if (!uVol.ok) return;
+    const a1 = assignPokemonToBreeding(uVol.state, 'bf_m');
+    if (!a1.ok) return;
+    const a2 = assignPokemonToBreeding(a1.state, 'bf_f');
+    if (!a2.ok) return;
+    const cfg = updateSpeciesBreedingConfig(a2.state, 12, {
+      autoRelease: true,
+      targetHabitatId: 'bicho',
+    });
+    if (!cfg.ok) return;
+    state = cfg.state;
+
+    // 1. Llega un Butterfree (Bicho/Volador) con Bicho lleno (6/6) y Volador vacío -> fallback automático a Volador
+    const dualType = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        level: 20,
+        uid: 'bf_dual',
+        ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+      },
+      rng,
+    );
+    const resDual = addPokemonAndRoute(state, dualType);
+    expect(resDual.outcome).toBe('habitat');
+    expect(resDual.state.habitats.volador.pokemonUids).toContain('bf_dual');
+    expect(resDual.state.habitats.bicho.pokemonUids).toHaveLength(6);
+
+    // 2. Llenamos también Volador (6/6) y llega un Butterfree Nv. 50 caro (más caro que los Caterpie Nv.1)
+    //    -> debe sustituir a uno de los Caterpie normales de Bicho, preservando al Shiny fill_0
+    let fullState = resDual.state;
+    const volFillers = Array.from({ length: 5 }, (_, i) =>
+      createPokemonInstance(
+        {
+          speciesId: 18,
+          level: 10,
+          uid: `vfill_${i}`,
+          location: 'habitat',
+          habitatId: 'volador',
+        },
+        rng,
+      ),
+    );
+    fullState = {
+      ...fullState,
+      pokemon: [...fullState.pokemon, ...volFillers],
+      habitats: {
+        ...fullState.habitats,
+        volador: {
+          ...fullState.habitats.volador,
+          pokemonUids: [...fullState.habitats.volador.pokemonUids, ...volFillers.map((v) => v.uid)],
+        },
+      },
+    };
+
+    const valuableBf = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        level: 50,
+        uid: 'bf_rich',
+        ivs: { hp: 28, atk: 28, def: 28, spa: 28, spd: 28, spe: 28 },
+      },
+      rng,
+    );
+    const resSwap = addPokemonAndRoute(fullState, valuableBf);
+    expect(resSwap.outcome).toBe('habitat');
+    expect(resSwap.state.habitats.bicho.pokemonUids).toContain('bf_rich');
+    expect(resSwap.state.habitats.bicho.pokemonUids).toContain('fill_0'); // Shiny intacto
+    expect(resSwap.state.habitats.bicho.pokemonUids).toHaveLength(6);
+  });
 });

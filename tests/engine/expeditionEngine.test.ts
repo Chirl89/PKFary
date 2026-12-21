@@ -198,7 +198,7 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
 
     const ecoAfter = processEconomyTick(
       placed.state,
-      VISITOR_CAPTURE_THRESHOLD * 3,
+      VISITOR_CAPTURE_THRESHOLD * 5,
       { next: () => 0.05 }, // < 0.14 captura garantizada
     );
     expect(ecoAfter.visitorCaptures).toHaveLength(1);

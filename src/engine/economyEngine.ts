@@ -14,11 +14,16 @@ import {
   MAX_HABITAT_CAPTURE_HISTORY,
   MAX_IV_TOTAL,
   MIN_VISITOR_ARRIVAL_SECONDS,
+  SATISFACTION_HABITATS_CAP,
+  SATISFACTION_POPULATION_CAP,
+  SATISFACTION_SPECIALS_CAP,
+  SATISFACTION_VARIETY_CAP,
   VISITOR_ARRIVAL_BASE_SECONDS,
   VISITOR_ENTRY_FEE_MAX,
   VISITOR_ENTRY_FEE_MIN,
   VISITOR_ENTRY_FEE_VARIETY_CAP,
   VISITOR_SAFARI_BALLS,
+  VISITOR_TARGET_OCCUPANCY,
 } from './constants';
 import { getHabitatIncomeMultiplier } from './habitatEngine';
 import {
@@ -71,8 +76,8 @@ export interface HabitatEconomyMetrics {
 }
 
 export interface SatisfactionBreakdown {
-  base: number;
-  occupancy: number;
+  habitats: number;
+  population: number;
   variety: number;
   quality: number;
   specials: number;
@@ -97,6 +102,8 @@ export interface SafariEconomySnapshot {
   visitorEntryFee: number;
   /** Intervalo actual estimado entre llegadas de visitantes (segundos). */
   visitorIntervalSeconds: number;
+  /** Segundos restantes estimados hasta la llegada del próximo visitante. */
+  nextVisitorInSeconds: number;
   byHabitat: Record<HabitatId, HabitatEconomyMetrics>;
 }
 
@@ -248,20 +255,71 @@ export function calculateVisitorEntryFee(globalUniqueSpecies: number): number {
 }
 
 /**
+ * Calcula la presión de ocupación (0..1) combinando la ocupación media de los
+ * hábitats poblados y el pico del hábitat más lleno, evitando que abrir
+ * hábitats vacíos frene a los visitantes mientras otro hábitat está saturado.
+ */
+export function calculateHabitatOccupancyPressure(
+  habitats: Record<HabitatId, HabitatState>,
+): number {
+  let populatedExhibited = 0;
+  let populatedCapacity = 0;
+  let maxFillRatio = 0;
+
+  for (const h of Object.values(habitats)) {
+    if (!h || !h.unlocked || h.capacity <= 0 || h.pokemonUids.length === 0) {
+      continue;
+    }
+    const count = h.pokemonUids.length;
+    populatedExhibited += count;
+    populatedCapacity += h.capacity;
+    const fill = Math.min(1, count / h.capacity);
+    if (fill > maxFillRatio) {
+      maxFillRatio = fill;
+    }
+  }
+
+  if (populatedCapacity <= 0) {
+    return 0;
+  }
+
+  const activeAvgFill = Math.min(1, populatedExhibited / populatedCapacity);
+  return 0.5 * activeAvgFill + 0.5 * maxFillRatio;
+}
+
+/**
+ * Factor termostato centrado en el 55 % de ocupación (objetivo 50–60 % por hábitat):
+ * - Por debajo del 55 % frena la llegada (`0.40×` → `1.0×`) para dejar que se pueblen.
+ * - Por encima del 55 % acelera agresivamente (`1.0×` → `5.0×`) para drenar excedentes.
+ */
+export function calculateVisitorOccupancyFactor(occupancyPressure: number): number {
+  const p = Math.max(0, Math.min(1, occupancyPressure));
+  if (p <= VISITOR_TARGET_OCCUPANCY) {
+    return 0.4 + (p / VISITOR_TARGET_OCCUPANCY) * 0.6;
+  }
+  const excess = (p - VISITOR_TARGET_OCCUPANCY) / (1 - VISITOR_TARGET_OCCUPANCY);
+  return 1.0 + Math.pow(excess, 1.4) * 4.0;
+}
+
+/**
  * Calcula el tiempo de espera actual entre visitantes en segundos, combinando:
- * - Felicidad (`0.5×` en 0 → `1.25×` en 50 → `2.0×` en 100)
- * - Población exhibida (`0.5 + totalExhibited × 0.03`, autorregulando inicio y endgame)
+ * - Felicidad global (`0.8×` en 0 → `1.4×` en 50 → `2.0×` en 100)
+ * - Población exhibida (`0.5 + totalExhibited × 0.03`, escalado real por tamaño de parque)
+ * - Termostato de ocupación centrado en el 55 % (`0.40×` vacío → `1.0×` en 55 % → `5.0×` lleno)
  */
 export function calculateVisitorArrivalIntervalSeconds(
   satisfaction: number,
   totalExhibited: number,
+  occupancyPressure = VISITOR_TARGET_OCCUPANCY,
 ): number {
   const clampedSatisfaction = Math.max(0, Math.min(100, satisfaction));
-  const satisfactionFactor = 0.5 + (clampedSatisfaction / 100) * 1.5;
+  const satisfactionFactor = 0.8 + (clampedSatisfaction / 100) * 1.2;
   const populationFactor = 0.5 + Math.max(0, totalExhibited) * 0.03;
+  const occupancyFactor = calculateVisitorOccupancyFactor(occupancyPressure);
   return Math.max(
     MIN_VISITOR_ARRIVAL_SECONDS,
-    VISITOR_ARRIVAL_BASE_SECONDS / (satisfactionFactor * populationFactor),
+    VISITOR_ARRIVAL_BASE_SECONDS /
+      (satisfactionFactor * populationFactor * occupancyFactor),
   );
 }
 
@@ -376,44 +434,96 @@ export function calculateSafariEconomySnapshot(
   }
 
   const globalUniqueSpecies = globalSpecies.size;
-  let satisfactionBreakdown: SatisfactionBreakdown = {
-    base: 20,
-    occupancy: 0,
-    variety: 0,
-    quality: 0,
-    specials: 0,
-    total: 20,
-  };
+  const habitatsScore = Math.min(
+    15,
+    Math.round((unlockedHabitatsCount / SATISFACTION_HABITATS_CAP) * 15 * 10) / 10,
+  );
+  const populationScore =
+    totalExhibited > 0
+      ? Math.min(
+          25,
+          Math.round(
+            Math.sqrt(
+              Math.min(totalExhibited, SATISFACTION_POPULATION_CAP) /
+                SATISFACTION_POPULATION_CAP,
+            ) *
+              25 *
+              10,
+          ) / 10,
+        )
+      : 0;
+  const varietyScore =
+    globalUniqueSpecies > 0
+      ? Math.min(
+          35,
+          Math.round(
+            Math.sqrt(
+              Math.min(globalUniqueSpecies, SATISFACTION_VARIETY_CAP) /
+                SATISFACTION_VARIETY_CAP,
+            ) *
+              35 *
+              10,
+          ) / 10,
+        )
+      : 0;
+  const qualityScore =
+    totalExhibited > 0
+      ? Math.min(
+          15,
+          Math.round((totalGeneticScore / totalExhibited / 180) * 15 * 10) / 10,
+        )
+      : 0;
+  const specialsWeighted = legendaryExhibited * 3 + shinyExhibited;
+  const specialsScore =
+    specialsWeighted > 0
+      ? Math.min(
+          10,
+          Math.round(
+            Math.sqrt(
+              Math.min(specialsWeighted, SATISFACTION_SPECIALS_CAP) /
+                SATISFACTION_SPECIALS_CAP,
+            ) *
+              10 *
+              10,
+          ) / 10,
+        )
+      : 0;
+  const totalSatisfaction = Math.max(
+    0,
+    Math.min(
+      100,
+      Math.round(
+        (habitatsScore + populationScore + varietyScore + qualityScore + specialsScore) * 10,
+      ) / 10,
+    ),
+  );
 
-  if (totalExhibited > 0) {
-    const avgGeneticScore = totalGeneticScore / totalExhibited;
-    const fillRatio =
-      totalUnlockedCapacity > 0 ? totalExhibited / totalUnlockedCapacity : 0;
-    const base = 25;
-    const occupancy = Math.min(20, Math.round(fillRatio * 30 * 10) / 10);
-    const variety = Math.min(25, Math.round(globalUniqueSpecies * 2.5 * 10) / 10);
-    const quality = Math.min(15, Math.round((avgGeneticScore / 180) * 15 * 10) / 10);
-    const specials = Math.min(15, legendaryExhibited * 6 + shinyExhibited * 3);
-    const total = Math.max(
-      0,
-      Math.min(100, Math.round((base + occupancy + variety + quality + specials) * 10) / 10),
-    );
-    satisfactionBreakdown = {
-      base,
-      occupancy,
-      variety,
-      quality,
-      specials,
-      total,
-    };
-  }
+  const satisfactionBreakdown: SatisfactionBreakdown = {
+    habitats: habitatsScore,
+    population: populationScore,
+    variety: varietyScore,
+    quality: qualityScore,
+    specials: specialsScore,
+    total: totalSatisfaction,
+  };
 
   const targetSatisfaction = satisfactionBreakdown.total;
   const visitorEntryFee = calculateVisitorEntryFee(globalUniqueSpecies);
+  const occupancyPressure = calculateHabitatOccupancyPressure(state.habitats);
   const visitorIntervalSeconds = calculateVisitorArrivalIntervalSeconds(
-    state.satisfaction,
+    targetSatisfaction,
     totalExhibited,
+    occupancyPressure,
   );
+  const clampedProgress = Math.max(
+    0,
+    Math.min(VISITOR_ARRIVAL_BASE_SECONDS, state.visitorCaptureProgress ?? 0),
+  );
+  const nextVisitorInSeconds =
+    totalExhibited > 0
+      ? ((VISITOR_ARRIVAL_BASE_SECONDS - clampedProgress) / VISITOR_ARRIVAL_BASE_SECONDS) *
+        visitorIntervalSeconds
+      : 0;
 
   return {
     moneyPerSec: 0,
@@ -430,6 +540,7 @@ export function calculateSafariEconomySnapshot(
     satisfactionBreakdown,
     visitorEntryFee,
     visitorIntervalSeconds,
+    nextVisitorInSeconds,
     byHabitat,
   };
 }
@@ -497,18 +608,22 @@ export function processEconomyTick(
   const getPopulatedHabitatsSorted = (
     habitatsMap: typeof nextHabitats,
     pokemonMap: Map<string, PokemonInstance>,
-  ): Array<{ id: HabitatId; uids: string[] }> =>
+  ): Array<{ id: HabitatId; uids: string[]; fillRatio: number }> =>
     (Object.keys(habitatsMap) as HabitatId[])
       .map((id) => {
         const h = habitatsMap[id];
         if (!h || !h.unlocked || h.pokemonUids.length === 0) {
-          return { id, uids: [] as string[] };
+          return { id, uids: [] as string[], fillRatio: 0 };
         }
         const validUids = h.pokemonUids.filter((uid) => pokemonMap.has(uid));
-        return { id, uids: validUids };
+        const fillRatio = h.capacity > 0 ? validUids.length / h.capacity : 0;
+        return { id, uids: validUids, fillRatio };
       })
       .filter((entry) => entry.uids.length > 0)
       .sort((a, b) => {
+        if (Math.abs(b.fillRatio - a.fillRatio) > 1e-6) {
+          return b.fillRatio - a.fillRatio;
+        }
         if (b.uids.length !== a.uids.length) return b.uids.length - a.uids.length;
         return a.id.localeCompare(b.id);
       });
@@ -528,10 +643,7 @@ export function processEconomyTick(
   };
 
   if (snapshot.totalExhibited > 0) {
-    const intervalSeconds = calculateVisitorArrivalIntervalSeconds(
-      nextSatisfaction,
-      snapshot.totalExhibited,
-    );
+    const intervalSeconds = snapshot.visitorIntervalSeconds;
     const arrivalSpeed = VISITOR_ARRIVAL_BASE_SECONDS / intervalSeconds;
     visitorCaptureProgress += dtSeconds * arrivalSpeed;
 

@@ -24,6 +24,7 @@ import {
   MAX_HABITAT_LEVEL,
   type ActionResult,
 } from './constants';
+import { calculateVisitorCaptureReward } from './economyEngine';
 import { calculateGeneticScore } from './pokemonFactory';
 
 export function getCompatibleHabitatIds(species: Species): HabitatId[] {
@@ -1256,21 +1257,39 @@ export function enforceAutoReleaseForGroup(
     };
   }
 
-  const canPlaceInTargetHabitat = (
+  const findAvailableHabitat = (
     habitats: Record<HabitatId, HabitatState>,
     mon: PokemonInstance,
   ): HabitatId | null => {
-    const hId = config.targetHabitatId;
-    if (!hId) return null;
-    const targetHabitat = habitats[hId];
+    const preferredId = config.targetHabitatId;
+    if (!preferredId) return null;
+
+    // 1. Prioridad: hábitat destino elegido por el jugador si está desbloqueado y tiene hueco
+    const preferredHabitat = habitats[preferredId];
     if (
-      targetHabitat?.unlocked &&
-      targetHabitat.pokemonUids.length < targetHabitat.capacity &&
-      isSpeciesCompatibleWithHabitat(mon.speciesId, hId)
+      preferredHabitat?.unlocked &&
+      preferredHabitat.pokemonUids.length < preferredHabitat.capacity &&
+      isSpeciesCompatibleWithHabitat(mon.speciesId, preferredId)
     ) {
-      return hId;
+      return preferredId;
     }
-    return null;
+
+    // 2. Fallback para especies de doble tipo: segundo hábitat compatible desbloqueado con hueco
+    const monSpecies = getSpeciesById(mon.speciesId);
+    if (!monSpecies) return null;
+    const compatibleIds = getCompatibleHabitatIds(monSpecies).filter((id) => id !== preferredId);
+    let bestFallbackId: HabitatId | null = null;
+    let lowestFillRatio = Infinity;
+    for (const hId of compatibleIds) {
+      const h = habitats[hId];
+      if (!h?.unlocked || h.pokemonUids.length >= h.capacity || h.capacity <= 0) continue;
+      const fill = h.pokemonUids.length / h.capacity;
+      if (fill < lowestFillRatio) {
+        lowestFillRatio = fill;
+        bestFallbackId = hId;
+      }
+    }
+    return bestFallbackId;
   };
 
   let nextHabitats = state.habitats;
@@ -1278,7 +1297,7 @@ export function enforceAutoReleaseForGroup(
   const movedToHabitatMap = new Map<string, HabitatId>();
 
   for (const displaced of toDisplace) {
-    const habitatId = canPlaceInTargetHabitat(nextHabitats, displaced);
+    const habitatId = findAvailableHabitat(nextHabitats, displaced);
     if (habitatId) {
       const target = nextHabitats[habitatId];
       nextHabitats = {
@@ -1289,9 +1308,61 @@ export function enforceAutoReleaseForGroup(
         },
       };
       movedToHabitatMap.set(displaced.uid, habitatId);
-    } else {
-      releasedUids.add(displaced.uid);
+      continue;
     }
+
+    // 3. Si todos los hábitats compatibles están llenos, comprobamos si el recién llegado
+    //    vale más ₽ que el ejemplar más barato (no Shiny ni Legendario) del hábitat destino.
+    const preferredId = config.targetHabitatId;
+    const preferredHabitat = preferredId ? nextHabitats[preferredId] : undefined;
+    if (
+      preferredId &&
+      preferredHabitat?.unlocked &&
+      preferredHabitat.capacity > 0 &&
+      isSpeciesCompatibleWithHabitat(displaced.speciesId, preferredId)
+    ) {
+      const displacedValue = calculateVisitorCaptureReward(displaced).money;
+      let cheapestUid: string | null = null;
+      let cheapestMoney = Infinity;
+      let cheapestScore = Infinity;
+
+      for (const occUid of preferredHabitat.pokemonUids) {
+        const occ = pokemonByUid.get(occUid);
+        if (!occ || occ.isShiny) continue;
+        const occSpecies = getSpeciesById(occ.speciesId);
+        if (occSpecies?.isLegendary) continue;
+
+        const occMoney = calculateVisitorCaptureReward(occ).money;
+        const occScore = calculateGeneticScore(occ);
+        if (
+          occMoney < cheapestMoney ||
+          (occMoney === cheapestMoney && occScore < cheapestScore)
+        ) {
+          cheapestMoney = occMoney;
+          cheapestScore = occScore;
+          cheapestUid = occUid;
+        }
+      }
+
+      if (cheapestUid !== null && displacedValue > cheapestMoney) {
+        nextHabitats = {
+          ...nextHabitats,
+          [preferredId]: {
+            ...preferredHabitat,
+            pokemonUids: [
+              ...preferredHabitat.pokemonUids.filter((uid) => uid !== cheapestUid),
+              displaced.uid,
+            ],
+          },
+        };
+        movedToHabitatMap.delete(cheapestUid);
+        releasedUids.add(cheapestUid);
+        movedToHabitatMap.set(displaced.uid, preferredId);
+        continue;
+      }
+    }
+
+    releasedUids.add(displaced.uid);
   }
 
   const nextPokemon: PokemonInstance[] = state.pokemon

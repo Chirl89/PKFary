@@ -6,9 +6,12 @@ import {
   BASE_SHINY_CHANCE,
   BOTH_SHINY_PARENTS_CHANCE,
   buyEggFromShop,
+  calculateHabitatOccupancyPressure,
+  calculateSafariEconomySnapshot,
   calculateVisitorArrivalIntervalSeconds,
   calculateVisitorCaptureReward,
   calculateVisitorEntryFee,
+  calculateVisitorOccupancyFactor,
   canStartExpedition,
   createEggFromParents,
   createEggShopState,
@@ -114,8 +117,8 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     const r3 = assignPokemonToBreeding(state, 'breed_mon');
     if (r3.ok) state = r3.state;
 
-    // Con 1 Pokémon exhibido, 1 visitante llega en ~1.800 s; simulamos 2.200 s para garantizar 1 visita
-    const eco = processEconomyTick(state, 2200, { next: () => 0.1 });
+    // Con 1 Pokémon exhibido (1/6 = 16,7 % ocupación), el termostato frena visitas; simulamos 4.200 s para garantizar 1 visita
+    const eco = processEconomyTick(state, 4200, { next: () => 0.1 });
     expect(eco.visitorsCount).toBe(1);
     expect(eco.entryFeesEarned).toBe(1);
     expect(eco.visitorCaptures).toHaveLength(1);
@@ -398,7 +401,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     const slowInterval = calculateVisitorArrivalIntervalSeconds(30, 3);
     const happierInterval = calculateVisitorArrivalIntervalSeconds(90, 3);
     const crowdedInterval = calculateVisitorArrivalIntervalSeconds(90, 200);
-    const endgameInterval = calculateVisitorArrivalIntervalSeconds(100, 5000);
+    const endgameInterval = calculateVisitorArrivalIntervalSeconds(100, 5000, 1.0);
     expect(happierInterval).toBeLessThan(slowInterval);
     expect(crowdedInterval).toBeLessThan(happierInterval);
     expect(endgameInterval).toBe(MIN_VISITOR_ARRIVAL_SECONDS);
@@ -433,7 +436,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     }
 
     // Forzamos captura en cada una de las 5 Safari Balls (rng = 0.0) en exactamente 1 visita
-    const eco = processEconomyTick(state, 1400, { next: () => 0.0 });
+    const eco = processEconomyTick(state, 1200, { next: () => 0.0 });
     expect(eco.visitorsCount).toBe(1);
     expect(eco.visitorCaptures).toHaveLength(VISITOR_SAFARI_BALLS);
     // Alterna entre bicho (4) -> agua (3) -> bicho (3) -> agua (2) -> bicho (2)
@@ -445,5 +448,47 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
       'bicho',
     ]);
     expect(eco.entryFeesEarned).toBe(calculateVisitorEntryFee(2));
+  });
+
+  it('Paso 29: felicidad global nunca baja al abrir hábitats nuevos y termostato de visitantes acelera por encima del 55 % de ocupación', () => {
+    const rng = createSeededRng(2901);
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 50_000,
+    };
+    const mons = Array.from({ length: 4 }, (_, i) =>
+      createPokemonInstance({ speciesId: 12, uid: `b_${i}`, level: 20 }, rng),
+    );
+    state = { ...state, pokemon: mons };
+    for (const m of mons) {
+      const r = assignPokemonToHabitat(state, m.uid, 'bicho');
+      if (r.ok) state = r.state;
+    }
+
+    const beforeUnlock = calculateSafariEconomySnapshot(state);
+    // Desbloquear un nuevo hábitat vacío SUBE la felicidad global (nunca penaliza)
+    const uFuego = unlockHabitat(state, 'fuego');
+    expect(uFuego.ok).toBe(true);
+    if (!uFuego.ok) return;
+    const afterUnlock = calculateSafariEconomySnapshot(uFuego.state);
+    expect(afterUnlock.targetSatisfaction).toBeGreaterThan(beforeUnlock.targetSatisfaction);
+    expect(afterUnlock.satisfactionBreakdown.habitats).toBeGreaterThan(
+      beforeUnlock.satisfactionBreakdown.habitats,
+    );
+
+    // Abrir un hábitat vacío NO frena la presión de ocupación del hábitat Bicho (4/6 = 66,7 %)
+    expect(calculateHabitatOccupancyPressure(uFuego.state.habitats)).toBeCloseTo(4 / 6, 4);
+
+    // Termostato de ocupación: < 55 % frena (< 1×), en 55 % es 1×, > 55 % acelera fuerte (hasta 5×)
+    expect(calculateVisitorOccupancyFactor(0.15)).toBeLessThan(0.7);
+    expect(calculateVisitorOccupancyFactor(0.55)).toBeCloseTo(1.0, 5);
+    expect(calculateVisitorOccupancyFactor(0.85)).toBeGreaterThan(2.5);
+    expect(calculateVisitorOccupancyFactor(1.0)).toBeCloseTo(5.0, 5);
+
+    const lowOccInterval = calculateVisitorArrivalIntervalSeconds(50, 20, 0.2);
+    const midOccInterval = calculateVisitorArrivalIntervalSeconds(50, 20, 0.55);
+    const highOccInterval = calculateVisitorArrivalIntervalSeconds(50, 20, 0.95);
+    expect(lowOccInterval).toBeGreaterThan(midOccInterval);
+    expect(highOccInterval).toBeLessThan(midOccInterval * 0.3);
   });
 });
