@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.41.0`
+* **Versión Activa:** `0.42.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -52,11 +52,12 @@
 | 38.0 | Herencia de IVs `2+2+2` con Deriva Simétrica `±5` | Sustitución de la herencia `3+3` + mutación 25 % (`93,75 %` `6×31` con padres perfectos) por modelo `2+2+2` (`2` IVs exactos del progenitor A, `2` del B y `2` stats variables con base `50/50` entre progenitores y deriva `50 %` igual / `25 %` `+1..+5` / `25 %` `-1..-5` acotada en `0..31`), logrando mayoría real de perfectos (`56,25 %` `6×31`) con margen simétrico de mejora y empeora | Gemini 4 Carbon / Hydrogen | implementado |
 | 39.0 | Paridad `10` Safari Balls y `6` Encuentros en Visitantes y Expediciones | Unificación de reglas de captura a `10` Safari Balls para hasta `6` encuentros tanto en visitantes del Safari (`VISITOR_SAFARI_BALLS = 10`, `VISITOR_MAX_ENCOUNTERS = 6`) como en las `72/72` expediciones (`EXPEDITION_SAFARI_BALLS = 10`, `EXPEDITION_ENCOUNTERS_PER_RUN = 6`), sincronizando textos de UI y cobertura Vitest | Gemini 4 Carbon / Hydrogen | implementado |
 | 40.0 | Nueva Partida (Inicial de Kanto + Ditto), IVs ~100 y Rebalanceo de Costes de Hábitats | Selector visual de inicial de Kanto (`Bulbasaur`/`Charmander`/`Squirtle` Nv. 5 + `Ditto` Nv. 5 protegidos en PC) con desbloqueo exclusivo del hábitat de su tipo (`Planta`/`Fuego`/`Agua`), generador `rollReasonableStarterIvs` (stats `4..30`, suma `88..112`, media `~100`) y rebalanceo de costes (`500→15.500 ₽` en desbloqueos vs. `18.000→400.000 ₽` en mejoras Nv. 1→10) | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
+| 41.0 | Orden Personalizable de Hábitats, Desplegable Móvil y Etapa Más Alta en Zona de Cría | Persistencia `habitatOrder?` en orden de compra con reordenación multiplataforma (`↑`/`↓` y `◀`/`▶`), sustitución del scroll horizontal por desplegable vertical en móvil (`< lg`), y visualización completa en Zona de Cría/Ficha de la etapa evolutiva más alta poseída en Cría/Reserva manteniendo búsqueda por toda la línea evolutiva | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.41.0`)
-* **Estado:** Los 41 hitos (`Paso 0.0` → `Paso 40.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (95/95) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.42.0`)
+* **Estado:** Los 42 hitos (`Paso 0.0` → `Paso 41.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (97/97) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.

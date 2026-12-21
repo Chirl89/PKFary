@@ -397,3 +397,12 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
   - *Causa técnica:* Mezclar el estado de exhibición en hábitat con ejemplares semilla protegidos, asumir `'bicho'` como único hábitat inicial y desacoplar el orden de magnitud entre `HABITAT_UNLOCK_COSTS` y `HABITAT_UPGRADE_COSTS`.
   - *Solución Definitiva Comprobada:* Entregar inicial + Ditto a Nv. 5 protegidos en `location: 'pc'` con `rollReasonableStarterIvs()` (stats `4..30`, suma `88..112`, media `~100`), inicializar `selectedHabitatId` al primer hábitat desbloqueado con `key` de reset en `App.tsx`, incluir acceso directo a Google Sign-In en `NewGameStarterModal` cuando `needsStarterSelection` es `true`, y fijar la invariante testeada `HABITAT_UNLOCK_COSTS[last] (15.500 ₽) < HABITAT_UPGRADE_COSTS[0] (18.000 ₽)`.
+
+
+
+
+* **Desacoplo entre clave interna de grupo (`groupId`) y especie visualizada (`displaySpecies`) + reordenación táctil sin Drag & Drop HTML5 (Paso 41):**
+  - *Problema:* Indexar grupos de Zona de Cría por etapa final (`#6 Charizard`) hacía que el jugador viese el sprite y nombre de la evolución final teniendo solo la etapa base (`#4 Charmander`), además de impedir encontrar el grupo al buscar `"charmander"`; por otro lado, usar Drag & Drop HTML5 o `<select>` nativo para reordenar hábitats falla en iOS Safari táctil / Gamepad y pierde iconos y badges visuales.
+  - *Intento preliminar / fallo:* Evitado preventivamente durante la planificación arquitectónica previa al `"procede"`.
+  - *Causa técnica:* Acoplar directamente `groupSpecies` a la capa visual de tarjetas/cabecera y depender de controles nativos limitados o eventos de arrastre no portables.
+  - *Solución Definitiva Comprobada:* Mantener `groupId` intacto para `speciesConfigs`/cría, derivar la identidad visual mediante `getDisplaySpeciesForGroup(state, groupId)` sobre ejemplares de Cría+Reserva (`location !== 'habitat'`) junto a `getSearchableSpeciesForGroup(groupId)` para el buscador; y usar un desplegable custom en móvil con modo `↕️ Ordenar` basado en botones explícitos `↑`/`↓` (`≥ 44×44px`) y `◀`/`▶` en PC persistidos en `SaveState.habitatOrder?`.

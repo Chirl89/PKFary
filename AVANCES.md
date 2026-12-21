@@ -1017,3 +1017,30 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 40 queda cerrado y fusionado en `main` en `v0.41.0` (`eslint` 0/0, `vitest` 95/95 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+
+
+---
+
+## [v0.42.0] - Paso 41.0: Orden Personalizable de Hábitats, Desplegable Móvil y Etapa Más Alta en Zona de Cría
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Añadido orden personalizable de hábitats desbloqueados (con el **orden de compra por defecto**), sustituido el scroll horizontal de hábitats en móvil por un **desplegable vertical** con acceso a reordenación, y actualizada la **Zona de Cría** (`PcHubView` + cabecera de `SpeciesDetailSheet`) para mostrar imagen, nombre, número y tipos de la **etapa evolutiva más alta poseída en Cría/Reserva**, manteniendo búsqueda por toda la línea evolutiva.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Orden de hábitats (`src/types/index.ts`, `src/persistence/localSaveRepository.ts`, `src/engine/habitatEngine.ts`, `src/store/gameStore.ts`):**
+  - Añadido `habitatOrder?: HabitatId[]` en `SaveState` (`saveVersion: 1`, sincronizable en nube), poblado en `createInitialSaveState()` y actualizado al final en `unlockHabitat()`.
+  - Implementados `getOrderedUnlockedHabitatIds()`, `getOrderedHabitatIds()` y `moveHabitatOrder(state, habitatId, -1 | 1)` con fallback limpio para partidas legacy.
+- **Desplegable móvil y modo `↕️ Ordenar` (`src/views/HabitatsView.tsx`):**
+  - En `< lg`, reemplazado el carrusel horizontal por un botón selector compacto + lista desplegable vertical con `TypeIcon`, ocupación/coste, especies compatibles y botones `↑`/`↓` (`≥ 44×44px`) en modo ordenación.
+  - En `lg+`, mantenido el panel lateral `2×9` respetando `habitatOrder` con controles `◀`/`▶` en modo ordenación.
+- **Etapa evolutiva visible y búsqueda de línea (`src/engine/habitatEngine.ts`, `src/data/speciesCatalog.ts`, `src/views/PcHubView.tsx`, `src/components/SpeciesDetailSheet.tsx`):**
+  - Añadido `getDisplaySpeciesForGroup(state, groupId)` contando exclusivamente ejemplares en `breeding`/`pc`/`evaluation` (`location !== 'habitat'`), y `getSearchableSpeciesForGroup(groupId)` para que buscar cualquier etapa (ej. *Charmander*, *Charmeleon* o *Charizard*) encuentre el grupo.
+- **Tests (`tests/engine/pokemonFactoryAndHabitats.test.ts`):**
+  - Añadidos 2 tests unitarios cubriendo orden de compra/reordenación/legacy y resolución de etapa visible + búsqueda de línea (**97/97 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 41 queda cerrado y fusionado en `main` en `v0.42.0` (`eslint` 0/0, `vitest` 97/97 y `tsc -b && vite build` PWA 53 entradas en verde).
