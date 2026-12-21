@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.19.0`
+* **Versión Activa:** `0.20.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -30,11 +30,12 @@
 | 16.0 | Zona de Cría, Ordenación por Atención y Evaluación en Etapa Final / por Género | Renombrado de `PC Hub` a `Zona de Cría` (`🧬`) manteniendo `saveVersion: 1`, ordenación con `Requiere atención` por defecto (evo pendiente, mejor reproductor por género, pareja lista, cría pausada), evaluación genética proyectada a la última etapa evolutiva (naturaleza y habilidad ★), bloqueo estricto de parejas del mismo género/`Ditto+Ditto` con reemplazo en 1 clic y prioridad por género en `autoRelease` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 17.0 | Sincronización Reactiva en Nube y Blindaje Anti-Sobrescritura | Subida automática tras acciones del jugador (debounce `2,5 s` en gestión, `400 ms` en captura/fin de expedición/import/reset) con cola anti-colisión + respaldo cada `60 s` solo si hay cambios, reconciliación obligatoria antes de cualquier push al abrir/volver a primer plano, congelación de `resumeAnchorUpdatedAt` previa al tick offline, blindaje de partidas vírgenes (`localIsFreshStarter`), detección de escrituras de otro dispositivo e indicador `☁️•` en HUD | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 | 18.0 | Reconciliación Cloud Persistente al Abrir, Refrescar y Volver al Foco | Persistencia de metadatos cloud (`pkfary_cloud_meta_v1`) que sobrevive a cierres y `F5`, lectura forzada de servidor (`getDocFromServer`), bloqueo de guardado pasivo previo a reconciliación para no envenenar `updatedAt`, re-sincronización al recuperar foco en PC (`window.focus`) y banner `offlineSummary` + log `📜` al aplicar progreso offline sobre partidas descargadas de la nube | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
+| 19.0 | Autosuelta por Mejoras, Última Etapa Evolutiva y Bono por Evolución | Reserva inteligente con `autoRelease=true` que solo conserva mejoras reales de reproductores (por género/Ditto) e intocables, nueva opción `autoReleaseFinalStageOnly` que retiene pre-evoluciones en Reserva hasta evolucionar a su etapa final (con pausa pasiva `⏳ Esperando evo` al llenar 5 huecos y barrido automático al evolucionar), y bono económico exacto `+0/+1/+2 ₽` por etapa evolutiva (`getEvolutionStageIndex`) | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.19.0`)
-* **Estado:** Los 19 hitos (`Paso 0.0` → `Paso 18.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (68/68) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.20.0`)
+* **Estado:** Los 20 hitos (`Paso 0.0` → `Paso 19.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (71/71) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.

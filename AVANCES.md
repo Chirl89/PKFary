@@ -474,3 +474,30 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 18 queda cerrado y fusionado en `main` en `v0.19.0` (`eslint` 0/0, `vitest` 68/68 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.20.0] - Paso 19.0: Autosuelta por Mejoras, Última Etapa Evolutiva y Bono por Evolución
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Refinada la lógica de **Suelta automática** para que, habiendo reproductores activos, la Reserva conserve **únicamente ejemplares que mejoren a los padres** (por género o frente a Ditto, máx. 5) y Shinies intocables, enviando el resto al instante al hábitat destino o soltándolo; añadida la opción **"Soltar solo última etapa evolutiva"** para retener crías pre-evolucionadas en Reserva hasta que evolucionen a su etapa final; e incorporado un **bono económico exacto por evolución (`+0 / +1 / +2 ₽`)** para que esperar a evolucionar siempre compense en todas las líneas evolutivas.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Tipos y Catálogo (`src/types/index.ts`, `src/data/speciesCatalog.ts`):**
+  - Añadido campo opcional `autoReleaseFinalStageOnly?: boolean` en `SpeciesBreedingConfig` (100 % retrocompatible con `saveVersion: 1`).
+  - Precomputado `EVOLUTION_STAGE_DEPTH_MAP` con `getEvolutionStageIndex()` (`0` base, `1` 1.ª evolución, `2` 2.ª evolución) y `groupHasPreEvolutions()`.
+- **Economía (`src/engine/economyEngine.ts`):**
+  - `calculateVisitorCaptureReward()` suma `+getEvolutionStageIndex(species.id)` al valor de captura (ej. *Caterpie* `x` → *Metapod* `x+1` → *Butterfree* `x+2`, techo Butterfree perfecto Shiny `12 ₽`).
+- **Motor de Autosuelta y Evolución (`src/engine/habitatEngine.ts`, `src/engine/evolutionEngine.ts`):**
+  - Extraída función pura `enforceAutoReleaseForGroup(state, groupId, newcomerUid?)` usada por `addPokemonAndRoute()`, `updateSpeciesBreedingConfig()`, `processLevelingAndEvolutionTick()` y `chooseEvolutionBranch()`.
+  - Con `breeders.length >= 1`, solo retiene intocables y mejoras reales de los reproductores (o el mejor del género faltante si hay 1 reproductor); con `0` reproductores conserva el Top 5 como salvaguarda.
+  - Con `autoReleaseFinalStageOnly = true`, los excedentes no finales esperan en los huecos libres de Reserva (`5/5` activa pausa pasiva `pauseReason: 'waiting_evolution'` sin disparar alerta crítica) y salen automáticamente al hábitat destino (aprovechando su 2.º tipo) al evolucionar a etapa final.
+- **UI y Tests (`src/components/SpeciesDetailSheet.tsx`, `src/views/PcHubView.tsx`, `src/store/gameStore.ts`, `tests/engine/backlogAndFinalStageGroups.test.ts`, `tests/engine/rebalanceAndEggShop.test.ts`):**
+  - Checkbox **"Soltar solo última etapa evolutiva"** en líneas con evolución y chip `⏳ Esperando evo`.
+  - Suite ampliada a **71/71 tests Vitest** en verde.
+
+### 3. Resultado Operativo
+- El Paso 19 queda cerrado y fusionado en `main` en `v0.20.0` (`eslint` 0/0, `vitest` 71/71 y `tsc -b && vite build` PWA en verde).
