@@ -18,12 +18,14 @@ import {
   createEggShopState,
   createPokemonInstance,
   createSeededRng,
+  ECONOMY_SCALE,
   EGG_SHOP_MANUAL_REFRESH_COST,
   EGG_SHOP_SIZE,
   getBreedingShinyChance,
   getSecondsForNextLevel,
   getStarterExpeditionPasses,
   MAX_HABITAT_CAPTURE_HISTORY,
+  migrateEconomyScaleToCurrent,
   MIN_VISITOR_ARRIVAL_SECONDS,
   movePokemonToPc,
   ONE_SHINY_PARENT_CHANCE,
@@ -116,7 +118,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     const shinyReward = calculateVisitorCaptureReward(habitatShiny);
     const normalReward = calculateVisitorCaptureReward(habitatNormal);
     expect(shinyReward.money).toBeGreaterThan(normalReward.money);
-    expect(shinyReward.money).toBeLessThanOrEqual(10);
+    expect(shinyReward.money).toBeLessThanOrEqual(100);
     expect(shinyReward.specialPoints).toBeGreaterThan(normalReward.specialPoints);
 
     let state: SaveState = {
@@ -134,11 +136,11 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     // Con 1 Pokémon exhibido (1/6 = 16,7 % ocupación), el termostato frena visitas; simulamos 4.200 s para garantizar 1 visita
     const eco = processEconomyTick(state, 4200, { next: () => 0.1 });
     expect(eco.visitorsCount).toBe(1);
-    expect(eco.entryFeesEarned).toBe(1);
+    expect(eco.entryFeesEarned).toBe(10);
     expect(eco.visitorCaptures).toHaveLength(1);
     expect(eco.visitorCaptures[0].pokemonUid).toBe('hab_shiny');
     expect(eco.visitorCaptures[0].moneyEarned).toBe(shinyReward.money);
-    expect(eco.moneyEarned).toBe(1 + shinyReward.money);
+    expect(eco.moneyEarned).toBe(10 + shinyReward.money);
     // El shiny suelto en el hábitat fue capturado, mientras PC y Cría permanecen intactos
     expect(eco.state.habitats.bicho.pokemonUids).toHaveLength(0);
     expect(eco.state.pokemon.some((p) => p.uid === 'pc_mon')).toBe(true);
@@ -225,7 +227,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     const rng = createSeededRng(808);
     let state: SaveState = {
       ...createInitialSaveState(),
-      money: 5000,
+      money: 50_000,
       discoveredSpeciesIds: [10],
     };
     state = {
@@ -244,7 +246,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(state.eggs).toHaveLength(1);
     expect(state.eggs[0].source).toBe('shop');
     expect(state.eggs[0].speciesId).toBe(firstOffer.speciesId);
-    expect(state.money).toBe(5000 - firstOffer.priceMoney);
+    expect(state.money).toBe(50_000 - firstOffer.priceMoney);
     expect(state.eggShop!.offers[0].purchased).toBe(true);
 
     // No se puede volver a comprar el mismo huevo
@@ -259,7 +261,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(refRes.state.eggShop?.offers.every((o) => !o.purchased)).toBe(true);
   });
 
-  it('sin costes pasivos, Butterfree perfecto shiny nunca supera 12 ₽ (10 + 2 por evolución) y cada evolución suma +1 ₽', () => {
+  it('sin costes pasivos, en escala ×10 Butterfree perfecto shiny nunca supera 120 ₽, distingue niveles y cada evolución suma +10 ₽', () => {
     const rng = createSeededRng(909);
     const bfSpecies = getSpeciesById(12)!;
     const perfectShinyButterfree = createPokemonInstance(
@@ -296,35 +298,104 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     const scytherReward = calculateVisitorCaptureReward(scyther);
     const mewtwoReward = calculateVisitorCaptureReward(mewtwo);
 
-    expect(bfReward.money).toBeLessThanOrEqual(12);
-    expect(bfReward.money).toBeGreaterThanOrEqual(10);
+    expect(bfReward.money).toBeLessThanOrEqual(120);
+    expect(bfReward.money).toBeGreaterThanOrEqual(100);
     expect(scytherReward.money).toBeGreaterThan(bfReward.money);
     expect(mewtwoReward.money).toBeGreaterThan(scytherReward.money * 10);
 
-    // Bono exacto por evolución: Caterpie (x) -> Metapod (x+1) -> Butterfree (x+2)
-    const sameIvs = { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 };
+    // En escala ×10 el nivel sí marca diferencia visible en Butterfree (Nv.17 < Nv.58 < Nv.100)
+    const sameIvs = { hp: 22, atk: 22, def: 22, spa: 22, spd: 22, spe: 22 };
+    const bfLv17 = createPokemonInstance(
+      { speciesId: 12, level: 17, ivs: sameIvs, nature: bfSpecies.bestNatures[0], isShiny: false },
+      rng,
+    );
+    const bfLv58 = createPokemonInstance(
+      { speciesId: 12, level: 58, ivs: sameIvs, nature: bfSpecies.bestNatures[0], isShiny: false },
+      rng,
+    );
+    const bfLv100 = createPokemonInstance(
+      { speciesId: 12, level: 100, ivs: sameIvs, nature: bfSpecies.bestNatures[0], isShiny: false },
+      rng,
+    );
+    expect(calculateVisitorCaptureReward(bfLv58).money).toBeGreaterThan(
+      calculateVisitorCaptureReward(bfLv17).money,
+    );
+    expect(calculateVisitorCaptureReward(bfLv100).money).toBeGreaterThan(
+      calculateVisitorCaptureReward(bfLv58).money,
+    );
+
+    // Bono exacto por evolución en ×10: Caterpie (x) -> Metapod (x+10) -> Butterfree (x+20)
+    const evoIvs = { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 };
     const caterpie = createPokemonInstance(
-      { speciesId: 10, level: 10, ivs: sameIvs, nature: 'Seria', isShiny: false },
+      { speciesId: 10, level: 10, ivs: evoIvs, nature: 'Seria', isShiny: false },
       rng,
     );
     const metapod = createPokemonInstance(
-      { speciesId: 11, level: 10, ivs: sameIvs, nature: 'Seria', isShiny: false },
+      { speciesId: 11, level: 10, ivs: evoIvs, nature: 'Seria', isShiny: false },
       rng,
     );
     const butterfree = createPokemonInstance(
-      { speciesId: 12, level: 10, ivs: sameIvs, nature: 'Seria', isShiny: false },
+      { speciesId: 12, level: 10, ivs: evoIvs, nature: 'Seria', isShiny: false },
       rng,
     );
     const catMoney = calculateVisitorCaptureReward(caterpie).money;
     const metaMoney = calculateVisitorCaptureReward(metapod).money;
     const bfMoney = calculateVisitorCaptureReward(butterfree).money;
-    expect(metaMoney).toBe(catMoney + 1);
-    expect(bfMoney).toBe(catMoney + 2);
+    expect(metaMoney).toBe(catMoney + 10);
+    expect(bfMoney).toBe(catMoney + 20);
 
     // Dejar el juego abandonado 8 h sin Pokémon no drena nunca el dinero
-    const idleState: SaveState = { ...createInitialSaveState(), money: 250 };
+    const idleState: SaveState = { ...createInitialSaveState(), money: 2500 };
     const idleTick = processEconomyTick(idleState, 28_800, rng);
-    expect(idleTick.state.money).toBe(250);
+    expect(idleTick.state.money).toBe(2500);
+  });
+
+  it('Paso 34: migrateEconomyScaleToCurrent migra partidas antiguas (×1 -> ×10) de forma idempotente', () => {
+    const base = createInitialSaveState();
+    const legacyState: SaveState = {
+      ...base,
+      economyScale: undefined,
+      money: 450,
+      habitats: {
+        ...base.habitats,
+        bicho: {
+          ...base.habitats.bicho,
+          recentVisitorCaptures: [
+            {
+              id: 'cap_1',
+              speciesId: 12,
+              level: 40,
+              isShiny: false,
+              geneticScore: 140,
+              moneyEarned: 5,
+              specialPointsEarned: 0,
+            },
+          ],
+          topVisitorCaptures: [
+            {
+              id: 'cap_1',
+              speciesId: 12,
+              level: 40,
+              isShiny: false,
+              geneticScore: 140,
+              moneyEarned: 5,
+              specialPointsEarned: 0,
+            },
+          ],
+        },
+      },
+    };
+
+    const migratedOnce = migrateEconomyScaleToCurrent(legacyState);
+    expect(migratedOnce.economyScale).toBe(ECONOMY_SCALE);
+    expect(migratedOnce.money).toBe(4500);
+    expect(migratedOnce.habitats.bicho.recentVisitorCaptures?.[0].moneyEarned).toBe(50);
+    expect(migratedOnce.habitats.bicho.topVisitorCaptures?.[0].moneyEarned).toBe(50);
+
+    // Idempotencia: una segunda llamada no vuelve a multiplicar ×10
+    const migratedTwice = migrateEconomyScaleToCurrent(migratedOnce);
+    expect(migratedTwice.money).toBe(4500);
+    expect(migratedTwice.habitats.bicho.topVisitorCaptures?.[0].moneyEarned).toBe(50);
   });
 
   it('Los pases gratuitos sirven para cualquier zona desbloqueada, permiten pagar en ₽ opcionalmente y respetan bloqueos/Radar', () => {
@@ -334,7 +405,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
       .map((s) => s.id);
     let state: SaveState = {
       ...createInitialSaveState(),
-      money: 200,
+      money: 2000,
       specialPoints: 15,
       starterExpeditionPasses: 2,
       starterExpeditionPassProgress: 0,
@@ -348,7 +419,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(paidWithPasses.ok).toBe(true);
     if (!paidWithPasses.ok) return;
     state = paidWithPasses.state;
-    expect(state.money).toBe(120);
+    expect(state.money).toBe(1200);
     expect(getStarterExpeditionPasses(state)).toBe(2);
 
     // 2. Puede usar un pase gratuito en cualquier otra zona desbloqueada (ej. Central de Energía) + Radar Legendario (10 PE)
@@ -369,7 +440,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(startedOtherFree.ok).toBe(true);
     if (!startedOtherFree.ok) return;
     state = startedOtherFree.state;
-    expect(state.money).toBe(120);
+    expect(state.money).toBe(1200);
     expect(state.specialPoints).toBe(5);
     expect(getStarterExpeditionPasses(state)).toBe(1);
 
@@ -379,16 +450,16 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     });
     expect(lockedRegionCheck.ok).toBe(false);
 
-    // 4. Consume el último pase en Mt. Moon con saldo insuficiente para pagar (< 90 ₽)
-    state = { ...state, money: 50 };
+    // 4. Consume el último pase en Mt. Moon con saldo insuficiente para pagar (< 900 ₽)
+    state = { ...state, money: 500 };
     const startedMtMoon = startExpedition(state, 'kanto-mt-moon', rng);
     expect(startedMtMoon.ok).toBe(true);
     if (!startedMtMoon.ok) return;
     state = startedMtMoon.state;
-    expect(state.money).toBe(50);
+    expect(state.money).toBe(500);
     expect(getStarterExpeditionPasses(state)).toBe(0);
 
-    // 5. Sin pases y con 50 ₽ (< 80 ₽), tanto pase explícito como acceso por defecto quedan bloqueados
+    // 5. Sin pases y con 500 ₽ (< 800 ₽), tanto pase explícito como acceso por defecto quedan bloqueados
     expect(canStartExpedition(state, 'kanto-bosque-verde', { useFreePass: true }).ok).toBe(false);
     expect(canStartExpedition(state, 'kanto-bosque-verde').ok).toBe(false);
 

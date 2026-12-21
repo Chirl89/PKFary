@@ -15,6 +15,7 @@ import {
   harvestAllReadyPlots,
   harvestPlot,
   markSpeciesSeen,
+  migrateEconomyScaleToCurrent,
   migrateSpeciesConfigsToFinalStage,
   movePokemonToEvaluation,
   movePokemonToPc,
@@ -253,8 +254,10 @@ export class GameStore {
 
     if (loaded) {
       this.bootLoadedUpdatedAt = loaded.updatedAt;
-      const migrated = syncHabitatCapacitiesToCurve(
-        migrateSpeciesConfigsToFinalStage(loaded),
+      const migrated = migrateEconomyScaleToCurrent(
+        syncHabitatCapacitiesToCurve(
+          migrateSpeciesConfigsToFinalStage(loaded),
+        ),
       );
       initialState = {
         ...migrated,
@@ -1144,14 +1147,20 @@ export class GameStore {
       return result;
     }
 
-    const migrated = migrateSpeciesConfigsToFinalStage(result.state);
+    const migrated = migrateEconomyScaleToCurrent(
+      syncHabitatCapacitiesToCurve(
+        migrateSpeciesConfigsToFinalStage(result.state),
+      ),
+    );
+    const nextState: SaveState = {
+      ...migrated,
+      eggShop: ensureEggShopState(migrated),
+    };
+    this.repository.save(nextState);
     this.lastTickAtMs = Date.now();
     this.dirtySinceLastSave = false;
     this.snapshot = {
-      state: {
-        ...migrated,
-        eggShop: ensureEggShopState(migrated),
-      },
+      state: nextState,
       offlineSummary: null,
       recentHatches: [],
       activityLog: [],
@@ -1159,7 +1168,7 @@ export class GameStore {
       activeExpedition: null,
       feedback: {
         kind: 'ok',
-        text: `Partida importada (${Math.floor(result.state.money).toLocaleString('es-ES')} ₽).`,
+        text: `Partida importada (${Math.floor(nextState.money).toLocaleString('es-ES')} ₽).`,
       },
     };
     if (this.persistActivityLog) {
@@ -1232,8 +1241,10 @@ export class GameStore {
   };
 
   replaceStateFromCloud = (remoteState: SaveState): void => {
-    const migrated = syncHabitatCapacitiesToCurve(
-      migrateSpeciesConfigsToFinalStage(remoteState),
+    const migrated = migrateEconomyScaleToCurrent(
+      syncHabitatCapacitiesToCurve(
+        migrateSpeciesConfigsToFinalStage(remoteState),
+      ),
     );
     let nextState: SaveState = {
       ...migrated,

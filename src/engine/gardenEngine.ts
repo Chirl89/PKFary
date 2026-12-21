@@ -28,10 +28,10 @@ export const GARDEN_PLOT_UNLOCK_COSTS: readonly number[] = [
   0,
   0,
   0,
-  250,
-  500,
-  900,
-  1500,
+  2500,
+  5000,
+  9000,
+  15000,
 ];
 
 export const FOOD_BUFF_DURATION_SECONDS = 600; // 10 min

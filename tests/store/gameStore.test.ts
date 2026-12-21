@@ -84,12 +84,12 @@ describe('GameStore (Paso 3)', () => {
     const repo = new LocalSaveRepository(createMemoryStorage());
     const seeded: SaveState = {
       ...createPlayableInitialSaveState(),
-      money: 1000,
+      money: 10_000,
     };
     repo.save(seeded);
     const store = new GameStore(repo);
 
-    // Con 1.000 ₽ en saldo puede mejorar Claro de los Insectos (250 ₽: 6 -> 12 plazas)
+    // Con 10.000 ₽ en saldo puede mejorar Claro de los Insectos (2.500 ₽: 6 -> 12 plazas)
     expect(store.upgradeHabitat('bicho')).toBe(true);
     expect(store.getSnapshot().state.habitats.bicho.level).toBe(2);
     expect(store.getSnapshot().state.habitats.bicho.capacity).toBe(12);
@@ -121,7 +121,7 @@ describe('GameStore (Paso 3)', () => {
     const pastIso = new Date(Date.now() - 3_600_000).toISOString();
     const seeded: SaveState = {
       ...createPlayableInitialSaveState(),
-      money: 1000,
+      money: 10_000,
       updatedAt: pastIso,
     };
     const raw = JSON.parse(repo.exportJson(seeded)) as SaveState;

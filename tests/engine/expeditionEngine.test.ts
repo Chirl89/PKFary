@@ -384,7 +384,7 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
   });
 
   it('permite mejorar hábitats desbloqueados ampliando capacidad hasta 100', () => {
-    let state: SaveState = { ...createInitialSaveState(), money: 200_000 };
+    let state: SaveState = { ...createInitialSaveState(), money: 300_000 };
     for (let targetLevel = 2; targetLevel <= 10; targetLevel += 1) {
       const up = upgradeHabitat(state, 'bicho');
       expect(up.ok).toBe(true);

@@ -43,7 +43,7 @@ export const REGIONS: readonly RegionConfig[] = [
     minId: 1,
     maxId: 151,
     unlockRequiresRegionId: null,
-    baseCost: 80,
+    baseCost: 800,
     levelRange: [3, 10],
   },
   {
@@ -56,7 +56,7 @@ export const REGIONS: readonly RegionConfig[] = [
     minId: 152,
     maxId: 251,
     unlockRequiresRegionId: 'kanto',
-    baseCost: 140,
+    baseCost: 1400,
     levelRange: [6, 14],
   },
   {
@@ -69,7 +69,7 @@ export const REGIONS: readonly RegionConfig[] = [
     minId: 252,
     maxId: 386,
     unlockRequiresRegionId: 'johto',
-    baseCost: 220,
+    baseCost: 2200,
     levelRange: [9, 17],
   },
   {
@@ -82,7 +82,7 @@ export const REGIONS: readonly RegionConfig[] = [
     minId: 387,
     maxId: 493,
     unlockRequiresRegionId: 'hoenn',
-    baseCost: 320,
+    baseCost: 3200,
     levelRange: [12, 20],
   },
   {
@@ -95,7 +95,7 @@ export const REGIONS: readonly RegionConfig[] = [
     minId: 544,
     maxId: 699,
     unlockRequiresRegionId: 'sinnoh',
-    baseCost: 450,
+    baseCost: 4500,
     levelRange: [14, 23],
   },
   {
@@ -108,7 +108,7 @@ export const REGIONS: readonly RegionConfig[] = [
     minId: 700,
     maxId: 771,
     unlockRequiresRegionId: 'teselia',
-    baseCost: 600,
+    baseCost: 6000,
     levelRange: [16, 26],
   },
   {
@@ -122,7 +122,7 @@ export const REGIONS: readonly RegionConfig[] = [
     maxId: 859,
     regionalSuffixes: ['_alola'],
     unlockRequiresRegionId: 'kalos',
-    baseCost: 780,
+    baseCost: 7800,
     levelRange: [18, 28],
   },
   {
@@ -136,7 +136,7 @@ export const REGIONS: readonly RegionConfig[] = [
     maxId: 955,
     regionalSuffixes: ['_galar', '_hisui'],
     unlockRequiresRegionId: 'alola',
-    baseCost: 980,
+    baseCost: 9800,
     levelRange: [20, 31],
   },
   {
@@ -150,7 +150,7 @@ export const REGIONS: readonly RegionConfig[] = [
     maxId: 1075,
     regionalSuffixes: ['_paldea'],
     unlockRequiresRegionId: 'galar',
-    baseCost: 1200,
+    baseCost: 12000,
     levelRange: [22, 35],
   },
 ] as const;

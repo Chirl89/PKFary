@@ -23,11 +23,11 @@ import { rollGender, rollRandomIvs } from './pokemonFactory';
 import { defaultRng, generateUid, pickRandom, type Rng } from './rng';
 
 const EGG_SHOP_PRICE_BY_TIER: Readonly<Record<GrowthTier, number>> = {
-  fast: 250,
-  normal: 500,
-  slow: 950,
-  special: 1600,
-  legendary: 5000,
+  fast: 2500,
+  normal: 5000,
+  slow: 9500,
+  special: 16000,
+  legendary: 50000,
 };
 
 function getEligibleShopSpecies(state: SaveState): Species[] {
