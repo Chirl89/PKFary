@@ -1,11 +1,16 @@
 import { useMemo, useState } from 'react';
-import { getSpeciesById, isUnbranchedPreEvoGroup } from '../data/speciesCatalog';
+import {
+  getSearchableSpeciesForGroup,
+  getSpeciesById,
+  isUnbranchedPreEvoGroup,
+} from '../data/speciesCatalog';
 import {
   BREEDING_CYCLE_SECONDS,
   MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
   evaluateGroupBreedingAttention,
   findValidBreedingPairs,
+  getDisplaySpeciesForGroup,
   getEggGroupId,
   getGroupBacklogStats,
   getPokemonGroupId,
@@ -37,9 +42,11 @@ type HubSortOption = 'attention' | 'pokedex' | 'name' | 'score' | 'count';
 
 interface GroupSummary {
   groupId: number;
+  displaySpeciesId: number;
   name: string;
   slug: string;
   types: readonly PokemonType[];
+  searchTokens: readonly string[];
   isUnbranched: boolean;
   totalCount: number;
   breederCount: number;
@@ -176,11 +183,17 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         continue;
       }
 
+      const displaySpecies = getDisplaySpeciesForGroup(state, groupId) ?? groupSpecies;
+      const lineSpecies = getSearchableSpeciesForGroup(groupId);
+      const searchTokens = lineSpecies.flatMap((sp) => [sp.name.toLowerCase(), String(sp.id)]);
+
       result.push({
         groupId,
-        name: groupSpecies.name,
-        slug: groupSpecies.slug,
-        types: groupSpecies.types,
+        displaySpeciesId: displaySpecies.id,
+        name: displaySpecies.name,
+        slug: displaySpecies.slug,
+        types: displaySpecies.types,
+        searchTokens,
         isUnbranched,
         totalCount: managedCount,
         breederCount: breeders.length,
@@ -229,7 +242,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
       if (quickFilter === 'pending' && g.pendingEvoCount === 0) return false;
       if (quickFilter === 'shiny' && !g.hasShiny) return false;
       if (!q) return true;
-      return g.name.toLowerCase().includes(q) || String(g.groupId).includes(q);
+      return g.searchTokens.some((token) => token.includes(q));
     });
 
     return filtered.sort((a, b) => {
@@ -241,21 +254,21 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
           if (b.pendingEvoCount !== a.pendingEvoCount) {
             return b.pendingEvoCount - a.pendingEvoCount;
           }
-          return a.groupId - b.groupId;
+          return a.displaySpeciesId - b.displaySpeciesId;
         case 'pokedex':
-          return a.groupId - b.groupId;
+          return a.displaySpeciesId - b.displaySpeciesId;
         case 'name':
           return a.name.localeCompare(b.name, 'es');
         case 'score':
           if (b.bestScoreInGroup !== a.bestScoreInGroup) {
             return b.bestScoreInGroup - a.bestScoreInGroup;
           }
-          return a.groupId - b.groupId;
+          return a.displaySpeciesId - b.displaySpeciesId;
         case 'count':
           if (b.totalCount !== a.totalCount) {
             return b.totalCount - a.totalCount;
           }
-          return a.groupId - b.groupId;
+          return a.displaySpeciesId - b.displaySpeciesId;
       }
     });
   }, [groups, search, selectedType, quickFilter, sortBy]);
@@ -562,7 +575,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                       />
                       <div>
                         <span className="font-mono text-[11px] text-slate-400">
-                          {formatSpeciesNumber(group.groupId)}
+                          {formatSpeciesNumber(group.displaySpeciesId)}
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <h3 className="text-sm font-bold text-white">{group.name}</h3>

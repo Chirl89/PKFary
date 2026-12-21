@@ -1,4 +1,4 @@
-import { HABITAT_BY_TYPE, HABITAT_MAP } from '../data/habitats';
+import { HABITATS, HABITAT_BY_TYPE, HABITAT_MAP } from '../data/habitats';
 import {
   getEvolutionStageIndex,
   getSpeciesById,
@@ -31,6 +31,127 @@ import {
   comparePokemonQualityDesc,
   isPerfectPokemon,
 } from './pokemonFactory';
+
+/**
+ * Devuelve los hábitats desbloqueados en el orden de compra / personalizado del jugador.
+ * En partidas legacy sin `habitatOrder`, usa el orden de catálogo para los ya desbloqueados.
+ */
+export function getOrderedUnlockedHabitatIds(state: SaveState): HabitatId[] {
+  const seen = new Set<HabitatId>();
+  const ordered: HabitatId[] = [];
+
+  if (Array.isArray(state.habitatOrder)) {
+    for (const id of state.habitatOrder) {
+      if (!seen.has(id) && state.habitats[id]?.unlocked) {
+        seen.add(id);
+        ordered.push(id);
+      }
+    }
+  }
+
+  for (const habitat of HABITATS) {
+    if (!seen.has(habitat.id) && state.habitats[habitat.id]?.unlocked) {
+      seen.add(habitat.id);
+      ordered.push(habitat.id);
+    }
+  }
+
+  return ordered;
+}
+
+/**
+ * Devuelve todos los hábitats: primero los desbloqueados en su orden de compra/personalizado
+ * y detrás los bloqueados en orden de catálogo.
+ */
+export function getOrderedHabitatIds(state: SaveState): HabitatId[] {
+  const unlocked = getOrderedUnlockedHabitatIds(state);
+  const unlockedSet = new Set<HabitatId>(unlocked);
+  const locked = HABITATS.filter((h) => !unlockedSet.has(h.id)).map((h) => h.id);
+  return [...unlocked, ...locked];
+}
+
+/**
+ * Mueve un hábitat desbloqueado una posición hacia atrás (`-1`) o adelante (`+1`)
+ * en el orden personalizado del jugador.
+ */
+export function moveHabitatOrder(
+  state: SaveState,
+  habitatId: HabitatId,
+  delta: -1 | 1,
+): ActionResult<SaveState> {
+  if (!state.habitats[habitatId]?.unlocked) {
+    return { ok: false, error: 'Solo se pueden ordenar hábitats desbloqueados.' };
+  }
+
+  const ordered = getOrderedUnlockedHabitatIds(state);
+  const index = ordered.indexOf(habitatId);
+  if (index === -1) {
+    return { ok: false, error: 'Hábitat no encontrado en la lista de desbloqueados.' };
+  }
+
+  const targetIndex = index + delta;
+  if (targetIndex < 0 || targetIndex >= ordered.length) {
+    return { ok: true, state: { ...state, habitatOrder: ordered } };
+  }
+
+  const nextOrder = [...ordered];
+  const [moved] = nextOrder.splice(index, 1);
+  nextOrder.splice(targetIndex, 0, moved);
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      habitatOrder: nextOrder,
+    },
+  };
+}
+
+/**
+ * Devuelve la especie de la etapa evolutiva más alta que el jugador posee actualmente
+ * en Zona de Cría o Reserva (`location !== 'habitat'`) para un grupo `groupId`.
+ * Si solo existe un huevo en ese grupo sin ejemplares nacidos, usa la especie del huevo.
+ */
+export function getDisplaySpeciesForGroup(
+  state: SaveState,
+  groupId: number,
+): Species | undefined {
+  let bestSpecies: Species | undefined;
+  let bestDepth = -1;
+
+  for (const mon of state.pokemon) {
+    if (mon.location === 'habitat') continue;
+    if (getPokemonGroupId(mon) !== groupId) continue;
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp) continue;
+
+    const depth = getEvolutionStageIndex(sp.id);
+    if (
+      !bestSpecies ||
+      depth > bestDepth ||
+      (depth === bestDepth &&
+        (sp.stats.total > bestSpecies.stats.total ||
+          (sp.stats.total === bestSpecies.stats.total && sp.id > bestSpecies.id)))
+    ) {
+      bestSpecies = sp;
+      bestDepth = depth;
+    }
+  }
+
+  if (bestSpecies) {
+    return bestSpecies;
+  }
+
+  const egg = state.eggs.find((e) => getEggGroupId(e) === groupId);
+  if (egg) {
+    const eggSpecies = getSpeciesById(egg.speciesId);
+    if (eggSpecies) {
+      return eggSpecies;
+    }
+  }
+
+  return getSpeciesById(groupId);
+}
 
 export function getCompatibleHabitatIds(species: Species): HabitatId[] {
   const result: HabitatId[] = [];
@@ -447,6 +568,7 @@ export function unlockHabitat(
       ...state.habitats,
       [habitatId]: nextHabitat,
     },
+    habitatOrder: [...getOrderedUnlockedHabitatIds(state), habitatId],
   };
 
   return {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSpeciesById } from '../../src/data/speciesCatalog';
+import { getSearchableSpeciesForGroup, getSpeciesById } from '../../src/data/speciesCatalog';
 import {
   addPokemonAndRoute,
   assignPokemonToBreeding,
@@ -13,10 +13,13 @@ import {
   createSeededRng,
   evaluateGroupBreedingAttention,
   getCompatibleHabitatIds,
+  getDisplaySpeciesForGroup,
   getHabitatCapacityForLevel,
   getHabitatUnlockCost,
   getHabitatUpgradeCost,
   getNextHabitatUnlockCost,
+  getOrderedHabitatIds,
+  getOrderedUnlockedHabitatIds,
   getPokemonExposureWarning,
   HABITAT_UNLOCK_COSTS,
   HABITAT_UPGRADE_COSTS,
@@ -24,6 +27,7 @@ import {
   isPerfectPokemon,
   MAX_HABITAT_LEVEL,
   migrateSpeciesConfigsToFinalStage,
+  moveHabitatOrder,
   movePokemonToEvaluation,
   releasePokemon,
   replaceBreederInGroup,
@@ -1004,5 +1008,89 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(res.state.habitats.fuego.pokemonUids).toEqual(['ch_surplus']);
     expect(res.state.pokemon.find((p) => p.uid === 'ch_surplus')?.habitatId).toBe('fuego');
     expect(res.state.pokemon.some((p) => p.uid === 'vulp_cheap')).toBe(false);
+  });
+
+  it('ordena hábitats por orden de compra por defecto y permite reordenar solo los desbloqueados', () => {
+    let state = { ...createInitialSaveState('fuego'), money: 50_000 };
+    expect(getOrderedUnlockedHabitatIds(state)).toEqual(['fuego']);
+    expect(getOrderedHabitatIds(state)[0]).toBe('fuego');
+
+    const u1 = unlockHabitat(state, 'agua');
+    expect(u1.ok).toBe(true);
+    if (!u1.ok) return;
+    state = u1.state;
+
+    const u2 = unlockHabitat(state, 'planta');
+    expect(u2.ok).toBe(true);
+    if (!u2.ok) return;
+    state = u2.state;
+
+    // Por defecto: orden de compra
+    expect(getOrderedUnlockedHabitatIds(state)).toEqual(['fuego', 'agua', 'planta']);
+    expect(getOrderedHabitatIds(state).slice(0, 3)).toEqual(['fuego', 'agua', 'planta']);
+
+    // Reordenar Planta hacia arriba (-1)
+    const moved = moveHabitatOrder(state, 'planta', -1);
+    expect(moved.ok).toBe(true);
+    if (!moved.ok) return;
+    expect(getOrderedUnlockedHabitatIds(moved.state)).toEqual(['fuego', 'planta', 'agua']);
+
+    // No permite ordenar un hábitat bloqueado
+    expect(moveHabitatOrder(moved.state, 'dragon', -1).ok).toBe(false);
+
+    // Compatibilidad con partidas legacy sin `habitatOrder`
+    const legacyState = { ...moved.state };
+    delete legacyState.habitatOrder;
+    const legacyUnlocked = getOrderedUnlockedHabitatIds(legacyState);
+    expect(legacyUnlocked).toHaveLength(3);
+    expect(new Set(legacyUnlocked)).toEqual(new Set(['fuego', 'agua', 'planta']));
+  });
+
+  it('muestra en Zona de Cría la etapa evolutiva más alta poseída en Cría/Reserva (ignorando hábitats) y busca toda la línea', () => {
+    const rng = createSeededRng(41);
+    const charmander = createPokemonInstance(
+      { uid: 'c_1', speciesId: 4, location: 'pc', habitatId: null },
+      rng,
+    );
+    const charmeleon = createPokemonInstance(
+      { uid: 'c_2', speciesId: 5, location: 'pc', habitatId: null },
+      rng,
+    );
+    const charizardInHabitat = createPokemonInstance(
+      { uid: 'c_hab', speciesId: 6, location: 'habitat', habitatId: 'fuego' },
+      rng,
+    );
+    const charizardInBreeding = createPokemonInstance(
+      { uid: 'c_breed', speciesId: 6, location: 'breeding', habitatId: null },
+      rng,
+    );
+
+    const base = createInitialSaveState('fuego');
+
+    // Solo Charmander en PC -> muestra Charmander (#4)
+    const s1 = { ...base, pokemon: [charmander] };
+    expect(getDisplaySpeciesForGroup(s1, 6)?.id).toBe(4);
+
+    // Charmander en PC + Charizard en Hábitat -> sigue mostrando Charmander (#4) (Opción B)
+    const s2 = { ...base, pokemon: [charmander, charizardInHabitat] };
+    expect(getDisplaySpeciesForGroup(s2, 6)?.id).toBe(4);
+
+    // Al evolucionar a Charmeleon en Reserva -> muestra Charmeleon (#5)
+    const s3 = { ...base, pokemon: [charmander, charmeleon, charizardInHabitat] };
+    expect(getDisplaySpeciesForGroup(s3, 6)?.id).toBe(5);
+
+    // Al tener Charizard en Cría/Reserva -> muestra Charizard (#6)
+    const s4 = { ...base, pokemon: [charmander, charizardInBreeding] };
+    expect(getDisplaySpeciesForGroup(s4, 6)?.id).toBe(6);
+
+    // Si sueltas el Charizard y solo queda Charmander -> vuelve a mostrar Charmander (#4)
+    const s5 = { ...base, pokemon: [charmander] };
+    expect(getDisplaySpeciesForGroup(s5, 6)?.id).toBe(4);
+
+    // El buscador de línea evolutiva incluye Charmander, Charmeleon y Charizard
+    const lineIds = getSearchableSpeciesForGroup(6).map((s) => s.id);
+    expect(lineIds).toContain(4);
+    expect(lineIds).toContain(5);
+    expect(lineIds).toContain(6);
   });
 });

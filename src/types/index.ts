@@ -275,6 +275,8 @@ export interface SaveState {
   starterExpeditionPassProgress?: number;
   eggShop?: EggShopState;
   habitats: Record<HabitatId, HabitatState>;
+  /** Orden personalizado de los hábitats desbloqueados (por defecto, orden de compra). */
+  habitatOrder?: HabitatId[];
   pokemon: PokemonInstance[];
   eggs: Egg[];
   speciesConfigs: Record<number, SpeciesBreedingConfig>;
