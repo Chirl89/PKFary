@@ -89,10 +89,10 @@ describe('GameStore (Paso 3)', () => {
     repo.save(seeded);
     const store = new GameStore(repo);
 
-    // Con 1.000 ₽ en saldo puede mejorar Claro de los Insectos (500 ₽)
+    // Con 1.000 ₽ en saldo puede mejorar Claro de los Insectos (250 ₽: 6 -> 12 plazas)
     expect(store.upgradeHabitat('bicho')).toBe(true);
     expect(store.getSnapshot().state.habitats.bicho.level).toBe(2);
-    expect(store.getSnapshot().state.habitats.bicho.capacity).toBe(18);
+    expect(store.getSnapshot().state.habitats.bicho.capacity).toBe(12);
 
     // Iniciar expedición en Kanto · Bosque Verde usando pase gratuito (2 -> 1)
     expect(store.startExpedition('kanto-bosque-verde')).toBe(true);

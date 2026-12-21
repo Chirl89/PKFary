@@ -21,10 +21,27 @@ export const MAX_SHOP_INCUBATORS = 1;
 export const DEFAULT_MAX_INCUBATORS = MAX_SHOP_INCUBATORS;
 export const MAX_HABITAT_LEVEL = 10;
 export const HABITAT_CAPACITY_BY_LEVEL: readonly number[] = [
-  12, 18, 24, 32, 40, 50, 60, 75, 90, 100,
+  6, 12, 20, 30, 42, 55, 68, 80, 90, 100,
 ] as const;
 export const HABITAT_CAPACITY_PER_UPGRADE = 6;
 export const HABITAT_INCOME_BONUS_PER_LEVEL = 0.15;
+
+/**
+ * Coste progresivo de desbloqueo de hábitats según el número de hábitats ya
+ * desbloqueados (del 2.º al 18.º), totalmente independiente del tipo elegido.
+ */
+export const HABITAT_UNLOCK_COSTS: readonly number[] = [
+  200, 320, 480, 700, 950, 1250, 1600, 2000, 2500, 3100, 3800, 4600, 5600, 6800,
+  8200, 9800, 12000,
+] as const;
+
+/**
+ * Coste uniforme de mejora de área por nivel (Nv. 1→2 hasta Nv. 9→10),
+ * calibrado a la economía por capturas de visitantes.
+ */
+export const HABITAT_UPGRADE_COSTS: readonly number[] = [
+  250, 450, 750, 1200, 1850, 2800, 4100, 5800, 8000,
+] as const;
 
 /** Tope máximo de progreso offline por llamada a simulateTick (8 horas). */
 export const MAX_OFFLINE_DT_SECONDS = 28_800;

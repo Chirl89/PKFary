@@ -1,4 +1,5 @@
 import { HABITATS } from '../data/habitats';
+import { HABITAT_CAPACITY_BY_LEVEL } from '../engine/constants';
 import type {
   HabitatId,
   HabitatState,
@@ -26,7 +27,7 @@ export function createInitialSaveState(): SaveState {
         id: habitat.id,
         unlocked: habitat.isStarter,
         level: 1,
-        capacity: 12,
+        capacity: HABITAT_CAPACITY_BY_LEVEL[0],
         pokemonUids: [],
       },
     ]),

@@ -7,6 +7,7 @@ import {
   getHabitatCapacityForLevel,
   getHabitatIncomeMultiplier,
   getHabitatUpgradeCost,
+  getNextHabitatUnlockCost,
   getPokemonGroupId,
   HABITAT_INCOME_BONUS_PER_LEVEL,
   isSpeciesCompatibleWithHabitat,
@@ -83,7 +84,8 @@ export function HabitatsView({
     });
   }, [state.pokemon, selectedHabitatId, selectedState.unlocked]);
 
-  const canAffordUnlock = state.money >= selectedConfig.cost;
+  const nextUnlockCost = getNextHabitatUnlockCost(state);
+  const canAffordUnlock = state.money >= nextUnlockCost;
   const upgradeCost = getHabitatUpgradeCost(selectedHabitatId, selectedState.level);
   const canAffordUpgrade = upgradeCost !== null && state.money >= upgradeCost;
   const nextLevelCapacity =
@@ -129,7 +131,7 @@ export function HabitatsView({
             const isSelected = habitat.id === selectedHabitatId;
             const metrics = economy.byHabitat[habitat.id];
             const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
-            const affordable = !hState.unlocked && state.money >= habitat.cost;
+            const affordable = !hState.unlocked && state.money >= nextUnlockCost;
 
             return (
               <button
@@ -177,7 +179,7 @@ export function HabitatsView({
                       </>
                     ) : (
                       <span className={affordable ? 'font-semibold text-emerald-300' : undefined}>
-                        {formatMoney(habitat.cost)}
+                        {formatMoney(nextUnlockCost)}
                       </span>
                     )}
                   </div>
@@ -193,7 +195,7 @@ export function HabitatsView({
             const hState = state.habitats[habitat.id];
             const isSelected = habitat.id === selectedHabitatId;
             const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
-            const affordable = !hState.unlocked && state.money >= habitat.cost;
+            const affordable = !hState.unlocked && state.money >= nextUnlockCost;
 
             return (
               <button
@@ -239,7 +241,7 @@ export function HabitatsView({
                       </span>
                     ) : (
                       <span className={affordable ? 'font-semibold text-emerald-300' : undefined}>
-                        {formatMoney(habitat.cost)}
+                        {formatMoney(nextUnlockCost)}
                       </span>
                     )}
                   </div>
@@ -558,6 +560,14 @@ export function HabitatsView({
                   <TypeBadge type={selectedConfig.type} />
                 </div>
                 <p className="mt-1 text-xs text-slate-300">{selectedConfig.description}</p>
+                <p className="mt-1.5 text-[11px] text-slate-400">
+                  Hábitat #{economy.unlockedHabitatsCount + 1}/18 ·{' '}
+                  <span className="font-semibold text-emerald-300">
+                    {getHabitatCapacityForLevel(1)} plazas iniciales
+                  </span>{' '}
+                  (ampliable hasta {getHabitatCapacityForLevel(MAX_HABITAT_LEVEL)} en Nv.{' '}
+                  {MAX_HABITAT_LEVEL}). El precio sube por cantidad de hábitats desbloqueados, sin importar el tipo.
+                </p>
               </div>
             </div>
 
@@ -571,7 +581,7 @@ export function HabitatsView({
                   : 'cursor-not-allowed bg-slate-800 text-slate-500'
               }`}
             >
-              Desbloquear ({formatMoney(selectedConfig.cost)})
+              Desbloquear ({formatMoney(nextUnlockCost)})
             </button>
           </div>
         </div>
