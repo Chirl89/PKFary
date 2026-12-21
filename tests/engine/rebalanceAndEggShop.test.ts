@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getRegionSpecies } from '../../src/data/regions';
 import {
   appendHabitatCaptureHistory,
   assignPokemonToBreeding,
@@ -328,12 +329,16 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
 
   it('Los pases gratuitos sirven para cualquier zona desbloqueada, permiten pagar en ₽ opcionalmente y respetan bloqueos/Radar', () => {
     const rng = createSeededRng(303);
+    const kantoNonLegIds = getRegionSpecies('kanto')
+      .filter((s) => !s.isLegendary)
+      .map((s) => s.id);
     let state: SaveState = {
       ...createInitialSaveState(),
       money: 200,
       specialPoints: 15,
       starterExpeditionPasses: 2,
       starterExpeditionPassProgress: 0,
+      discoveredSpeciesIds: kantoNonLegIds,
     };
 
     // 1. Con pases disponibles, el jugador puede elegir pagar en ₽ en Bosque Verde sin gastar pases

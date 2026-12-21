@@ -207,6 +207,9 @@ export interface RegionDexProgress {
   completed: boolean;
   percent: number;
   missingSpeciesIds: number[];
+  nonLegendaryDiscovered: number;
+  nonLegendaryTotal: number;
+  legendariesUnlocked: boolean;
 }
 
 export function getRegionDexProgress(
@@ -217,9 +220,18 @@ export function getRegionDexProgress(
   const regionSpecies = getRegionSpecies(regionId);
   const missingSpeciesIds: number[] = [];
   let discovered = 0;
+  let nonLegendaryTotal = 0;
+  let nonLegendaryDiscovered = 0;
 
   for (const sp of regionSpecies) {
-    if (discoveredSet.has(sp.id)) {
+    const isDiscovered = discoveredSet.has(sp.id);
+    if (!sp.isLegendary) {
+      nonLegendaryTotal += 1;
+      if (isDiscovered) {
+        nonLegendaryDiscovered += 1;
+      }
+    }
+    if (isDiscovered) {
       discovered += 1;
     } else {
       missingSpeciesIds.push(sp.id);
@@ -229,6 +241,8 @@ export function getRegionDexProgress(
   const total = regionSpecies.length;
   const completed = total > 0 && discovered >= total;
   const percent = total > 0 ? Math.round((discovered / total) * 100) : 100;
+  const legendariesUnlocked =
+    nonLegendaryTotal > 0 && nonLegendaryDiscovered >= nonLegendaryTotal;
 
   return {
     regionId,
@@ -237,7 +251,17 @@ export function getRegionDexProgress(
     completed,
     percent,
     missingSpeciesIds,
+    nonLegendaryDiscovered,
+    nonLegendaryTotal,
+    legendariesUnlocked,
   };
+}
+
+export function areRegionLegendariesUnlocked(
+  regionId: RegionId,
+  discoveredSpeciesIds: readonly number[],
+): boolean {
+  return getRegionDexProgress(regionId, discoveredSpeciesIds).legendariesUnlocked;
 }
 
 export function isRegionUnlocked(
