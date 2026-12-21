@@ -7,9 +7,11 @@ import {
   type CloudSyncStatus,
   type CloudUser,
 } from '../persistence/cloudSaveRepository';
-import type { GameStore } from '../store/gameStore';
+import type { CloudMutationPriority, GameStore } from '../store/gameStore';
 
 const AUTO_CLOUD_PUSH_INTERVAL_MS = 60_000;
+const DEBOUNCED_MUTATION_PUSH_MS = 2_500;
+const IMMEDIATE_MUTATION_PUSH_MS = 400;
 
 export interface CloudSyncController {
   isConfigured: boolean;
@@ -48,6 +50,19 @@ export function useCloudSync(
 
   const syncInFlightRef = useRef(false);
   const hasConflictRef = useRef(false);
+  const reconciledRef = useRef(false);
+  const pendingPushRef = useRef(false);
+  const lastKnownRemoteUpdatedAtRef = useRef<string | null>(null);
+  const debounceTimerRef = useRef<number | null>(null);
+  const scheduledPriorityRef = useRef<CloudMutationPriority | null>(null);
+
+  const clearScheduledPush = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+      scheduledPriorityRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     hasConflictRef.current = conflict !== null;
@@ -59,9 +74,13 @@ export function useCloudSync(
       setUser(nextUser);
       setConflict(null);
       setErrorMessage(null);
+      reconciledRef.current = false;
+      pendingPushRef.current = false;
+      lastKnownRemoteUpdatedAtRef.current = null;
+      clearScheduledPush();
       setStatus(nextUser ? 'idle' : 'signed_out');
     });
-  }, [isConfigured, repository]);
+  }, [clearScheduledPush, isConfigured, repository]);
 
   const signInWithGoogle = useCallback(async () => {
     if (!isConfigured) return;
@@ -82,43 +101,99 @@ export function useCloudSync(
 
   const signOut = useCallback(async () => {
     if (!isConfigured) return;
+    clearScheduledPush();
+    reconciledRef.current = false;
+    pendingPushRef.current = false;
+    lastKnownRemoteUpdatedAtRef.current = null;
     setErrorMessage(null);
     setConflict(null);
     await repository.signOut();
     setUser(null);
     setStatus('signed_out');
-  }, [isConfigured, repository]);
+  }, [clearScheduledPush, isConfigured, repository]);
+
+  const executePush = useCallback(
+    async (options?: { force?: boolean }) => {
+      if (!isConfigured || !user) return;
+      const force = options?.force === true;
+
+      if (!force && (hasConflictRef.current || !reconciledRef.current)) {
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setStatus('pending');
+        return;
+      }
+
+      if (syncInFlightRef.current) {
+        pendingPushRef.current = true;
+        return;
+      }
+
+      if (!force && !store.hasPendingCloudChanges()) {
+        return;
+      }
+
+      clearScheduledPush();
+      syncInFlightRef.current = true;
+      pendingPushRef.current = false;
+      setErrorMessage(null);
+      setStatus('syncing');
+
+      try {
+        store.persistNow();
+        const localState = store.getSnapshot().state;
+        const saved = await repository.push(user.uid, localState);
+        store.markCloudSynced();
+        reconciledRef.current = true;
+        lastKnownRemoteUpdatedAtRef.current = saved.updatedAt;
+        setLastSyncedAt(saved.updatedAt);
+        setConflict(null);
+        setStatus('synced');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error al subir la partida a la nube.';
+        setErrorMessage(msg);
+        setStatus('error');
+      } finally {
+        syncInFlightRef.current = false;
+        if (pendingPushRef.current && !hasConflictRef.current && reconciledRef.current) {
+          pendingPushRef.current = false;
+          debounceTimerRef.current = window.setTimeout(() => {
+            debounceTimerRef.current = null;
+            scheduledPriorityRef.current = null;
+            void executePush();
+          }, IMMEDIATE_MUTATION_PUSH_MS);
+          scheduledPriorityRef.current = 'immediate';
+        }
+      }
+    },
+    [clearScheduledPush, isConfigured, repository, store, user],
+  );
 
   const pushNow = useCallback(async () => {
-    if (!isConfigured || !user || syncInFlightRef.current) return;
-    syncInFlightRef.current = true;
-    setErrorMessage(null);
-    setStatus('syncing');
-    try {
-      store.persistNow();
-      const localState = store.getSnapshot().state;
-      const saved = await repository.push(user.uid, localState);
-      store.markCloudSynced();
-      setLastSyncedAt(saved.updatedAt);
-      setConflict(null);
-      setStatus('synced');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Error al subir la partida a la nube.';
-      setErrorMessage(msg);
-      setStatus('error');
-    } finally {
-      syncInFlightRef.current = false;
-    }
-  }, [isConfigured, repository, store, user]);
+    await executePush({ force: true });
+  }, [executePush]);
 
   const runSync = useCallback(
     async (preferNewer: boolean) => {
       if (!isConfigured || !user || syncInFlightRef.current) return;
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setStatus(store.hasPendingCloudChanges() ? 'pending' : 'idle');
+        return;
+      }
+
+      clearScheduledPush();
       syncInFlightRef.current = true;
+      pendingPushRef.current = false;
       setErrorMessage(null);
       setStatus('syncing');
+
       try {
         const anchorUpdatedAt = store.getSyncAnchorUpdatedAt();
+        const localIsFreshStarter = store.isFreshUntouchedSave();
+        const localHasUserChanges = store.hasUserChangesSinceCloudSync();
         store.persistNow();
         const localState = store.getSnapshot().state;
         const remote = await repository.pull(user.uid);
@@ -126,6 +201,8 @@ export function useCloudSync(
         if (!remote) {
           const saved = await repository.push(user.uid, localState);
           store.markCloudSynced();
+          reconciledRef.current = true;
+          lastKnownRemoteUpdatedAtRef.current = saved.updatedAt;
           setLastSyncedAt(saved.updatedAt);
           setConflict(null);
           setStatus('synced');
@@ -135,24 +212,35 @@ export function useCloudSync(
         const comparison = compareLocalAndRemoteSave(localState, remote.state, {
           preferNewer,
           localUpdatedAtOverride: anchorUpdatedAt,
+          localIsFreshStarter,
+          localHasUserChanges,
+          lastKnownRemoteUpdatedAt: lastKnownRemoteUpdatedAtRef.current,
         });
+
         if (comparison === 'equal') {
           store.markCloudSynced();
+          reconciledRef.current = true;
+          lastKnownRemoteUpdatedAtRef.current = remote.updatedAt;
           setLastSyncedAt(remote.updatedAt);
           setConflict(null);
           setStatus('synced');
         } else if (comparison === 'local_newer') {
           const saved = await repository.push(user.uid, localState);
           store.markCloudSynced();
+          reconciledRef.current = true;
+          lastKnownRemoteUpdatedAtRef.current = saved.updatedAt;
           setLastSyncedAt(saved.updatedAt);
           setConflict(null);
           setStatus('synced');
         } else if (comparison === 'remote_newer') {
           store.replaceStateFromCloud(remote.state);
+          reconciledRef.current = true;
+          lastKnownRemoteUpdatedAtRef.current = remote.updatedAt;
           setLastSyncedAt(remote.updatedAt);
           setConflict(null);
           setStatus('synced');
         } else {
+          reconciledRef.current = false;
           setConflict({
             localState,
             remoteState: remote.state,
@@ -167,62 +255,138 @@ export function useCloudSync(
         setStatus('error');
       } finally {
         syncInFlightRef.current = false;
+        if (pendingPushRef.current && !hasConflictRef.current && reconciledRef.current) {
+          pendingPushRef.current = false;
+          debounceTimerRef.current = window.setTimeout(() => {
+            debounceTimerRef.current = null;
+            scheduledPriorityRef.current = null;
+            void executePush();
+          }, IMMEDIATE_MUTATION_PUSH_MS);
+          scheduledPriorityRef.current = 'immediate';
+        }
       }
     },
-    [isConfigured, repository, store, user],
+    [clearScheduledPush, executePush, isConfigured, repository, store, user],
   );
 
   const syncNow = useCallback(async () => {
     await runSync(false);
   }, [runSync]);
 
-  // Auto-sync real entre dispositivos (iOS <-> PC):
-  // 1) Al hidratarse la sesión, reconcilia automáticamente adoptando la partida más reciente.
-  // 2) Al volver a primer plano (visibilitychange -> visible), reconcilia desde la nube.
-  // 3) Al pasar a segundo plano (hidden / pagehide) y cada 60 s activo, sube a la nube.
+  const scheduleReactivePush = useCallback(
+    (priority: CloudMutationPriority) => {
+      if (!isConfigured || !user || hasConflictRef.current) return;
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setStatus('pending');
+        return;
+      }
+
+      if (syncInFlightRef.current) {
+        pendingPushRef.current = true;
+        return;
+      }
+
+      if (!reconciledRef.current) {
+        setStatus('pending');
+        void runSync(true);
+        return;
+      }
+
+      // Si ya hay un push inmediato programado, no degradarlo a debounce largo
+      if (scheduledPriorityRef.current === 'immediate' && priority === 'debounced') {
+        return;
+      }
+
+      clearScheduledPush();
+      setStatus((prev) => (prev === 'syncing' || prev === 'conflict' ? prev : 'pending'));
+
+      const delayMs =
+        priority === 'immediate' ? IMMEDIATE_MUTATION_PUSH_MS : DEBOUNCED_MUTATION_PUSH_MS;
+      scheduledPriorityRef.current = priority;
+      debounceTimerRef.current = window.setTimeout(() => {
+        debounceTimerRef.current = null;
+        scheduledPriorityRef.current = null;
+        void executePush();
+      }, delayMs);
+    },
+    [clearScheduledPush, executePush, isConfigured, runSync, user],
+  );
+
+  // Auto-sync reactivo y blindado entre dispositivos (iOS <-> PC):
+  // 1) Al abrir/autenticarse, reconcilia primero contra la nube antes de permitir pushes.
+  // 2) Tras cada acción relevante del jugador, sube con debounce de 2,5 s (o 400 ms en hitos).
+  // 3) Cada 60 s activo, sube respaldo periódico si hay cambios pendientes.
+  // 4) Al volver a primer plano (visible) o recuperar red (online), reconcilia primero.
+  // 5) Al pasar a segundo plano (hidden / pagehide), intenta volcar cambios pendientes.
   useEffect(() => {
     if (!isConfigured || !user) return;
 
+    reconciledRef.current = false;
     void runSync(true);
+
+    const unsubscribeMutations = store.subscribeMutations((event) => {
+      scheduleReactivePush(event.priority);
+    });
 
     const handleVisibility = () => {
       if (hasConflictRef.current) return;
       if (document.visibilityState === 'hidden') {
-        void pushNow();
+        if (reconciledRef.current && store.hasPendingCloudChanges()) {
+          void executePush();
+        }
       } else if (document.visibilityState === 'visible') {
+        reconciledRef.current = false;
         void runSync(true);
       }
     };
 
     const handlePageHide = () => {
+      if (!hasConflictRef.current && reconciledRef.current && store.hasPendingCloudChanges()) {
+        void executePush();
+      }
+    };
+
+    const handleOnline = () => {
       if (!hasConflictRef.current) {
-        void pushNow();
+        void runSync(true);
       }
     };
 
     const periodicTimer = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && !hasConflictRef.current) {
-        void pushNow();
+      if (
+        document.visibilityState === 'visible' &&
+        !hasConflictRef.current &&
+        reconciledRef.current &&
+        store.hasPendingCloudChanges()
+      ) {
+        void executePush();
       }
     }, AUTO_CLOUD_PUSH_INTERVAL_MS);
 
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('online', handleOnline);
 
     return () => {
+      unsubscribeMutations();
+      clearScheduledPush();
       window.clearInterval(periodicTimer);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('online', handleOnline);
     };
-  }, [isConfigured, pushNow, runSync, user]);
+  }, [clearScheduledPush, executePush, isConfigured, runSync, scheduleReactivePush, store, user]);
 
   const resolveConflictUseLocal = useCallback(async () => {
-    await pushNow();
-  }, [pushNow]);
+    await executePush({ force: true });
+  }, [executePush]);
 
   const resolveConflictUseRemote = useCallback(() => {
     if (!conflict) return;
     store.replaceStateFromCloud(conflict.remoteState);
+    reconciledRef.current = true;
+    lastKnownRemoteUpdatedAtRef.current = conflict.remoteUpdatedAt;
     setLastSyncedAt(conflict.remoteUpdatedAt);
     setConflict(null);
     setStatus('synced');

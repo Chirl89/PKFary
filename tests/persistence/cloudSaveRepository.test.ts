@@ -48,4 +48,58 @@ describe('CloudSaveRepository & conflict detection', () => {
     expect(downloaded).not.toBeNull();
     expect(downloaded?.state.money).toBe(4200);
   });
+
+  it('nunca permite que una partida virgen recién creada pise una partida existente en la nube', () => {
+    const base = createPlayableInitialSaveState();
+    const freshLocal = {
+      ...base,
+      updatedAt: '2026-12-21T12:00:00.000Z',
+      money: 150,
+    };
+    const existingRemote = {
+      ...base,
+      updatedAt: '2026-12-21T11:55:00.000Z',
+      money: 25_000,
+    };
+
+    expect(
+      compareLocalAndRemoteSave(freshLocal, existingRemote, {
+        preferNewer: true,
+        localIsFreshStarter: true,
+      }),
+    ).toBe('remote_newer');
+  });
+
+  it('detecta escrituras de otro dispositivo y solo abre conflicto si hubo acciones locales divergentes', () => {
+    const base = createPlayableInitialSaveState();
+    const lastKnown = '2026-12-21T10:00:00.000Z';
+    const remoteFromOtherDevice = {
+      ...base,
+      updatedAt: '2026-12-21T10:05:00.000Z',
+      money: 8000,
+    };
+    const localWithTicksOnly = {
+      ...base,
+      updatedAt: '2026-12-21T10:06:00.000Z',
+      money: 1200,
+    };
+
+    // Sin acciones locales del usuario, adopta los cambios del otro dispositivo
+    expect(
+      compareLocalAndRemoteSave(localWithTicksOnly, remoteFromOtherDevice, {
+        preferNewer: true,
+        lastKnownRemoteUpdatedAt: lastKnown,
+        localHasUserChanges: false,
+      }),
+    ).toBe('remote_newer');
+
+    // Con acciones locales reales divergentes, exige resolución manual para no perder cambios
+    expect(
+      compareLocalAndRemoteSave(localWithTicksOnly, remoteFromOtherDevice, {
+        preferNewer: true,
+        lastKnownRemoteUpdatedAt: lastKnown,
+        localHasUserChanges: true,
+      }),
+    ).toBe('conflict');
+  });
 });

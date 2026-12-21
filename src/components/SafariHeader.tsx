@@ -39,11 +39,13 @@ export function SafariHeader({
     ? null
     : cloudSyncStatus === 'syncing'
       ? { label: '☁️↻', color: 'bg-sky-500/20 text-sky-200 border-sky-500/40', title: 'Sincronizando partida con la nube...' }
-      : cloudSyncStatus === 'synced'
-        ? { label: '☁️✓', color: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', title: 'Partida sincronizada en la nube' }
-        : cloudSyncStatus === 'conflict' || cloudSyncStatus === 'error'
-          ? { label: '☁️!', color: 'bg-amber-500/20 text-amber-200 border-amber-500/45', title: 'Revisa el estado de sincronización en Ajustes' }
-          : { label: '☁️', color: 'bg-slate-800 text-slate-300 border-slate-700', title: 'Sesión en la nube activa' };
+      : cloudSyncStatus === 'pending'
+        ? { label: '☁️•', color: 'bg-sky-500/15 text-sky-200 border-sky-400/35', title: 'Cambios locales pendientes de subir a la nube' }
+        : cloudSyncStatus === 'synced'
+          ? { label: '☁️✓', color: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', title: 'Partida sincronizada en la nube' }
+          : cloudSyncStatus === 'conflict' || cloudSyncStatus === 'error'
+            ? { label: '☁️!', color: 'bg-amber-500/20 text-amber-200 border-amber-500/45', title: 'Revisa el estado de sincronización en Ajustes' }
+            : { label: '☁️', color: 'bg-slate-800 text-slate-300 border-slate-700', title: 'Sesión en la nube activa' };
   const roundedSatisfaction = Math.round(satisfaction);
   const satisfactionColor =
     roundedSatisfaction >= 70

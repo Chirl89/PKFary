@@ -32,6 +32,7 @@ export type CloudSyncStatus =
   | 'unconfigured'
   | 'signed_out'
   | 'idle'
+  | 'pending'
   | 'syncing'
   | 'synced'
   | 'conflict'
@@ -155,7 +156,7 @@ export class FirebaseCloudSaveRepository implements CloudSaveRepository {
       appVersion: APP_VERSION,
       updatedAt,
     };
-    const payloadJson = exportSaveJson(normalized);
+    const payloadJson = exportSaveJson(normalized, { preserveUpdatedAt: true });
 
     if (payloadJson.length > 800_000) {
       throw new Error('La partida supera el tamaño máximo seguro para Firestore (800 KB).');
@@ -186,8 +187,14 @@ const TIMESTAMP_TOLERANCE_MS = 5_000;
 export interface CompareSaveOptions {
   /** Si true (auto-sync entre dispositivos), adopta la versión más reciente por timestamp sin bloquear con conflicto. */
   preferNewer?: boolean;
-  /** Timestamp real de referencia local (ej. antes de simular el tick offline al arrancar). */
+  /** Timestamp real de referencia local (ej. antes de simular el tick offline al arrancar o reanudar). */
   localUpdatedAtOverride?: string;
+  /** Si true, la partida local es un seed inicial recién creado sin acciones del jugador: nunca pisa una partida en la nube. */
+  localIsFreshStarter?: boolean;
+  /** Si true, el jugador realizó acciones locales reales desde la última sincronización en la nube. */
+  localHasUserChanges?: boolean;
+  /** Último timestamp remoto conocido por este dispositivo en la sesión actual (detecta escrituras de otro dispositivo). */
+  lastKnownRemoteUpdatedAt?: string | null;
 }
 
 /**
@@ -199,6 +206,12 @@ export function compareLocalAndRemoteSave(
   remoteState: SaveState,
   options?: CompareSaveOptions,
 ): SaveComparison {
+  // Protección crítica: una partida virgen recién creada en un dispositivo nuevo (o tras borrar caché)
+  // jamás debe pisar una partida real existente en la nube.
+  if (options?.localIsFreshStarter && remoteState.pokemon.length > 0) {
+    return 'remote_newer';
+  }
+
   const localMs = Date.parse(options?.localUpdatedAtOverride ?? localState.updatedAt);
   const remoteMs = Date.parse(remoteState.updatedAt);
 
@@ -210,6 +223,17 @@ export function compareLocalAndRemoteSave(
 
   if (!Number.isFinite(localMs) || !Number.isFinite(remoteMs)) {
     return sameProgress ? 'equal' : 'conflict';
+  }
+
+  // Si otro dispositivo subió una versión posterior a la última conocida por esta sesión:
+  if (options?.lastKnownRemoteUpdatedAt) {
+    const lastKnownMs = Date.parse(options.lastKnownRemoteUpdatedAt);
+    if (Number.isFinite(lastKnownMs) && remoteMs > lastKnownMs + TIMESTAMP_TOLERANCE_MS) {
+      if (options.localHasUserChanges && !sameProgress) {
+        return 'conflict';
+      }
+      return 'remote_newer';
+    }
   }
 
   const diffMs = localMs - remoteMs;

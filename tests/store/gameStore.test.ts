@@ -180,4 +180,60 @@ describe('GameStore (Paso 3)', () => {
       expect(seenAfterNext.has(secondId)).toBe(true);
     }
   });
+
+  it('notifica mutaciones de nube por prioridad y preserva el ancla temporal al volver de segundo plano', () => {
+    const storage = createMemoryStorage();
+    const pastIso = new Date(Date.now() - 180_000).toISOString();
+    const seeded: SaveState = {
+      ...createPlayableInitialSaveState(),
+      updatedAt: pastIso,
+    };
+    const repo = new LocalSaveRepository(storage);
+
+    // 1) Partida nueva en dispositivo vacío empieza marcada como virgen
+    const freshStore = new GameStore(new LocalSaveRepository(createMemoryStorage()));
+    expect(freshStore.isFreshUntouchedSave()).toBe(true);
+
+    const receivedEvents: Array<{ priority: string; reason: string }> = [];
+    const unsubscribe = freshStore.subscribeMutations((ev) => {
+      receivedEvents.push({ priority: ev.priority, reason: ev.reason });
+    });
+
+    // Acción de gestión (asignar cría) emite 'debounced' y desmarca virgen
+    const [mon] = freshStore.getSnapshot().state.pokemon;
+    expect(freshStore.assignToBreeding(mon.uid)).toBe(true);
+    expect(freshStore.isFreshUntouchedSave()).toBe(false);
+    expect(freshStore.hasUserChangesSinceCloudSync()).toBe(true);
+    expect(freshStore.hasPendingCloudChanges()).toBe(true);
+    expect(receivedEvents[0]?.priority).toBe('debounced');
+
+    // Iniciar y salir de expedición emite 'immediate' al terminar
+    expect(freshStore.startExpedition('kanto-bosque-verde')).toBe(true);
+    freshStore.exitExpedition();
+    expect(receivedEvents[receivedEvents.length - 1]).toEqual({
+      priority: 'immediate',
+      reason: 'expedition_end',
+    });
+    unsubscribe();
+
+    // 2) Al reanudar tras segundo plano, el ancla conserva el timestamp previo al tick offline
+    repo.save(seeded);
+    const resumedStore = new GameStore(repo);
+    resumedStore.markCloudSynced();
+
+    // Simulamos que el estado guardado quedó 3 min atrás antes de volver a primer plano
+    const beforeResumeIso = new Date(Date.now() - 180_000).toISOString();
+    resumedStore.getSnapshot().state.updatedAt = beforeResumeIso;
+    resumedStore.handleVisibilityResume();
+
+    expect(resumedStore.getSyncAnchorUpdatedAt()).toBe(beforeResumeIso);
+    expect(Date.parse(resumedStore.getSnapshot().state.updatedAt)).toBeGreaterThan(
+      Date.parse(beforeResumeIso),
+    );
+
+    resumedStore.markCloudSynced();
+    expect(resumedStore.getSyncAnchorUpdatedAt()).toBe(
+      resumedStore.getSnapshot().state.updatedAt,
+    );
+  });
 });
