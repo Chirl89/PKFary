@@ -5,8 +5,10 @@ import {
   BREEDING_CYCLE_SECONDS,
   MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
+  areBreedersCompatible,
   calculateGeneticScore,
   calculateIvPercent,
+  evaluateGroupBreedingAttention,
   familyHasBranchedEvolution,
   findValidBreedingPairs,
   getAvailableEvolutions,
@@ -15,8 +17,8 @@ import {
   getGroupBacklogStats,
   getPokemonGroupId,
   getSpeciesBreedingConfig,
-  isBestAbility,
-  isBestNature,
+  isBestAbilityForEvaluation,
+  isBestNatureForEvaluation,
   isEligibleBreeder,
   isUntouchableInBacklog,
 } from '../engine';
@@ -100,6 +102,7 @@ export function SpeciesDetailSheet({
   const isUnbranched = isUnbranchedPreEvoGroup(familyId);
   const validPairs = findValidBreedingPairs(breeders);
   const backlogStats = getGroupBacklogStats(state, familyId);
+  const attention = evaluateGroupBreedingAttention(state, familyId);
   const activeBreedingEgg = state.eggs.find(
     (e) => e.source === 'breeding' && getEggGroupId(e) === familyId,
   );
@@ -136,9 +139,11 @@ export function SpeciesDetailSheet({
     ]),
   ).filter((hId) => state.habitats[hId]?.unlocked);
 
+  const hasDittoInBreeding = breeders.some((b) => getSpeciesById(b.speciesId)?.isDitto);
   const canAssignDittoHere =
     !isUnbranched &&
     !groupSpecies.isDitto &&
+    !hasDittoInBreeding &&
     breeders.length < MAX_BREEDERS_PER_SPECIES &&
     freeDittos.length > 0;
 
@@ -357,8 +362,8 @@ export function SpeciesDetailSheet({
                   }
                   const sp = getSpeciesById(mon.speciesId);
                   if (!sp) return null;
-                  const starNature = isBestNature(sp, mon.nature);
-                  const starAbility = isBestAbility(sp, mon.ability);
+                  const starNature = isBestNatureForEvaluation(mon);
+                  const starAbility = isBestAbilityForEvaluation(mon);
                   const ivPct = calculateIvPercent(mon.ivs);
                   const score = calculateGeneticScore(mon);
 
@@ -409,7 +414,7 @@ export function SpeciesDetailSheet({
                           onClick={() => store.moveToPc(mon.uid)}
                           className="min-h-9 shrink-0 rounded-lg bg-slate-800 px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
                         >
-                          Retirar al PC
+                          Retirar
                         </button>
                       </div>
 
@@ -578,8 +583,8 @@ export function SpeciesDetailSheet({
                 Ejemplares del grupo ({familyMembers.length})
               </h3>
               <span className="rounded-lg bg-slate-950 px-2.5 py-1 text-[11px] font-semibold text-slate-300">
-                Backlog: <strong className="text-amber-300">{backlogStats.totalCount}/{MAX_BACKLOG_PER_GROUP}</strong>{' '}
-                ({backlogStats.backlogCount} Eval/PC · {backlogStats.eggCount} huevo
+                Reserva: <strong className="text-amber-300">{backlogStats.totalCount}/{MAX_BACKLOG_PER_GROUP}</strong>{' '}
+                ({backlogStats.backlogCount} en reserva · {backlogStats.eggCount} huevo
                 {backlogStats.eggCount === 1 ? '' : 's'})
               </span>
             </div>
@@ -594,16 +599,27 @@ export function SpeciesDetailSheet({
                   const sp = getSpeciesById(mon.speciesId);
                   if (!sp) return null;
 
-                  const starNature = isBestNature(sp, mon.nature);
-                  const starAbility = isBestAbility(sp, mon.ability);
+                  const starNature = isBestNatureForEvaluation(mon);
+                  const starAbility = isBestAbilityForEvaluation(mon);
                   const ivPct = calculateIvPercent(mon.ivs);
                   const score = calculateGeneticScore(mon);
-                  const eligibleForBreeding =
+                  const upgradeInfo = attention.candidateUpgrades[mon.uid];
+                  const isReadySpeciesForBreeding =
                     !isUnbranched &&
                     isEligibleBreeder(sp) &&
                     !sp.isDitto &&
-                    sp.id === groupSpecies.id &&
-                    breeders.length < MAX_BREEDERS_PER_SPECIES;
+                    sp.id === groupSpecies.id;
+                  const canAddDirectlyToBreeding =
+                    isReadySpeciesForBreeding &&
+                    breeders.length < MAX_BREEDERS_PER_SPECIES &&
+                    (breeders.length === 0 || areBreedersCompatible(breeders[0], mon));
+                  const replaceableBreeder =
+                    isReadySpeciesForBreeding && !canAddDirectlyToBreeding
+                      ? breeders.find((b) => {
+                          const others = breeders.filter((o) => o.uid !== b.uid);
+                          return others.every((o) => areBreedersCompatible(o, mon));
+                        }) ?? null
+                      : null;
                   const isUntouchable =
                     (mon.location === 'evaluation' || mon.location === 'pc') &&
                     isUntouchableInBacklog(mon, config);
@@ -617,7 +633,11 @@ export function SpeciesDetailSheet({
                   return (
                     <article
                       key={mon.uid}
-                      className="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-950/70 p-3"
+                      className={`space-y-2.5 rounded-2xl border bg-slate-950/70 p-3 ${
+                        upgradeInfo
+                          ? 'border-emerald-500/50 ring-1 ring-emerald-400/20'
+                          : 'border-slate-800'
+                      }`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5">
@@ -642,6 +662,11 @@ export function SpeciesDetailSheet({
                               <span className="text-xs font-medium text-slate-400">
                                 Nv.{mon.level}
                               </span>
+                              {upgradeInfo && (
+                                <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                                  ⬆️ {upgradeInfo.label}
+                                </span>
+                              )}
                               {mon.isShiny && (
                                 <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
                                   ★ Shiny{isUntouchable ? ' · 🔒' : ''}
@@ -680,9 +705,7 @@ export function SpeciesDetailSheet({
                           <span className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200">
                             {mon.location === 'habitat' && mon.habitatId
                               ? `${HABITAT_MAP[mon.habitatId].icon} ${HABITAT_MAP[mon.habitatId].type}`
-                              : mon.location === 'evaluation'
-                                ? 'Evaluación'
-                                : 'PC'}
+                              : 'Reserva'}
                           </span>
                           <div className="mt-1 text-[11px] text-slate-400">
                             IVs <strong className="text-emerald-300">{ivPct}%</strong> · Score{' '}
@@ -718,13 +741,34 @@ export function SpeciesDetailSheet({
 
                       {/* Acciones rápidas */}
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {eligibleForBreeding && (
+                        {canAddDirectlyToBreeding && (
                           <button
                             type="button"
                             onClick={() => store.assignToBreeding(mon.uid)}
                             className="min-h-11 rounded-xl bg-emerald-500/20 px-3 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30"
                           >
                             A Cría
+                          </button>
+                        )}
+
+                        {replaceableBreeder && (
+                          <button
+                            type="button"
+                            onClick={() => store.replaceBreeder(mon.uid, replaceableBreeder.uid)}
+                            className={`min-h-11 rounded-xl px-3 text-xs font-semibold transition ${
+                              upgradeInfo
+                                ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                                : 'bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-400/35 hover:bg-emerald-500/25'
+                            }`}
+                          >
+                            Reemplazar{' '}
+                            {replaceableBreeder.gender === 'M'
+                              ? '♂'
+                              : replaceableBreeder.gender === 'F'
+                                ? '♀'
+                                : getSpeciesById(replaceableBreeder.speciesId)?.isDitto
+                                  ? 'Ditto'
+                                  : 'Cría'}
                           </button>
                         )}
 
@@ -762,7 +806,7 @@ export function SpeciesDetailSheet({
                             onClick={() => store.moveToPc(mon.uid)}
                             className="min-h-11 rounded-xl bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700"
                           >
-                            A PC
+                            A Reserva
                           </button>
                         )}
 

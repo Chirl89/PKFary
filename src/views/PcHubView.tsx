@@ -3,11 +3,13 @@ import { getSpeciesById, isUnbranchedPreEvoGroup } from '../data/speciesCatalog'
 import {
   MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
+  evaluateGroupBreedingAttention,
   findValidBreedingPairs,
   getEggGroupId,
   getGroupBacklogStats,
   getPokemonGroupId,
   getSpeciesBreedingConfig,
+  type BreederUpgradeInfo,
   type BreedingPauseReason,
 } from '../engine';
 import { POKEMON_TYPES, type PokemonInstance, type PokemonType, type SaveState } from '../types';
@@ -20,7 +22,8 @@ interface PcHubViewProps {
   onSelectFamily: (groupId: number) => void;
 }
 
-type HubQuickFilter = 'all' | 'breeding' | 'evaluation' | 'pending' | 'shiny';
+type HubQuickFilter = 'all' | 'attention' | 'breeding' | 'evaluation' | 'pending' | 'shiny';
+type HubSortOption = 'attention' | 'pokedex' | 'name' | 'score' | 'count';
 
 interface GroupSummary {
   groupId: number;
@@ -34,19 +37,26 @@ interface GroupSummary {
   backlogTotalCount: number;
   backlogPokemonCount: number;
   eggCount: number;
-  evaluationCount: number;
   habitatCount: number;
   pendingEvoCount: number;
   hasShiny: boolean;
   autoRelease: boolean;
   pauseReason: BreedingPauseReason;
   incubatingSecondsRemaining: number | null;
+  needsAttention: boolean;
+  attentionPriority: number;
+  bestScoreInGroup: number;
+  betterMaleCandidate: BreederUpgradeInfo | null;
+  betterFemaleCandidate: BreederUpgradeInfo | null;
+  betterGenderlessCandidate: BreederUpgradeInfo | null;
+  canCompletePair: boolean;
 }
 
 export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
   const [search, setSearch] = useState('');
   const [selectedType, setSelectedType] = useState<PokemonType | 'ALL'>('ALL');
   const [quickFilter, setQuickFilter] = useState<HubQuickFilter>('all');
+  const [sortBy, setSortBy] = useState<HubSortOption>('attention');
 
   const groups = useMemo<GroupSummary[]>(() => {
     const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
@@ -72,20 +82,17 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         .filter((p): p is PokemonInstance => Boolean(p && p.location === 'breeding'));
       const validPairs = findValidBreedingPairs(breeders);
       const backlogStats = getGroupBacklogStats(state, groupId);
+      const attention = evaluateGroupBreedingAttention(state, groupId);
 
-      let evaluationCount = 0;
       let habitatCount = 0;
       let ownCount = 0;
-      let pendingEvoCount = 0;
       let hasShiny = breeders.some((b) => b.isShiny);
 
       for (const mon of state.pokemon) {
         if (getPokemonGroupId(mon) !== groupId) continue;
         ownCount += 1;
         if (mon.isShiny) hasShiny = true;
-        if (mon.pendingEvolution) pendingEvoCount += 1;
-        if (mon.location === 'evaluation') evaluationCount += 1;
-        else if (mon.location === 'habitat') habitatCount += 1;
+        if (mon.location === 'habitat') habitatCount += 1;
       }
 
       const activeBreedingEgg = state.eggs.find(
@@ -104,9 +111,8 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         backlogTotalCount: backlogStats.totalCount,
         backlogPokemonCount: backlogStats.backlogCount,
         eggCount: backlogStats.eggCount,
-        evaluationCount,
         habitatCount,
-        pendingEvoCount,
+        pendingEvoCount: attention.pendingEvoCount,
         hasShiny,
         autoRelease: config.autoRelease,
         pauseReason:
@@ -118,20 +124,24 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         incubatingSecondsRemaining: activeBreedingEgg
           ? activeBreedingEgg.ticksRemaining
           : null,
+        needsAttention: attention.needsAttention,
+        attentionPriority: attention.attentionPriority,
+        bestScoreInGroup: attention.bestScoreInGroup,
+        betterMaleCandidate: attention.betterMaleCandidate,
+        betterFemaleCandidate: attention.betterFemaleCandidate,
+        betterGenderlessCandidate: attention.betterGenderlessCandidate,
+        canCompletePair: attention.canCompletePair,
       });
     }
 
-    return result.sort((a, b) => {
-      if (b.pendingEvoCount !== a.pendingEvoCount) return b.pendingEvoCount - a.pendingEvoCount;
-      if (b.evaluationCount !== a.evaluationCount) return b.evaluationCount - a.evaluationCount;
-      return a.groupId - b.groupId;
-    });
+    return result;
   }, [state]);
 
   const filteredGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return groups.filter((g) => {
+    const filtered = groups.filter((g) => {
       if (selectedType !== 'ALL' && !g.types.includes(selectedType)) return false;
+      if (quickFilter === 'attention' && !g.needsAttention) return false;
       if (quickFilter === 'breeding' && g.breederCount === 0) return false;
       if (quickFilter === 'evaluation' && g.backlogPokemonCount === 0) return false;
       if (quickFilter === 'pending' && g.pendingEvoCount === 0) return false;
@@ -139,9 +149,37 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
       if (!q) return true;
       return g.name.toLowerCase().includes(q) || String(g.groupId).includes(q);
     });
-  }, [groups, search, selectedType, quickFilter]);
+
+    return filtered.sort((a, b) => {
+      switch (sortBy) {
+        case 'attention':
+          if (b.attentionPriority !== a.attentionPriority) {
+            return b.attentionPriority - a.attentionPriority;
+          }
+          if (b.pendingEvoCount !== a.pendingEvoCount) {
+            return b.pendingEvoCount - a.pendingEvoCount;
+          }
+          return a.groupId - b.groupId;
+        case 'pokedex':
+          return a.groupId - b.groupId;
+        case 'name':
+          return a.name.localeCompare(b.name, 'es');
+        case 'score':
+          if (b.bestScoreInGroup !== a.bestScoreInGroup) {
+            return b.bestScoreInGroup - a.bestScoreInGroup;
+          }
+          return a.groupId - b.groupId;
+        case 'count':
+          if (b.totalCount !== a.totalCount) {
+            return b.totalCount - a.totalCount;
+          }
+          return a.groupId - b.groupId;
+      }
+    });
+  }, [groups, search, selectedType, quickFilter, sortBy]);
 
   const pendingGroups = groups.filter((g) => g.pendingEvoCount > 0);
+  const attentionCount = groups.filter((g) => g.needsAttention).length;
 
   return (
     <section className="space-y-4">
@@ -161,8 +199,8 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         </div>
       )}
 
-      {/* Filtros estilo HOME */}
-      <div className="grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Filtros y ordenación de la Zona de Cría */}
+      <div className="grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-300">
           Buscar especie (etapa final) o ID
           <input
@@ -190,14 +228,30 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
           </select>
         </label>
 
+        <label className="flex flex-col gap-1 text-xs font-medium text-slate-300">
+          Ordenar por
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as HubSortOption)}
+            className="min-h-11 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white focus:border-emerald-400 focus:outline-none"
+          >
+            <option value="attention">Requiere atención (por defecto)</option>
+            <option value="pokedex">N.º Pokédex</option>
+            <option value="name">Nombre (A–Z)</option>
+            <option value="score">Mejor puntuación genética</option>
+            <option value="count">Cantidad de ejemplares</option>
+          </select>
+        </label>
+
         <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-1">
           <span className="text-xs font-medium text-slate-300">Vista rápida</span>
           <div className="flex flex-wrap gap-1.5">
             {(
               [
                 ['all', 'Todas'],
+                ['attention', `Atención${attentionCount > 0 ? ` (${attentionCount})` : ''}`],
                 ['breeding', 'Con Cría'],
-                ['evaluation', 'Backlog'],
+                ['evaluation', 'Reserva'],
                 ['pending', 'Evolución'],
                 ['shiny', 'Shiny'],
               ] as const
@@ -219,130 +273,173 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
         <span>
-          <strong className="text-white">{filteredGroups.length}</strong> grupos (etapa final) ·{' '}
-          <strong className="text-white">{state.pokemon.length}</strong> ejemplares totales
+          <strong className="text-white">{filteredGroups.length}</strong> especies ·{' '}
+          <strong className="text-white">{state.pokemon.length}</strong> ejemplares
+          {attentionCount > 0 && (
+            <>
+              {' '}·{' '}
+              <strong className="text-amber-300">
+                {attentionCount} requieren atención
+              </strong>
+            </>
+          )}
         </span>
         <span>
-          {MAX_BREEDERS_PER_SPECIES} Cría + máx. {MAX_BACKLOG_PER_GROUP} Backlog por especie
+          {MAX_BREEDERS_PER_SPECIES} Cría + máx. {MAX_BACKLOG_PER_GROUP} Reserva por especie
         </span>
       </div>
 
       {filteredGroups.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-8 text-center">
           <p className="text-sm font-semibold text-slate-300">
-            No hay grupos que coincidan con el filtro actual.
+            No hay especies que coincidan con el filtro actual.
           </p>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredGroups.map((group) => (
-            <button
-              key={group.groupId}
-              type="button"
-              onClick={() => onSelectFamily(group.groupId)}
-              className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 text-left transition hover:border-emerald-500/50 hover:bg-slate-900"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-3">
-                  <PokemonSprite
-                    slug={group.slug}
-                    name={group.name}
-                    isShiny={group.hasShiny}
-                    size={56}
-                  />
-                  <div>
-                    <span className="font-mono text-[11px] text-slate-400">
-                      {formatSpeciesNumber(group.groupId)}
+          {filteredGroups.map((group) => {
+            const hasUpgrade = Boolean(
+              group.betterMaleCandidate ||
+                group.betterFemaleCandidate ||
+                group.betterGenderlessCandidate,
+            );
+            return (
+              <button
+                key={group.groupId}
+                type="button"
+                onClick={() => onSelectFamily(group.groupId)}
+                className={`flex flex-col gap-3 rounded-2xl border p-3.5 text-left transition hover:bg-slate-900 ${
+                  group.pendingEvoCount > 0
+                    ? 'border-fuchsia-500/50 bg-slate-900/90 hover:border-fuchsia-400'
+                    : hasUpgrade || group.canCompletePair
+                      ? 'border-emerald-500/50 bg-slate-900/90 hover:border-emerald-400'
+                      : group.needsAttention
+                        ? 'border-amber-500/45 bg-slate-900/90 hover:border-amber-400'
+                        : 'border-slate-800 bg-slate-900/80 hover:border-emerald-500/50'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <PokemonSprite
+                      slug={group.slug}
+                      name={group.name}
+                      isShiny={group.hasShiny}
+                      size={56}
+                    />
+                    <div>
+                      <span className="font-mono text-[11px] text-slate-400">
+                        {formatSpeciesNumber(group.groupId)}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="text-sm font-bold text-white">{group.name}</h3>
+                        {group.isUnbranched && (
+                          <span className="rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-fuchsia-200">
+                            Sin rama
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {group.types.map((t) => (
+                          <TypeBadge key={t} type={t} />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="rounded-lg bg-slate-800 px-2 py-0.5 text-xs font-bold text-white">
+                      ×{group.totalCount}
                     </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <h3 className="text-sm font-bold text-white">{group.name}</h3>
-                      {group.isUnbranched && (
-                        <span className="rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-fuchsia-200">
-                          Sin rama
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {group.types.map((t) => (
-                        <TypeBadge key={t} type={t} />
-                      ))}
-                    </div>
+                    {group.pendingEvoCount > 0 && (
+                      <span className="rounded-md bg-fuchsia-500/25 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
+                        ✨ Evo
+                      </span>
+                    )}
+                    {group.canCompletePair && (
+                      <span className="rounded-md bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                        💞 Pareja lista
+                      </span>
+                    )}
+                    {!group.canCompletePair && group.betterMaleCandidate && (
+                      <span className="rounded-md bg-sky-500/25 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                        ⬆️ Mejor ♂
+                      </span>
+                    )}
+                    {!group.canCompletePair && group.betterFemaleCandidate && (
+                      <span className="rounded-md bg-pink-500/25 px-1.5 py-0.5 text-[10px] font-bold text-pink-200">
+                        ⬆️ Mejor ♀
+                      </span>
+                    )}
+                    {!group.canCompletePair && group.betterGenderlessCandidate && (
+                      <span className="rounded-md bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                        ⬆️ Mejor cría
+                      </span>
+                    )}
+                    {group.pauseReason && (
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                          group.pauseReason === 'incubating'
+                            ? 'bg-indigo-500/20 text-indigo-200'
+                            : 'bg-amber-500/20 text-amber-200'
+                        }`}
+                      >
+                        {group.pauseReason === 'incubating'
+                          ? group.incubatingSecondsRemaining !== null
+                            ? `🥚 ${formatDuration(group.incubatingSecondsRemaining)}`
+                            : '🥚 Incubando'
+                          : group.pauseReason === 'untouchables_full'
+                            ? '⏸ 5 Shinies'
+                            : '⏸ Cría 5/5'}
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex flex-col items-end gap-1">
-                  <span className="rounded-lg bg-slate-800 px-2 py-0.5 text-xs font-bold text-white">
-                    ×{group.totalCount}
-                  </span>
-                  {group.pendingEvoCount > 0 && (
-                    <span className="rounded-md bg-fuchsia-500/25 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
-                      ✨ Evo
-                    </span>
-                  )}
-                  {group.pauseReason && (
-                    <span
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
-                        group.pauseReason === 'incubating'
-                          ? 'bg-indigo-500/20 text-indigo-200'
-                          : 'bg-amber-500/20 text-amber-200'
+                <div className="grid grid-cols-4 gap-1.5 border-t border-slate-800/90 pt-2.5 text-center text-[11px]">
+                  <div className="rounded-lg bg-slate-950/70 py-1">
+                    <div className="text-slate-500">Cría</div>
+                    <div
+                      className={`font-bold ${
+                        group.isUnbranched
+                          ? 'text-slate-500'
+                          : group.validPairsCount > 0
+                            ? 'text-emerald-300'
+                            : 'text-slate-200'
                       }`}
                     >
-                      {group.pauseReason === 'incubating'
-                        ? group.incubatingSecondsRemaining !== null
-                          ? `🥚 ${formatDuration(group.incubatingSecondsRemaining)}`
-                          : '🥚 Incubando'
-                        : group.pauseReason === 'untouchables_full'
-                          ? '⏸ 5 Shinies'
-                          : '⏸ Cría 5/5'}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-4 gap-1.5 border-t border-slate-800/90 pt-2.5 text-center text-[11px]">
-                <div className="rounded-lg bg-slate-950/70 py-1">
-                  <div className="text-slate-500">Cría</div>
-                  <div
-                    className={`font-bold ${
-                      group.isUnbranched
-                        ? 'text-slate-500'
-                        : group.validPairsCount > 0
-                          ? 'text-emerald-300'
-                          : 'text-slate-200'
-                    }`}
-                  >
-                    {group.isUnbranched
-                      ? '—'
-                      : `${group.breederCount}/${MAX_BREEDERS_PER_SPECIES}`}
+                      {group.isUnbranched
+                        ? '—'
+                        : `${group.breederCount}/${MAX_BREEDERS_PER_SPECIES}`}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-slate-950/70 py-1">
+                    <div className="text-slate-500">Reserva</div>
+                    <div
+                      className={`font-bold ${
+                        group.backlogTotalCount >= MAX_BACKLOG_PER_GROUP
+                          ? 'text-amber-300'
+                          : group.backlogTotalCount > 0
+                            ? 'text-slate-200'
+                            : 'text-slate-400'
+                      }`}
+                    >
+                      {group.backlogTotalCount}/{MAX_BACKLOG_PER_GROUP}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-slate-950/70 py-1">
+                    <div className="text-slate-500">Hábitat</div>
+                    <div className="font-bold text-sky-300">{group.habitatCount}</div>
+                  </div>
+                  <div className="rounded-lg bg-slate-950/70 py-1">
+                    <div className="text-slate-500">Huevos</div>
+                    <div className="font-bold text-indigo-300">{group.eggCount}</div>
                   </div>
                 </div>
-                <div className="rounded-lg bg-slate-950/70 py-1">
-                  <div className="text-slate-500">Backlog</div>
-                  <div
-                    className={`font-bold ${
-                      group.backlogTotalCount >= MAX_BACKLOG_PER_GROUP
-                        ? 'text-amber-300'
-                        : group.backlogTotalCount > 0
-                          ? 'text-slate-200'
-                          : 'text-slate-400'
-                    }`}
-                  >
-                    {group.backlogTotalCount}/{MAX_BACKLOG_PER_GROUP}
-                  </div>
-                </div>
-                <div className="rounded-lg bg-slate-950/70 py-1">
-                  <div className="text-slate-500">Hábitat</div>
-                  <div className="font-bold text-sky-300">{group.habitatCount}</div>
-                </div>
-                <div className="rounded-lg bg-slate-950/70 py-1">
-                  <div className="text-slate-500">Huevos</div>
-                  <div className="font-bold text-indigo-300">{group.eggCount}</div>
-                </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       )}
     </section>

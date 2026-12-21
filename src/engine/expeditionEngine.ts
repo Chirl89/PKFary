@@ -585,7 +585,7 @@ function describeRouteOutcome(
       return `¡${speciesName} capturado! Enviado directo al hábitat.`;
     case 'pc':
     case 'evaluation':
-      return `¡${speciesName} capturado! Enviado al PC Hub.`;
+      return `¡${speciesName} capturado! Enviado a la Zona de Cría.`;
     case 'released':
       return `¡${speciesName} capturado! Liberado automáticamente según tu regla de especie.`;
   }

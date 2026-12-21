@@ -16,7 +16,7 @@ import {
   isSpeciesCompatibleWithHabitat,
   registerDiscoveredSpecies,
 } from './habitatEngine';
-import { isBestAbility } from './pokemonFactory';
+import { remapAbilityForEvolution } from './pokemonFactory';
 
 /**
  * Curva progresiva de tiempo (en segundos de hábitat) necesario para subir 1 nivel.
@@ -63,27 +63,6 @@ export function canReachEvolutionTarget(
     }
   }
   return false;
-}
-
-function remapAbilityForEvolution(
-  currentAbility: string,
-  oldSpecies: Species,
-  newSpecies: Species,
-): string {
-  if (newSpecies.abilities.includes(currentAbility)) {
-    return currentAbility;
-  }
-
-  if (isBestAbility(oldSpecies, currentAbility) && newSpecies.bestAbilities.length > 0) {
-    return newSpecies.bestAbilities[0];
-  }
-
-  const oldIndex = oldSpecies.abilities.indexOf(currentAbility);
-  if (oldIndex >= 0 && oldIndex < newSpecies.abilities.length) {
-    return newSpecies.abilities[oldIndex];
-  }
-
-  return newSpecies.abilities[0];
 }
 
 export function applyEvolutionToInstance(

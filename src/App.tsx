@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   calculateSafariEconomySnapshot,
+  countGroupsNeedingAttention,
 } from './engine';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useGameLoop } from './hooks/useGameLoop';
@@ -120,9 +121,9 @@ export function App() {
 
   const economy = useMemo(() => calculateSafariEconomySnapshot(state), [state]);
 
-  const evaluationCount = useMemo(
-    () => state.pokemon.filter((p) => p.location === 'evaluation').length,
-    [state.pokemon],
+  const attentionGroupsCount = useMemo(
+    () => countGroupsNeedingAttention(state),
+    [state],
   );
 
   const pendingEvolutionsCount = useMemo(
@@ -150,7 +151,7 @@ export function App() {
       <NavBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        evaluationBadge={evaluationCount + pendingEvolutionsCount}
+        evaluationBadge={attentionGroupsCount}
         hasActiveExpedition={activeExpedition !== null}
       />
 

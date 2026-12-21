@@ -240,6 +240,7 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
         {
           speciesId: 10,
           uid: `sh_${i}`,
+          gender: 'M',
           ivs: { hp: 10 + i * 2, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
           nature: 'Seria',
           ability: 'Polvo Escudo',

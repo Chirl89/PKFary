@@ -97,7 +97,7 @@ export function HabitatScene({
               Hábitat sin Pokémon exhibidos
             </p>
             <p className="mt-1 max-w-xs text-xs text-slate-300">
-              Añade especies compatibles de tipo {habitat.type} desde el panel inferior o el PC Hub.
+              Añade especies compatibles de tipo {habitat.type} desde el panel inferior o la Zona de Cría.
             </p>
           </div>
         </div>
@@ -149,7 +149,7 @@ export function HabitatScene({
                 type="button"
                 onClick={() => onSelectPokemon(pokemon)}
                 style={styleVars}
-                aria-label={`Ver ${species.name} en el PC Hub`}
+                aria-label={`Ver ${species.name} en la Zona de Cría`}
                 title={`Ver ejemplares de ${species.name}`}
                 className={`group absolute -translate-x-1/2 -translate-y-1/2 rounded-full p-1 transition focus:outline-none focus:ring-2 focus:ring-emerald-400 ${roamClass}`}
               >

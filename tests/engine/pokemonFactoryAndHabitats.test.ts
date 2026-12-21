@@ -7,8 +7,10 @@ import {
   calculateGeneticScore,
   calculateIvPercent,
   calculateIvTotal,
+  countGroupsNeedingAttention,
   createPokemonInstance,
   createSeededRng,
+  evaluateGroupBreedingAttention,
   getCompatibleHabitatIds,
   getHabitatCapacityForLevel,
   getHabitatUnlockCost,
@@ -16,9 +18,12 @@ import {
   getNextHabitatUnlockCost,
   HABITAT_UNLOCK_COSTS,
   HABITAT_UPGRADE_COSTS,
+  isBestNatureForEvaluation,
   MAX_HABITAT_LEVEL,
+  migrateSpeciesConfigsToFinalStage,
   movePokemonToEvaluation,
   releasePokemon,
+  replaceBreederInGroup,
   syncHabitatCapacitiesToCurve,
   unlockHabitat,
   updateSpeciesBreedingConfig,
@@ -37,23 +42,54 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(ditto.gender).toBeNull();
   });
 
-  it('calcula puntuación genética con bonos de IVs, naturaleza ★, habilidad ★ y shiny', () => {
+  it('calcula puntuación genética proyectada a la última etapa evolutiva (Caterpie evaluado como Butterfree)', () => {
+    const butterfree = getSpeciesById(12)!;
     const caterpie = getSpeciesById(10)!;
-    const baseMon = createPokemonInstance(
+    const sameIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+
+    // Caterpie con la mejor naturaleza de Butterfree (ej. Modesta) recibe +18 ★
+    const caterpieModest = createPokemonInstance(
       {
         speciesId: 10,
-        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
-        nature: caterpie.bestNatures[0],
+        ivs: sameIvs,
+        nature: butterfree.bestNatures[0],
         ability: caterpie.bestAbilities[0],
         isShiny: true,
       },
       createSeededRng(7),
     );
 
-    expect(calculateIvTotal(baseMon.ivs)).toBe(186);
-    expect(calculateIvPercent(baseMon.ivs)).toBe(100);
-    // 186 IVs + 18 naturaleza ★ + 18 habilidad ★ + 40 shiny = 262
-    expect(calculateGeneticScore(baseMon)).toBe(262);
+    expect(calculateIvTotal(caterpieModest.ivs)).toBe(186);
+    expect(calculateIvPercent(caterpieModest.ivs)).toBe(100);
+    expect(isBestNatureForEvaluation(caterpieModest)).toBe(true);
+    // 186 IVs + 18 naturaleza ★ (de Butterfree) + 18 habilidad ★ (proyectada a Butterfree) + 40 shiny = 262
+    expect(calculateGeneticScore(caterpieModest)).toBe(262);
+
+    // Caterpie Firme (física, NO es mejor naturaleza de Butterfree) NO suma +18 y queda por debajo de Butterfree Modesto
+    const caterpieAdamant = createPokemonInstance(
+      {
+        speciesId: 10,
+        ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+        nature: 'Firme',
+        ability: caterpie.abilities[0],
+        isShiny: false,
+      },
+      createSeededRng(8),
+    );
+    const butterfreeModest = createPokemonInstance(
+      {
+        speciesId: 12,
+        ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+        nature: butterfree.bestNatures[0],
+        ability: butterfree.bestAbilities[0],
+        isShiny: false,
+      },
+      createSeededRng(9),
+    );
+    expect(isBestNatureForEvaluation(caterpieAdamant)).toBe(false);
+    expect(calculateGeneticScore(caterpieAdamant)).toBeLessThan(
+      calculateGeneticScore(butterfreeModest),
+    );
   });
 
   it('desbloquea hábitats por cantidad (no por tipo) con 6 plazas iniciales y mejoras uniformes hasta 100', () => {
@@ -178,23 +214,41 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(toVeneno.state.pokemon[0].habitatId).toBe('veneno');
   });
 
-  it('respeta límite de 2 reproductores (1 pareja), impide Ditto duplicado y bloquea soltar reproductores activos', () => {
+  it('respeta límite de 2 reproductores (1 pareja), impide mismo género/Ditto duplicado y bloquea soltar reproductores activos', () => {
     let state = createInitialSaveState();
     const rng = createSeededRng(10);
-    const mons = Array.from({ length: 3 }, (_, i) =>
-      createPokemonInstance({ speciesId: 12, uid: `bf_${i}` }, rng),
-    );
-    const ditto = createPokemonInstance({ speciesId: 132, uid: 'ditto_1' }, rng);
-    state = { ...state, pokemon: [...mons, ditto] };
+    const bfMale1 = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_0' }, rng);
+    const bfFemale1 = createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'bf_1' }, rng);
+    const bfMale2 = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_2' }, rng);
+    const ditto1 = createPokemonInstance({ speciesId: 132, uid: 'ditto_1' }, rng);
+    const ditto2 = createPokemonInstance({ speciesId: 132, uid: 'ditto_2' }, rng);
+    state = { ...state, pokemon: [bfMale1, bfFemale1, bfMale2, ditto1, ditto2] };
 
-    for (let i = 0; i < 2; i += 1) {
-      const res = assignPokemonToBreeding(state, `bf_${i}`);
-      expect(res.ok).toBe(true);
-      if (res.ok) state = res.state;
-    }
+    // Asignamos primero un macho
+    const a0 = assignPokemonToBreeding(state, 'bf_0');
+    expect(a0.ok).toBe(true);
+    if (!a0.ok) return;
+    state = a0.state;
+
+    // Intentar añadir un segundo macho en la misma Zona de Cría debe fallar
+    const sameGenderRes = assignPokemonToBreeding(state, 'bf_2');
+    expect(sameGenderRes.ok).toBe(false);
+
+    // Añadir la hembra sí forma pareja válida
+    const a1 = assignPokemonToBreeding(state, 'bf_1');
+    expect(a1.ok).toBe(true);
+    if (!a1.ok) return;
+    state = a1.state;
 
     // El 3er reproductor en la misma línea evolutiva (#12) debe ser rechazado
     expect(assignPokemonToBreeding(state, 'bf_2').ok).toBe(false);
+
+    // Reemplazar en 1 clic al macho actual por bf_2 sí funciona
+    const replaced = replaceBreederInGroup(state, 'bf_2', 'bf_0');
+    expect(replaced.ok).toBe(true);
+    if (!replaced.ok) return;
+    expect(replaced.state.speciesConfigs[12].breederUids).toEqual(['bf_1', 'bf_2']);
+    expect(replaced.state.pokemon.find((p) => p.uid === 'bf_0')?.location).toBe('pc');
 
     // No se puede soltar un reproductor activo
     expect(releasePokemon(state, 'bf_0').ok).toBe(false);
@@ -222,6 +276,9 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     if (!d2.ok) return;
     expect(d2.state.speciesConfigs[12].breederUids).not.toContain('ditto_1');
     expect(d2.state.speciesConfigs[136].breederUids).toContain('ditto_1');
+
+    // No se pueden poner 2 Dittos en la misma Zona de Cría (#136)
+    expect(assignPokemonToBreeding(d2.state, 'ditto_2', 136).ok).toBe(false);
   });
 
   it('autoRelease mantiene Top 5 en backlog, rota excedentes inferiores y protege shinies por defecto', () => {
@@ -302,5 +359,157 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     const rTop = addPokemonAndRoute(rShiny.state, superiorChild);
     expect(rTop.outcome).toBe('pc');
     expect(rTop.state.pokemon.some((p) => p.uid === 'top_1')).toBe(true);
+  });
+
+  it('evalúa mejoras de cría y suelta automática estrictamente por género y migra parejas del mismo género', () => {
+    const rng = createSeededRng(1601);
+    const butterfree = getSpeciesById(12)!;
+
+    // Pareja actual: Macho fuerte (IVs 28x6) y Hembra media (IVs 12x6)
+    const maleBreeder = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        uid: 'bf_m_strong',
+        ivs: { hp: 28, atk: 28, def: 28, spa: 28, spd: 28, spe: 28 },
+        nature: butterfree.bestNatures[0],
+        ability: butterfree.bestAbilities[0],
+        isShiny: false,
+        location: 'breeding',
+      },
+      rng,
+    );
+    const femaleBreeder = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'F',
+        uid: 'bf_f_mid',
+        ivs: { hp: 12, atk: 12, def: 12, spa: 12, spd: 12, spe: 12 },
+        nature: 'Seria',
+        ability: butterfree.abilities[0],
+        isShiny: false,
+        location: 'breeding',
+      },
+      rng,
+    );
+
+    // Candidato macho de IVs 22x6: es MEJOR que la hembra (12x6), pero PEOR que el macho (28x6) -> NO debe disparar alerta
+    const maleWorseThanMale = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        uid: 'bf_m_cand',
+        ivs: { hp: 22, atk: 22, def: 22, spa: 22, spd: 22, spe: 22 },
+        nature: 'Seria',
+        ability: butterfree.abilities[0],
+        isShiny: false,
+        location: 'pc',
+      },
+      rng,
+    );
+
+    let state = {
+      ...createInitialSaveState(),
+      pokemon: [maleBreeder, femaleBreeder, maleWorseThanMale],
+      speciesConfigs: {
+        12: {
+          speciesId: 12,
+          breederUids: ['bf_m_strong', 'bf_f_mid'],
+          autoRelease: true,
+          autoReleaseShinies: false,
+          targetHabitatId: null,
+          autoEvolveBranch: true,
+        },
+      },
+    };
+
+    const att1 = evaluateGroupBreedingAttention(state, 12);
+    expect(att1.betterMaleCandidate).toBeNull();
+    expect(att1.betterFemaleCandidate).toBeNull();
+    expect(att1.needsAttention).toBe(false);
+    expect(countGroupsNeedingAttention(state)).toBe(0);
+
+    // Una pre-evolución Caterpie ♀ con IVs 31x6 NO dispara alerta "Mejor para criar" hasta evolucionar
+    const caterpieFemaleTop = createPokemonInstance(
+      {
+        speciesId: 10,
+        gender: 'F',
+        uid: 'cat_f_top',
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+        nature: butterfree.bestNatures[0],
+        isShiny: false,
+        location: 'pc',
+      },
+      rng,
+    );
+    state = { ...state, pokemon: [...state.pokemon, caterpieFemaleTop] };
+    expect(evaluateGroupBreedingAttention(state, 12).needsAttention).toBe(false);
+
+    // Una Butterfree ♀ de IVs 16x6 SÍ supera a la hembra actual (12x6) -> dispara alerta de hembra
+    const femaleUpgrade = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'F',
+        uid: 'bf_f_up',
+        ivs: { hp: 16, atk: 16, def: 16, spa: 16, spd: 16, spe: 16 },
+        nature: 'Seria',
+        ability: butterfree.abilities[0],
+        isShiny: false,
+        location: 'pc',
+      },
+      rng,
+    );
+    state = { ...state, pokemon: [...state.pokemon, femaleUpgrade] };
+    const att2 = evaluateGroupBreedingAttention(state, 12);
+    expect(att2.betterMaleCandidate).toBeNull();
+    expect(att2.betterFemaleCandidate?.uid).toBe('bf_f_up');
+    expect(att2.betterFemaleCandidate?.replacesUid).toBe('bf_f_mid');
+    expect(att2.needsAttention).toBe(true);
+    expect(countGroupsNeedingAttention(state)).toBe(1);
+
+    // En autoRelease (Top 5): 5 machos de IVs 22x6 (peores que el macho 28x6) NO deben expulsar
+    // a una hembra de IVs 16x6 que SÍ mejora a la hembra actual (12x6)
+    const fiveMales = Array.from({ length: 5 }, (_, idx) =>
+      createPokemonInstance(
+        {
+          speciesId: 10,
+          gender: 'M',
+          uid: `m_pool_${idx}`,
+          ivs: { hp: 22, atk: 22, def: 22, spa: 22, spd: 22, spe: 22 },
+          nature: 'Seria',
+          isShiny: false,
+          location: 'pc',
+        },
+        rng,
+      ),
+    );
+    const poolState = {
+      ...state,
+      pokemon: [maleBreeder, femaleBreeder, ...fiveMales],
+    };
+    const routedFemale = addPokemonAndRoute(poolState, femaleUpgrade);
+    expect(routedFemale.outcome).toBe('pc');
+    expect(routedFemale.state.pokemon.some((p) => p.uid === 'bf_f_up')).toBe(true);
+
+    // Migración defensiva: si un save antiguo tenía 2 machos en cría, conserva solo el mejor y retira el otro a PC
+    const badPairState = {
+      ...createInitialSaveState(),
+      pokemon: [
+        maleBreeder,
+        { ...maleWorseThanMale, location: 'breeding' as const },
+      ],
+      speciesConfigs: {
+        12: {
+          speciesId: 12,
+          breederUids: ['bf_m_strong', 'bf_m_cand'],
+          autoRelease: false,
+          targetHabitatId: null,
+          autoEvolveBranch: true,
+        },
+      },
+    };
+    const cleaned = migrateSpeciesConfigsToFinalStage(badPairState);
+    expect(cleaned.speciesConfigs[12].breederUids).toEqual(['bf_m_strong']);
+    expect(cleaned.pokemon.find((p) => p.uid === 'bf_m_cand')?.location).toBe('pc');
   });
 });

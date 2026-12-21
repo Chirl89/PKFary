@@ -296,7 +296,7 @@ export function CaptureScene({
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-xl border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-medium text-amber-200">
-                  🖥️ Sin hábitat aún (irá al PC)
+                  🧬 Sin hábitat aún (irá a Zona de Cría)
                 </span>
               )}
             </div>
