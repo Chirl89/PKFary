@@ -764,3 +764,22 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 30 queda cerrado y fusionado en `main` en `v0.31.0` (`eslint` 0/0, `vitest` 85/85 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.32.0] - Paso 31.0: Reemplazo en Hábitat Lleno con Fallback Compatible
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Extendida la estrategia **Opción A** de suelta automática (`autoRelease`) para que, cuando todos los hábitats compatibles estén llenos y exista un `targetHabitatId` configurado, el reemplazo del ocupante más barato (protegiendo siempre Shinies y Legendarios) evalúe también los **hábitats compatibles de fallback** (resolviendo pre-evoluciones con menos tipos que su etapa final, como *Charmander* en `Fuego` cuando *Charizard* apunta a `Volador`, así como especies de doble tipo cuyo hábitat destino está lleno de ejemplares más caros).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor puro (`src/engine/habitatEngine.ts`):**
+  - En `enforceAutoReleaseForGroup()`, el bloque de sustitución del más barato construye una lista ordenada de hábitats compatibles desbloqueados: primero `config.targetHabitatId` (si es compatible con `displaced.speciesId`) y a continuación el resto de `getCompatibleHabitatIds(displacedSpecies)`, manteniendo intacta la regla de liberación directa cuando `targetHabitatId === null`.
+- **Tests (`tests/engine/pokemonFactoryAndHabitats.test.ts`):**
+  - Añadidos 2 tests deterministas validando el enrutamiento y reemplazo de *Charmander* en `Fuego` (con hueco libre, lleno con ocupante más barato, y bloqueado por Shinies/Legendarios) y el fallback de reemplazo de *Charizard* de `Volador` lleno de ejemplares caros hacia `Fuego` (**87/87 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 31 queda cerrado y fusionado en `main` en `v0.32.0` (`eslint` 0/0, `vitest` 87/87 y `tsc -b && vite build` PWA en verde).
