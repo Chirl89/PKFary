@@ -331,11 +331,6 @@ export function unlockHabitat(
     };
   }
 
-  const nextUnlockedHms =
-    config.hm && !state.unlockedHms.includes(config.hm)
-      ? [...state.unlockedHms, config.hm]
-      : state.unlockedHms;
-
   const nextHabitat: HabitatState = {
     ...habitatState,
     unlocked: true,
@@ -346,7 +341,6 @@ export function unlockHabitat(
     state: {
       ...state,
       money: state.money - config.cost,
-      unlockedHms: nextUnlockedHms,
       habitats: {
         ...state.habitats,
         [habitatId]: nextHabitat,
@@ -813,7 +807,7 @@ export function shouldProtectFromAutoRelease(
   return isUntouchableInBacklog(candidate, config);
 }
 
-export type NewPokemonRouteOutcome = 'habitat' | 'evaluation' | 'released';
+export type NewPokemonRouteOutcome = 'habitat' | 'pc' | 'evaluation' | 'released';
 
 /**
  * Inserta un Pokémon recién nacido o adquirido en el estado y aplica las reglas
@@ -853,19 +847,19 @@ export function addPokemonAndRoute(
     return null;
   };
 
-  // MODO SIN SUELTA AUTOMÁTICA: siempre entra a Evaluación (el hábitat destino solo se usa automáticamente con autoRelease=true)
+  // MODO SIN SUELTA AUTOMÁTICA: siempre entra directamente al PC (el hábitat destino solo se usa automáticamente con autoRelease=true)
   if (!config.autoRelease) {
-    const evalPokemon: PokemonInstance = {
+    const pcPokemon: PokemonInstance = {
       ...pokemon,
-      location: 'evaluation',
+      location: 'pc',
       habitatId: null,
     };
     return {
-      outcome: 'evaluation',
+      outcome: 'pc',
       state: {
         ...state,
         discoveredSpeciesIds,
-        pokemon: [...state.pokemon, evalPokemon],
+        pokemon: [...state.pokemon, pcPokemon],
       },
     };
   }
@@ -873,7 +867,7 @@ export function addPokemonAndRoute(
   // MODO SUELTA AUTOMÁTICA (TOP 5 ROTATIVO EN BACKLOG)
   const newcomerEval: PokemonInstance = {
     ...pokemon,
-    location: 'evaluation',
+    location: 'pc',
     habitatId: null,
   };
 
@@ -884,10 +878,10 @@ export function addPokemonAndRoute(
   );
   const pool = [...existingBacklog, newcomerEval];
 
-  // Si todavía no superamos el cupo de 5, entra directamente al backlog
+  // Si todavía no superamos el cupo de 5, entra directamente al backlog (PC)
   if (pool.length <= MAX_BACKLOG_PER_GROUP) {
     return {
-      outcome: 'evaluation',
+      outcome: 'pc',
       state: {
         ...state,
         discoveredSpeciesIds,
@@ -916,7 +910,7 @@ export function addPokemonAndRoute(
   // Si todos los del pool son intocables (ej. 6º Shiny con autoReleaseShinies=false), no se suelta
   if (toDisplace.length === 0) {
     return {
-      outcome: 'evaluation',
+      outcome: 'pc',
       state: {
         ...state,
         discoveredSpeciesIds,
@@ -958,7 +952,7 @@ export function addPokemonAndRoute(
       };
     });
 
-  let outcome: NewPokemonRouteOutcome = 'evaluation';
+  let outcome: NewPokemonRouteOutcome = 'pc';
   if (releasedUids.has(newcomerEval.uid)) {
     outcome = 'released';
   } else if (movedToHabitatMap.has(newcomerEval.uid)) {

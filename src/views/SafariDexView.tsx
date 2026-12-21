@@ -1,4 +1,10 @@
 import { useMemo, useState } from 'react';
+import {
+  getRegionDexProgress,
+  getSpeciesRegionId,
+  REGIONS,
+  type RegionId,
+} from '../data/regions';
 import { SPECIES_LIST } from '../data/speciesCatalog';
 import { POKEMON_TYPES, type PokemonType } from '../types';
 import { formatSpeciesNumber } from '../utils/formatters';
@@ -8,6 +14,7 @@ import { TypeBadge } from '../components/TypeBadge';
 type QuickFilter =
   | 'all'
   | 'discovered'
+  | 'missing'
   | 'final'
   | 'branched'
   | 'regional'
@@ -22,6 +29,7 @@ interface SafariDexViewProps {
 
 export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
   const [search, setSearch] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState<RegionId | 'ALL'>('ALL');
   const [selectedType, setSelectedType] = useState<PokemonType | 'ALL'>('ALL');
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -31,13 +39,25 @@ export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
     [discoveredSpeciesIds],
   );
 
+  const selectedRegionProgress = useMemo(
+    () =>
+      selectedRegion === 'ALL'
+        ? null
+        : getRegionDexProgress(selectedRegion, discoveredSpeciesIds),
+    [selectedRegion, discoveredSpeciesIds],
+  );
+
   const filteredSpecies = useMemo(() => {
     const q = search.trim().toLowerCase();
     return SPECIES_LIST.filter((species) => {
+      if (selectedRegion !== 'ALL' && getSpeciesRegionId(species) !== selectedRegion) {
+        return false;
+      }
       if (selectedType !== 'ALL' && !species.types.includes(selectedType)) {
         return false;
       }
       if (quickFilter === 'discovered' && !discoveredSet.has(species.id)) return false;
+      if (quickFilter === 'missing' && discoveredSet.has(species.id)) return false;
       if (quickFilter === 'final' && !species.isFinalStage) return false;
       if (quickFilter === 'branched' && !species.isBranchedEvolution) return false;
       if (quickFilter === 'regional' && !species.isRegionalForm) return false;
@@ -51,15 +71,15 @@ export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
         species.abilities.some((ab) => ab.toLowerCase().includes(q))
       );
     });
-  }, [search, selectedType, quickFilter, discoveredSet]);
+  }, [search, selectedRegion, selectedType, quickFilter, discoveredSet]);
 
   const visibleSpecies = filteredSpecies.slice(0, visibleCount);
 
   return (
     <section className="space-y-4">
-      <div className="grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-300">
-          Buscar por nombre, ID (ej. 10000) o habilidad
+          Buscar por nombre, ID o habilidad
           <input
             type="search"
             value={search}
@@ -67,9 +87,31 @@ export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
               setSearch(e.target.value);
               setVisibleCount(PAGE_SIZE);
             }}
-            placeholder="Ej. Eevee, 132, 10000, Levitación..."
+            placeholder="Ej. Eevee, 132, 10000..."
             className="min-h-11 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
           />
+        </label>
+
+        <label className="flex flex-col gap-1 text-xs font-medium text-slate-300">
+          Filtrar por región
+          <select
+            value={selectedRegion}
+            onChange={(e) => {
+              setSelectedRegion(e.target.value as RegionId | 'ALL');
+              setVisibleCount(PAGE_SIZE);
+            }}
+            className="min-h-11 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white focus:border-emerald-400 focus:outline-none"
+          >
+            <option value="ALL">Todas las regiones (9)</option>
+            {REGIONS.map((r) => {
+              const p = getRegionDexProgress(r.id, discoveredSpeciesIds);
+              return (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({p.discovered}/{p.total})
+                </option>
+              );
+            })}
+          </select>
         </label>
 
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-300">
@@ -97,12 +139,10 @@ export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
             {(
               [
                 ['all', 'Todos'],
-                ['discovered', 'Descubiertos'],
-                ['final', 'Finales'],
-                ['branched', 'Ramificadas'],
-                ['regional', '10000+'],
+                ['discovered', 'Vistos'],
+                ['missing', 'Faltan'],
                 ['legendary', 'Legendarios'],
-                ['ditto', 'Ditto'],
+                ['regional', '10000+'],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -124,6 +164,28 @@ export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
           </div>
         </div>
       </div>
+
+      {selectedRegionProgress && (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-white">
+              Progreso regional: {selectedRegionProgress.discovered}/
+              {selectedRegionProgress.total} ({selectedRegionProgress.percent}%)
+            </span>
+            <span className="text-slate-400">
+              {selectedRegionProgress.completed
+                ? '✓ Región completada al 100 %'
+                : `Faltan ${selectedRegionProgress.missingSpeciesIds.length}`}
+            </span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-950">
+            <div
+              className="h-full rounded-full bg-emerald-400 transition-all"
+              style={{ width: `${selectedRegionProgress.percent}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="flex items-center justify-between text-xs text-slate-400">
         <span>

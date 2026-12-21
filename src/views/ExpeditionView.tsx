@@ -1,12 +1,18 @@
-import { useMemo } from 'react';
-import { EXPEDITION_ZONES } from '../data/expeditions';
-import { HABITATS } from '../data/habitats';
+import { useMemo, useState } from 'react';
+import { getExpeditionZonesByRegion } from '../data/expeditions';
+import {
+  getRegionDexProgress,
+  isRegionUnlocked,
+  REGIONS,
+  type RegionId,
+} from '../data/regions';
 import {
   canStartExpedition,
-  getMissingHmsForZone,
+  getRegionLockReason,
   getStarterExpeditionPassSecondsRemaining,
   getStarterExpeditionPasses,
   getZoneEncounterPool,
+  LEGENDARY_RADAR_PE_COST,
   STARTER_EXPEDITION_MAX_PASSES,
   STARTER_EXPEDITION_ZONE_ID,
   type ExpeditionSession,
@@ -29,20 +35,8 @@ export function ExpeditionView({
   activeExpedition,
   store,
 }: ExpeditionViewProps) {
-  const hmSourceByName = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const habitat of HABITATS) {
-      if (habitat.hm) {
-        map.set(habitat.hm, habitat.name);
-      }
-    }
-    return map;
-  }, []);
-
-  const allHms = useMemo(
-    () => HABITATS.filter((h) => h.hm !== null).map((h) => h.hm as string),
-    [],
-  );
+  const [selectedRegionId, setSelectedRegionId] = useState<RegionId>('kanto');
+  const [radarByZone, setRadarByZone] = useState<Record<string, boolean>>({});
 
   const discoveredSet = useMemo(
     () => new Set(state.discoveredSpeciesIds),
@@ -50,6 +44,27 @@ export function ExpeditionView({
   );
   const starterPasses = getStarterExpeditionPasses(state);
   const nextPassSeconds = getStarterExpeditionPassSecondsRemaining(state);
+
+  const regionProgressList = useMemo(
+    () =>
+      REGIONS.map((region) => ({
+        region,
+        unlocked: isRegionUnlocked(region.id, state.discoveredSpeciesIds),
+        progress: getRegionDexProgress(region.id, state.discoveredSpeciesIds),
+      })),
+    [state.discoveredSpeciesIds],
+  );
+
+  const selectedRegionEntry =
+    regionProgressList.find((r) => r.region.id === selectedRegionId) ??
+    regionProgressList[0];
+
+  const zonesForRegion = useMemo(
+    () => getExpeditionZonesByRegion(selectedRegionEntry.region.id),
+    [selectedRegionEntry.region.id],
+  );
+
+  const lockReason = getRegionLockReason(state, selectedRegionEntry.region.id);
 
   if (activeExpedition) {
     return (
@@ -65,244 +80,294 @@ export function ExpeditionView({
 
   return (
     <section className="space-y-4">
-      {/* Cabecera y estado de MOs */}
+      {/* Cabecera de expediciones por región */}
       <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-white">
-              Mapa de Expediciones por Bioma
+              Expediciones por Región y Bioma
             </h2>
             <p className="text-xs text-slate-400">
-              Explora rutas salvajes, desbloquea nuevas áreas comprando hábitats con MOs y captura especies para tu Safari.
+              Completa el 100 % de la Pokédex de cada región (Legendarios incluidos) para desbloquear la siguiente. Los Legendarios son únicos: al capturar uno, no volverá a aparecer.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span
               className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200"
-              title="Pases gratuitos para Sendero del Claro: se recarga 1 cada 4 horas (máximo 6)."
+              title="Pases gratuitos para Kanto · Pradera y Bosque: se recarga 1 cada 4 horas (máximo 6)."
             >
-              🎟️ Pases Claro: {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
+              🎟️ Pases Kanto: {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
               {nextPassSeconds > 0 && (
                 <span className="ml-1.5 font-mono text-[11px] text-amber-300/80">
                   (+1 en {formatDuration(nextPassSeconds)})
                 </span>
               )}
             </span>
-            <span className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs font-semibold text-emerald-300">
-              MOs: {state.unlockedHms.length}/{allHms.length}
-            </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {allHms.map((hm) => {
-            const unlocked = state.unlockedHms.includes(hm);
-            const sourceHabitat = hmSourceByName.get(hm);
+        {/* Selector de Regiones (Gen I -> Gen IX) */}
+        <div className="flex gap-2 overflow-x-auto pb-1.5">
+          {regionProgressList.map(({ region, unlocked, progress }) => {
+            const isSelected = region.id === selectedRegionEntry.region.id;
             return (
-              <span
-                key={hm}
-                title={
-                  unlocked
-                    ? `${hm} desbloqueada`
-                    : `Se desbloquea al comprar ${sourceHabitat ?? 'su hábitat'}`
-                }
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                  unlocked
-                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                    : 'border-slate-800 bg-slate-950/80 text-slate-500'
+              <button
+                key={region.id}
+                type="button"
+                onClick={() => setSelectedRegionId(region.id)}
+                className={`flex min-h-14 shrink-0 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left transition ${
+                  isSelected
+                    ? 'border-emerald-400 bg-slate-800/95 shadow-sm'
+                    : unlocked
+                      ? 'border-slate-800 bg-slate-950/80 hover:border-slate-700'
+                      : 'border-slate-800/70 bg-slate-950/50 opacity-75 hover:opacity-100'
                 }`}
               >
-                {unlocked ? '✓' : '🔒'} {hm}
-              </span>
+                <span
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-lg"
+                  style={{ backgroundColor: `${region.accentColor}26` }}
+                >
+                  {region.icon}
+                </span>
+                <div className="min-w-24">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-xs font-bold text-white">
+                      {region.name}
+                    </span>
+                    {!unlocked ? (
+                      <span className="text-[10px] text-slate-400" aria-label="Bloqueada">
+                        🔒
+                      </span>
+                    ) : progress.completed ? (
+                      <span className="rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-bold text-emerald-300">
+                        100%
+                      </span>
+                    ) : (
+                      <span className="rounded bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-slate-300">
+                        {region.generationLabel}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    {progress.discovered}/{progress.total} especies
+                  </div>
+                </div>
+              </button>
             );
           })}
         </div>
       </div>
 
-      {/* Catálogo de rutas de expedición */}
+      {/* Progreso de la región seleccionada */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-xl"
+              style={{ backgroundColor: `${selectedRegionEntry.region.accentColor}26` }}
+            >
+              {selectedRegionEntry.region.icon}
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                {selectedRegionEntry.region.name} ({selectedRegionEntry.region.generationLabel})
+              </h3>
+              <p className="text-xs text-slate-400">
+                Pokédex regional: {selectedRegionEntry.progress.discovered}/
+                {selectedRegionEntry.progress.total} ({selectedRegionEntry.progress.percent}%)
+              </p>
+            </div>
+          </div>
+
+          {selectedRegionEntry.progress.completed ? (
+            <span className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-200">
+              ✓ Región completada
+            </span>
+          ) : (
+            <span className="rounded-xl border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs font-semibold text-slate-300">
+              Faltan {selectedRegionEntry.progress.missingSpeciesIds.length} especies
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-950">
+          <div
+            className="h-full rounded-full bg-emerald-400 transition-all"
+            style={{ width: `${selectedRegionEntry.progress.percent}%` }}
+          />
+        </div>
+
+        {lockReason && (
+          <div className="mt-3 rounded-xl border border-amber-500/35 bg-amber-950/25 px-3.5 py-2.5 text-xs font-medium text-amber-200">
+            🔒 {lockReason}
+          </div>
+        )}
+      </div>
+
+      {/* 4 Sub-biomas de la región */}
       <div className="grid gap-3 md:grid-cols-2">
-        {EXPEDITION_ZONES.map((zone) => {
-          const check = canStartExpedition(state, zone.id);
-          const missingHms = getMissingHmsForZone(state, zone);
-          const pool = getZoneEncounterPool(zone);
-          const undiscoveredCount = pool.all.filter(
-            (sp) => !discoveredSet.has(sp.id),
+        {zonesForRegion.map((zone) => {
+          const fullPool = getZoneEncounterPool(zone);
+          const activePool = getZoneEncounterPool(zone, state.discoveredSpeciesIds);
+          const pendingLegendaries = activePool.legendaries;
+          const totalLegendaries = fullPool.legendaries.length;
+          const radarEnabled =
+            Boolean(radarByZone[zone.id]) && pendingLegendaries.length > 0;
+
+          const startCheck = canStartExpedition(state, zone.id, {
+            useLegendaryRadar: radarEnabled,
+          });
+          const isStarterZone = zone.id === STARTER_EXPEDITION_ZONE_ID;
+          const willUseFreePass = isStarterZone && starterPasses > 0;
+
+          const discoveredInPool = fullPool.all.filter((sp) =>
+            discoveredSet.has(sp.id),
           ).length;
 
-          // Vista previa de 5 especies representativas (mezclando común, raro y especial)
+          // Muestra hasta 5 sprites representativos (priorizando no descubiertos)
           const previewSpecies = [
-            ...pool.common.slice(0, 2),
-            ...pool.uncommon.slice(0, 1),
-            ...pool.rare.slice(0, 1),
-            ...pool.special.slice(0, 1),
+            ...activePool.all.filter((sp) => !discoveredSet.has(sp.id)),
+            ...activePool.all.filter((sp) => discoveredSet.has(sp.id)),
           ].slice(0, 5);
-
-          const isLockedByHm = missingHms.length > 0;
 
           return (
             <article
               key={zone.id}
               className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 transition ${
-                isLockedByHm
-                  ? 'border-slate-800/70 bg-slate-950/75 opacity-85'
+                !selectedRegionEntry.unlocked
+                  ? 'border-slate-800/70 bg-slate-950/60 opacity-75'
                   : 'border-slate-800 bg-slate-900/80 hover:border-slate-700'
               }`}
             >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <span
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-2xl"
                       style={{ backgroundColor: `${zone.accentColor}26` }}
                       aria-hidden="true"
                     >
                       {zone.icon}
                     </span>
                     <div>
-                      <h3 className="text-sm font-bold text-white">
-                        {zone.name}
-                      </h3>
-                      <p className="text-[11px] text-slate-400">
-                        Nv. {zone.levelRange[0]}–{zone.levelRange[1]} · ⚾{' '}
-                        {zone.safariBalls} Balls · {zone.encountersPerRun}{' '}
-                        encuentros
-                      </p>
+                      <h4 className="text-sm font-bold text-white">{zone.biomeLabel}</h4>
+                      <div className="text-[11px] text-slate-400">
+                        Nv. {zone.levelRange[0]}–{zone.levelRange[1]} · {zone.safariBalls} Balls ·{' '}
+                        {zone.encountersPerRun} encuentros
+                      </div>
                     </div>
                   </div>
 
-                  <div className="text-right text-xs font-bold">
-                    {zone.id === STARTER_EXPEDITION_ZONE_ID && starterPasses > 0 ? (
-                      <div className="space-y-0.5">
-                        <span className="inline-block rounded-lg bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
-                          🎟️ {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES} gratis
-                        </span>
-                        <div className="text-[10px] font-medium text-slate-400">
-                          Sin pase: {formatMoney(zone.entryCost)}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-0.5">
-                        <div className="text-amber-300">
-                          {formatMoney(zone.entryCost)}
-                        </div>
-                        {zone.id === STARTER_EXPEDITION_ZONE_ID && nextPassSeconds > 0 && (
-                          <div className="text-[10px] font-medium text-slate-400">
-                            Pase en {formatDuration(nextPassSeconds)}
-                          </div>
-                        )}
-                        {zone.specialPointsCost > 0 && (
-                          <div className="text-[11px] text-violet-300">
-                            + {zone.specialPointsCost} PE
-                          </div>
-                        )}
+                  <div className="text-right">
+                    <div className="text-xs font-bold text-amber-300">
+                      {willUseFreePass
+                        ? '🎟️ Gratis (1 pase)'
+                        : formatMoney(zone.entryCost)}
+                    </div>
+                    {radarEnabled && (
+                      <div className="text-[11px] font-bold text-fuchsia-300">
+                        + {LEGENDARY_RADAR_PE_COST} PE
                       </div>
                     )}
                   </div>
                 </div>
 
-                <p className="text-xs leading-relaxed text-slate-300">
-                  {zone.description}
-                </p>
-
-                {/* Tipos y atributos especiales */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {!zone.legendaryOnly &&
-                    zone.types.map((type) => (
-                      <TypeBadge key={type} type={type} />
-                    ))}
-                  {zone.legendaryOnly && (
-                    <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
-                      ♛ Solo Legendarios
-                    </span>
-                  )}
-                  {zone.includeRegionalForms && (
-                    <span className="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-300">
-                      Formas Regionales
-                    </span>
-                  )}
-                  {zone.allowDitto && (
-                    <span className="rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-300">
-                      Ditto
-                    </span>
-                  )}
-                  {zone.allowLegendaries && !zone.legendaryOnly && (
-                    <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-300">
-                      ♛ Legendarios raros
-                    </span>
-                  )}
-                  {zone.shinyRateMultiplier > 1 && (
-                    <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
-                      ★ x{zone.shinyRateMultiplier}
+                {/* Tipos cubiertos */}
+                <div className="flex flex-wrap items-center gap-1">
+                  {zone.types.map((t) => (
+                    <TypeBadge key={t} type={t} />
+                  ))}
+                  {totalLegendaries > 0 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        pendingLegendaries.length > 0
+                          ? 'bg-fuchsia-500/20 text-fuchsia-200'
+                          : 'bg-emerald-500/15 text-emerald-300'
+                      }`}
+                    >
+                      {pendingLegendaries.length > 0
+                        ? `♛ ${pendingLegendaries.length}/${totalLegendaries} Legendarios pendientes`
+                        : `♛ ${totalLegendaries}/${totalLegendaries} capturados`}
                     </span>
                   )}
                 </div>
 
-                {/* Requisitos de MO */}
-                {zone.requiredHms.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {zone.requiredHms.map((hm) => {
-                      const hasHm = state.unlockedHms.includes(hm);
-                      const sourceHabitat = hmSourceByName.get(hm);
-                      return (
-                        <span
-                          key={hm}
-                          className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${
-                            hasHm
-                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                              : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
-                          }`}
+                {/* Avistamientos */}
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-slate-950/60 px-3 py-2">
+                  <div className="flex items-center gap-1">
+                    {previewSpecies.length > 0 ? (
+                      previewSpecies.map((sp) => (
+                        <div
+                          key={sp.id}
+                          title={`${sp.name}${sp.isLegendary ? ' (Legendario)' : ''}`}
+                          className={discoveredSet.has(sp.id) ? '' : 'opacity-80'}
                         >
-                          {hasHm ? '✓' : '🔒'} {hm}
-                          {!hasHm && sourceHabitat ? ` (${sourceHabitat})` : ''}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Vista previa de especies */}
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3 py-2">
-                  <div className="flex items-center -space-x-1">
-                    {previewSpecies.map((sp) => (
-                      <div
-                        key={sp.id}
-                        title={sp.name}
-                        className="rounded-lg bg-slate-900/90 p-0.5 ring-1 ring-slate-800"
-                      >
-                        <PokemonSprite slug={sp.slug} name={sp.name} size={32} />
-                      </div>
-                    ))}
+                          <PokemonSprite slug={sp.slug} name={sp.name} size={34} />
+                        </div>
+                      ))
+                    ) : (
+                      <span className="text-[11px] text-slate-500">
+                        Sin especies en este bioma
+                      </span>
+                    )}
                   </div>
                   <div className="text-right text-[11px] text-slate-400">
-                    <div className="font-semibold text-slate-200">
-                      {pool.all.length} especies
+                    <div>
+                      Pool: <strong className="text-white">{fullPool.all.length}</strong>
                     </div>
                     <div>
-                      {undiscoveredCount > 0
-                        ? `${undiscoveredCount} por descubrir`
-                        : 'Todas descubiertas'}
+                      Vistos:{' '}
+                      <strong className="text-emerald-300">
+                        {discoveredInPool}/{fullPool.all.length}
+                      </strong>
                     </div>
                   </div>
                 </div>
+
+                {/* Toggle Radar Legendario (10 PE) */}
+                {selectedRegionEntry.unlocked && pendingLegendaries.length > 0 && (
+                  <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-xl border border-fuchsia-500/30 bg-fuchsia-950/20 px-3 py-1.5 text-xs">
+                    <span className="font-semibold text-fuchsia-200">
+                      ✨ Radar Legendario ({LEGENDARY_RADAR_PE_COST} PE · ×5 aparición)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={radarEnabled}
+                      onChange={(e) =>
+                        setRadarByZone((prev) => ({
+                          ...prev,
+                          [zone.id]: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-fuchsia-400"
+                    />
+                  </label>
+                )}
               </div>
 
               <button
                 type="button"
-                disabled={!check.ok}
-                onClick={() => store.startExpedition(zone.id)}
-                className="min-h-11 w-full rounded-xl bg-emerald-500 px-4 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400"
+                disabled={!startCheck.ok}
+                onClick={() =>
+                  store.startExpedition(zone.id, {
+                    useLegendaryRadar: radarEnabled,
+                  })
+                }
+                className={`min-h-11 w-full rounded-xl px-4 text-xs font-bold transition ${
+                  startCheck.ok
+                    ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                    : 'cursor-not-allowed bg-slate-800 text-slate-400'
+                }`}
               >
-                {check.ok
-                  ? check.usesFreePass
-                    ? `Usar pase gratuito (${starterPasses}/${STARTER_EXPEDITION_MAX_PASSES})`
-                    : `Iniciar expedición (${formatMoney(zone.entryCost)}${
-                        zone.specialPointsCost > 0
-                          ? ` + ${zone.specialPointsCost} PE`
-                          : ''
-                      })`
-                  : isLockedByHm
-                    ? `Bloqueado · Requiere ${missingHms.join(' y ')}`
-                    : check.error}
+                {!selectedRegionEntry.unlocked
+                  ? 'Región bloqueada'
+                  : fullPool.all.length === 0
+                    ? 'Sin especies en este bioma'
+                    : !startCheck.ok
+                      ? startCheck.error
+                      : willUseFreePass
+                        ? `Explorar con pase gratis${radarEnabled ? ` + ${LEGENDARY_RADAR_PE_COST} PE` : ''}`
+                        : `Explorar (${formatMoney(zone.entryCost)}${radarEnabled ? ` + ${LEGENDARY_RADAR_PE_COST} PE` : ''})`}
               </button>
             </article>
           );

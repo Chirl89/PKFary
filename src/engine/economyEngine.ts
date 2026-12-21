@@ -10,10 +10,6 @@ import {
   MAX_IV_TOTAL,
   VISITOR_CAPTURE_THRESHOLD,
 } from './constants';
-import {
-  getGlobalBuffSatisfactionBonus,
-  getHabitatBuffIncomeMultiplier,
-} from './gardenEngine';
 import { getHabitatIncomeMultiplier } from './habitatEngine';
 import {
   calculateGeneticScore,
@@ -230,8 +226,8 @@ export function calculateHabitatIncomePerSecond(
 
   const uniqueSpeciesCount = uniqueSpecies.size;
   const levelMultiplier = getHabitatIncomeMultiplier(habitat.level);
-  const buffMultiplier = getHabitatBuffIncomeMultiplier(state, habitatId);
-  const visitorRateMultiplier = levelMultiplier * buffMultiplier;
+  const buffMultiplier = 1;
+  const visitorRateMultiplier = levelMultiplier;
 
   return {
     habitatId,
@@ -286,7 +282,7 @@ export function calculateSafariEconomySnapshot(
   }
 
   const globalUniqueSpecies = globalSpecies.size;
-  const buffSatisfactionBonus = getGlobalBuffSatisfactionBonus(state);
+  const buffSatisfactionBonus = 0;
   let targetSatisfaction = Math.min(100, 35 + buffSatisfactionBonus);
 
   if (totalExhibited > 0) {
@@ -372,7 +368,28 @@ export function processEconomyTick(
   const visitorCaptures: VisitorCaptureRecord[] = [];
   let visitorCaptureProgress = state.visitorCaptureProgress ?? 0;
 
-  if (snapshot.totalExhibited > 0) {
+  const getCapturableUidsInHabitat = (
+    habitatsMap: typeof nextHabitats,
+    pokemonList: typeof nextPokemon,
+    hId: HabitatId,
+  ): string[] => {
+    const h = habitatsMap[hId];
+    if (!h || !h.unlocked || h.pokemonUids.length === 0) return [];
+    const byUid = new Map(pokemonList.map((p) => [p.uid, p]));
+    return h.pokemonUids.filter((uid) => {
+      const mon = byUid.get(uid);
+      if (!mon) return false;
+      const sp = getSpeciesById(mon.speciesId);
+      // Los Legendarios son de exhibición pura: inmunes a capturas de visitantes
+      return Boolean(sp && !sp.isLegendary);
+    });
+  };
+
+  const hasCapturableExhibited = (Object.keys(nextHabitats) as HabitatId[]).some(
+    (id) => getCapturableUidsInHabitat(nextHabitats, nextPokemon, id).length > 0,
+  );
+
+  if (hasCapturableExhibited) {
     const populatedMetrics = Object.values(snapshot.byHabitat).filter(
       (m) => m.unlocked && m.totalExhibited > 0,
     );
@@ -388,20 +405,24 @@ export function processEconomyTick(
       dtSeconds * satisfactionFactor * occupancyFactor * avgVisitorRate;
 
     while (visitorCaptureProgress >= VISITOR_CAPTURE_THRESHOLD) {
-      const populatedHabitatIds = (Object.keys(nextHabitats) as HabitatId[]).filter(
-        (id) => nextHabitats[id].unlocked && nextHabitats[id].pokemonUids.length > 0,
-      );
+      const capturableHabitats = (Object.keys(nextHabitats) as HabitatId[])
+        .map((id) => ({
+          id,
+          uids: getCapturableUidsInHabitat(nextHabitats, nextPokemon, id),
+        }))
+        .filter((entry) => entry.uids.length > 0);
 
-      if (populatedHabitatIds.length === 0) {
+      if (capturableHabitats.length === 0) {
         visitorCaptureProgress = 0;
         break;
       }
 
       visitorCaptureProgress -= VISITOR_CAPTURE_THRESHOLD;
 
-      const chosenHabitatId = pickRandom(rng, populatedHabitatIds);
+      const chosenEntry = pickRandom(rng, capturableHabitats);
+      const chosenHabitatId = chosenEntry.id;
       const chosenHabitat = nextHabitats[chosenHabitatId];
-      const chosenUid = pickRandom(rng, chosenHabitat.pokemonUids);
+      const chosenUid = pickRandom(rng, chosenEntry.uids);
       const capturedMon = nextPokemon.find((p) => p.uid === chosenUid);
 
       if (!capturedMon) {

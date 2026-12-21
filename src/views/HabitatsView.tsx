@@ -4,11 +4,9 @@ import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateIvPercent,
   calculateVisitorCaptureReward,
-  getActiveBuffs,
   getHabitatCapacityForLevel,
   getHabitatIncomeMultiplier,
   getHabitatUpgradeCost,
-  getInventoryCount,
   getPokemonGroupId,
   HABITAT_INCOME_BONUS_PER_LEVEL,
   isSpeciesCompatibleWithHabitat,
@@ -17,7 +15,7 @@ import {
 } from '../engine';
 import type { GameStore, RecentVisitorCaptureEvent } from '../store/gameStore';
 import type { HabitatId, PokemonInstance, SaveState } from '../types';
-import { formatDuration, formatMoney } from '../utils/formatters';
+import { formatMoney } from '../utils/formatters';
 import { HabitatScene } from '../components/HabitatScene';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeBadge } from '../components/TypeBadge';
@@ -78,14 +76,6 @@ export function HabitatsView({
   );
   const nextIncomeBonusPct = Math.round(
     HABITAT_INCOME_BONUS_PER_LEVEL * 100,
-  );
-  const pokeblockStock = getInventoryCount(state, 'safari_pokeblock');
-  const candyStock = getInventoryCount(state, 'safari_candy');
-  const feastStock = getInventoryCount(state, 'gourmet_feast');
-  const habitatBuffs = getActiveBuffs(state).filter(
-    (b) =>
-      b.kind === 'global_income_satisfaction' ||
-      (b.kind === 'habitat_income' && b.habitatId === selectedHabitatId),
   );
 
   return (
@@ -227,79 +217,6 @@ export function HabitatsView({
             )}
           </div>
 
-          {/* Consumibles del Huerto y Buffs activos en el hábitat */}
-          <div className="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900/75 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-white">
-                Comida y Tónicos del Huerto
-              </span>
-              {selectedMetrics.buffMultiplier > 1 && (
-                <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
-                  Bonus activo ×{selectedMetrics.buffMultiplier.toFixed(2)}
-                </span>
-              )}
-            </div>
-
-            {habitatBuffs.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {habitatBuffs.map((buff) => (
-                  <span
-                    key={buff.id}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200"
-                  >
-                    <span>{buff.kind === 'global_income_satisfaction' ? '🍱' : '🧁'}</span>
-                    <span>
-                      {buff.kind === 'global_income_satisfaction'
-                        ? `Festín +${Math.round((buff.incomeMultiplier - 1) * 100)}%`
-                        : `Pokécubo +${Math.round((buff.incomeMultiplier - 1) * 100)}%`}
-                    </span>
-                    <span className="font-mono text-amber-300">
-                      {formatDuration(buff.remainingSeconds)}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            <div className="grid gap-2 sm:grid-cols-3">
-              <button
-                type="button"
-                disabled={pokeblockStock <= 0}
-                onClick={() => store.applyHabitatFood(selectedHabitatId)}
-                className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-950/60 disabled:text-slate-500"
-              >
-                <span>🧁 Pokécubo (+35%)</span>
-                <span className="rounded bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-bold">
-                  ×{pokeblockStock}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={candyStock <= 0 || housedPokemon.length === 0}
-                onClick={() => store.applySafariCandyOnHabitat(selectedHabitatId)}
-                className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-teal-500/30 bg-teal-500/10 px-3 text-xs font-semibold text-teal-200 transition hover:bg-teal-500/20 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-950/60 disabled:text-slate-500"
-              >
-                <span>🍬 Caramelo (+2 Nv.)</span>
-                <span className="rounded bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-bold">
-                  ×{candyStock}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={feastStock <= 0}
-                onClick={store.applyGlobalFeast}
-                className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-950/60 disabled:text-slate-500"
-              >
-                <span>🍱 Festín Global</span>
-                <span className="rounded bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-bold">
-                  ×{feastStock}
-                </span>
-              </button>
-            </div>
-          </div>
-
           {/* Gestión rápida de ocupantes y compatibles */}
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
@@ -350,10 +267,19 @@ export function HabitatsView({
                               {mon.isShiny && <span className="text-amber-300">★</span>}
                             </div>
                             <div className="text-[11px] text-slate-400">
-                              Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% · Captura{' '}
-                              <span className="font-semibold text-amber-300">
-                                {formatMoney(calculateVisitorCaptureReward(mon).money)}
-                              </span>
+                              Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% ·{' '}
+                              {sp.isLegendary ? (
+                                <span className="font-semibold text-fuchsia-300">
+                                  ♛ Exhibición (inmune)
+                                </span>
+                              ) : (
+                                <>
+                                  Captura{' '}
+                                  <span className="font-semibold text-amber-300">
+                                    {formatMoney(calculateVisitorCaptureReward(mon).money)}
+                                  </span>
+                                </>
+                              )}
                             </div>
                           </div>
                         </button>
@@ -361,10 +287,10 @@ export function HabitatsView({
                         <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => store.moveToEvaluation(mon.uid)}
+                            onClick={() => store.moveToPc(mon.uid)}
                             className="min-h-11 rounded-xl bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700"
                           >
-                            Retirar
+                            Al PC
                           </button>
                         </div>
                       </div>
@@ -522,11 +448,6 @@ export function HabitatsView({
                   <TypeBadge type={selectedConfig.type} />
                 </div>
                 <p className="mt-1 text-xs text-slate-300">{selectedConfig.description}</p>
-                {selectedConfig.hm && (
-                  <p className="mt-2 inline-block rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-200">
-                    Desbloquea {selectedConfig.hm}
-                  </p>
-                )}
               </div>
             </div>
 

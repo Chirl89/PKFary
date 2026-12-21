@@ -73,11 +73,15 @@ export const BREEDING_XP_RATE_FACTOR = 0;
 /** Umbral de progreso para que un visitante capture un Pokémon de un hábitat (segundos base). */
 export const VISITOR_CAPTURE_THRESHOLD = 180;
 
-/** Pases gratuitos para la expedición inicial (1 cada 4 h, acumulable hasta 6). */
-export const STARTER_EXPEDITION_ZONE_ID = 'claro-inicial';
+/** Pases gratuitos para la expedición inicial (Kanto · Pradera y Bosque: 1 cada 4 h, máx. 6). */
+export const STARTER_EXPEDITION_ZONE_ID = 'kanto-pradera';
 export const STARTER_EXPEDITION_PASS_RECHARGE_SECONDS = 14_400; // 4 horas
 export const STARTER_EXPEDITION_MAX_PASSES = 6;
 export const STARTER_EXPEDITION_INITIAL_PASSES = 2;
+
+/** Impulso opcional de Radar Legendario en expediciones (coste en PE y multiplicador de peso). */
+export const LEGENDARY_RADAR_PE_COST = 10;
+export const LEGENDARY_RADAR_WEIGHT_MULTIPLIER = 5;
 
 /** Configuración de la Tienda de Huevos estilo PokéFarm Q. */
 export const EGG_SHOP_SIZE = 6;

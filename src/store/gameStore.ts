@@ -37,6 +37,7 @@ import {
   type NewPokemonRouteOutcome,
   type PokeballId,
   type SafariAction,
+  type StartExpeditionOptions,
   type TickResult,
   type VisitorCaptureRecord,
 } from '../engine';
@@ -396,7 +397,7 @@ export class GameStore {
           ? 'Hábitat'
           : record.outcome === 'released'
             ? 'Suelta auto'
-            : 'Evaluación';
+            : 'PC';
       entries.push(
         this.createActivityEntry(
           'egg',
@@ -787,7 +788,7 @@ export class GameStore {
           ? 'Hábitat'
           : record.outcome === 'released'
             ? 'Suelta auto'
-            : 'Evaluación';
+            : 'PC';
       return this.createActivityEntry(
         'egg',
         '🐣',
@@ -831,8 +832,8 @@ export class GameStore {
     );
   };
 
-  startExpedition = (zoneId: string): boolean => {
-    const result = startExpedition(this.snapshot.state, zoneId);
+  startExpedition = (zoneId: string, options?: StartExpeditionOptions): boolean => {
+    const result = startExpedition(this.snapshot.state, zoneId, undefined, options);
     if (!result.ok) {
       this.snapshot = {
         ...this.snapshot,

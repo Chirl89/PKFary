@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   calculateSafariEconomySnapshot,
-  getReadyPlotsCount,
 } from './engine';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useGameLoop } from './hooks/useGameLoop';
@@ -18,7 +17,6 @@ import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
 import { TabErrorBoundary } from './components/TabErrorBoundary';
 import { ExpeditionView } from './views/ExpeditionView';
-import { GardenView } from './views/GardenView';
 import { HabitatsView } from './views/HabitatsView';
 import { IncubatorView } from './views/IncubatorView';
 import { PcHubView } from './views/PcHubView';
@@ -134,8 +132,6 @@ export function App() {
     [state.pokemon],
   );
 
-  const readyPlotsCount = useMemo(() => getReadyPlotsCount(state), [state]);
-
   return (
     <div className="min-h-dvh bg-slate-950 pb-24 text-slate-100 lg:pb-8">
       <SafariHeader
@@ -146,10 +142,8 @@ export function App() {
         pendingEvolutionsCount={pendingEvolutionsCount}
         unreadActivityCount={unreadActivityCount}
         isOnline={isOnline}
-        isDexActive={activeTab === 'dex'}
         cloudSyncStatus={cloudSync.status}
         cloudSignedIn={cloudSync.user !== null}
-        onOpenDex={() => setActiveTab('dex')}
         onOpenActivityLog={handleOpenActivityLog}
         onOpenSettings={() => setSettingsOpen(true)}
         onGoToPendingEvolutions={() => setActiveTab('pc')}
@@ -159,8 +153,7 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         evaluationBadge={evaluationCount + pendingEvolutionsCount}
-        eggBadge={state.eggs.length}
-        gardenBadge={readyPlotsCount}
+        eggBadge={state.eggs.filter((e) => e.source === 'breeding').length}
         hasActiveExpedition={activeExpedition !== null}
       />
 
@@ -211,8 +204,6 @@ export function App() {
                   ` · ${offlineSummary.hatchedCount} huevo(s) eclosionado(s)`}
                 {offlineSummary.evolvedCount > 0 &&
                   ` · ${offlineSummary.evolvedCount} evolución(es)`}
-                {offlineSummary.plotsMaturedCount > 0 &&
-                  ` · ${offlineSummary.plotsMaturedCount} cultivo(s) listo(s)`}
               </div>
             </div>
             <button
@@ -279,10 +270,6 @@ export function App() {
               recentHatches={recentHatches}
               store={store}
             />
-          )}
-
-          {activeTab === 'garden' && (
-            <GardenView state={state} store={store} />
           )}
 
           {activeTab === 'dex' && (
