@@ -21,6 +21,10 @@ import {
   IV_MIN,
   MAX_IV_TOTAL,
   MAX_LEVEL,
+  STARTER_IV_MAX,
+  STARTER_IV_MIN,
+  STARTER_IV_SUM_MAX,
+  STARTER_IV_SUM_MIN,
 } from './constants';
 import { defaultRng, generateUid, pickRandom, randomInt, type Rng } from './rng';
 
@@ -52,6 +56,42 @@ export function rollRandomIvs(rng: Rng = defaultRng, minIv = IV_MIN, maxIv = IV_
     spd: randomInt(rng, minIv, maxIv),
     spe: randomInt(rng, minIv, maxIv),
   };
+}
+
+/**
+ * Genera 6 IVs aleatorios razonables para el inicial y el Ditto de nueva partida:
+ * - Cada stat en `[4, 30]` (evita extremos absolutos de 0 o 6×31).
+ * - Suma total garantizada en `[88, 112]` (media ~100, ~54 % IVs), permitiendo
+ *   variabilidad real entre stats sin romper la progresión inicial.
+ */
+export function rollReasonableStarterIvs(rng: Rng = defaultRng): Ivs {
+  const MAX_ATTEMPTS = 64;
+  let candidate = rollRandomIvs(rng, STARTER_IV_MIN, STARTER_IV_MAX);
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const total = calculateIvTotal(candidate);
+    if (total >= STARTER_IV_SUM_MIN && total <= STARTER_IV_SUM_MAX) {
+      return candidate;
+    }
+    candidate = rollRandomIvs(rng, STARTER_IV_MIN, STARTER_IV_MAX);
+  }
+
+  // Fallback determinista si un RNG personalizado no cayera en rango tras MAX_ATTEMPTS
+  const adjusted: Ivs = { ...candidate };
+  let total = calculateIvTotal(adjusted);
+  let guard = 0;
+  while ((total < STARTER_IV_SUM_MIN || total > STARTER_IV_SUM_MAX) && guard < 200) {
+    guard += 1;
+    const key = IV_KEYS[randomInt(rng, 0, IV_KEYS.length - 1)];
+    if (total < STARTER_IV_SUM_MIN && adjusted[key] < STARTER_IV_MAX) {
+      adjusted[key] += 1;
+      total += 1;
+    } else if (total > STARTER_IV_SUM_MAX && adjusted[key] > STARTER_IV_MIN) {
+      adjusted[key] -= 1;
+      total -= 1;
+    }
+  }
+  return adjusted;
 }
 
 export function calculateIvTotal(ivs: Ivs): number {

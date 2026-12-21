@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { HABITAT_MAP } from '../data/habitats';
 import { CROP_MAP, RECIPE_MAP } from '../data/recipes';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
@@ -10,9 +11,11 @@ import {
   craftRecipe,
   createEggShopState,
   createPokemonInstance,
+  DITTO_SPECIES_ID,
   ensureEggShopState,
   harvestAllReadyPlots,
   harvestPlot,
+  KANTO_STARTER_CHOICES,
   markSpeciesSeen,
   migrateEconomyScaleToCurrent,
   migrateSpeciesConfigsToFinalStage,
@@ -23,7 +26,9 @@ import {
   refreshEggShop,
   releasePokemon,
   replaceBreederInGroup,
+  rollReasonableStarterIvs,
   simulateTick,
+  STARTER_INITIAL_LEVEL,
   startExpedition,
   syncHabitatCapacitiesToCurve,
   unlockGardenPlot,
@@ -36,8 +41,10 @@ import {
   applySafariCandyOnHabitat,
   type ActionResult,
   type ExpeditionSession,
+  type KantoStarterSpeciesId,
   type NewPokemonRouteOutcome,
   type PokeballId,
+  type Rng,
   type SafariAction,
   type StartExpeditionOptions,
   type TickResult,
@@ -104,6 +111,7 @@ export interface CloudMutationEvent {
 
 export interface GameStoreSnapshot {
   state: SaveState;
+  needsStarterSelection: boolean;
   offlineSummary: OfflineSummary | null;
   recentHatches: RecentHatchEvent[];
   visitorReports: StoredVisitorReport[];
@@ -152,6 +160,56 @@ function saveVisitorReportsToStorage(reports: readonly StoredVisitorReport[]): v
   } catch {
     // Ignorar errores de cuota o modo privado en Safari iOS
   }
+}
+
+/**
+ * Crea una nueva partida con uno de los 3 iniciales de Kanto (#1 Bulbasaur, #4 Charmander, #7 Squirtle)
+ * + un Ditto (#132), ambos protegidos en el PC a Nv. 5 con IVs aleatorios razonables (media ~100),
+ * y el hábitat correspondiente al tipo del inicial (Planta, Fuego o Agua) desbloqueado en Nv. 1.
+ */
+export function createStarterSaveState(
+  starterSpeciesId: KantoStarterSpeciesId,
+  rng?: Rng,
+): SaveState {
+  const choice =
+    KANTO_STARTER_CHOICES.find((c) => c.speciesId === starterSpeciesId) ??
+    KANTO_STARTER_CHOICES[0];
+  const base = createInitialSaveState(choice.habitatId);
+
+  const starter = createPokemonInstance(
+    {
+      speciesId: choice.speciesId,
+      level: STARTER_INITIAL_LEVEL,
+      ivs: rollReasonableStarterIvs(rng),
+      isShiny: false,
+      location: 'pc',
+      habitatId: null,
+    },
+    rng,
+  );
+
+  const ditto = createPokemonInstance(
+    {
+      speciesId: DITTO_SPECIES_ID,
+      level: STARTER_INITIAL_LEVEL,
+      ivs: rollReasonableStarterIvs(rng),
+      isShiny: false,
+      location: 'pc',
+      habitatId: null,
+    },
+    rng,
+  );
+
+  const starterState: SaveState = {
+    ...base,
+    pokemon: [starter, ditto],
+    discoveredSpeciesIds: [choice.speciesId, DITTO_SPECIES_ID],
+  };
+
+  return {
+    ...starterState,
+    eggShop: createEggShopState(starterState),
+  };
 }
 
 /**
@@ -248,6 +306,8 @@ export class GameStore {
       this.hasLocalUserChangesSinceCloudSync = cloudMeta.hasUnsyncedUserAction;
     }
 
+    let needsStarterSelection = false;
+
     if (loaded) {
       this.bootLoadedUpdatedAt = loaded.updatedAt;
       const migrated = migrateEconomyScaleToCurrent(
@@ -281,14 +341,16 @@ export class GameStore {
         this.cloudDirty = true;
       }
       this.isFreshStarterSave = false;
+      needsStarterSelection = false;
     } else {
-      initialState = createPlayableInitialSaveState();
+      initialState = createInitialSaveState();
       this.isFreshStarterSave = true;
-      this.repository.save(initialState);
+      needsStarterSelection = true;
     }
 
     this.snapshot = {
       state: initialState,
+      needsStarterSelection,
       offlineSummary,
       recentHatches,
       visitorReports,
@@ -976,6 +1038,7 @@ export class GameStore {
     this.dirtySinceLastSave = false;
     this.snapshot = {
       state: nextState,
+      needsStarterSelection: false,
       offlineSummary: null,
       recentHatches: [],
       visitorReports: [],
@@ -994,14 +1057,21 @@ export class GameStore {
     return result;
   };
 
-  resetSave = (): void => {
+  startNewGame = (starterSpeciesId: KantoStarterSpeciesId, rng?: Rng): void => {
     this.repository.clear();
-    const fresh = createPlayableInitialSaveState();
+    const fresh = createStarterSaveState(starterSpeciesId, rng);
+    const choice =
+      KANTO_STARTER_CHOICES.find((c) => c.speciesId === starterSpeciesId) ??
+      KANTO_STARTER_CHOICES[0];
+    const starterName = getSpeciesById(choice.speciesId)?.name ?? `#${choice.speciesId}`;
+    const habitatName = HABITAT_MAP[choice.habitatId].name;
+
     this.repository.save(fresh);
     this.lastTickAtMs = Date.now();
     this.dirtySinceLastSave = false;
     this.snapshot = {
       state: fresh,
+      needsStarterSelection: false,
       offlineSummary: null,
       recentHatches: [],
       visitorReports: [],
@@ -1009,7 +1079,7 @@ export class GameStore {
       activeExpedition: null,
       feedback: {
         kind: 'ok',
-        text: 'Partida reiniciada en el Claro de los Insectos.',
+        text: `¡Nueva partida iniciada con ${starterName} y Ditto! Hábitat ${habitatName} desbloqueado.`,
       },
     };
     if (this.persistVisitorReports) {
@@ -1017,6 +1087,10 @@ export class GameStore {
     }
     this.emitMutation('immediate', 'reset_save');
     this.emit();
+  };
+
+  resetSave = (starterSpeciesId: KantoStarterSpeciesId = 1): void => {
+    this.startNewGame(starterSpeciesId);
   };
 
   /**
@@ -1101,6 +1175,7 @@ export class GameStore {
     this.resumeAnchorUpdatedAt = null;
     this.snapshot = {
       state: nextState,
+      needsStarterSelection: false,
       offlineSummary,
       recentHatches,
       visitorReports,

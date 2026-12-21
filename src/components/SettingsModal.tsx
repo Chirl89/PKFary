@@ -11,6 +11,7 @@ interface SettingsModalProps {
   state: SaveState;
   store: GameStore;
   cloudSync: CloudSyncController;
+  onRequestNewGame: () => void;
   onClose: () => void;
 }
 
@@ -19,6 +20,7 @@ export function SettingsModal({
   state,
   store,
   cloudSync,
+  onRequestNewGame,
   onClose,
 }: SettingsModalProps) {
   const [jsonBuffer, setJsonBuffer] = useState('');
@@ -57,11 +59,10 @@ export function SettingsModal({
     setLocalMsg({ kind: 'ok', text: 'Partida importada correctamente.' });
   }
 
-  function handleReset() {
-    store.resetSave();
-    setJsonBuffer('');
+  function handleStartNewGameFlow() {
     setConfirmReset(false);
-    setLocalMsg({ kind: 'ok', text: 'Partida reiniciada al estado inicial.' });
+    setJsonBuffer('');
+    onRequestNewGame();
   }
 
   return (
@@ -249,16 +250,16 @@ export function SettingsModal({
                 onClick={() => setConfirmReset(true)}
                 className="min-h-11 rounded-xl bg-rose-500/15 px-4 text-xs font-semibold text-rose-200 ring-1 ring-rose-400/35 hover:bg-rose-500/25"
               >
-                Reiniciar partida
+                ✨ Nueva partida
               </button>
             ) : (
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={handleReset}
+                  onClick={handleStartNewGameFlow}
                   className="min-h-11 rounded-xl bg-rose-500 px-3 text-xs font-bold text-white hover:bg-rose-400"
                 >
-                  Confirmar reinicio
+                  Elegir inicial (borra actual)
                 </button>
                 <button
                   type="button"

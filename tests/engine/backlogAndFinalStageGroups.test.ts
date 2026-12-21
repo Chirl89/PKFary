@@ -850,6 +850,7 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     expect(getGroupBacklogStats(state, 12).pendingAutoReleaseCount).toBe(4);
 
     // Al mejorar el hábitat Bicho (+6 plazas) -> drenan los 4 restantes
+    state = { ...state, money: 50_000 };
     const upg = upgradeHabitat(state, 'bicho');
     expect(upg.ok).toBe(true);
     if (!upg.ok) return;

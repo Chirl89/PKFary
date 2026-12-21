@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calculateIvTotal,
+  createSeededRng,
+  DITTO_SPECIES_ID,
+  STARTER_INITIAL_LEVEL,
+  STARTER_IV_SUM_MAX,
+  STARTER_IV_SUM_MIN,
+} from '../../src/engine';
+import {
   LocalSaveRepository,
   type StorageLike,
 } from '../../src/persistence/localSaveRepository';
 import {
   createPlayableInitialSaveState,
+  createStarterSaveState,
   GameStore,
 } from '../../src/store/gameStore';
 import type { SaveState } from '../../src/types';
@@ -23,15 +32,42 @@ function createMemoryStorage(): StorageLike {
 }
 
 describe('GameStore (Paso 3)', () => {
-  it('inicializa una partida nueva con el seed jugable en Claro de los Insectos', () => {
+  it('pide elegir inicial en arranque vacío y crea nueva partida con inicial de Kanto + Ditto + hábitat del tipo', () => {
     const repo = new LocalSaveRepository(createMemoryStorage());
     const store = new GameStore(repo);
-    const { state } = store.getSnapshot();
+    expect(store.getSnapshot().needsStarterSelection).toBe(true);
+    expect(store.getSnapshot().state.pokemon).toHaveLength(0);
 
-    expect(state.pokemon).toHaveLength(3);
-    expect(state.habitats.bicho.unlocked).toBe(true);
-    expect(state.habitats.bicho.pokemonUids).toHaveLength(3);
-    expect(state.discoveredSpeciesIds).toEqual(expect.arrayContaining([10, 12]));
+    // Elegir Charmander (#4 -> hábitat Fuego)
+    store.startNewGame(4, createSeededRng(40));
+    const snap = store.getSnapshot();
+    expect(snap.needsStarterSelection).toBe(false);
+    expect(snap.state.pokemon).toHaveLength(2);
+    expect(snap.state.habitats.fuego.unlocked).toBe(true);
+    expect(snap.state.habitats.bicho.unlocked).toBe(false);
+    expect(snap.state.habitats.planta.unlocked).toBe(false);
+    expect(snap.state.habitats.agua.unlocked).toBe(false);
+
+    const starter = snap.state.pokemon.find((p) => p.speciesId === 4);
+    const ditto = snap.state.pokemon.find((p) => p.speciesId === DITTO_SPECIES_ID);
+    expect(starter?.location).toBe('pc');
+    expect(starter?.level).toBe(STARTER_INITIAL_LEVEL);
+    expect(ditto?.location).toBe('pc');
+    expect(ditto?.level).toBe(STARTER_INITIAL_LEVEL);
+    expect(ditto?.gender).toBeNull();
+    expect(calculateIvTotal(starter!.ivs)).toBeGreaterThanOrEqual(STARTER_IV_SUM_MIN);
+    expect(calculateIvTotal(starter!.ivs)).toBeLessThanOrEqual(STARTER_IV_SUM_MAX);
+    expect(calculateIvTotal(ditto!.ivs)).toBeGreaterThanOrEqual(STARTER_IV_SUM_MIN);
+    expect(calculateIvTotal(ditto!.ivs)).toBeLessThanOrEqual(STARTER_IV_SUM_MAX);
+    expect(snap.state.discoveredSpeciesIds).toEqual(expect.arrayContaining([4, DITTO_SPECIES_ID]));
+
+    // Verificar también Bulbasaur (#1 -> Planta) y Squirtle (#7 -> Agua)
+    const bulbaSave = createStarterSaveState(1, createSeededRng(41));
+    expect(bulbaSave.habitats.planta.unlocked).toBe(true);
+    expect(bulbaSave.habitats.fuego.unlocked).toBe(false);
+    const squirtleSave = createStarterSaveState(7, createSeededRng(42));
+    expect(squirtleSave.habitats.agua.unlocked).toBe(true);
+    expect(squirtleSave.habitats.planta.unlocked).toBe(false);
   });
 
   it('calcula progreso offline al cargar una partida antigua (>= 60 s)', () => {
@@ -61,6 +97,7 @@ describe('GameStore (Paso 3)', () => {
 
   it('delega acciones al motor y persiste cambios de cría y configuración', () => {
     const repo = new LocalSaveRepository(createMemoryStorage());
+    repo.save(createPlayableInitialSaveState());
     const store = new GameStore(repo);
     const [firstMon] = store.getSnapshot().state.pokemon;
 
@@ -84,12 +121,12 @@ describe('GameStore (Paso 3)', () => {
     const repo = new LocalSaveRepository(createMemoryStorage());
     const seeded: SaveState = {
       ...createPlayableInitialSaveState(),
-      money: 10_000,
+      money: 25_000,
     };
     repo.save(seeded);
     const store = new GameStore(repo);
 
-    // Con 10.000 ₽ en saldo puede mejorar Claro de los Insectos (2.500 ₽: 6 -> 12 plazas)
+    // Con 25.000 ₽ en saldo puede mejorar Claro de los Insectos (18.000 ₽: 6 -> 12 plazas)
     expect(store.upgradeHabitat('bicho')).toBe(true);
     expect(store.getSnapshot().state.habitats.bicho.level).toBe(2);
     expect(store.getSnapshot().state.habitats.bicho.capacity).toBe(12);
@@ -188,22 +225,28 @@ describe('GameStore (Paso 3)', () => {
     };
     const repo = new LocalSaveRepository(storage);
 
-    // 1) Partida nueva en dispositivo vacío empieza marcada como virgen
-    const freshStore = new GameStore(new LocalSaveRepository(createMemoryStorage()));
+    // 1) Partida nueva en dispositivo vacío empieza marcada como virgen y esperando inicial
+    const freshRepo = new LocalSaveRepository(createMemoryStorage());
+    const freshStore = new GameStore(freshRepo);
     expect(freshStore.isFreshUntouchedSave()).toBe(true);
+    expect(freshStore.getSnapshot().needsStarterSelection).toBe(true);
 
     const receivedEvents: Array<{ priority: string; reason: string }> = [];
     const unsubscribe = freshStore.subscribeMutations((ev) => {
       receivedEvents.push({ priority: ev.priority, reason: ev.reason });
     });
 
-    // Acción de gestión (asignar cría) emite 'debounced' y desmarca virgen
-    const [mon] = freshStore.getSnapshot().state.pokemon;
-    expect(freshStore.assignToBreeding(mon.uid)).toBe(true);
+    // Elegir inicial emite 'immediate' y desmarca virgen
+    freshStore.startNewGame(1, createSeededRng(7));
     expect(freshStore.isFreshUntouchedSave()).toBe(false);
     expect(freshStore.hasUserChangesSinceCloudSync()).toBe(true);
     expect(freshStore.hasPendingCloudChanges()).toBe(true);
-    expect(receivedEvents[0]?.priority).toBe('debounced');
+    expect(receivedEvents[0]?.priority).toBe('immediate');
+
+    // Acción de gestión (alojar inicial en su hábitat desbloqueado) emite 'debounced'
+    const starter = freshStore.getSnapshot().state.pokemon.find((p) => p.speciesId === 1)!;
+    expect(freshStore.assignToHabitat(starter.uid, 'planta')).toBe(true);
+    expect(receivedEvents[1]?.priority).toBe('debounced');
 
     // Iniciar y salir de expedición emite 'immediate' al terminar
     expect(freshStore.startExpedition('kanto-bosque-verde')).toBe(true);
