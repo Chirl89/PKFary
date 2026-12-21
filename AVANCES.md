@@ -525,3 +525,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 20 queda cerrado, fusionado en `main` y subido a GitHub en `v0.21.0` (`eslint` 0/0, `vitest` 72/72 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.22.0] - Paso 21.0: Zona de Cría Móvil Minimalista, Exclusión de Hábitats y Avisos de Seguridad
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Rediseñada la **Zona de Cría en móvil** hacia una **cuadrícula minimalista de 2 columnas** con filtros compactos (manteniendo intactas las tarjetas amplias en PC), eliminadas del listado global de Zona de Cría las especies que solo tienen ejemplares en hábitats, separado el listado de la ficha de especie en **En Reserva** + **acordeón colapsado `En hábitats (N)`**, e incorporados **avisos con confirmación** al enviar a un hábitat o soltar el **último Pokémon** de una especie o el **último de su género** (pérdida de opción de cría `♂+♀`).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor puro de avisos (`src/engine/habitatEngine.ts`):**
+  - Añadida `getPokemonExposureWarning(state, pokemonUid, action)` que detecta si alojar en un hábitat (para no Legendarios fuera de hábitat) o soltar deja al jugador con `0` ejemplares protegidos (`last_pokemon`) o con `0` ejemplares protegidos de ese género (`last_of_gender`).
+- **Zona de Cría responsive y filtrado (`src/views/PcHubView.tsx`):**
+  - Ocultación en `groups` de especies con `breeders === 0`, `backlog === 0`, `eggs === 0` y `pendingEvo === 0`, y contador `managedCount` enfocado únicamente en cría/reserva.
+  - Filtros en 2 columnas + chips deslizables en `< sm` y cuadrícula `grid-cols-2` minimalista en móvil (`sprite 40px`, `×N`, badge prioritario, nombre y barra `🧬/📦/🥚`), preservando la tarjeta completa en `sm:`/`lg:`.
+- **Ficha de Especie y Hábitats (`src/components/SpeciesDetailSheet.tsx`, `src/views/HabitatsView.tsx`):**
+  - Separación de `reserveMembers` (listado principal) y `habitatMembers` (acordeón cerrado por defecto al final).
+  - Badges `⚠️ Último Pokémon` / `⚠️ Último ♂/♀ (sin cría)` y confirmación inline antes de alojar o soltar cuando existe riesgo, manteniendo 1 clic directo cuando hay excedentes o con Legendarios.
+- **Tests (`tests/engine/pokemonFactoryAndHabitats.test.ts`):**
+  - Añadido test unitario de `getPokemonExposureWarning` cubriendo último ejemplar, pareja única `♂+♀`, excedentes, ejemplares ya en hábitat e inmunidad de Legendarios (**73/73 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 21 queda cerrado y fusionado en `main` en `v0.22.0` (`eslint` 0/0, `vitest` 73/73 y `tsc -b && vite build` PWA en verde).

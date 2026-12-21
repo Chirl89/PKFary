@@ -16,6 +16,7 @@ import {
   getHabitatUnlockCost,
   getHabitatUpgradeCost,
   getNextHabitatUnlockCost,
+  getPokemonExposureWarning,
   HABITAT_UNLOCK_COSTS,
   HABITAT_UPGRADE_COSTS,
   isBestNatureForEvaluation,
@@ -511,5 +512,54 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     const cleaned = migrateSpeciesConfigsToFinalStage(badPairState);
     expect(cleaned.speciesConfigs[12].breederUids).toEqual(['bf_m_strong']);
     expect(cleaned.pokemon.find((p) => p.uid === 'bf_m_cand')?.location).toBe('pc');
+  });
+
+  it('getPokemonExposureWarning avisa si es el último Pokémon o el último de su género protegido', () => {
+    const rng = createSeededRng(777);
+    const onlyMale = createPokemonInstance(
+      { speciesId: 12, uid: 'm1', gender: 'M', location: 'pc' },
+      rng,
+    );
+    const onlyFemale = createPokemonInstance(
+      { speciesId: 12, uid: 'f1', gender: 'F', location: 'pc' },
+      rng,
+    );
+    const extraMale = createPokemonInstance(
+      { speciesId: 12, uid: 'm2', gender: 'M', location: 'pc' },
+      rng,
+    );
+    const inHabitatMale = createPokemonInstance(
+      { speciesId: 12, uid: 'm_hab', gender: 'M', location: 'habitat', habitatId: 'bicho' },
+      rng,
+    );
+    const articuno = createPokemonInstance(
+      { speciesId: 144, uid: 'leg_1', gender: null, location: 'pc' },
+      rng,
+    );
+
+    // 1. Único ejemplar del grupo -> avisa 'last_pokemon' tanto al enviar a hábitat como al soltar
+    const singleState = { ...createInitialSaveState(), pokemon: [onlyMale] };
+    expect(getPokemonExposureWarning(singleState, 'm1', 'habitat')?.kind).toBe('last_pokemon');
+    expect(getPokemonExposureWarning(singleState, 'm1', 'release')?.kind).toBe('last_pokemon');
+
+    // 2. Solo 1 macho y 1 hembra protegidos -> ambos avisan 'last_of_gender' (pérdida de opción de cría)
+    const pairState = { ...createInitialSaveState(), pokemon: [onlyMale, onlyFemale] };
+    expect(getPokemonExposureWarning(pairState, 'm1', 'habitat')?.kind).toBe('last_of_gender');
+    expect(getPokemonExposureWarning(pairState, 'f1', 'habitat')?.kind).toBe('last_of_gender');
+
+    // 3. Con 2 machos y 1 hembra protegidos -> mover 1 macho no avisa, mover la única hembra sí avisa
+    const trioState = { ...createInitialSaveState(), pokemon: [onlyMale, extraMale, onlyFemale] };
+    expect(getPokemonExposureWarning(trioState, 'm1', 'habitat')).toBeNull();
+    expect(getPokemonExposureWarning(trioState, 'f1', 'habitat')?.kind).toBe('last_of_gender');
+
+    // 4. Un ejemplar ya en hábitat no cuenta como protegido ni dispara aviso al cambiar de hábitat
+    const mixedState = { ...createInitialSaveState(), pokemon: [onlyMale, inHabitatMale] };
+    expect(getPokemonExposureWarning(mixedState, 'm1', 'habitat')?.kind).toBe('last_pokemon');
+    expect(getPokemonExposureWarning(mixedState, 'm_hab', 'habitat')).toBeNull();
+
+    // 5. Legendarios son inmunes en hábitat (sin aviso al alojar), pero sí avisan al soltar
+    const legState = { ...createInitialSaveState(), pokemon: [articuno] };
+    expect(getPokemonExposureWarning(legState, 'leg_1', 'habitat')).toBeNull();
+    expect(getPokemonExposureWarning(legState, 'leg_1', 'release')?.kind).toBe('last_pokemon');
   });
 });

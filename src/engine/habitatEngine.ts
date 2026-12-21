@@ -1694,3 +1694,77 @@ export function countGroupsNeedingAttention(state: SaveState): number {
   }
   return count;
 }
+
+export type PokemonExposureWarningKind = 'last_pokemon' | 'last_of_gender';
+
+export interface PokemonExposureWarning {
+  kind: PokemonExposureWarningKind;
+  title: string;
+  message: string;
+}
+
+/**
+ * Evalúa si enviar un Pokémon al hábitat o soltarlo deja al jugador sin ejemplares
+ * protegidos de su grupo (último Pokémon) o sin opción de cría ♂+♀ (último de su género).
+ */
+export function getPokemonExposureWarning(
+  state: SaveState,
+  pokemonUid: string,
+  action: 'habitat' | 'release',
+): PokemonExposureWarning | null {
+  const mon = state.pokemon.find((p) => p.uid === pokemonUid);
+  if (!mon) return null;
+
+  const species = getSpeciesById(mon.speciesId);
+  if (!species) return null;
+
+  // En hábitats, los Legendarios son inmunes a capturas de visitantes; además,
+  // mover un Pokémon que ya estaba en otro hábitat no reduce los ejemplares protegidos.
+  if (action === 'habitat') {
+    if (species.isLegendary || mon.location === 'habitat') {
+      return null;
+    }
+  }
+
+  const groupId = getPokemonGroupId(mon);
+  const groupSpecies = getSpeciesById(groupId) ?? species;
+
+  const protectedInGroup = state.pokemon.filter(
+    (p) => getPokemonGroupId(p) === groupId && p.location !== 'habitat',
+  );
+  const remainingProtected = protectedInGroup.filter((p) => p.uid !== mon.uid);
+  const totalInGroup = state.pokemon.filter((p) => getPokemonGroupId(p) === groupId).length;
+
+  // 1. Último Pokémon protegido (o último Pokémon total del grupo)
+  if (remainingProtected.length === 0) {
+    const isAbsoluteLast = totalInGroup <= 1;
+    return {
+      kind: 'last_pokemon',
+      title: isAbsoluteLast ? 'Último Pokémon' : 'Último protegido',
+      message:
+        action === 'habitat'
+          ? isAbsoluteLast
+            ? `Es tu último ${groupSpecies.name}. Si lo envías al hábitat y un visitante lo captura, te quedarás sin esta especie.`
+            : `Es tu último ${groupSpecies.name} fuera de hábitats. Si los visitantes los capturan, te quedarás sin esta especie.`
+          : `Es tu último ${groupSpecies.name}. Si lo sueltas, te quedarás sin esta especie.`,
+    };
+  }
+
+  // 2. Último de su género protegido (pérdida de opción de cría ♂ + ♀)
+  if (mon.gender !== null) {
+    const genderSymbol = mon.gender === 'M' ? '♂' : '♀';
+    const remainingSameGender = remainingProtected.filter((p) => p.gender === mon.gender).length;
+    if (remainingSameGender === 0) {
+      return {
+        kind: 'last_of_gender',
+        title: `Último ${genderSymbol} (sin cría)`,
+        message:
+          action === 'habitat'
+            ? `Es tu único ${groupSpecies.name} ${genderSymbol} protegido. Si lo envías al hábitat te estás quedando sin opción de cría ♂+♀.`
+            : `Es tu único ${groupSpecies.name} ${genderSymbol} protegido. Si lo sueltas te estás quedando sin opción de cría ♂+♀.`,
+      };
+    }
+  }
+
+  return null;
+}
