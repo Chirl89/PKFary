@@ -893,3 +893,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 35 queda cerrado y fusionado en `main` en `v0.36.0` (`eslint` 0/0, `vitest` 90/90 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+
+---
+
+## [v0.37.0] - Paso 36.0: Visitantes por Hábitat Más Lleno y Reporte Detallado por Visitante
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Corregida la saturación asimétrica de hábitats haciendo que la velocidad de llegada de visitantes venga determinada al 100 % por el **hábitat más lleno** (`maxFillRatio`) y eliminando la rotación forzada tras cada captura para drenar primero las zonas saturadas sin vaciar hábitats con pocos ejemplares; además, se ha sustituido por completo el antiguo Registro de Actividad (`📜`) por un **Reporte de Visitantes (`🎫`)** que detalla por cada visitante cuánto pagó de entrada y capturas, cuántas Safari Balls lanzó y qué Pokémon capturó, cuáles huyeron y cuáles resistieron sin balls.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor económico y simulación (`src/engine/economyEngine.ts`, `src/engine/simulationEngine.ts`):**
+  - Actualizado `calculateHabitatOccupancyPressure()` para devolver directamente `maxFillRatio` (evitando que hábitats con `1/6` diluyan la presión de un hábitat saturado `6/6` de `5.0×` a `2.67×`).
+  - Eliminada la exclusión forzada `withoutLast` en `processEconomyTick()` para priorizar siempre `populated[0]` (mayor `%` de llenado) en cada encuentro.
+  - Añadidos `VisitorEncounterOutcome` (`'caught' | 'fled' | 'out_of_balls'`), `VisitorEncounterRecord` y `VisitorVisitReport`, propagando `visitorReports` en `EconomyTickResult` y `TickResult`.
+- **Store y persistencia local (`src/store/gameStore.ts`):**
+  - Reemplazado `activityLog` (`pkfary_activity_log_v1`) por `visitorReports` (`pkfary_visitor_reports_v1`, máx. `100` visitas) con `unreadVisitorReportsCount`, `markVisitorReportsRead()` y `clearVisitorReports()`, sin modificar `saveVersion: 1` ni engordar Firestore.
+- **UI de Reporte de Visitantes (`src/components/VisitorReportModal.tsx`, `src/components/SafariHeader.tsx`, `src/App.tsx`, eliminación de `src/components/ActivityLogModal.tsx`):**
+  - Nuevo modal responsive con KPIs agregados (recaudación entradas/capturas, media de capturas/visita y escapes/sin balls), barra de filtros `shrink-0` (`Todos`, `Con capturas`, `Sin capturas`, `Con fugas`) y tarjetas individuales por visitante con `TypeIcon` por encuentro.
+- **Tests (`tests/engine/rebalanceAndEggShop.test.ts`, `tests/engine/economyAndSimulation.test.ts`, `tests/store/gameStore.test.ts`):**
+  - Validados el escenario asimétrico `6/6` vs. `1/6`, la coherencia matemática de `visitorReports` y el ciclo de lectura/limpieza en `GameStore` (**90/90 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 36 queda cerrado y fusionado en `main` en `v0.37.0` (`eslint` 0/0, `vitest` 90/90 y `tsc -b && vite build` PWA 53 entradas en verde).

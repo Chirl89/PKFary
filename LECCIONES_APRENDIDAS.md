@@ -357,3 +357,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente al auditar las 27 formas regionales del catálogo antes de editar `economyEngine.ts`.
   - *Causa técnica:* Acoplar en una sola función dos conceptos distintos: rareza de encuentro/huida (`getSpeciesAppearanceRarity`) y valor económico de captura (`getSpeciesBaseCaptureValue`).
   - *Solución Definitiva Comprobada:* Mantener `species.isRegionalForm` y `getSpeciesAppearanceRarity()` intactos (tasas de captura/huida sin cambios) e introducir `getSpeciesEconomicRarity()` + `REGIONAL_FORM_VALUE_MULTIPLIER = 1.0` exclusivamente en `getSpeciesBaseCaptureValue()`.
+
+
+
+* **Dilución de presión de ocupación y vaciado de hábitats con 1 Pokémon por rotación forzada (Paso 36):**
+  - *Problema:* Con un hábitat lleno (`6/6`, `100 %`) y otro casi vacío (`1/6`, `16,7 %`), el hábitat de `6/6` seguía saturándose y provocando liberaciones de crías mientras el de `1/6` se vaciaba.
+  - *Intento preliminar / fallo:* En el Paso 29 se combinó `0.5 * activeAvgFill + 0.5 * maxFillRatio` en `calculateHabitatOccupancyPressure()` y se mantuvo la exclusión forzada `withoutLast` tras cada captura en `processEconomyTick()`.
+  - *Causa técnica:* Promediar `activeAvgFill` con `maxFillRatio` diluía un hábitat al `100 %` hasta `79 %` (`2.67×` en vez de `5.0×`), y `withoutLast` obligaba al visitante a abandonar el hábitat de `5/6` (`83 %`) tras la 1.ª captura para ir al de `1/6` y vaciarlo a `0/6`.
+  - *Solución Definitiva Comprobada:* Basar `calculateHabitatOccupancyPressure()` al 100 % en `maxFillRatio` (el hábitat desbloqueado más lleno) y eliminar `withoutLast` para seleccionar siempre `populated[0]` (mayor `fillRatio`), drenando las zonas saturadas primero y rotando de forma natural únicamente cuando los porcentajes se equilibran.
