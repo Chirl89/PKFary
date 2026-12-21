@@ -116,7 +116,7 @@ describe('GameStore (Paso 3)', () => {
     expect(store.getSnapshot().activeExpedition).toBeNull();
   });
 
-  it('registra capturas de visitantes y acciones en el Log de Actividad y permite marcarlo leído o limpiarlo', () => {
+  it('registra reportes detallados de visitantes y permite marcarlos leídos o limpiarlos', () => {
     const repo = new LocalSaveRepository(createMemoryStorage());
     const pastIso = new Date(Date.now() - 3_600_000).toISOString();
     const seeded: SaveState = {
@@ -132,28 +132,20 @@ describe('GameStore (Paso 3)', () => {
     const store = new GameStore(new LocalSaveRepository(storage));
     const snap = store.getSnapshot();
 
-    // Las visitas y capturas de visitantes durante el periodo offline aparecen formateadas en el log
-    expect(snap.activityLog.length).toBeGreaterThan(0);
-    expect(snap.unreadActivityCount).toBeGreaterThan(0);
-    expect(
-      snap.activityLog.some(
-        (e) =>
-          (e.category === 'capture' && e.text.includes('capturado: +')) ||
-          e.text.includes('visitante(s) en el Safari'),
-      ),
-    ).toBe(true);
+    // Las visitas durante el periodo offline generan un reporte detallado por visitante
+    expect(snap.visitorReports.length).toBeGreaterThan(0);
+    expect(snap.unreadVisitorReportsCount).toBe(snap.visitorReports.length);
+    const firstReport = snap.visitorReports[0];
+    expect(firstReport.entryFee).toBeGreaterThan(0);
+    expect(firstReport.totalMoney).toBe(firstReport.entryFee + firstReport.capturesMoney);
+    expect(firstReport.encounters.length).toBeGreaterThan(0);
 
-    store.markActivityLogRead();
-    expect(store.getSnapshot().unreadActivityCount).toBe(0);
+    store.markVisitorReportsRead();
+    expect(store.getSnapshot().unreadVisitorReportsCount).toBe(0);
 
-    // Una acción del jugador (mejorar hábitat) también añade entrada al log
-    expect(store.upgradeHabitat('bicho')).toBe(true);
-    expect(store.getSnapshot().activityLog[0].text).toContain('mejorado');
-    expect(store.getSnapshot().unreadActivityCount).toBe(1);
-
-    store.clearActivityLog();
-    expect(store.getSnapshot().activityLog).toHaveLength(0);
-    expect(store.getSnapshot().unreadActivityCount).toBe(0);
+    store.clearVisitorReports();
+    expect(store.getSnapshot().visitorReports).toHaveLength(0);
+    expect(store.getSnapshot().unreadVisitorReportsCount).toBe(0);
   });
 
   it('registra en seenSpeciesIds cada encuentro salvaje en expedición aunque se huya', () => {

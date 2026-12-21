@@ -568,6 +568,36 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     // Abrir un hábitat vacío NO frena la presión de ocupación del hábitat Bicho (4/6 = 66,7 %)
     expect(calculateHabitatOccupancyPressure(uFuego.state.habitats)).toBeCloseTo(4 / 6, 4);
 
+    // Con 1 hábitat lleno (6/6) y otro casi vacío (1/6), la presión viene dada 100 % por el más lleno (1.0)
+    const extra1 = createPokemonInstance({ speciesId: 10, level: 10, uid: 'sat_b_5' }, rng);
+    const extra2 = createPokemonInstance({ speciesId: 10, level: 10, uid: 'sat_b_6' }, rng);
+    const fuegoMon = createPokemonInstance({ speciesId: 4, level: 10, uid: 'sat_f_1' }, rng);
+    let asymState = {
+      ...uFuego.state,
+      pokemon: [...uFuego.state.pokemon, extra1, extra2, fuegoMon],
+    };
+    const r5 = assignPokemonToHabitat(asymState, 'sat_b_5', 'bicho');
+    if (r5.ok) asymState = r5.state;
+    const r6 = assignPokemonToHabitat(asymState, 'sat_b_6', 'bicho');
+    if (r6.ok) asymState = r6.state;
+    const rf = assignPokemonToHabitat(asymState, 'sat_f_1', 'fuego');
+    if (rf.ok) asymState = rf.state;
+
+    expect(asymState.habitats.bicho.pokemonUids).toHaveLength(6);
+    expect(asymState.habitats.fuego.pokemonUids).toHaveLength(1);
+    expect(calculateHabitatOccupancyPressure(asymState.habitats)).toBeCloseTo(1.0, 5);
+
+    // Un visitante con 5 Safari Balls drena primero el hábitat saturado (6/6) sin vaciar el de 1/6
+    const oneVisitorEco = processEconomyTick(
+      { ...asymState, visitorCaptureProgress: 900 },
+      1,
+      createSeededRng(4242),
+    );
+    expect(oneVisitorEco.visitorsCount).toBe(1);
+    expect(oneVisitorEco.visitorReports).toHaveLength(1);
+    expect(oneVisitorEco.state.habitats.bicho.pokemonUids.length).toBeLessThan(6);
+    expect(oneVisitorEco.state.habitats.fuego.pokemonUids).toHaveLength(1);
+
     // Termostato de ocupación: < 55 % frena (< 1×), en 55 % es 1×, > 55 % acelera fuerte (hasta 5×)
     expect(calculateVisitorOccupancyFactor(0.15)).toBeLessThan(0.7);
     expect(calculateVisitorOccupancyFactor(0.55)).toBeCloseTo(1.0, 5);

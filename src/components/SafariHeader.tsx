@@ -21,11 +21,11 @@ interface SafariHeaderProps {
   satisfaction: number;
   economy: SafariEconomySnapshot;
   pendingEvolutionsCount: number;
-  unreadActivityCount: number;
+  unreadVisitorReportsCount: number;
   isOnline: boolean;
   cloudSyncStatus: CloudSyncStatus;
   cloudSignedIn: boolean;
-  onOpenActivityLog: () => void;
+  onOpenVisitorReport: () => void;
   onOpenSettings: () => void;
   onGoToPendingEvolutions: () => void;
 }
@@ -36,11 +36,11 @@ export function SafariHeader({
   satisfaction,
   economy,
   pendingEvolutionsCount,
-  unreadActivityCount,
+  unreadVisitorReportsCount,
   isOnline,
   cloudSyncStatus,
   cloudSignedIn,
-  onOpenActivityLog,
+  onOpenVisitorReport,
   onOpenSettings,
   onGoToPendingEvolutions,
 }: SafariHeaderProps) {
@@ -151,13 +151,13 @@ export function SafariHeader({
 
           <button
             type="button"
-            onClick={onOpenActivityLog}
-            aria-label="Abrir registro de actividad"
-            title="Registro de actividad"
+            onClick={onOpenVisitorReport}
+            aria-label="Abrir reporte de visitantes"
+            title="Reporte de visitantes"
             className="relative flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-base text-slate-200 transition hover:bg-slate-800"
           >
-            📜
-            {unreadActivityCount > 0 && (
+            🎫
+            {unreadVisitorReportsCount > 0 && (
               <span
                 className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-950"
                 aria-hidden="true"
@@ -287,7 +287,7 @@ export function SafariHeader({
                 </span>
               </div>
               <p className="pt-1 text-[11px] leading-relaxed text-slate-400">
-                Cada visitante llega con <strong>{VISITOR_SAFARI_BALLS} Safari Balls</strong> y encuentros equiprobables entre los Pokémon del hábitat. Prioriza los hábitats con mayor ocupación para mantener cada zona cerca del <strong>50–60 %</strong>, y la felicidad escala sobre objetivos globales sin penalizar al expandir.
+                Cada visitante llega con <strong>{VISITOR_SAFARI_BALLS} Safari Balls</strong> y encuentros equiprobables entre los Pokémon del hábitat. La velocidad de llegada se rige por el <strong>hábitat más lleno</strong> (termostato en <strong>50–60 %</strong>) y los visitantes drenan siempre primero la zona más saturada, mientras la felicidad escala sobre objetivos globales sin penalizar al expandir.
               </p>
             </div>
           </div>

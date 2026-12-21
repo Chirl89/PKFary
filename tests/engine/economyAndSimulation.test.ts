@@ -125,6 +125,19 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
     // Los visitantes capturan ejemplares sueltos en el hábitat con sus 5 Safari Balls
     expect(eco.visitorCaptures.length).toBeGreaterThan(0);
     expect(eco.state.habitats.bicho.pokemonUids.length).toBeLessThan(3);
+    // Reporte detallado por cada visitante: entradas, capturas, balls y encuentros coherentes
+    expect(eco.visitorReports).toHaveLength(eco.visitorsCount);
+    for (const report of eco.visitorReports) {
+      expect(report.totalMoney).toBe(report.entryFee + report.capturesMoney);
+      expect(report.ballsUsed).toBeGreaterThan(0);
+      expect(report.ballsUsed).toBeLessThanOrEqual(report.ballsTotal);
+      const ballsFromEncounters = report.encounters.reduce((acc, e) => acc + e.ballsThrown, 0);
+      expect(ballsFromEncounters).toBe(report.ballsUsed);
+      const caughtEncounters = report.encounters.filter((e) => e.outcome === 'caught');
+      expect(caughtEncounters).toHaveLength(report.capturesCount);
+      const fledEncounters = report.encounters.filter((e) => e.outcome === 'fled');
+      expect(fledEncounters).toHaveLength(report.fledCount);
+    }
   });
 
   it('simulateTick orquesta simulación offline completa con tope seguro y determinismo', () => {
