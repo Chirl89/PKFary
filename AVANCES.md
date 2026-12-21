@@ -783,3 +783,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 31 queda cerrado y fusionado en `main` en `v0.32.0` (`eslint` 0/0, `vitest` 87/87 y `tsc -b && vite build` PWA en verde).
+
+
+
+---
+
+## [v0.33.0] - Paso 32.0: Imágenes Oficiales de Tipos Pokémon desde WikiDex
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituidas todas las pastillas CSS y emojis de tipos Pokémon de la interfaz por las **imágenes oficiales descargadas desde WikiDex (`https://www.wikidex.net/wiki/Tipo`)**: los **18 cartuchos rectangulares LPZA** (`150×36` px, variante español de España) en `TypeBadge` y los **18 iconos circulares vectoriales EP (SVG)** en el nuevo componente `TypeIcon`, alojados localmente en `public/types/` (`39,8 KB` totales) con precaché offline automático en la PWA.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Script de extracción reproducible y assets locales (`scripts/fetch-wikidex-types.mjs`, `public/types/*.png`, `public/types/icons/*.svg`):**
+  - Descarga y valida la cabecera PNG (`150×36` px) de los 18 badges `Tipo_*_LPZA.png` (eligiendo explícitamente `lucha` y `bicho` frente a las variantes Hispanoamérica `pelea`/`insecto`) y los 18 iconos `Tipo_*_icono_EP.svg` con nombres ASCII sin tildes (`electrico`, `psiquico`, `dragon`) para máxima compatibilidad en GitHub Pages (`/PKFary/`) y Workbox (`53` entradas en precaché PWA).
+- **Componentes y resolución de rutas (`src/utils/typeAssets.ts`, `src/components/TypeBadge.tsx`, `src/components/TypeIcon.tsx`):**
+  - Rutas resueltas mediante `import.meta.env.BASE_URL` y estado de fallback por tipo para degradar limpiamente al estilo previo si fallara una carga.
+- **Reemplazo completo en vistas (`src/views/HabitatsView.tsx`, `src/components/HabitatScene.tsx`, `src/components/CaptureScene.tsx`, `src/components/SpeciesDetailSheet.tsx`):**
+  - Reemplazados todos los `habitat.icon` (panel lateral `2×9`, carrusel móvil, cabecera de hábitat bloqueado, cartel HGSS, pantalla vacía, indicador de hábitat compatible en captura, badge de ubicación y botones `→ [Tipo]` en ficha de especie) y actualizados automáticamente `PcHubView` y `SafariDexView` vía `TypeBadge`.
+
+### 3. Resultado Operativo
+- El Paso 32 queda cerrado y fusionado en `main` en `v0.33.0` (`eslint` 0/0, `vitest` 87/87 y `tsc -b && vite build` PWA 53 entradas en verde).

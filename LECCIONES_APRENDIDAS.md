@@ -319,3 +319,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* En el Paso 29 el fallback a hábitats compatibles se aplicó solo a la búsqueda de huecos libres y no al bloque de sustitución en hábitats llenos.
   - *Causa técnica:* Acoplar el Paso 3 exclusivamente a `preferredHabitat` en lugar de iterar los hábitats compatibles desbloqueados en orden de prioridad.
   - *Solución Definitiva Comprobada:* Cuando `config.targetHabitatId !== null`, recorrer en orden `[preferredId (si compatible), ...otros getCompatibleHabitatIds(displacedSpecies)]` en el bloque de reemplazo de `enforceAutoReleaseForGroup()`, respetando la preferencia del jugador primero y protegiendo siempre Shinies y Legendarios.
+
+
+
+* **Assets oficiales de tipos Pokémon desde WikiDex sin hotlinking ni colisión de variantes de español (Paso 32):**
+  - *Problema:* Hacer *hotlink* directo a `images.wikidexcdn.net` expone la app a roturas por hashes/timestamps (`/latest/.../`), bloqueos de CDN y fallos en modo offline iOS PWA; además, la página `https://www.wikidex.net/wiki/Tipo` mezcla variantes de español de España (`Tipo_lucha_LPZA.png`, `Tipo_bicho_LPZA.png`) con variantes de Hispanoamérica (`Tipo_pelea_LPZA.png`, `Tipo_insecto_LPZA.png`) y nombres con tildes (`eléctrico`, `psíquico`, `dragón`).
+  - *Intento preliminar / fallo:* Evitado preventivamente mediante inspección de la página y descarga local verificada antes de escribir componentes UI.
+  - *Causa técnica:* Dependencia de CDN externo no precacheado y URLs percent-encoded con variantes regionales en WikiDex.
+  - *Solución Definitiva Comprobada:* Descargar y validar los 18 badges LPZA (`150×36` px) y 18 iconos EP SVG (`39,8 KB` totales) en `public/types/` mediante `scripts/fetch-wikidex-types.mjs` con nombres ASCII limpios (`electrico`, `psiquico`, `dragon`), referenciarlos con `${import.meta.env.BASE_URL}types/...` desde `src/utils/typeAssets.ts` y dejar que Workbox los precachee automáticamente para uso 100 % offline en local y `/PKFary/`.
