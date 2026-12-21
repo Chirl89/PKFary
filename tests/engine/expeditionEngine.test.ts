@@ -18,6 +18,7 @@ import {
   createSeededRng,
   generateWildEncounter,
   getZoneEncounterPool,
+  isWildEligibleInOwnRegion,
   LEGENDARY_RADAR_PE_COST,
   performSafariAction,
   processEconomyTick,
@@ -29,10 +30,10 @@ import {
 import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
 import type { SaveState } from '../../src/types';
 
-describe('ExpeditionEngine por Región/Bioma, Legendarios Únicos y Mejoras (Paso 11)', () => {
-  it('cubre las 1.052 especies sin soft-locks: toda especie es capturable o alcanzable por evolución desde su región o anteriores', () => {
+describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y Mejoras (Pasos 11 y 13)', () => {
+  it('cubre las 1.052 especies en 72 zonas icónicas (8 por región) sin soft-locks ni IDs fuera de región', () => {
     expect(REGIONS).toHaveLength(9);
-    expect(EXPEDITION_ZONES).toHaveLength(36);
+    expect(EXPEDITION_ZONES).toHaveLength(72);
 
     // Verificar que cada especie del catálogo pertenece a exactamente 1 región
     const totalInRegions = REGIONS.reduce(
@@ -46,10 +47,18 @@ describe('ExpeditionEngine por Región/Bioma, Legendarios Únicos y Mejoras (Pas
 
     for (const region of REGIONS) {
       const zones = getExpeditionZonesByRegion(region.id);
+      expect(zones).toHaveLength(8);
       for (const zone of zones) {
         const pool = getZoneEncounterPool(zone);
+        expect(pool.all.length, `Zona vacía: ${zone.id}`).toBeGreaterThan(0);
         for (const sp of pool.all) {
-          expect(getSpeciesRegionId(sp)).toBe(region.id);
+          expect(getSpeciesRegionId(sp), `${sp.name} fuera de ${region.id} en ${zone.id}`).toBe(
+            region.id,
+          );
+          expect(
+            isWildEligibleInOwnRegion(sp),
+            `${sp.name} no elegible salvaje en ${zone.id}`,
+          ).toBe(true);
           obtainableIds.add(sp.id);
         }
       }
@@ -87,7 +96,7 @@ describe('ExpeditionEngine por Región/Bioma, Legendarios Únicos y Mejoras (Pas
     // Kanto siempre desbloqueada; Johto bloqueada al principio
     expect(isRegionUnlocked('kanto', initial.discoveredSpeciesIds)).toBe(true);
     expect(isRegionUnlocked('johto', initial.discoveredSpeciesIds)).toBe(false);
-    expect(canStartExpedition({ ...initial, money: 5000 }, 'johto-pradera').ok).toBe(false);
+    expect(canStartExpedition({ ...initial, money: 5000 }, 'johto-bosque-encinar').ok).toBe(false);
 
     // Todas las especies de Kanto MENOS Mew (#151) -> Johto sigue bloqueada
     const kantoIds = getRegionSpecies('kanto').map((s) => s.id);
@@ -105,21 +114,24 @@ describe('ExpeditionEngine por Región/Bioma, Legendarios Únicos y Mejoras (Pas
       money: 5000,
       discoveredSpeciesIds: kantoIds,
     };
-    expect(canStartExpedition(stateReadyForJohto, 'johto-pradera').ok).toBe(true);
+    expect(canStartExpedition(stateReadyForJohto, 'johto-bosque-encinar').ok).toBe(true);
   });
 
   it('permite capturar solo 1 Legendario por especie, admite Radar Legendario por 10 PE y los hace inmunes en hábitat', () => {
     const rng = createSeededRng(1101);
-    const kantoMistico = EXPEDITION_ZONES.find((z) => z.id === 'kanto-mistico')!;
-    const fullPool = getZoneEncounterPool(kantoMistico);
-    // Mewtwo (#150) y Mew (#151) son Psíquico de Kanto -> deben estar en kanto-mistico
-    expect(fullPool.legendaries.some((s) => s.id === 150)).toBe(true);
-    expect(fullPool.legendaries.some((s) => s.id === 151)).toBe(true);
+    const torreMansion = EXPEDITION_ZONES.find((z) => z.id === 'kanto-torre-pokemon')!;
+    const cuevaCeleste = EXPEDITION_ZONES.find((z) => z.id === 'kanto-cueva-celeste')!;
+    const centralEnergia = EXPEDITION_ZONES.find((z) => z.id === 'kanto-central-energia')!;
 
-    // Si ya descubrimos/capturamos a Mew (#151), desaparece del pool; Mewtwo (#150) sigue disponible
-    const afterMewPool = getZoneEncounterPool(kantoMistico, [151]);
+    // Mew (#151) en Torre Pokémon y Mansión, Mewtwo (#150) en Cueva Celeste, Zapdos (#145) en Central de Energía
+    expect(getZoneEncounterPool(torreMansion).legendaries.some((s) => s.id === 151)).toBe(true);
+    expect(getZoneEncounterPool(cuevaCeleste).legendaries.some((s) => s.id === 150)).toBe(true);
+    expect(getZoneEncounterPool(centralEnergia).legendaries.some((s) => s.id === 145)).toBe(true);
+
+    // Si ya descubrimos/capturamos a Mew (#151), desaparece del pool de Torre Pokémon y Mansión
+    const afterMewPool = getZoneEncounterPool(torreMansion, [151]);
     expect(afterMewPool.legendaries.some((s) => s.id === 151)).toBe(false);
-    expect(afterMewPool.legendaries.some((s) => s.id === 150)).toBe(true);
+    expect(getZoneEncounterPool(cuevaCeleste, [151]).legendaries.some((s) => s.id === 150)).toBe(true);
 
     // Radar Legendario cuesta 10 PE
     const poorPeState: SaveState = {
@@ -128,14 +140,14 @@ describe('ExpeditionEngine por Región/Bioma, Legendarios Únicos y Mejoras (Pas
       specialPoints: LEGENDARY_RADAR_PE_COST - 1,
     };
     expect(
-      canStartExpedition(poorPeState, 'kanto-mistico', { useLegendaryRadar: true }).ok,
+      canStartExpedition(poorPeState, 'kanto-cueva-celeste', { useLegendaryRadar: true }).ok,
     ).toBe(false);
 
     const richPeState: SaveState = {
       ...poorPeState,
       specialPoints: LEGENDARY_RADAR_PE_COST + 5,
     };
-    const started = startExpedition(richPeState, 'kanto-mistico', rng, {
+    const started = startExpedition(richPeState, 'kanto-cueva-celeste', rng, {
       useLegendaryRadar: true,
     });
     expect(started.ok).toBe(true);
@@ -172,7 +184,7 @@ describe('ExpeditionEngine por Región/Bioma, Legendarios Únicos y Mejoras (Pas
       money: 1000,
     };
 
-    const started = startExpedition(state, 'kanto-pradera', rng);
+    const started = startExpedition(state, 'kanto-bosque-verde', rng);
     expect(started.ok).toBe(true);
     if (!started.ok) return;
 
@@ -198,8 +210,8 @@ describe('ExpeditionEngine por Región/Bioma, Legendarios Únicos y Mejoras (Pas
     }
 
     // Lodo sube captura y sube huida
-    const kantoPradera = EXPEDITION_ZONES.find((z) => z.id === 'kanto-pradera')!;
-    const freshEncounter = generateWildEncounter(kantoPradera, createSeededRng(55));
+    const bosqueVerde = EXPEDITION_ZONES.find((z) => z.id === 'kanto-bosque-verde')!;
+    const freshEncounter = generateWildEncounter(bosqueVerde, createSeededRng(55));
     const mudSession = { ...started.session, currentEncounter: freshEncounter };
     const afterMud = performSafariAction(started.state, mudSession, 'throw_mud', {
       rng: { next: () => 0.99 },
@@ -223,11 +235,12 @@ describe('ExpeditionEngine por Región/Bioma, Legendarios Únicos y Mejoras (Pas
       true,
     );
 
-    // Avanzar encuentro pasa al siguiente Pokémon y verifica que Pikachu (#25) es salvaje en Kanto
+    // Avanzar encuentro pasa al siguiente Pokémon y verifica solape natural de Pikachu (#25) en Bosque Verde y Central de Energía
     const nextSession = advanceExpeditionEncounter(catchRes.session, rng, catchRes.state);
     expect(nextSession.currentEncounter).not.toBeNull();
-    const kantoMontana = EXPEDITION_ZONES.find((z) => z.id === 'kanto-montana')!;
-    expect(getZoneEncounterPool(kantoMontana).all.some((s) => s.id === 25)).toBe(true);
+    const centralEnergia = EXPEDITION_ZONES.find((z) => z.id === 'kanto-central-energia')!;
+    expect(getZoneEncounterPool(bosqueVerde).all.some((s) => s.id === 25)).toBe(true);
+    expect(getZoneEncounterPool(centralEnergia).all.some((s) => s.id === 25)).toBe(true);
     expect(getSpeciesById(25)?.name).toBe('Pikachu');
   });
 

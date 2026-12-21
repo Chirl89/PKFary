@@ -85,16 +85,16 @@ export function ExpeditionView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-white">
-              Expediciones por Región y Bioma
+              Expediciones por Región y Zona
             </h2>
             <p className="text-xs text-slate-400">
-              Completa el 100 % de la Pokédex de cada región (Legendarios incluidos) para desbloquear la siguiente. Los Legendarios son únicos: al capturar uno, no volverá a aparecer.
+              Explora las 8 zonas icónicas de cada región. Completa el 100 % de su Pokédex (Legendarios incluidos) para desbloquear la siguiente región.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span
               className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200"
-              title="Pases gratuitos para Kanto · Pradera y Bosque: se recarga 1 cada 4 horas (máximo 6)."
+              title="Pases gratuitos para Kanto · Bosque Verde: se recarga 1 cada 4 horas (máximo 6)."
             >
               🎟️ Pases Kanto: {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
               {nextPassSeconds > 0 && (
@@ -204,7 +204,7 @@ export function ExpeditionView({
         )}
       </div>
 
-      {/* 4 Sub-biomas de la región */}
+      {/* Zonas icónicas de la región */}
       <div className="grid gap-3 md:grid-cols-2">
         {zonesForRegion.map((zone) => {
           const fullPool = getZoneEncounterPool(zone);
@@ -250,7 +250,14 @@ export function ExpeditionView({
                       {zone.icon}
                     </span>
                     <div>
-                      <h4 className="text-sm font-bold text-white">{zone.biomeLabel}</h4>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h4 className="text-sm font-bold text-white">{zone.zoneLabel}</h4>
+                        {fullPool.all.length > 0 && discoveredInPool >= fullPool.all.length && (
+                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                            ✓ 100%
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[11px] text-slate-400">
                         Nv. {zone.levelRange[0]}–{zone.levelRange[1]} · {zone.safariBalls} Balls ·{' '}
                         {zone.encountersPerRun} encuentros
@@ -272,11 +279,20 @@ export function ExpeditionView({
                   </div>
                 </div>
 
-                {/* Tipos cubiertos */}
+                <p className="line-clamp-2 text-[11px] leading-relaxed text-slate-400">
+                  {zone.description}
+                </p>
+
+                {/* Tipos predominantes */}
                 <div className="flex flex-wrap items-center gap-1">
-                  {zone.types.map((t) => (
+                  {zone.types.slice(0, 4).map((t) => (
                     <TypeBadge key={t} type={t} />
                   ))}
+                  {zone.types.length > 4 && (
+                    <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
+                      +{zone.types.length - 4}
+                    </span>
+                  )}
                   {totalLegendaries > 0 && (
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${

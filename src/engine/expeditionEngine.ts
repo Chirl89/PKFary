@@ -191,16 +191,14 @@ function getStaticBaseZonePool(zone: ExpeditionZone): ZoneEncounterPool {
   const rare: Species[] = [];
   const special: Species[] = [];
   const legendaries: Species[] = [];
+  const seenIds = new Set<number>();
 
-  for (const species of SPECIES_LIST) {
-    if (getSpeciesRegionId(species) !== zone.regionId) {
-      continue;
-    }
+  for (const speciesId of zone.speciesIds) {
+    if (seenIds.has(speciesId)) continue;
+    seenIds.add(speciesId);
 
-    const matchesType = species.types.some((t) => zone.types.includes(t));
-    if (!matchesType) {
-      continue;
-    }
+    const species = getSpeciesById(speciesId);
+    if (!species) continue;
 
     if (species.isLegendary) {
       legendaries.push(species);
@@ -209,10 +207,6 @@ function getStaticBaseZonePool(zone: ExpeditionZone): ZoneEncounterPool {
 
     if (species.isDitto) {
       special.push(species);
-      continue;
-    }
-
-    if (!isWildEligibleInOwnRegion(species)) {
       continue;
     }
 
