@@ -691,4 +691,279 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     );
     expect(sorted.map((p) => p.uid)).toEqual(['c_bf80', 'b_bf20', 'a_cat']);
   });
+
+  it('autoRelease con destino Volador en Charizard envía a Charmander a Fuego (con hueco y reemplazando al más barato si Fuego está lleno)', () => {
+    const rng = createSeededRng(3101);
+    const charizard = getSpeciesById(6)!;
+    const perfectIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+    const zeroIvs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+
+    const breederM = createPokemonInstance(
+      {
+        uid: 'char_m',
+        speciesId: 6,
+        gender: 'M',
+        level: 50,
+        ivs: perfectIvs,
+        nature: charizard.bestNatures[0],
+        ability: charizard.bestAbilities[0],
+        isShiny: false,
+        location: 'breeding',
+      },
+      rng,
+    );
+    const breederF = createPokemonInstance(
+      {
+        uid: 'char_f',
+        speciesId: 6,
+        gender: 'F',
+        level: 50,
+        ivs: perfectIvs,
+        nature: charizard.bestNatures[0],
+        ability: charizard.bestAbilities[0],
+        isShiny: false,
+        location: 'breeding',
+      },
+      rng,
+    );
+
+    const baseState = createInitialSaveState();
+    const stateWithHabitats = {
+      ...baseState,
+      habitats: {
+        ...baseState.habitats,
+        volador: { ...baseState.habitats.volador, unlocked: true, capacity: 2, pokemonUids: [] },
+        fuego: { ...baseState.habitats.fuego, unlocked: true, capacity: 2, pokemonUids: [] },
+      },
+      pokemon: [breederM, breederF],
+      speciesConfigs: {
+        6: {
+          speciesId: 6,
+          breederUids: ['char_m', 'char_f'],
+          autoRelease: true,
+          autoReleaseShinies: false,
+          autoReleaseFinalStageOnly: false,
+          targetHabitatId: 'volador' as const,
+          autoEvolveBranch: true,
+        },
+      },
+    };
+
+    // 1. Fuego con hueco libre -> Charmander (solo Fuego) cae a Fuego aunque Charizard apunte a Volador
+    const charmander1 = createPokemonInstance(
+      {
+        uid: 'charm_1',
+        speciesId: 4,
+        gender: 'M',
+        level: 5,
+        ivs: { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 },
+        nature: 'Seria',
+        isShiny: false,
+      },
+      rng,
+    );
+    const resOpen = addPokemonAndRoute(stateWithHabitats, charmander1);
+    expect(resOpen.outcome).toBe('habitat');
+    expect(resOpen.state.habitats.fuego.pokemonUids).toContain('charm_1');
+    expect(resOpen.state.pokemon.find((p) => p.uid === 'charm_1')?.habitatId).toBe('fuego');
+
+    // 2. Fuego lleno (2/2) con 1 Shiny barato (intocable) + 1 común barato -> Charmander más caro sustituye al común
+    const shinyVulpix = createPokemonInstance(
+      {
+        uid: 'vulpix_shiny',
+        speciesId: 37,
+        level: 1,
+        ivs: zeroIvs,
+        nature: 'Seria',
+        isShiny: true,
+        location: 'habitat',
+        habitatId: 'fuego',
+      },
+      rng,
+    );
+    const cheapVulpix = createPokemonInstance(
+      {
+        uid: 'vulpix_cheap',
+        speciesId: 37,
+        level: 1,
+        ivs: zeroIvs,
+        nature: 'Seria',
+        isShiny: false,
+        location: 'habitat',
+        habitatId: 'fuego',
+      },
+      rng,
+    );
+    const stateFullFire = {
+      ...stateWithHabitats,
+      habitats: {
+        ...stateWithHabitats.habitats,
+        fuego: {
+          ...stateWithHabitats.habitats.fuego,
+          pokemonUids: ['vulpix_shiny', 'vulpix_cheap'],
+        },
+      },
+      pokemon: [breederM, breederF, shinyVulpix, cheapVulpix],
+    };
+
+    const valuableCharmander = createPokemonInstance(
+      {
+        uid: 'charm_val',
+        speciesId: 4,
+        gender: 'M',
+        level: 15,
+        ivs: { hp: 28, atk: 28, def: 28, spa: 28, spd: 28, spe: 28 },
+        nature: charizard.bestNatures[0],
+        isShiny: false,
+      },
+      rng,
+    );
+    const resReplace = addPokemonAndRoute(stateFullFire, valuableCharmander);
+    expect(resReplace.outcome).toBe('habitat');
+    expect(resReplace.state.habitats.fuego.pokemonUids).toContain('vulpix_shiny');
+    expect(resReplace.state.habitats.fuego.pokemonUids).toContain('charm_val');
+    expect(resReplace.state.habitats.fuego.pokemonUids).not.toContain('vulpix_cheap');
+
+    // 3. Fuego lleno solo con Shiny + Legendario -> no sustituye a ninguno y se suelta
+    const moltres = createPokemonInstance(
+      {
+        uid: 'moltres_leg',
+        speciesId: 146,
+        level: 50,
+        ivs: zeroIvs,
+        nature: 'Seria',
+        isShiny: false,
+        location: 'habitat',
+        habitatId: 'fuego',
+      },
+      rng,
+    );
+    const stateProtectedFire = {
+      ...stateWithHabitats,
+      habitats: {
+        ...stateWithHabitats.habitats,
+        fuego: {
+          ...stateWithHabitats.habitats.fuego,
+          pokemonUids: ['vulpix_shiny', 'moltres_leg'],
+        },
+      },
+      pokemon: [breederM, breederF, shinyVulpix, moltres],
+    };
+    const resBlocked = addPokemonAndRoute(stateProtectedFire, valuableCharmander);
+    expect(resBlocked.outcome).toBe('released');
+    expect(resBlocked.state.habitats.fuego.pokemonUids).toEqual(['vulpix_shiny', 'moltres_leg']);
+  });
+
+  it('autoRelease en doble tipo (Charizard) con destino Volador lleno de ejemplares más caros sustituye al más barato en Fuego', () => {
+    const rng = createSeededRng(3102);
+    const charizard = getSpeciesById(6)!;
+    const perfectIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+    const zeroIvs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+
+    const breederM = createPokemonInstance(
+      {
+        uid: 'ch_m',
+        speciesId: 6,
+        gender: 'M',
+        level: 50,
+        ivs: perfectIvs,
+        nature: charizard.bestNatures[0],
+        ability: charizard.bestAbilities[0],
+        isShiny: false,
+        location: 'breeding',
+      },
+      rng,
+    );
+    const breederF = createPokemonInstance(
+      {
+        uid: 'ch_f',
+        speciesId: 6,
+        gender: 'F',
+        level: 50,
+        ivs: perfectIvs,
+        nature: charizard.bestNatures[0],
+        ability: charizard.bestAbilities[0],
+        isShiny: false,
+        location: 'breeding',
+      },
+      rng,
+    );
+    const articuno = createPokemonInstance(
+      {
+        uid: 'art_vol',
+        speciesId: 144,
+        level: 70,
+        ivs: perfectIvs,
+        isShiny: false,
+        location: 'habitat',
+        habitatId: 'volador',
+      },
+      rng,
+    );
+    const cheapVulpix = createPokemonInstance(
+      {
+        uid: 'vulp_cheap',
+        speciesId: 37,
+        level: 1,
+        ivs: zeroIvs,
+        nature: 'Seria',
+        isShiny: false,
+        location: 'habitat',
+        habitatId: 'fuego',
+      },
+      rng,
+    );
+
+    const baseState = createInitialSaveState();
+    const state = {
+      ...baseState,
+      habitats: {
+        ...baseState.habitats,
+        volador: {
+          ...baseState.habitats.volador,
+          unlocked: true,
+          capacity: 1,
+          pokemonUids: ['art_vol'],
+        },
+        fuego: {
+          ...baseState.habitats.fuego,
+          unlocked: true,
+          capacity: 1,
+          pokemonUids: ['vulp_cheap'],
+        },
+      },
+      pokemon: [breederM, breederF, articuno, cheapVulpix],
+      speciesConfigs: {
+        6: {
+          speciesId: 6,
+          breederUids: ['ch_m', 'ch_f'],
+          autoRelease: true,
+          autoReleaseShinies: false,
+          autoReleaseFinalStageOnly: false,
+          targetHabitatId: 'volador' as const,
+          autoEvolveBranch: true,
+        },
+      },
+    };
+
+    const surplusCharizard = createPokemonInstance(
+      {
+        uid: 'ch_surplus',
+        speciesId: 6,
+        gender: 'M',
+        level: 36,
+        ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+        nature: 'Seria',
+        isShiny: false,
+      },
+      rng,
+    );
+
+    const res = addPokemonAndRoute(state, surplusCharizard);
+    expect(res.outcome).toBe('habitat');
+    expect(res.state.habitats.volador.pokemonUids).toEqual(['art_vol']);
+    expect(res.state.habitats.fuego.pokemonUids).toEqual(['ch_surplus']);
+    expect(res.state.pokemon.find((p) => p.uid === 'ch_surplus')?.habitatId).toBe('fuego');
+    expect(res.state.pokemon.some((p) => p.uid === 'vulp_cheap')).toBe(false);
+  });
 });
