@@ -48,6 +48,7 @@ interface GroupSummary {
   missingGender: 'M' | 'F' | null;
   backlogTotalCount: number;
   backlogPokemonCount: number;
+  pendingAutoReleaseCount: number;
   eggCount: number;
   habitatCount: number;
   pendingEvoCount: number;
@@ -188,6 +189,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         missingGender,
         backlogTotalCount: backlogStats.totalCount,
         backlogPokemonCount: backlogStats.backlogCount,
+        pendingAutoReleaseCount: backlogStats.pendingAutoReleaseCount,
         eggCount: backlogStats.eggCount,
         habitatCount,
         pendingEvoCount: attention.pendingEvoCount,
@@ -534,6 +536,14 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                     >
                       📦 {group.backlogTotalCount}/{MAX_BACKLOG_PER_GROUP}
                     </span>
+                    {group.pendingAutoReleaseCount > 0 && (
+                      <span
+                        className="text-sky-300"
+                        title={`${group.pendingAutoReleaseCount} en espera de hábitat`}
+                      >
+                        ⏳ {group.pendingAutoReleaseCount}
+                      </span>
+                    )}
                     {group.eggCount > 0 && (
                       <span className="text-indigo-300">🥚 {group.eggCount}</span>
                     )}
@@ -631,6 +641,14 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                       {!group.canCompletePair && group.betterGenderlessCandidate && (
                         <span className="rounded-md bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
                           ⬆️ Mejor cría
+                        </span>
+                      )}
+                      {group.pendingAutoReleaseCount > 0 && (
+                        <span
+                          className="rounded-md bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200"
+                          title="Ejemplares en cola esperando hueco o desbloqueo de hábitat compatible"
+                        >
+                          ⏳ {group.pendingAutoReleaseCount} en espera
                         </span>
                       )}
                       {group.pauseReason && (
