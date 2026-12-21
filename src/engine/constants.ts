@@ -13,6 +13,40 @@ export const IV_MIN = 0;
 export const IV_MAX = 31;
 export const MAX_IV_TOTAL = IV_MAX * IV_KEYS.length; // 186
 
+/** Límites de IVs aleatorios razonables para el inicial de Kanto y el Ditto inicial (media ~100). */
+export const STARTER_IV_MIN = 4;
+export const STARTER_IV_MAX = 30;
+export const STARTER_IV_SUM_MIN = 88;
+export const STARTER_IV_SUM_MAX = 112;
+export const STARTER_INITIAL_LEVEL = 5;
+export const DITTO_SPECIES_ID = 132;
+
+export interface KantoStarterChoice {
+  speciesId: 1 | 4 | 7;
+  habitatId: 'planta' | 'fuego' | 'agua';
+  tagline: string;
+}
+
+export const KANTO_STARTER_CHOICES: readonly KantoStarterChoice[] = [
+  {
+    speciesId: 1,
+    habitatId: 'planta',
+    tagline: 'Equilibrado y resistente · Desbloquea el Bosque Esmeralda',
+  },
+  {
+    speciesId: 4,
+    habitatId: 'fuego',
+    tagline: 'Ágil y ofensivo · Desbloquea la Caldera Volcánica',
+  },
+  {
+    speciesId: 7,
+    habitatId: 'agua',
+    tagline: 'Defensivo y versátil · Desbloquea el Lago Cristalino',
+  },
+] as const;
+
+export type KantoStarterSpeciesId = (typeof KANTO_STARTER_CHOICES)[number]['speciesId'];
+
 export const MAX_LEVEL = 100;
 export const MAX_BREEDERS_PER_SPECIES = 2;
 export const MAX_BACKLOG_PER_GROUP = 5;
@@ -34,18 +68,20 @@ export const INITIAL_MONEY = 150 * ECONOMY_SCALE;
 /**
  * Coste progresivo de desbloqueo de hábitats según el número de hábitats ya
  * desbloqueados (del 2.º al 18.º), totalmente independiente del tipo elegido.
+ * Incluso el 18.º hábitat (15.500 ₽) es más barato que la primera mejora de nivel (18.000 ₽)
+ * para fomentar desbloquear todas las áreas antes de ampliar capacidad según necesidad.
  */
 export const HABITAT_UNLOCK_COSTS: readonly number[] = [
-  2000, 3200, 4800, 7000, 9500, 12500, 16000, 20000, 25000, 31000, 38000, 46000,
-  56000, 68000, 82000, 98000, 120000,
+  500, 750, 1000, 1400, 1800, 2300, 2900, 3600, 4400, 5300, 6300, 7500,
+  8800, 10200, 11800, 13500, 15500,
 ] as const;
 
 /**
  * Coste uniforme de mejora de área por nivel (Nv. 1→2 hasta Nv. 9→10),
- * calibrado a la economía por capturas de visitantes.
+ * posicionado como progresión de medio/largo plazo una vez abiertos los hábitats.
  */
 export const HABITAT_UPGRADE_COSTS: readonly number[] = [
-  2500, 4500, 7500, 12000, 18500, 28000, 41000, 58000, 80000,
+  18000, 30000, 48000, 72000, 105000, 150000, 210000, 290000, 400000,
 ] as const;
 
 /** Tope máximo de progreso offline por llamada a simulateTick (8 horas). */

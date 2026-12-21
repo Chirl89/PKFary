@@ -27,6 +27,11 @@ import {
   movePokemonToEvaluation,
   releasePokemon,
   replaceBreederInGroup,
+  rollReasonableStarterIvs,
+  STARTER_IV_MAX,
+  STARTER_IV_MIN,
+  STARTER_IV_SUM_MAX,
+  STARTER_IV_SUM_MIN,
   syncHabitatCapacitiesToCurve,
   unlockHabitat,
   updateSpeciesBreedingConfig,
@@ -97,16 +102,22 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
 
   it('desbloquea hábitats por cantidad (no por tipo) con 6 plazas iniciales y mejoras uniformes hasta 100', () => {
     const initial = createInitialSaveState();
-    // 2.º hábitat cuesta HABITAT_UNLOCK_COSTS[0] (200 ₽) independientemente del tipo; inicio tiene 150 ₽
+    // 2.º hábitat cuesta HABITAT_UNLOCK_COSTS[0] (500 ₽) independientemente del tipo
     expect(initial.habitats.bicho.capacity).toBe(6);
     expect(getNextHabitatUnlockCost(initial)).toBe(HABITAT_UNLOCK_COSTS[0]);
     expect(getHabitatUnlockCost(initial, 'dragon')).toBe(HABITAT_UNLOCK_COSTS[0]);
     expect(getHabitatUnlockCost(initial, 'normal')).toBe(HABITAT_UNLOCK_COSTS[0]);
 
-    const failRes = unlockHabitat(initial, 'dragon');
+    // Regla de progresión: incluso el 18.º hábitat es más barato que la primera mejora (Nv. 1→2)
+    expect(HABITAT_UNLOCK_COSTS[HABITAT_UNLOCK_COSTS.length - 1]).toBeLessThan(
+      HABITAT_UPGRADE_COSTS[0],
+    );
+
+    const brokeState = { ...initial, money: HABITAT_UNLOCK_COSTS[0] - 1 };
+    const failRes = unlockHabitat(brokeState, 'dragon');
     expect(failRes.ok).toBe(false);
 
-    // Desbloquear Dragón como 2.º hábitat cuesta 2.000 ₽ (mismo precio que Normal)
+    // Desbloquear Dragón como 2.º hábitat cuesta 500 ₽ (mismo precio que Normal)
     const richState = { ...initial, money: 50_000 };
     const okRes = unlockHabitat(richState, 'dragon');
     expect(okRes.ok).toBe(true);
@@ -117,7 +128,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(okRes.state.money).toBe(50_000 - HABITAT_UNLOCK_COSTS[0]);
     expect(okRes.state.unlockedHms).toEqual([]);
 
-    // El 3.º hábitat (cualquier tipo, ej. Planta) sube al siguiente tramo (3.200 ₽)
+    // El 3.º hábitat (cualquier tipo, ej. Planta) sube al siguiente tramo (750 ₽)
     expect(getNextHabitatUnlockCost(okRes.state)).toBe(HABITAT_UNLOCK_COSTS[1]);
     const okRes2 = unlockHabitat(okRes.state, 'planta');
     expect(okRes2.ok).toBe(true);
@@ -130,7 +141,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(getHabitatCapacityForLevel(1)).toBe(6);
     expect(getHabitatCapacityForLevel(MAX_HABITAT_LEVEL)).toBe(100);
 
-    let upgradedState = { ...okRes2.state, money: 1_000_000 };
+    let upgradedState = { ...okRes2.state, money: 2_000_000 };
     for (let lvl = 1; lvl < MAX_HABITAT_LEVEL; lvl += 1) {
       const up = upgradeHabitat(upgradedState, 'dragon');
       expect(up.ok).toBe(true);
@@ -140,6 +151,31 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(upgradedState.habitats.dragon.level).toBe(MAX_HABITAT_LEVEL);
     expect(upgradedState.habitats.dragon.capacity).toBe(100);
     expect(getHabitatUpgradeCost('dragon', MAX_HABITAT_LEVEL)).toBeNull();
+  });
+
+  it('rollReasonableStarterIvs genera IVs aleatorios razonables (media ~100, nunca 6×31 ni 6×1)', () => {
+    const rng = createSeededRng(4040);
+    const SAMPLES = 4000;
+    let sumTotals = 0;
+
+    for (let i = 0; i < SAMPLES; i += 1) {
+      const ivs = rollReasonableStarterIvs(rng);
+      const values = [ivs.hp, ivs.atk, ivs.def, ivs.spa, ivs.spd, ivs.spe];
+      for (const v of values) {
+        expect(v).toBeGreaterThanOrEqual(STARTER_IV_MIN);
+        expect(v).toBeLessThanOrEqual(STARTER_IV_MAX);
+      }
+      const total = calculateIvTotal(ivs);
+      expect(total).toBeGreaterThanOrEqual(STARTER_IV_SUM_MIN);
+      expect(total).toBeLessThanOrEqual(STARTER_IV_SUM_MAX);
+      expect(total).not.toBe(186);
+      expect(total).not.toBe(6);
+      sumTotals += total;
+    }
+
+    const avgTotal = sumTotals / SAMPLES;
+    expect(avgTotal).toBeGreaterThanOrEqual(98);
+    expect(avgTotal).toBeLessThanOrEqual(103);
   });
 
   it('syncHabitatCapacitiesToCurve ajusta partidas antiguas (12 -> 6) y devuelve excedentes al PC sin pérdida', () => {

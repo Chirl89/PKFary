@@ -40,7 +40,9 @@ export function HabitatsView({
   store,
   onInspectFamily,
 }: HabitatsViewProps) {
-  const [selectedHabitatId, setSelectedHabitatId] = useState<HabitatId>('bicho');
+  const [selectedHabitatId, setSelectedHabitatId] = useState<HabitatId>(
+    () => HABITATS.find((h) => state.habitats[h.id].unlocked)?.id ?? 'bicho',
+  );
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
   const [confirmHouse, setConfirmHouse] = useState<{
     uid: string;

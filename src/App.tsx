@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   calculateSafariEconomySnapshot,
   countGroupsNeedingAttention,
+  type KantoStarterSpeciesId,
   type StartExpeditionOptions,
 } from './engine';
 import { useCloudSync } from './hooks/useCloudSync';
@@ -13,6 +14,7 @@ import { formatDuration, formatMoney } from './utils/formatters';
 import { MAIN_TAB_ORDER, type MainTab } from './input';
 import { ActionPrompt } from './components/ActionPrompt';
 import { NavBar } from './components/NavBar';
+import { NewGameStarterModal } from './components/NewGameStarterModal';
 import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
@@ -28,6 +30,7 @@ export function App() {
 
   const {
     state,
+    needsStarterSelection,
     offlineSummary,
     visitorReports,
     unreadVisitorReportsCount,
@@ -41,8 +44,12 @@ export function App() {
   const [activeTab, setActiveTab] = useState<MainTab>('habitats');
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [newGameModalOpen, setNewGameModalOpen] = useState(false);
+  const [habitatViewResetKey, setHabitatViewResetKey] = useState(0);
   const [visitorReportOpen, setVisitorReportOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+
+  const starterModalOpen = needsStarterSelection || newGameModalOpen;
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -64,22 +71,28 @@ export function App() {
   }, [feedback, store]);
 
   const handleTabPrev = useCallback(() => {
-    if (settingsOpen || visitorReportOpen || selectedFamilyId !== null) return;
+    if (starterModalOpen || settingsOpen || visitorReportOpen || selectedFamilyId !== null) return;
     setActiveTab((prev) => {
       const idx = MAIN_TAB_ORDER.indexOf(prev);
       return MAIN_TAB_ORDER[(idx - 1 + MAIN_TAB_ORDER.length) % MAIN_TAB_ORDER.length];
     });
-  }, [visitorReportOpen, selectedFamilyId, settingsOpen]);
+  }, [starterModalOpen, visitorReportOpen, selectedFamilyId, settingsOpen]);
 
   const handleTabNext = useCallback(() => {
-    if (settingsOpen || visitorReportOpen || selectedFamilyId !== null) return;
+    if (starterModalOpen || settingsOpen || visitorReportOpen || selectedFamilyId !== null) return;
     setActiveTab((prev) => {
       const idx = MAIN_TAB_ORDER.indexOf(prev);
       return MAIN_TAB_ORDER[(idx + 1) % MAIN_TAB_ORDER.length];
     });
-  }, [visitorReportOpen, selectedFamilyId, settingsOpen]);
+  }, [starterModalOpen, visitorReportOpen, selectedFamilyId, settingsOpen]);
 
   const handleCancel = useCallback(() => {
+    if (starterModalOpen) {
+      if (!needsStarterSelection) {
+        setNewGameModalOpen(false);
+      }
+      return;
+    }
     if (visitorReportOpen) {
       setVisitorReportOpen(false);
       return;
@@ -95,9 +108,19 @@ export function App() {
     if (activeTab === 'expeditions' && activeExpedition) {
       store.exitExpedition();
     }
-  }, [activeExpedition, activeTab, visitorReportOpen, selectedFamilyId, settingsOpen, store]);
+  }, [
+    activeExpedition,
+    activeTab,
+    needsStarterSelection,
+    starterModalOpen,
+    visitorReportOpen,
+    selectedFamilyId,
+    settingsOpen,
+    store,
+  ]);
 
   const handleQuickAction = useCallback(() => {
+    if (starterModalOpen) return;
     if (visitorReportOpen) {
       setVisitorReportOpen(false);
     } else if (settingsOpen) {
@@ -105,7 +128,23 @@ export function App() {
     } else if (selectedFamilyId === null) {
       setSettingsOpen(true);
     }
-  }, [visitorReportOpen, selectedFamilyId, settingsOpen]);
+  }, [starterModalOpen, visitorReportOpen, selectedFamilyId, settingsOpen]);
+
+  const handleSelectStarter = useCallback(
+    (starterSpeciesId: KantoStarterSpeciesId) => {
+      store.startNewGame(starterSpeciesId);
+      setNewGameModalOpen(false);
+      setSelectedFamilyId(null);
+      setActiveTab('habitats');
+      setHabitatViewResetKey((k) => k + 1);
+    },
+    [store],
+  );
+
+  const handleRequestNewGame = useCallback(() => {
+    setSettingsOpen(false);
+    setNewGameModalOpen(true);
+  }, []);
 
   const handleOpenVisitorReport = useCallback(() => {
     setVisitorReportOpen(true);
@@ -258,6 +297,7 @@ export function App() {
         <TabErrorBoundary resetKey={activeTab}>
           {activeTab === 'habitats' && (
             <HabitatsView
+              key={habitatViewResetKey}
               state={state}
               economy={economy}
               store={store}
@@ -311,7 +351,16 @@ export function App() {
         state={state}
         store={store}
         cloudSync={cloudSync}
+        onRequestNewGame={handleRequestNewGame}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <NewGameStarterModal
+        isOpen={starterModalOpen}
+        canCancel={!needsStarterSelection}
+        cloudSync={cloudSync}
+        onSelectStarter={handleSelectStarter}
+        onCancel={() => setNewGameModalOpen(false)}
       />
     </div>
   );

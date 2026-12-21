@@ -23,13 +23,13 @@ export interface StorageLike {
   removeItem(key: string): void;
 }
 
-export function createInitialSaveState(): SaveState {
+export function createInitialSaveState(starterHabitatId?: HabitatId): SaveState {
   const habitats = Object.fromEntries(
     HABITATS.map((habitat): [HabitatId, HabitatState] => [
       habitat.id,
       {
         id: habitat.id,
-        unlocked: habitat.isStarter,
+        unlocked: starterHabitatId ? habitat.id === starterHabitatId : habitat.isStarter,
         level: 1,
         capacity: HABITAT_CAPACITY_BY_LEVEL[0],
         pokemonUids: [],
