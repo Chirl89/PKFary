@@ -991,3 +991,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 39 queda cerrado y fusionado en `main` en `v0.40.0` (`eslint` 0/0, `vitest` 94/94 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+
+---
+
+## [v0.41.0] - Paso 40.0: Nueva Partida (Inicial de Kanto + Ditto), IVs ~100 y Rebalanceo de Costes de Hábitats
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Implementado el flujo completo de **Nueva Partida** con selector visual de inicial de Kanto (**Bulbasaur**, **Charmander** o **Squirtle** a Nv. 5) + **Ditto** (Nv. 5) protegidos en el PC, desbloqueando exclusivamente el hábitat del tipo elegido (*Bosque Esmeralda*, *Caldera Volcánica* o *Lago Cristalino*) con IVs aleatorios razonables de media `~100`, y rebalanceados los costes de hábitats para priorizar el desbloqueo de las 18 áreas antes de subir niveles.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor y Constantes (`src/engine/constants.ts`, `src/engine/pokemonFactory.ts`, `src/persistence/localSaveRepository.ts`):**
+  - Añadidos `KANTO_STARTER_CHOICES`, `STARTER_INITIAL_LEVEL = 5`, `DITTO_SPECIES_ID = 132` y `rollReasonableStarterIvs()` (cada stat en `4..30`, suma total garantizada en `88..112`, media `~100`, nunca `6×31` ni `6×1`).
+  - Parametrizado `createInitialSaveState(starterHabitatId?)` preservando retrocompatibilidad con `saveVersion: 1`.
+  - Rebalanceados `HABITAT_UNLOCK_COSTS` (`500 → 15.500 ₽`, total `97.250 ₽`) y `HABITAT_UPGRADE_COSTS` (`18.000 → 400.000 ₽`) de modo que incluso el 18.º hábitat sea más barato que mejorar un área de Nv. 1 a Nv. 2.
+- **Store y UI (`src/store/gameStore.ts`, `src/components/NewGameStarterModal.tsx`, `src/components/SettingsModal.tsx`, `src/views/HabitatsView.tsx`, `src/App.tsx`):**
+  - Añadidos `createStarterSaveState()`, `startNewGame()` y `needsStarterSelection` en `GameStore` (mostrando el selector automáticamente en arranques sin partida local, con acceso directo a Google Sign-In para bajar partidas de la nube sin pisarlas).
+  - Sustituido el reinicio directo en `SettingsModal` por **✨ Nueva partida**, que abre `NewGameStarterModal` permitiendo cancelar sin borrar la partida actual hasta confirmar el inicial.
+  - Eliminado el hardcodeo `'bicho'` en `HabitatsView` seleccionando dinámicamente el primer hábitat desbloqueado.
+- **Tests (`tests/engine/pokemonFactoryAndHabitats.test.ts`, `tests/store/gameStore.test.ts`, `tests/engine/expeditionEngine.test.ts`, `tests/engine/backlogAndFinalStageGroups.test.ts`):**
+  - Añadidos tests de distribución (`4.000` muestras) para `rollReasonableStarterIvs`, verificación de los 3 iniciales + Ditto en `GameStore` y aserción de la regla `HABITAT_UNLOCK_COSTS[last] < HABITAT_UPGRADE_COSTS[0]` (**95/95 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 40 queda cerrado y fusionado en `main` en `v0.41.0` (`eslint` 0/0, `vitest` 95/95 y `tsc -b && vite build` PWA 53 entradas en verde).
