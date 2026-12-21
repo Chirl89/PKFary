@@ -830,3 +830,27 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 33 queda cerrado y fusionado en `main` en `v0.34.0` (`eslint` 0/0, `vitest` 88/88 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+
+---
+
+## [v0.35.0] - Paso 34.0: Reescalado Económico Global ×10 y Migración Idempotente
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Reescalada en bloque toda la economía de **PKFary** por un factor **`×10`** (capturas de visitantes, bono por etapa evolutiva, tasa de entrada, saldo inicial, desbloqueos y mejoras de hábitats, las 72 expediciones regionales y precios secundarios de tienda/huerto) para eliminar el colapso por redondeo entero en especies comunes (como *Butterfree* empatando en `5 ₽` desde Nv. 17 hasta Nv. 58) manteniendo intacto el 100 % de las proporciones entre rarezas, junto con una migración automática e idempotente (`economyScale: 10`) para partidas guardadas localmente, importadas por JSON o sincronizadas en Firebase.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Escala económica `×10` (`src/engine/constants.ts`, `src/engine/economyEngine.ts`, `src/data/regions.ts`, `src/data/expeditions.ts`, `src/data/habitats.ts`, `src/engine/eggShopEngine.ts`, `src/data/recipes.ts`, `src/engine/gardenEngine.ts`):**
+  - Definidos `ECONOMY_SCALE = 10` e `INITIAL_MONEY = 1500`; actualizado `BASE_COMMON_FAST_CAPTURE_VALUE` a `16.5` y `evolutionBonus` a `getEvolutionStageIndex(species.id) * ECONOMY_SCALE` (`+0 / +10 / +20 ₽`).
+  - Reescalados `VISITOR_ENTRY_FEE_MIN/MAX` (`10 → 200 ₽`), `HABITAT_UNLOCK_COSTS` (`2.000 → 120.000 ₽`), `HABITAT_UPGRADE_COSTS` (`2.500 → 80.000 ₽`), `baseCost` de las 9 regiones (`800 → 12.000 ₽`, con redondeo a múltiplos de `100 ₽` en las 72 zonas) y costes auxiliares de tienda/huerto.
+- **Migración idempotente retrocompatible (`src/types/index.ts`, `src/engine/economyEngine.ts`, `src/persistence/localSaveRepository.ts`, `src/store/gameStore.ts`):**
+  - Añadido campo opcional `economyScale?: number` en `SaveState` preservando `saveVersion: 1`, inicializado a `10` en `createInitialSaveState()`.
+  - Implementada `migrateEconomyScaleToCurrent(state)` e invocada en `GameStore.constructor()`, `importJson()` y `replaceStateFromCloud()` para multiplicar `×10` una sola vez `money`, `recentVisitorCaptures`, `topVisitorCaptures` y `eggShop.offers` en partidas antiguas (`economyScale` ausente o `< 10`).
+- **Tests (`tests/engine/rebalanceAndEggShop.test.ts` y suites actualizadas):**
+  - Actualizadas las aserciones económicas a `×10`, verificada la progresión estricta de *Butterfree* (`Nv. 17 < Nv. 58 < Nv. 100`) y añadido test específico de idempotencia para `migrateEconomyScaleToCurrent()` (**89/89 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 34 queda cerrado y fusionado en `main` en `v0.35.0` (`eslint` 0/0, `vitest` 89/89 y `tsc -b && vite build` PWA 53 entradas en verde).

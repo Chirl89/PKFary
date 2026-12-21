@@ -335,3 +335,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
   - *Causa técnica:* Mezclar el denominador de especies visibles en la tarjeta de zona con el pool estático completo (`fullPool.all`) en lugar de filtrarlo según `legendariesUnlocked`.
   - *Solución Definitiva Comprobada:* Mantener `X/total` (ej. `X/151`) en la cabecera regional y derivar `visiblePoolSpecies` en cada tarjeta de zona excluyendo Legendarios mientras `!legendariesUnlocked`, sincronizado con `getZoneEncounterPool(zone, discoveredSpeciesIds)` y `areRegionLegendariesUnlocked()`.
+
+
+
+* **Colapso por redondeo entero en valores base pequeños y reescalado económico con migración idempotente (Paso 34):**
+  - *Problema:* Con `BASE_COMMON_FAST_CAPTURE_VALUE = 1.65 ₽` y `levelMultiplier` en `1.005×–1.50×`, un *Butterfree* con 1 ★ y ~70 % IVs daba `rawMoney = 2.78` en Nv. 17 y `3.30` en Nv. 58; `Math.round()` aplastaba toda esa franja a `3` (`+2` evo = `5 ₽`), haciendo invisible la subida de nivel e IVs en especies comunes.
+  - *Intento preliminar / fallo:* Evaluado y descartado tanto subir `levelMultiplier` (inflaba demasiado a Legendarios como Mewtwo) como añadir bonos planos por nivel (alteraba la jerarquía entre comunes Nv. 100 y raros Nv. 10).
+  - *Causa técnica:* Baja resolución entera de la moneda (`×1`) en el tramo bajo de precios.
+  - *Solución Definitiva Comprobada:* Reescalar toda la economía en bloque `×10` (`ECONOMY_SCALE = 10`, preservando el 100 % de proporciones matemáticas) y añadir `economyScale?: number` en `SaveState` (`saveVersion: 1`) junto con `migrateEconomyScaleToCurrent()` en todos los puntos de entrada (`constructor`, `importJson`, `replaceStateFromCloud`) para migrar saldo e historiales exactamente una vez sin pérdida de poder adquisitivo.
