@@ -23,6 +23,7 @@ import { formatDuration, formatMoney } from '../utils/formatters';
 import { HabitatScene } from '../components/HabitatScene';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeBadge } from '../components/TypeBadge';
+import { TypeIcon } from '../components/TypeIcon';
 
 interface HabitatsViewProps {
   state: SaveState;
@@ -165,10 +166,10 @@ export function HabitatsView({
                 }`}
               >
                 <span
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-lg"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl"
                   style={{ backgroundColor: `${habitat.accentColor}28` }}
                 >
-                  {habitat.icon}
+                  <TypeIcon type={habitat.type} size={22} />
                 </span>
                 <div className="min-w-24">
                   <div className="flex items-center gap-1.5">
@@ -248,10 +249,10 @@ export function HabitatsView({
                 }`}
               >
                 <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
                   style={{ backgroundColor: `${habitat.accentColor}28` }}
                 >
-                  {habitat.icon}
+                  <TypeIcon type={habitat.type} size={20} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
@@ -736,10 +737,10 @@ export function HabitatsView({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-center gap-3">
               <span
-                className="flex h-14 w-14 items-center justify-center rounded-2xl text-3xl"
+                className="flex h-14 w-14 items-center justify-center rounded-2xl"
                 style={{ backgroundColor: `${selectedConfig.accentColor}26` }}
               >
-                {selectedConfig.icon}
+                <TypeIcon type={selectedConfig.type} size={34} />
               </span>
               <div>
                 <div className="flex items-center gap-2">

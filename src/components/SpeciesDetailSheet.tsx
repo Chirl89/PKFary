@@ -42,6 +42,7 @@ import { formatDuration, formatMoney, formatSpeciesNumber } from '../utils/forma
 import { EggGraphic } from './EggGraphic';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
+import { TypeIcon } from './TypeIcon';
 
 interface SpeciesDetailSheetProps {
   familyId: number | null;
@@ -985,10 +986,15 @@ export function SpeciesDetailSheet({
                     </div>
 
                     <div className="text-right">
-                      <span className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200">
-                        {mon.location === 'habitat' && mon.habitatId
-                          ? `${HABITAT_MAP[mon.habitatId].icon} ${HABITAT_MAP[mon.habitatId].type}`
-                          : 'Reserva'}
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200">
+                        {mon.location === 'habitat' && mon.habitatId ? (
+                          <>
+                            <TypeIcon type={HABITAT_MAP[mon.habitatId].type} size={14} />
+                            <span>{HABITAT_MAP[mon.habitatId].type}</span>
+                          </>
+                        ) : (
+                          'Reserva'
+                        )}
                       </span>
                       <div className="mt-1 text-[11px] text-slate-400">
                         IVs <strong className="text-emerald-300">{ivPct}%</strong> · Score{' '}
@@ -1114,7 +1120,7 @@ export function SpeciesDetailSheet({
                             }
                             store.assignToHabitat(mon.uid, hId);
                           }}
-                          className={`min-h-11 rounded-xl px-3 text-xs font-semibold transition ${
+                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
                             alreadyHere
                               ? 'cursor-default bg-slate-800/70 text-emerald-300'
                               : isFull
@@ -1122,9 +1128,18 @@ export function SpeciesDetailSheet({
                                 : 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-500/30'
                           }`}
                         >
-                          {alreadyHere
-                            ? `En ${HABITAT_MAP[hId].type}`
-                            : `→ ${HABITAT_MAP[hId].icon} ${HABITAT_MAP[hId].type}`}
+                          {alreadyHere ? (
+                            <>
+                              <TypeIcon type={HABITAT_MAP[hId].type} size={14} />
+                              <span>En {HABITAT_MAP[hId].type}</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>→</span>
+                              <TypeIcon type={HABITAT_MAP[hId].type} size={14} />
+                              <span>{HABITAT_MAP[hId].type}</span>
+                            </>
+                          )}
                         </button>
                       );
                     })}

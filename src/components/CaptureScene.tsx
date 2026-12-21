@@ -14,6 +14,7 @@ import {
 import type { SaveState } from '../types';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
+import { TypeIcon } from './TypeIcon';
 
 interface CaptureSceneProps {
   state: SaveState;
@@ -302,8 +303,8 @@ export function CaptureScene({
 
             <div className="text-right text-[11px]">
               {compatibleUnlockedHabitat ? (
-                <span className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-200">
-                  {HABITAT_MAP[compatibleUnlockedHabitat].icon}{' '}
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-200">
+                  <TypeIcon type={HABITAT_MAP[compatibleUnlockedHabitat].type} size={15} />
                   Compatible: {HABITAT_MAP[compatibleUnlockedHabitat].name}
                 </span>
               ) : (

@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import type { PokemonType } from '../types';
+import { getTypeBadgeUrl } from '../utils/typeAssets';
 
-const TYPE_STYLES: Record<PokemonType, string> = {
+const TYPE_FALLBACK_STYLES: Record<PokemonType, string> = {
   Normal: 'bg-stone-500/25 text-stone-200 border-stone-400/40',
   Fuego: 'bg-red-500/25 text-red-200 border-red-400/40',
   Agua: 'bg-blue-500/25 text-blue-200 border-blue-400/40',
@@ -23,14 +25,40 @@ const TYPE_STYLES: Record<PokemonType, string> = {
 
 interface TypeBadgeProps {
   type: PokemonType;
+  size?: 'sm' | 'md';
+  className?: string;
 }
 
-export function TypeBadge({ type }: TypeBadgeProps) {
+export function TypeBadge({ type, size = 'sm', className = '' }: TypeBadgeProps) {
+  const [failedType, setFailedType] = useState<PokemonType | null>(null);
+  const hasFailed = failedType === type;
+
+  if (hasFailed) {
+    return (
+      <span
+        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${TYPE_FALLBACK_STYLES[type]} ${className}`}
+      >
+        {type}
+      </span>
+    );
+  }
+
+  const heightClass = size === 'md' ? 'h-[22px]' : 'h-[18px]';
+  const widthPx = size === 'md' ? 92 : 75;
+  const heightPx = size === 'md' ? 22 : 18;
+
   return (
-    <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${TYPE_STYLES[type]}`}
-    >
-      {type}
-    </span>
+    <img
+      src={getTypeBadgeUrl(type)}
+      alt={type}
+      title={type}
+      width={widthPx}
+      height={heightPx}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      onError={() => setFailedType(type)}
+      className={`inline-block ${heightClass} w-auto shrink-0 select-none rounded-sm object-contain align-middle ${className}`}
+    />
   );
 }
