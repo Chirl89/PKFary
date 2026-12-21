@@ -1,4 +1,8 @@
-import { getSpeciesById } from '../data/speciesCatalog';
+import {
+  getSpeciesById,
+  getSpeciesGroupId,
+  isUnbranchedPreEvoGroup,
+} from '../data/speciesCatalog';
 import {
   NATURES,
   type HabitatId,
@@ -70,19 +74,128 @@ export function isBestAbility(species: Species, ability: string): boolean {
 }
 
 /**
- * Puntuación genética unificada usada para economía del Safari y decisiones de suelta automática.
+ * Remapea una habilidad al evolucionar de `oldSpecies` a `newSpecies`.
+ * Fuente única de verdad compartida entre evolución real y proyección genética a etapa final.
+ */
+export function remapAbilityForEvolution(
+  currentAbility: string,
+  oldSpecies: Species,
+  newSpecies: Species,
+): string {
+  if (newSpecies.abilities.includes(currentAbility)) {
+    return currentAbility;
+  }
+
+  if (isBestAbility(oldSpecies, currentAbility) && newSpecies.bestAbilities.length > 0) {
+    return newSpecies.bestAbilities[0];
+  }
+
+  const oldIndex = oldSpecies.abilities.indexOf(currentAbility);
+  if (oldIndex >= 0 && oldIndex < newSpecies.abilities.length) {
+    return newSpecies.abilities[oldIndex];
+  }
+
+  return newSpecies.abilities[0];
+}
+
+function findEvolutionPathIds(
+  fromId: number,
+  targetId: number,
+  visited: Set<number> = new Set(),
+): number[] | null {
+  if (fromId === targetId) return [fromId];
+  if (visited.has(fromId)) return null;
+  visited.add(fromId);
+
+  const sp = getSpeciesById(fromId);
+  if (!sp) return null;
+
+  for (const evo of sp.evolvesTo) {
+    const subPath = findEvolutionPathIds(evo.id, targetId, visited);
+    if (subPath) {
+      return [fromId, ...subPath];
+    }
+  }
+  return null;
+}
+
+/**
+ * Devuelve la especie de referencia para evaluación genética:
+ * - Si el Pokémon pertenece a una línea con etapa final conocida (lineal o con `inheritedBranchId`),
+ *   devuelve esa etapa final (ej. Caterpie -> Butterfree).
+ * - Si es una pre-evolución ramificada sin rama decidida (ej. Eevee salvaje), devuelve su propia especie.
+ */
+export function getEvaluationSpecies(
+  pokemon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId'>,
+): Species | undefined {
+  const groupId = getSpeciesGroupId(pokemon.speciesId, pokemon.inheritedBranchId);
+  if (!isUnbranchedPreEvoGroup(groupId)) {
+    const finalSpecies = getSpeciesById(groupId);
+    if (finalSpecies) return finalSpecies;
+  }
+  return getSpeciesById(pokemon.speciesId);
+}
+
+/**
+ * Proyecta la habilidad de un ejemplar hasta su especie de evaluación (etapa final)
+ * siguiendo exactamente la cadena evolutiva real.
+ */
+export function projectAbilityToEvaluationSpecies(
+  pokemon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId' | 'ability'>,
+): string {
+  const currentSpecies = getSpeciesById(pokemon.speciesId);
+  const evalSpecies = getEvaluationSpecies(pokemon);
+  if (!currentSpecies || !evalSpecies || currentSpecies.id === evalSpecies.id) {
+    return pokemon.ability;
+  }
+
+  const path = findEvolutionPathIds(currentSpecies.id, evalSpecies.id);
+  if (!path || path.length < 2) {
+    return remapAbilityForEvolution(pokemon.ability, currentSpecies, evalSpecies);
+  }
+
+  let ability = pokemon.ability;
+  for (let i = 0; i < path.length - 1; i += 1) {
+    const fromSp = getSpeciesById(path[i]);
+    const toSp = getSpeciesById(path[i + 1]);
+    if (!fromSp || !toSp) break;
+    ability = remapAbilityForEvolution(ability, fromSp, toSp);
+  }
+  return ability;
+}
+
+export function isBestNatureForEvaluation(
+  pokemon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId' | 'nature'>,
+): boolean {
+  const evalSpecies = getEvaluationSpecies(pokemon);
+  if (!evalSpecies) return false;
+  return isBestNature(evalSpecies, pokemon.nature);
+}
+
+export function isBestAbilityForEvaluation(
+  pokemon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId' | 'ability'>,
+): boolean {
+  const evalSpecies = getEvaluationSpecies(pokemon);
+  if (!evalSpecies) return false;
+  const projectedAbility = projectAbilityToEvaluationSpecies(pokemon);
+  return isBestAbility(evalSpecies, projectedAbility);
+}
+
+/**
+ * Puntuación genética unificada usada para economía del Safari, comparación de cría y suelta automática.
+ * Evalúa naturaleza ★ y habilidad ★ proyectadas a la última etapa evolutiva del grupo.
  * Combina IVs (0..186), naturaleza ★ (+18), habilidad ★ (+18) y shiny (+40).
  */
 export function calculateGeneticScore(
-  pokemon: Pick<PokemonInstance, 'speciesId' | 'ivs' | 'nature' | 'ability' | 'isShiny'>,
+  pokemon: Pick<
+    PokemonInstance,
+    'speciesId' | 'ivs' | 'nature' | 'ability' | 'isShiny' | 'inheritedBranchId'
+  >,
 ): number {
-  const species = getSpeciesById(pokemon.speciesId);
   let score = calculateIvTotal(pokemon.ivs);
 
-  if (species) {
-    if (isBestNature(species, pokemon.nature)) score += 18;
-    if (isBestAbility(species, pokemon.ability)) score += 18;
-  }
+  if (isBestNatureForEvaluation(pokemon)) score += 18;
+  if (isBestAbilityForEvaluation(pokemon)) score += 18;
 
   if (pokemon.isShiny) {
     score += 40;

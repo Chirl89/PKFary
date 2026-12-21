@@ -103,14 +103,24 @@ export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
 
   const selectBestBreedersForLimit = (uids: string[]): string[] => {
     const uniqueUids = Array.from(new Set(uids));
-    if (uniqueUids.length <= MAX_BREEDERS_PER_SPECIES) {
+    if (uniqueUids.length <= 1) {
+      return uniqueUids;
+    }
+
+    const mons = uniqueUids
+      .map((uid) => pokemonByUid.get(uid))
+      .filter((p): p is PokemonInstance => Boolean(p));
+
+    if (mons.length <= 1) {
+      return mons.map((m) => m.uid);
+    }
+
+    // Si ya hay exactamente 2 y forman pareja válida, no tocamos nada
+    if (mons.length === MAX_BREEDERS_PER_SPECIES && areBreedersCompatible(mons[0], mons[1])) {
       return uniqueUids;
     }
 
     changed = true;
-    const mons = uniqueUids
-      .map((uid) => pokemonByUid.get(uid))
-      .filter((p): p is PokemonInstance => Boolean(p));
 
     // Priorizamos conservar una pareja válida (M+F o especie+Ditto) con mejor puntuación genética
     let bestPair: [string, string] | null = null;
@@ -120,17 +130,7 @@ export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
       for (let j = i + 1; j < mons.length; j += 1) {
         const a = mons[i];
         const b = mons[j];
-        const spA = getSpeciesById(a.speciesId);
-        const spB = getSpeciesById(b.speciesId);
-        if (!spA || !spB) continue;
-        if (spA.isDitto && spB.isDitto) continue;
-        const validPair =
-          spA.isDitto ||
-          spB.isDitto ||
-          (spA.id === spB.id &&
-            ((a.gender === 'M' && b.gender === 'F') ||
-              (a.gender === 'F' && b.gender === 'M')));
-        if (!validPair) continue;
+        if (!areBreedersCompatible(a, b)) continue;
         const score = calculateGeneticScore(a) + calculateGeneticScore(b);
         if (score > bestScore) {
           bestScore = score;
@@ -139,7 +139,12 @@ export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
       }
     }
 
-    const kept = bestPair ? [...bestPair] : uniqueUids.slice(0, MAX_BREEDERS_PER_SPECIES);
+    // Si no existe ninguna pareja válida (ej. 2 del mismo género), conservamos solo el de mayor puntuación
+    const bestSingle = [...mons].sort(
+      (a, b) => calculateGeneticScore(b) - calculateGeneticScore(a),
+    )[0];
+
+    const kept = bestPair ? [...bestPair] : bestSingle ? [bestSingle.uid] : [];
     const keptSet = new Set(kept);
     for (const uid of uniqueUids) {
       if (!keptSet.has(uid)) {
@@ -569,6 +574,53 @@ export function assignPokemonToHabitat(
   };
 }
 
+export function areBreedersCompatible(
+  parentA: PokemonInstance,
+  parentB: PokemonInstance,
+): boolean {
+  if (parentA.uid === parentB.uid) return false;
+  const speciesA = getSpeciesById(parentA.speciesId);
+  const speciesB = getSpeciesById(parentB.speciesId);
+  if (!speciesA || !speciesB) return false;
+
+  const eligibleA = speciesA.isFinalStage || speciesA.isDitto;
+  const eligibleB = speciesB.isFinalStage || speciesB.isDitto;
+  if (!eligibleA || !eligibleB) return false;
+
+  if (speciesA.isDitto && speciesB.isDitto) return false;
+  if (speciesA.isDitto || speciesB.isDitto) return true;
+
+  if (speciesA.id !== speciesB.id) return false;
+
+  return (
+    (parentA.gender === 'M' && parentB.gender === 'F') ||
+    (parentA.gender === 'F' && parentB.gender === 'M')
+  );
+}
+
+export function getBreederIncompatibilityReason(
+  existingBreeder: PokemonInstance,
+  candidate: PokemonInstance,
+): string | null {
+  if (areBreedersCompatible(existingBreeder, candidate)) {
+    return null;
+  }
+  const existingSpecies = getSpeciesById(existingBreeder.speciesId);
+  const candidateSpecies = getSpeciesById(candidate.speciesId);
+  if (existingSpecies?.isDitto && candidateSpecies?.isDitto) {
+    return 'No puedes poner dos Ditto en la misma Zona de Cría.';
+  }
+  if (
+    existingBreeder.gender !== null &&
+    candidate.gender !== null &&
+    existingBreeder.gender === candidate.gender
+  ) {
+    const symbol = candidate.gender === 'M' ? '♂' : '♀';
+    return `No puedes poner dos ejemplares del mismo género (${symbol}) en la Zona de Cría.`;
+  }
+  return 'Estos dos ejemplares no forman una pareja compatible para criar (necesitan ♂ + ♀ o Ditto).';
+}
+
 export function assignPokemonToBreeding(
   state: SaveState,
   pokemonUid: string,
@@ -632,6 +684,16 @@ export function assignPokemonToBreeding(
     };
   }
 
+  if (currentConfig.breederUids.length === 1) {
+    const existingBreeder = state.pokemon.find((p) => p.uid === currentConfig.breederUids[0]);
+    if (existingBreeder) {
+      const reason = getBreederIncompatibilityReason(existingBreeder, pokemon);
+      if (reason) {
+        return { ok: false, error: reason };
+      }
+    }
+  }
+
   const nextConfigs: Record<number, SpeciesBreedingConfig> = {
     ...speciesConfigs,
     [groupId]: {
@@ -656,6 +718,38 @@ export function assignPokemonToBreeding(
       pokemon: nextPokemon,
     },
   };
+}
+
+/**
+ * Reemplaza atómicamente a un reproductor actual por un candidato compatible,
+ * devolviendo el reproductor sustituido a la reserva ('pc').
+ */
+export function replaceBreederInGroup(
+  state: SaveState,
+  candidateUid: string,
+  replacedBreederUid: string,
+  targetFamilyId?: number,
+): ActionResult<SaveState> {
+  if (candidateUid === replacedBreederUid) {
+    return { ok: false, error: 'El ejemplar ya está en la Zona de Cría.' };
+  }
+
+  const replaced = state.pokemon.find((p) => p.uid === replacedBreederUid);
+  if (!replaced || replaced.location !== 'breeding') {
+    return { ok: false, error: 'El reproductor a sustituir ya no está en la Zona de Cría.' };
+  }
+
+  const retiredRes = movePokemonToPc(state, replacedBreederUid);
+  if (!retiredRes.ok) {
+    return retiredRes;
+  }
+
+  const assignedRes = assignPokemonToBreeding(retiredRes.state, candidateUid, targetFamilyId);
+  if (!assignedRes.ok) {
+    return assignedRes;
+  }
+
+  return assignedRes;
 }
 
 export function movePokemonToEvaluation(
@@ -959,12 +1053,106 @@ export function addPokemonAndRoute(
     };
   }
 
-  // Separar intocables y rotables; los peores rotables salen desplazados hasta dejar 5
+  // Separar intocables y rotables; los peores rotables salen desplazados hasta dejar 5.
+  // Evaluación por género respecto a los reproductores actuales (usando puntuación proyectada a etapa final):
+  // - Si un ejemplar supera al reproductor de su propio género, se prioriza para quedarse en el Top 5
+  //   frente a ejemplares del otro género que NO superan a su reproductor.
+  // - Si falta un género en la pareja actual (1 reproductor), se prioriza al mejor ejemplar de ese género.
+  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+  const currentBreeders = config.breederUids
+    .map((uid) => pokemonByUid.get(uid))
+    .filter((p): p is PokemonInstance => Boolean(p && p.location === 'breeding'));
+
+  const maleBreeder = currentBreeders.find((b) => {
+    const sp = getSpeciesById(b.speciesId);
+    return !sp?.isDitto && b.gender === 'M';
+  });
+  const femaleBreeder = currentBreeders.find((b) => {
+    const sp = getSpeciesById(b.speciesId);
+    return !sp?.isDitto && b.gender === 'F';
+  });
+  const genderlessBreeder = currentBreeders.find((b) => {
+    const sp = getSpeciesById(b.speciesId);
+    return !sp?.isDitto && b.gender === null;
+  });
+  const dittoBreeder = currentBreeders.find((b) => getSpeciesById(b.speciesId)?.isDitto);
+
+  const scoreByUid = new Map<string, number>();
+  for (const mon of pool) {
+    scoreByUid.set(mon.uid, calculateGeneticScore(mon));
+  }
+
+  // Si falta un género (hay 1 reproductor no-Ditto sin pareja), identificamos el mejor candidato de ese género faltante
+  let bestMissingGenderUid: string | null = null;
+  if (currentBreeders.length === 1 && !dittoBreeder) {
+    const missingGender = maleBreeder ? 'F' : femaleBreeder ? 'M' : null;
+    if (missingGender) {
+      let bestScore = -1;
+      for (const mon of pool) {
+        if (mon.gender !== missingGender) continue;
+        const sc = scoreByUid.get(mon.uid) ?? 0;
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestMissingGenderUid = mon.uid;
+        }
+      }
+    }
+  }
+
+  const getBreederUpgradePriority = (mon: PokemonInstance): { isUpgrade: boolean; delta: number } => {
+    if (currentBreeders.length === 0) {
+      return { isUpgrade: false, delta: 0 };
+    }
+    const sc = scoreByUid.get(mon.uid) ?? 0;
+    if (bestMissingGenderUid === mon.uid) {
+      return { isUpgrade: true, delta: sc };
+    }
+
+    if (mon.gender === 'M') {
+      if (maleBreeder) {
+        const delta = sc - calculateGeneticScore(maleBreeder);
+        return { isUpgrade: delta > 0, delta };
+      }
+      if (dittoBreeder && femaleBreeder) {
+        const delta = sc - calculateGeneticScore(dittoBreeder);
+        return { isUpgrade: delta > 0, delta };
+      }
+      return { isUpgrade: false, delta: 0 };
+    }
+
+    if (mon.gender === 'F') {
+      if (femaleBreeder) {
+        const delta = sc - calculateGeneticScore(femaleBreeder);
+        return { isUpgrade: delta > 0, delta };
+      }
+      if (dittoBreeder && maleBreeder) {
+        const delta = sc - calculateGeneticScore(dittoBreeder);
+        return { isUpgrade: delta > 0, delta };
+      }
+      return { isUpgrade: false, delta: 0 };
+    }
+
+    if (genderlessBreeder) {
+      const delta = sc - calculateGeneticScore(genderlessBreeder);
+      return { isUpgrade: delta > 0, delta };
+    }
+
+    return { isUpgrade: false, delta: 0 };
+  };
+
   const rotatables = pool
     .filter((p) => !isUntouchableInBacklog(p, config))
     .sort((a, b) => {
+      const upA = getBreederUpgradePriority(a);
+      const upB = getBreederUpgradePriority(b);
+      if (upA.isUpgrade !== upB.isUpgrade) {
+        return upA.isUpgrade ? 1 : -1;
+      }
+      if (upA.isUpgrade && upB.isUpgrade && upA.delta !== upB.delta) {
+        return upA.delta - upB.delta;
+      }
       // Si autoReleaseShinies=true, ante igual score preferimos conservar el shiny
-      const scoreDiff = calculateGeneticScore(a) - calculateGeneticScore(b);
+      const scoreDiff = (scoreByUid.get(a.uid) ?? 0) - (scoreByUid.get(b.uid) ?? 0);
       if (scoreDiff !== 0) return scoreDiff;
       if (a.isShiny !== b.isShiny) return a.isShiny ? 1 : -1;
       // En empate exacto, desplazar primero al recién llegado para evitar rotación innecesaria
@@ -1037,4 +1225,370 @@ export function addPokemonAndRoute(
       pokemon: nextPokemon,
     },
   };
+}
+
+export interface BreederUpgradeInfo {
+  uid: string;
+  score: number;
+  delta: number;
+  replacesUid: string | null;
+  label: string;
+}
+
+export interface GroupAttentionSummary {
+  groupId: number;
+  pendingEvoCount: number;
+  betterMaleCandidate: BreederUpgradeInfo | null;
+  betterFemaleCandidate: BreederUpgradeInfo | null;
+  betterGenderlessCandidate: BreederUpgradeInfo | null;
+  canCompletePair: boolean;
+  pauseReason: BreedingPauseReason;
+  needsAttention: boolean;
+  attentionPriority: number;
+  bestScoreInGroup: number;
+  candidateUpgrades: Record<string, BreederUpgradeInfo>;
+}
+
+/**
+ * Evalúa si un grupo (etapa final) requiere atención del jugador en la Zona de Cría:
+ * - Evoluciones ramificadas pendientes de elección manual.
+ * - Ejemplares en etapa final (en reserva/PC) que mejoran al reproductor actual de su MISMO género
+ *   (o completan una pareja válida cuando faltan reproductores).
+ * - Cría pausada por backlog lleno o 5 Shinies intocables.
+ */
+export function evaluateGroupBreedingAttention(
+  state: SaveState,
+  groupId: number,
+): GroupAttentionSummary {
+  const groupSpecies = getSpeciesById(groupId);
+  const isUnbranched = isUnbranchedPreEvoGroup(groupId);
+  const config = getSpeciesBreedingConfig(state, groupId);
+  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+
+  const breeders = config.breederUids
+    .map((uid) => pokemonByUid.get(uid))
+    .filter((p): p is PokemonInstance => Boolean(p && p.location === 'breeding'));
+
+  const backlogStats = getGroupBacklogStats(state, groupId);
+  const hasValidPair =
+    breeders.length >= 2 && areBreedersCompatible(breeders[0], breeders[1]);
+
+  let pendingEvoCount = 0;
+  let bestScoreInGroup = 0;
+  const readyCandidates: PokemonInstance[] = [];
+
+  for (const b of breeders) {
+    const sc = calculateGeneticScore(b);
+    if (sc > bestScoreInGroup) bestScoreInGroup = sc;
+  }
+
+  for (const mon of state.pokemon) {
+    if (getPokemonGroupId(mon) !== groupId) continue;
+    const sc = calculateGeneticScore(mon);
+    if (sc > bestScoreInGroup) bestScoreInGroup = sc;
+    if (mon.pendingEvolution) pendingEvoCount += 1;
+
+    // Solo evaluamos candidatos en reserva/PC (no hábitat ni cría) ya listos en etapa final
+    if (
+      !isUnbranched &&
+      groupSpecies &&
+      !groupSpecies.isDitto &&
+      (mon.location === 'pc' || mon.location === 'evaluation') &&
+      mon.speciesId === groupId
+    ) {
+      const sp = getSpeciesById(mon.speciesId);
+      if (sp?.isFinalStage && !sp.isDitto) {
+        readyCandidates.push(mon);
+      }
+    }
+  }
+
+  const maleBreeder = breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === 'M');
+  const femaleBreeder = breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === 'F');
+  const genderlessBreeder = breeders.find(
+    (b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === null,
+  );
+  const dittoBreeder = breeders.find((b) => getSpeciesById(b.speciesId)?.isDitto);
+
+  const maleBreederScore = maleBreeder ? calculateGeneticScore(maleBreeder) : null;
+  const femaleBreederScore = femaleBreeder ? calculateGeneticScore(femaleBreeder) : null;
+  const genderlessBreederScore = genderlessBreeder
+    ? calculateGeneticScore(genderlessBreeder)
+    : null;
+  const dittoBreederScore = dittoBreeder ? calculateGeneticScore(dittoBreeder) : null;
+
+  let betterMaleCandidate: BreederUpgradeInfo | null = null;
+  let betterFemaleCandidate: BreederUpgradeInfo | null = null;
+  let betterGenderlessCandidate: BreederUpgradeInfo | null = null;
+  let canCompletePair = false;
+  const candidateUpgrades: Record<string, BreederUpgradeInfo> = {};
+
+  if (!isUnbranched && groupSpecies && !groupSpecies.isDitto && readyCandidates.length > 0) {
+    const males = readyCandidates
+      .filter((m) => m.gender === 'M')
+      .sort((a, b) => calculateGeneticScore(b) - calculateGeneticScore(a));
+    const females = readyCandidates
+      .filter((m) => m.gender === 'F')
+      .sort((a, b) => calculateGeneticScore(b) - calculateGeneticScore(a));
+    const genderless = readyCandidates
+      .filter((m) => m.gender === null)
+      .sort((a, b) => calculateGeneticScore(b) - calculateGeneticScore(a));
+
+    if (breeders.length === 0) {
+      // Sin reproductores: solo avisamos si hay pareja válida lista (♂ + ♀)
+      if (males.length > 0 && females.length > 0) {
+        canCompletePair = true;
+        const bestM = males[0];
+        const bestF = females[0];
+        const mInfo: BreederUpgradeInfo = {
+          uid: bestM.uid,
+          score: calculateGeneticScore(bestM),
+          delta: calculateGeneticScore(bestM),
+          replacesUid: null,
+          label: 'Completa pareja ♂',
+        };
+        const fInfo: BreederUpgradeInfo = {
+          uid: bestF.uid,
+          score: calculateGeneticScore(bestF),
+          delta: calculateGeneticScore(bestF),
+          replacesUid: null,
+          label: 'Completa pareja ♀',
+        };
+        betterMaleCandidate = mInfo;
+        betterFemaleCandidate = fInfo;
+        candidateUpgrades[bestM.uid] = mInfo;
+        candidateUpgrades[bestF.uid] = fInfo;
+      }
+    } else if (breeders.length === 1) {
+      const existing = breeders[0];
+      // Comprobar si algún candidato completa pareja compatible con el reproductor solitario
+      for (const cand of readyCandidates) {
+        if (!areBreedersCompatible(existing, cand)) continue;
+        canCompletePair = true;
+        const sc = calculateGeneticScore(cand);
+        const symbol = cand.gender === 'M' ? '♂' : cand.gender === 'F' ? '♀' : '';
+        const info: BreederUpgradeInfo = {
+          uid: cand.uid,
+          score: sc,
+          delta: sc,
+          replacesUid: null,
+          label: symbol ? `Completa pareja ${symbol}` : 'Completa pareja',
+        };
+        candidateUpgrades[cand.uid] = info;
+        if (cand.gender === 'M' && (!betterMaleCandidate || sc > betterMaleCandidate.score)) {
+          betterMaleCandidate = info;
+        } else if (
+          cand.gender === 'F' &&
+          (!betterFemaleCandidate || sc > betterFemaleCandidate.score)
+        ) {
+          betterFemaleCandidate = info;
+        } else if (
+          cand.gender === null &&
+          (!betterGenderlessCandidate || sc > betterGenderlessCandidate.score)
+        ) {
+          betterGenderlessCandidate = info;
+        }
+      }
+
+      // También comprobar si hay uno del MISMO género mejor que el solitario actual
+      if (maleBreeder && maleBreederScore !== null) {
+        for (const cand of males) {
+          const sc = calculateGeneticScore(cand);
+          if (sc > maleBreederScore) {
+            const info: BreederUpgradeInfo = {
+              uid: cand.uid,
+              score: sc,
+              delta: sc - maleBreederScore,
+              replacesUid: maleBreeder.uid,
+              label: `Mejor ♂ (+${sc - maleBreederScore})`,
+            };
+            candidateUpgrades[cand.uid] = info;
+            if (!betterMaleCandidate || sc > betterMaleCandidate.score) {
+              betterMaleCandidate = info;
+            }
+          }
+        }
+      } else if (femaleBreeder && femaleBreederScore !== null) {
+        for (const cand of females) {
+          const sc = calculateGeneticScore(cand);
+          if (sc > femaleBreederScore) {
+            const info: BreederUpgradeInfo = {
+              uid: cand.uid,
+              score: sc,
+              delta: sc - femaleBreederScore,
+              replacesUid: femaleBreeder.uid,
+              label: `Mejor ♀ (+${sc - femaleBreederScore})`,
+            };
+            candidateUpgrades[cand.uid] = info;
+            if (!betterFemaleCandidate || sc > betterFemaleCandidate.score) {
+              betterFemaleCandidate = info;
+            }
+          }
+        }
+      } else if (genderlessBreeder && genderlessBreederScore !== null) {
+        for (const cand of genderless) {
+          const sc = calculateGeneticScore(cand);
+          if (sc > genderlessBreederScore) {
+            const info: BreederUpgradeInfo = {
+              uid: cand.uid,
+              score: sc,
+              delta: sc - genderlessBreederScore,
+              replacesUid: genderlessBreeder.uid,
+              label: `Mejor reproductor (+${sc - genderlessBreederScore})`,
+            };
+            candidateUpgrades[cand.uid] = info;
+            if (!betterGenderlessCandidate || sc > betterGenderlessCandidate.score) {
+              betterGenderlessCandidate = info;
+            }
+          }
+        }
+      }
+    } else {
+      // Pareja completa (2 reproductores): evaluación estricta por género
+      if (maleBreeder && maleBreederScore !== null) {
+        for (const cand of males) {
+          const sc = calculateGeneticScore(cand);
+          if (sc > maleBreederScore) {
+            const info: BreederUpgradeInfo = {
+              uid: cand.uid,
+              score: sc,
+              delta: sc - maleBreederScore,
+              replacesUid: maleBreeder.uid,
+              label: `Mejor ♂ (+${sc - maleBreederScore})`,
+            };
+            candidateUpgrades[cand.uid] = info;
+            if (!betterMaleCandidate || sc > betterMaleCandidate.score) {
+              betterMaleCandidate = info;
+            }
+          }
+        }
+      } else if (dittoBreeder && dittoBreederScore !== null && femaleBreeder) {
+        for (const cand of males) {
+          const sc = calculateGeneticScore(cand);
+          if (sc > dittoBreederScore) {
+            const info: BreederUpgradeInfo = {
+              uid: cand.uid,
+              score: sc,
+              delta: sc - dittoBreederScore,
+              replacesUid: dittoBreeder.uid,
+              label: `Mejor ♂ vs Ditto (+${sc - dittoBreederScore})`,
+            };
+            candidateUpgrades[cand.uid] = info;
+            if (!betterMaleCandidate || sc > betterMaleCandidate.score) {
+              betterMaleCandidate = info;
+            }
+          }
+        }
+      }
+
+      if (femaleBreeder && femaleBreederScore !== null) {
+        for (const cand of females) {
+          const sc = calculateGeneticScore(cand);
+          if (sc > femaleBreederScore) {
+            const info: BreederUpgradeInfo = {
+              uid: cand.uid,
+              score: sc,
+              delta: sc - femaleBreederScore,
+              replacesUid: femaleBreeder.uid,
+              label: `Mejor ♀ (+${sc - femaleBreederScore})`,
+            };
+            candidateUpgrades[cand.uid] = info;
+            if (!betterFemaleCandidate || sc > betterFemaleCandidate.score) {
+              betterFemaleCandidate = info;
+            }
+          }
+        }
+      } else if (dittoBreeder && dittoBreederScore !== null && maleBreeder) {
+        for (const cand of females) {
+          const sc = calculateGeneticScore(cand);
+          if (sc > dittoBreederScore) {
+            const info: BreederUpgradeInfo = {
+              uid: cand.uid,
+              score: sc,
+              delta: sc - dittoBreederScore,
+              replacesUid: dittoBreeder.uid,
+              label: `Mejor ♀ vs Ditto (+${sc - dittoBreederScore})`,
+            };
+            candidateUpgrades[cand.uid] = info;
+            if (!betterFemaleCandidate || sc > betterFemaleCandidate.score) {
+              betterFemaleCandidate = info;
+            }
+          }
+        }
+      }
+
+      if (genderlessBreeder && genderlessBreederScore !== null) {
+        for (const cand of genderless) {
+          const sc = calculateGeneticScore(cand);
+          if (sc > genderlessBreederScore) {
+            const info: BreederUpgradeInfo = {
+              uid: cand.uid,
+              score: sc,
+              delta: sc - genderlessBreederScore,
+              replacesUid: genderlessBreeder.uid,
+              label: `Mejor reproductor (+${sc - genderlessBreederScore})`,
+            };
+            candidateUpgrades[cand.uid] = info;
+            if (!betterGenderlessCandidate || sc > betterGenderlessCandidate.score) {
+              betterGenderlessCandidate = info;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const effectivePauseReason: BreedingPauseReason =
+    backlogStats.pauseReason === 'incubating'
+      ? 'incubating'
+      : hasValidPair
+        ? backlogStats.pauseReason
+        : null;
+
+  const isPausedNeedingReview =
+    effectivePauseReason === 'backlog_full' || effectivePauseReason === 'untouchables_full';
+  const hasBreederUpgrade = Boolean(
+    betterMaleCandidate || betterFemaleCandidate || betterGenderlessCandidate || canCompletePair,
+  );
+
+  let attentionPriority = 0;
+  if (pendingEvoCount > 0) attentionPriority += 1000;
+  if (hasBreederUpgrade) attentionPriority += 500;
+  if (isPausedNeedingReview) attentionPriority += 100;
+
+  return {
+    groupId,
+    pendingEvoCount,
+    betterMaleCandidate,
+    betterFemaleCandidate,
+    betterGenderlessCandidate,
+    canCompletePair,
+    pauseReason: effectivePauseReason,
+    needsAttention: attentionPriority > 0,
+    attentionPriority,
+    bestScoreInGroup,
+    candidateUpgrades,
+  };
+}
+
+/**
+ * Cuenta cuántos grupos activos en la Zona de Cría requieren atención del jugador
+ * (evolución pendiente, mejor reproductor/pareja lista o cría pausada por reserva llena).
+ */
+export function countGroupsNeedingAttention(state: SaveState): number {
+  const groupIds = new Set<number>();
+  for (const mon of state.pokemon) {
+    groupIds.add(getPokemonGroupId(mon));
+  }
+  for (const egg of state.eggs) {
+    groupIds.add(getEggGroupId(egg));
+  }
+
+  let count = 0;
+  for (const groupId of groupIds) {
+    if (evaluateGroupBreedingAttention(state, groupId).needsAttention) {
+      count += 1;
+    }
+  }
+  return count;
 }

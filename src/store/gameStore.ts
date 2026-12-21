@@ -22,6 +22,7 @@ import {
   plantCrop,
   refreshEggShop,
   releasePokemon,
+  replaceBreederInGroup,
   simulateTick,
   startExpedition,
   syncHabitatCapacitiesToCurve,
@@ -965,6 +966,22 @@ export class GameStore {
     );
   };
 
+  replaceBreeder = (
+    candidateUid: string,
+    replacedBreederUid: string,
+    targetFamilyId?: number,
+  ): boolean => {
+    return this.applyEngineResult(
+      replaceBreederInGroup(
+        this.snapshot.state,
+        candidateUid,
+        replacedBreederUid,
+        targetFamilyId,
+      ),
+      'Reproductor actualizado en la Zona de Cría.',
+    );
+  };
+
   moveToEvaluation = (pokemonUid: string): boolean => {
     return this.applyEngineResult(
       movePokemonToEvaluation(this.snapshot.state, pokemonUid),
@@ -975,7 +992,7 @@ export class GameStore {
   moveToPc = (pokemonUid: string): boolean => {
     return this.applyEngineResult(
       movePokemonToPc(this.snapshot.state, pokemonUid),
-      'Guardado en el PC.',
+      'Guardado en la reserva.',
     );
   };
 

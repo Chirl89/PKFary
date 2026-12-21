@@ -402,7 +402,7 @@ export function HabitatsView({
                             onClick={() => store.moveToPc(mon.uid)}
                             className="min-h-11 rounded-xl bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700"
                           >
-                            Al PC
+                            A Reserva
                           </button>
                         </div>
                       </div>

@@ -34,9 +34,9 @@ export function NavBar({
     },
     {
       id: 'pc',
-      label: 'PC Hub',
-      shortLabel: 'PC',
-      icon: '🖥️',
+      label: 'Zona de Cría',
+      shortLabel: 'Cría',
+      icon: '🧬',
       badge: evaluationBadge,
     },
     { id: 'dex', label: 'SafariDex', shortLabel: 'Dex', icon: '📖' },
