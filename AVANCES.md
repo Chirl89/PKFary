@@ -601,3 +601,22 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 23 queda cerrado y fusionado en `main` en `v0.24.0` (`eslint` 0/0, `vitest` 75/75 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.25.0] - Paso 24.0: Filtro "Con Cría" Estricto (2/2) y Barra de Progreso Global en Zona de Cría
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Corregido el filtro rápido **`Con Cría (N)`** en la vista global de **Zona de Cría** (`PcHubView`) para mostrar únicamente especies con pareja válida (`2/2`), excluyendo especies con un solo reproductor (`1/2`), y añadida una **barra de progreso en vivo** en cada tarjeta de especie en cría activa (verde) o incubación (índigo) tanto en PC como en móvil.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Filtro y métricas de progreso (`src/views/PcHubView.tsx`):**
+  - Sustituida la condición `g.breederCount === 0` por `g.validPairsCount === 0` en el filtro `breeding` y añadido contador dinámico `Con Cría (N)`.
+  - Calculados `breedingProgressPct`, `breedingSecondsRemaining` (sobre `BREEDING_CYCLE_SECONDS[baseSpecies.growthTier]`) e `incubatingProgressPct` directamente en `GroupSummary`.
+  - Renderizada barra `h-1.5` con estado, `%` y cuenta atrás (`🧬 Criando` / `🥚 Incubando`) en escritorio (`sm+`) y barra ultrafina `h-1` sin texto extra en la cuadrícula móvil de 2 columnas (`< sm`), omitiéndola cuando la pareja está pausada (`5/5` o `⏳ Evo`).
+
+### 3. Resultado Operativo
+- El Paso 24 queda cerrado y fusionado en `main` en `v0.25.0` (`eslint` 0/0, `vitest` 75/75 y `tsc -b && vite build` PWA en verde).

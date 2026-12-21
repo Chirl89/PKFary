@@ -262,3 +262,9 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Colocar el panel *"Buscar pareja"* dentro de la rama `!isUnbranched` habría ocultado la opción para `Eevee`/`Pikachu` sin evolucionar; detectado al validar el `groupId` de *Pikachu* (`#172 Pichu`) en el test unitario.
   - *Causa técnica:* `getPokemonGroupId()` mapea pre-evoluciones ramificadas a su `baseStageId` y las zonas salvajes listan solo etapas capturables de la familia.
   - *Solución Definitiva Comprobada:* Persistir `capturedZoneId?` opcional en `PokemonInstance`, resolver la zona objetivo comparando `sp.baseStageId === groupSpecies.baseStageId` (priorizando `capturedZoneId` y cayendo a la zona desbloqueada más barata/concentrada) y renderizar el panel `💞 Buscar pareja` fuera de la rama `!isUnbranched`.
+
+* **Filtro "Con Cría" (`validPairsCount` vs. `breederCount`) y barra dual cría/incubación en tarjetas globales (Paso 24):**
+  - *Problema:* Filtrar `Con Cría` por `breederCount > 0` incluía especies con solo `1/2` reproductor; además, como la cría 1:1 se reinicia a `0 %` durante la incubación del huevo, mostrar barra solo en la fase de cría provocaba saltos visuales y pérdida de progreso durante la segunda mitad del ciclo.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
+  - *Causa técnica:* Confundir ocupación parcial de slots (`breederCount`) con pareja reproductora activa (`validPairsCount`), y desacoplar el indicador visual del ciclo cría → incubación.
+  - *Solución Definitiva Comprobada:* Filtrar `Con Cría` estrictamente por `validPairsCount > 0` y mostrar una barra dual en `PcHubView` (verde en cría activa, índigo en incubación, oculta en pausas `5/5` o `⏳ Evo`, con variante ultrafina `h-1` en móvil `< sm`).
