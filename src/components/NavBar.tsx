@@ -5,7 +5,6 @@ interface NavBarProps {
   activeTab: MainTab;
   onSelectTab: (tab: MainTab) => void;
   evaluationBadge: number;
-  eggBadge: number;
   hasActiveExpedition: boolean;
 }
 
@@ -22,7 +21,6 @@ export function NavBar({
   activeTab,
   onSelectTab,
   evaluationBadge,
-  eggBadge,
   hasActiveExpedition,
 }: NavBarProps) {
   const navItems: NavItem[] = [
@@ -40,13 +38,6 @@ export function NavBar({
       shortLabel: 'PC',
       icon: '🖥️',
       badge: evaluationBadge,
-    },
-    {
-      id: 'incubators',
-      label: 'Nidos',
-      shortLabel: 'Huevos',
-      icon: '🥚',
-      badge: eggBadge,
     },
     { id: 'dex', label: 'SafariDex', shortLabel: 'Dex', icon: '📖' },
   ];
@@ -101,12 +92,12 @@ export function NavBar({
         </div>
       </nav>
 
-      {/* Barra inferior fija para móvil / iOS Safari / ROG Ally X (5 pestañas) */}
+      {/* Barra inferior fija para móvil / iOS Safari / ROG Ally X (4 pestañas) */}
       <nav
         aria-label="Navegación móvil"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-800 bg-slate-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-1.5 py-1.5">
+        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-1.5 py-1.5">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (

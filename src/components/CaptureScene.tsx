@@ -44,6 +44,41 @@ const RARITY_LABELS: Readonly<
   },
 };
 
+function MiniPokeballIcon({
+  topColor,
+  active,
+  label,
+}: {
+  topColor: string;
+  active: boolean;
+  label: string;
+}) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 20 20"
+      aria-label={label}
+      className={active ? 'opacity-100' : 'opacity-25 grayscale'}
+    >
+      <path
+        d="M2 10 A8 8 0 0 1 18 10 Z"
+        fill={topColor}
+        stroke="#0f172a"
+        strokeWidth="1.4"
+      />
+      <path
+        d="M2 10 A8 8 0 0 0 18 10 Z"
+        fill="#f1f5f9"
+        stroke="#0f172a"
+        strokeWidth="1.4"
+      />
+      <line x1="2" y1="10" x2="18" y2="10" stroke="#0f172a" strokeWidth="1.8" />
+      <circle cx="10" cy="10" r="3" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
 export function CaptureScene({
   state,
   session,
@@ -64,6 +99,22 @@ export function CaptureScene({
   const isAlreadyDiscovered = species
     ? state.discoveredSpeciesIds.includes(species.id)
     : false;
+
+  const ownedFamilyPokemon = species
+    ? state.pokemon.filter((mon) => {
+        const sp = getSpeciesById(mon.speciesId);
+        return sp?.baseStageId === species.baseStageId;
+      })
+    : [];
+  const hasOwnedMale = ownedFamilyPokemon.some((mon) => mon.gender === 'M');
+  const hasOwnedFemale = ownedFamilyPokemon.some((mon) => mon.gender === 'F');
+  const hasCompletePair = hasOwnedMale && hasOwnedFemale;
+  const wildCompletesPair = Boolean(
+    species?.hasGender &&
+      encounter &&
+      ((encounter.gender === 'M' && !hasOwnedMale && hasOwnedFemale) ||
+        (encounter.gender === 'F' && !hasOwnedFemale && hasOwnedMale)),
+  );
 
   const compatibleUnlockedHabitat = species
     ? getCompatibleHabitatIds(species).find((hId) => state.habitats[hId]?.unlocked)
@@ -179,12 +230,61 @@ export function CaptureScene({
                 <span
                   className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                     isAlreadyDiscovered
-                      ? 'bg-slate-800 text-slate-400'
-                      : 'bg-emerald-500/20 text-emerald-300'
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : 'bg-amber-500/20 text-amber-200'
                   }`}
                 >
-                  {isAlreadyDiscovered ? '✓ En SafariDex' : '✨ Nuevo en SafariDex'}
+                  {isAlreadyDiscovered ? '✓ Capturado en Dex' : '✨ Nuevo en Dex'}
                 </span>
+
+                {species.hasGender ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/90 px-2 py-0.5 text-[10px] font-semibold text-slate-200"
+                    title="Géneros de esta familia que ya posees en tu Safari"
+                  >
+                    <span className="inline-flex items-center gap-0.5">
+                      <MiniPokeballIcon
+                        topColor="#38bdf8"
+                        active={hasOwnedMale}
+                        label={hasOwnedMale ? 'Tienes macho' : 'Sin macho'}
+                      />
+                      <span className={hasOwnedMale ? 'text-sky-300' : 'text-slate-600'}>♂</span>
+                    </span>
+                    <span className="inline-flex items-center gap-0.5">
+                      <MiniPokeballIcon
+                        topColor="#f472b6"
+                        active={hasOwnedFemale}
+                        label={hasOwnedFemale ? 'Tienes hembra' : 'Sin hembra'}
+                      />
+                      <span className={hasOwnedFemale ? 'text-pink-300' : 'text-slate-600'}>♀</span>
+                    </span>
+                    {hasCompletePair ? (
+                      <span className="text-emerald-300">Pareja ✓</span>
+                    ) : wildCompletesPair ? (
+                      <span className="text-amber-300">¡Completa pareja!</span>
+                    ) : null}
+                  </span>
+                ) : (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900/90 px-2 py-0.5 text-[10px] font-semibold text-slate-300"
+                    title="Ejemplares de esta especie en tu Safari"
+                  >
+                    <MiniPokeballIcon
+                      topColor="#eab308"
+                      active={ownedFamilyPokemon.length > 0}
+                      label={
+                        ownedFamilyPokemon.length > 0
+                          ? `En posesión (${ownedFamilyPokemon.length})`
+                          : 'Sin ejemplares'
+                      }
+                    />
+                    <span>
+                      {ownedFamilyPokemon.length > 0
+                        ? `En posesión (×${ownedFamilyPokemon.length})`
+                        : 'Sin ejemplares'}
+                    </span>
+                  </span>
+                )}
               </div>
             </div>
 

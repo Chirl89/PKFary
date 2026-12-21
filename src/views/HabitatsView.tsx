@@ -36,6 +36,26 @@ export function HabitatsView({
   onInspectFamily,
 }: HabitatsViewProps) {
   const [selectedHabitatId, setSelectedHabitatId] = useState<HabitatId>('bicho');
+  const [onlyUnlocked, setOnlyUnlocked] = useState(false);
+
+  const visibleHabitats = useMemo(
+    () =>
+      onlyUnlocked
+        ? HABITATS.filter((h) => state.habitats[h.id].unlocked)
+        : HABITATS,
+    [onlyUnlocked, state.habitats],
+  );
+
+  const handleToggleOnlyUnlocked = () => {
+    const next = !onlyUnlocked;
+    setOnlyUnlocked(next);
+    if (next && !state.habitats[selectedHabitatId].unlocked) {
+      const firstUnlocked = HABITATS.find((h) => state.habitats[h.id].unlocked);
+      if (firstUnlocked) {
+        setSelectedHabitatId(firstUnlocked.id);
+      }
+    }
+  };
 
   const selectedConfig = HABITAT_MAP[selectedHabitatId];
   const selectedState = state.habitats[selectedHabitatId];
@@ -79,21 +99,37 @@ export function HabitatsView({
   );
 
   return (
-    <section className="space-y-4">
-      {/* Selector horizontal de los 18 hábitats */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-white">Hábitats del Safari (18)</h2>
-          <span className="text-xs text-slate-400">
-            {economy.unlockedHabitatsCount}/18 desbloqueados
-          </span>
+    <section className="space-y-4 lg:grid lg:grid-cols-[296px_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
+      {/* Selector de hábitats: carrusel táctil en móvil/tablet y panel lateral 2×9 en PC */}
+      <aside className="space-y-2 lg:sticky lg:top-4 lg:rounded-2xl lg:border lg:border-slate-800 lg:bg-slate-900/70 lg:p-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-white">Hábitats ({visibleHabitats.length})</h2>
+            <span className="text-[11px] text-slate-400">
+              {economy.unlockedHabitatsCount}/18 desbloqueados
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleToggleOnlyUnlocked}
+            className={`min-h-9 rounded-xl border px-2.5 text-[11px] font-semibold transition ${
+              onlyUnlocked
+                ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:border-slate-600 hover:text-white'
+            }`}
+          >
+            {onlyUnlocked ? 'Solo activos' : 'Ver todos'}
+          </button>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-1.5">
-          {HABITATS.map((habitat) => {
+        {/* Carrusel horizontal táctil (< lg) */}
+        <div className="flex gap-2 overflow-x-auto pb-1.5 lg:hidden">
+          {visibleHabitats.map((habitat) => {
             const hState = state.habitats[habitat.id];
             const isSelected = habitat.id === selectedHabitatId;
             const metrics = economy.byHabitat[habitat.id];
+            const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
+            const affordable = !hState.unlocked && state.money >= habitat.cost;
 
             return (
               <button
@@ -105,7 +141,9 @@ export function HabitatsView({
                     ? 'border-emerald-400 bg-slate-800/95 shadow-sm'
                     : hState.unlocked
                       ? 'border-slate-800 bg-slate-900/80 hover:border-slate-700'
-                      : 'border-slate-800/70 bg-slate-950/80 opacity-80 hover:opacity-100'
+                      : affordable
+                        ? 'border-emerald-500/40 bg-slate-950/85 hover:border-emerald-400/70'
+                        : 'border-slate-800/70 bg-slate-950/80 opacity-80 hover:opacity-100'
                 }`}
               >
                 <span
@@ -130,18 +168,90 @@ export function HabitatsView({
                     )}
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    {hState.unlocked
-                      ? `${hState.pokemonUids.length}/${hState.capacity} · Visitas ×${metrics.visitorRateMultiplier.toFixed(1)}`
-                      : formatMoney(habitat.cost)}
+                    {hState.unlocked ? (
+                      <>
+                        <span className={isFull ? 'font-semibold text-amber-300' : undefined}>
+                          {hState.pokemonUids.length}/{hState.capacity}
+                        </span>
+                        {` · Visitas ×${metrics.visitorRateMultiplier.toFixed(1)}`}
+                      </>
+                    ) : (
+                      <span className={affordable ? 'font-semibold text-emerald-300' : undefined}>
+                        {formatMoney(habitat.cost)}
+                      </span>
+                    )}
                   </div>
                 </div>
               </button>
             );
           })}
         </div>
-      </div>
+
+        {/* Panel lateral 2×9 en PC (lg+) */}
+        <div className="hidden lg:grid lg:grid-cols-2 lg:gap-1.5">
+          {visibleHabitats.map((habitat) => {
+            const hState = state.habitats[habitat.id];
+            const isSelected = habitat.id === selectedHabitatId;
+            const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
+            const affordable = !hState.unlocked && state.money >= habitat.cost;
+
+            return (
+              <button
+                key={habitat.id}
+                type="button"
+                onClick={() => setSelectedHabitatId(habitat.id)}
+                title={`${habitat.name} (${habitat.type})`}
+                className={`flex min-h-12 items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition ${
+                  isSelected
+                    ? 'border-emerald-400 bg-slate-800/95 shadow-sm ring-1 ring-emerald-400/30'
+                    : hState.unlocked
+                      ? 'border-slate-800 bg-slate-950/75 hover:border-slate-700 hover:bg-slate-800/70'
+                      : affordable
+                        ? 'border-emerald-500/40 bg-slate-950/60 hover:border-emerald-400/70'
+                        : 'border-slate-800/60 bg-slate-950/50 opacity-70 hover:opacity-100'
+                }`}
+              >
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base"
+                  style={{ backgroundColor: `${habitat.accentColor}28` }}
+                >
+                  {habitat.icon}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="truncate text-[11px] font-bold text-white">
+                      {habitat.type}
+                    </span>
+                    {hState.unlocked ? (
+                      <span className="shrink-0 rounded bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-emerald-300">
+                        Nv.{hState.level}
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-[10px] text-slate-500" aria-label="Bloqueado">
+                        🔒
+                      </span>
+                    )}
+                  </div>
+                  <div className="truncate text-[10px] text-slate-400">
+                    {hState.unlocked ? (
+                      <span className={isFull ? 'font-semibold text-amber-300' : undefined}>
+                        {hState.pokemonUids.length}/{hState.capacity}
+                      </span>
+                    ) : (
+                      <span className={affordable ? 'font-semibold text-emerald-300' : undefined}>
+                        {formatMoney(habitat.cost)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </aside>
 
       {/* Detalle del hábitat seleccionado */}
+      <div className="min-w-0">
       {selectedState.unlocked ? (
         <div className="space-y-4">
           <HabitatScene
@@ -218,7 +328,7 @@ export function HabitatsView({
           </div>
 
           {/* Gestión rápida de ocupantes y compatibles */}
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-2">
             <div className="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-white">
@@ -466,6 +576,7 @@ export function HabitatsView({
           </div>
         </div>
       )}
+      </div>
     </section>
   );
 }

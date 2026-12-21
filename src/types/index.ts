@@ -259,6 +259,8 @@ export interface SaveState {
   speciesConfigs: Record<number, SpeciesBreedingConfig>;
   unlockedHms: string[];
   discoveredSpeciesIds: number[];
+  /** Especies avistadas en expediciones (pueden no haber sido capturadas todavía). */
+  seenSpeciesIds?: number[];
   gardenPlots?: GardenPlot[];
   inventory?: Partial<Record<ItemId, number>>;
   activeBuffs?: ActiveBuff[];

@@ -17,9 +17,11 @@ import {
   createPokemonInstance,
   createSeededRng,
   generateWildEncounter,
+  getSeenSpeciesSet,
   getZoneEncounterPool,
   isWildEligibleInOwnRegion,
   LEGENDARY_RADAR_PE_COST,
+  markSpeciesSeen,
   performSafariAction,
   processEconomyTick,
   startExpedition,
@@ -242,6 +244,30 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     expect(getZoneEncounterPool(bosqueVerde).all.some((s) => s.id === 25)).toBe(true);
     expect(getZoneEncounterPool(centralEnergia).all.some((s) => s.id === 25)).toBe(true);
     expect(getSpeciesById(25)?.name).toBe('Pikachu');
+  });
+
+  it('registra especies vistas en seenSpeciesIds sin desbloquear regiones ni bloquear Legendarios', () => {
+    const rng = createSeededRng(77);
+    const initial: SaveState = { ...createInitialSaveState(), money: 500 };
+
+    const started = startExpedition(initial, 'kanto-bosque-verde', rng);
+    expect(started.ok).toBe(true);
+    if (!started.ok || !started.session.currentEncounter) return;
+
+    const firstId = started.session.currentEncounter.speciesId;
+    const seenSet = getSeenSpeciesSet(started.state);
+    expect(seenSet.has(firstId)).toBe(true);
+    expect(started.state.discoveredSpeciesIds.includes(firstId)).toBe(false);
+
+    // Marcar como visto a Zapdos (#145) no lo elimina del pool de Legendarios hasta capturarlo
+    const withSeenZapdos = markSpeciesSeen(started.state, 145);
+    expect(getSeenSpeciesSet(withSeenZapdos).has(145)).toBe(true);
+    const centralEnergia = EXPEDITION_ZONES.find((z) => z.id === 'kanto-central-energia')!;
+    expect(
+      getZoneEncounterPool(centralEnergia, withSeenZapdos.discoveredSpeciesIds).legendaries.some(
+        (sp) => sp.id === 145,
+      ),
+    ).toBe(true);
   });
 
   it('permite mejorar hábitats desbloqueados ampliando capacidad hasta 100', () => {

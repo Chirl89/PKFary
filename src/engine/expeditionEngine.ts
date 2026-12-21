@@ -591,6 +591,32 @@ function describeRouteOutcome(
   }
 }
 
+export function getSeenSpeciesSet(
+  state: Pick<SaveState, 'discoveredSpeciesIds' | 'seenSpeciesIds'>,
+): Set<number> {
+  const seen = new Set<number>(state.discoveredSpeciesIds);
+  if (state.seenSpeciesIds) {
+    for (const id of state.seenSpeciesIds) {
+      seen.add(id);
+    }
+  }
+  return seen;
+}
+
+export function markSpeciesSeen(state: SaveState, speciesId: number): SaveState {
+  if (
+    state.discoveredSpeciesIds.includes(speciesId) ||
+    state.seenSpeciesIds?.includes(speciesId)
+  ) {
+    return state;
+  }
+  const current = state.seenSpeciesIds ?? [];
+  return {
+    ...state,
+    seenSpeciesIds: [...current, speciesId],
+  };
+}
+
 export function startExpedition(
   state: SaveState,
   zoneId: string,
@@ -609,14 +635,17 @@ export function startExpedition(
   });
   const species = getSpeciesById(firstEncounter.speciesId);
 
-  const nextState: SaveState = {
-    ...state,
-    money: usesFreePass ? state.money : state.money - zone.entryCost,
-    specialPoints: state.specialPoints - peCost,
-    starterExpeditionPasses: usesFreePass
-      ? getStarterExpeditionPasses(state) - 1
-      : state.starterExpeditionPasses,
-  };
+  const nextState: SaveState = markSpeciesSeen(
+    {
+      ...state,
+      money: usesFreePass ? state.money : state.money - zone.entryCost,
+      specialPoints: state.specialPoints - peCost,
+      starterExpeditionPasses: usesFreePass
+        ? getStarterExpeditionPasses(state) - 1
+        : state.starterExpeditionPasses,
+    },
+    firstEncounter.speciesId,
+  );
 
   const radarNote = useLegendaryRadar ? ' · ✨ Radar Legendario activo' : '';
   const session: ExpeditionSession = {
