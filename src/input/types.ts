@@ -33,13 +33,11 @@ export type MainTab =
   | 'habitats'
   | 'expeditions'
   | 'pc'
-  | 'incubators'
   | 'dex';
 
 export const MAIN_TAB_ORDER: readonly MainTab[] = [
   'habitats',
   'expeditions',
   'pc',
-  'incubators',
   'dex',
 ];

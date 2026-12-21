@@ -92,7 +92,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🪨',
     accentColor: '#a8a29e',
     description:
-      'Grutas lunares ricas en fósiles prehistóricos, Clefairy y fauna subterránea.',
+      'Grutas lunares y galerías subterráneas llenas de recovecos por explorar.',
     costMultiplier: 1.12,
     speciesIds: [41, 74, 27, 35, 39, 46, 95, 66, 50, 56, 138, 140, 142],
   },
@@ -103,7 +103,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '⚡',
     accentColor: '#eab308',
     description:
-      'Instalación eléctrica abandonada donde anidan Pokémon eléctricos, Porygon y Zapdos.',
+      'Instalación industrial abandonada que aún conserva una intensa actividad.',
     costMultiplier: 1.25,
     speciesIds: [25, 81, 100, 125, 88, 109, 137, 145],
   },
@@ -114,7 +114,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '👻',
     accentColor: '#a855f7',
     description:
-      'De Pueblo Lavanda a la Mansión de Isla Canela: espectros, psíquicos y los diarios de Mew.',
+      'De Pueblo Lavanda a la Mansión de Isla Canela: pasillos silenciosos y estancias en ruinas.',
     costMultiplier: 1.25,
     speciesIds: [92, 104, 63, 96, 52, 37, 58, 77, 88, 109, 122, 132, 151],
   },
@@ -125,7 +125,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌊',
     accentColor: '#38bdf8',
     description:
-      'Cavernas heladas y corrientes marinas donde habitan especies acuáticas y Articuno.',
+      'Cavernas costeras y corrientes marinas en los confines meridionales de Kanto.',
     costMultiplier: 1.25,
     speciesIds: [129, 60, 118, 72, 98, 116, 90, 120, 86, 54, 79, 124, 131, 7, 144],
   },
@@ -136,7 +136,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🦁',
     accentColor: '#84cc16',
     description:
-      'Reserva clásica de Ciudad Fucsia con especies exóticas, Eevee y Dratini en sus lagunas.',
+      'Reserva clásica de Ciudad Fucsia con praderas, lagunas y fauna variada.',
     costMultiplier: 1.38,
     safariBalls: 12,
     speciesIds: [29, 32, 102, 111, 114, 108, 83, 84, 123, 127, 128, 115, 113, 133, 147],
@@ -148,7 +148,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌋',
     accentColor: '#f97316',
     description:
-      'Paso montañoso hacia la Meseta Añil, hogar de luchadores, Charmander y Moltres.',
+      'Paso montañoso hacia la Meseta Añil, territorio de grandes desafíos.',
     costMultiplier: 1.5,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [66, 74, 95, 41, 56, 106, 107, 126, 143, 4, 146],
@@ -160,7 +160,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🔮',
     accentColor: '#c084fc',
     description:
-      'Laberinto reservado a entrenadores expertos donde aguarda el poder psíquico de Mewtwo.',
+      'Laberinto profundo reservado a los exploradores más experimentados de Kanto.',
     costMultiplier: 1.62,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
@@ -177,7 +177,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🍃',
     accentColor: '#22c55e',
     description:
-      'Antiguo santuario forestal con el altar de Celebi y fauna clásica de las rutas de Johto.',
+      'Antiguo santuario forestal envuelto en tranquilidad en el corazón de Johto.',
     costMultiplier: 1.0,
     speciesIds: [161, 163, 165, 167, 187, 191, 204, 214, 190, 172, 152, 251],
   },
@@ -188,7 +188,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌼',
     accentColor: '#84cc16',
     description:
-      'Praderas abiertas de Ciudad Trigal y la Granja Mu-Mu llenas de Pokémon afables y crías.',
+      'Praderas abiertas entre Ciudad Trigal y la Granja Mu-Mu de ambiente sereno.',
     costMultiplier: 1.07,
     speciesIds: [179, 193, 209, 203, 234, 241, 173, 174, 175, 185, 239],
   },
@@ -199,7 +199,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🏛️',
     accentColor: '#a8a29e',
     description:
-      'Templos milenarios habitados por los misteriosos Unown, Natu y Smeargle.',
+      'Templos milenarios y cavernas conectadas repletas de inscripciones antiguas.',
     costMultiplier: 1.14,
     speciesIds: [201, 177, 235, 194, 206, 202, 213],
   },
@@ -210,7 +210,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🔥',
     accentColor: '#f97316',
     description:
-      'Ruinas calcinadas de Ciudad Iris donde despertaron los tres perros legendarios.',
+      'Ruinas calcinadas de Ciudad Iris cargadas de historia y leyendas.',
     costMultiplier: 1.21,
     speciesIds: [218, 228, 198, 200, 240, 155, 243, 244, 245],
   },
@@ -221,7 +221,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌊',
     accentColor: '#0ea5e9',
     description:
-      'Archipiélago azotado por corrientes donde reposa Lugia en las profundidades.',
+      'Archipiélago azotado por fuertes corrientes marinas en la costa de Johto.',
     costMultiplier: 1.28,
     speciesIds: [170, 183, 194, 211, 222, 223, 226, 158, 249],
   },
@@ -232,7 +232,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '❄️',
     accentColor: '#38bdf8',
     description:
-      'Pasadizo glaciar camino a Ciudad Endrino con Swinub, Delibird y Sneasel.',
+      'Pasadizo glaciar entre montañas camino a Ciudad Endrino.',
     costMultiplier: 1.28,
     speciesIds: [220, 225, 215, 238, 202, 206],
   },
@@ -243,7 +243,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🔔',
     accentColor: '#f59e0b',
     description:
-      'Cumbres sagradas y grutas de montaña donde sobrevuela el arcoíris de Ho-Oh.',
+      'Cumbres sagradas y grutas de montaña que dominan el horizonte de Johto.',
     costMultiplier: 1.36,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [236, 183, 207, 227, 231, 216, 198, 250],
@@ -255,7 +255,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🏔️',
     accentColor: '#94a3b8',
     description:
-      'Cumbre helada y escarpada reservada a campeones, refugio natural de Larvitar.',
+      'Cumbre escarpada reservada a campeones en la frontera de la región.',
     costMultiplier: 1.43,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
@@ -272,7 +272,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌲',
     accentColor: '#22c55e',
     description:
-      'Senderos frondosos del oeste de Hoenn con Treecko, Ralts, Shroomish y Slakoth.',
+      'Senderos frondosos y claros soleados en el oeste de Hoenn.',
     costMultiplier: 1.0,
     speciesIds: [261, 263, 265, 270, 273, 276, 280, 283, 285, 287, 290, 252],
   },
@@ -283,7 +283,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🪨',
     accentColor: '#a8a29e',
     description:
-      'Cuevas minerales de Azuliza y rutas eléctricas cercanas a Malvalona.',
+      'Cuevas minerales de Azuliza y pasos subterráneos cercanos a Malvalona.',
     costMultiplier: 1.09,
     speciesIds: [293, 296, 299, 300, 302, 303, 304, 307, 298, 309, 311, 312],
   },
@@ -294,7 +294,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🏜️',
     accentColor: '#f97316',
     description:
-      'Laderas volcánicas del Monte Cenizo y tormentas de arena con fósiles, Regirock y Groudon.',
+      'Laderas escarpadas del Monte Cenizo y extensas tormentas de arena.',
     costMultiplier: 1.14,
     speciesIds: [322, 324, 325, 327, 328, 331, 343, 345, 347, 255, 377, 383],
   },
@@ -305,7 +305,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '☄️',
     accentColor: '#6366f1',
     description:
-      'Selvas lluviosas y cavernas estelares donde habitan Feebas, Bagon y Jirachi.',
+      'Selvas lluviosas y cavernas ocultas tras grandes saltos de agua.',
     costMultiplier: 1.18,
     speciesIds: [333, 335, 336, 337, 338, 315, 313, 314, 316, 351, 352, 357, 349, 371, 385],
   },
@@ -316,7 +316,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '👻',
     accentColor: '#a855f7',
     description:
-      'Cima envuelta en niebla sagrada donde descansan espíritus, Absol y Registeel.',
+      'Cima envuelta en niebla sagrada donde el silencio domina los senderos.',
     costMultiplier: 1.23,
     speciesIds: [353, 355, 358, 359, 307, 360, 379],
   },
@@ -327,7 +327,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌊',
     accentColor: '#0ea5e9',
     description:
-      'Extensas rutas marítimas y fosas submarinas bajo el dominio de Kyogre.',
+      'Extensas rutas marítimas y fosas profundas al este de Hoenn.',
     costMultiplier: 1.23,
     speciesIds: [278, 318, 320, 339, 341, 366, 369, 370, 258, 382],
   },
@@ -338,7 +338,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '❄️',
     accentColor: '#38bdf8',
     description:
-      'Mareas heladas y cielos costeros sobrevolados por Latias, Latios y Regice.',
+      'Cavernas de marea cambiante y cielos abiertos junto a Algaria.',
     costMultiplier: 1.32,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [361, 363, 374, 359, 378, 380, 381],
@@ -350,7 +350,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🐉',
     accentColor: '#10b981',
     description:
-      'Torre ancestral que toca la estratosfera, hogar de Rayquaza y del visitante Deoxys.',
+      'Torre ancestral que se alza sobre el mar hasta tocar las nubes.',
     costMultiplier: 1.41,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
@@ -367,7 +367,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌳',
     accentColor: '#22c55e',
     description:
-      'Bosques densos y campos florales de Sinnoh donde florece Shaymin.',
+      'Bosques densos y campos florales en la zona occidental de Sinnoh.',
     costMultiplier: 1.0,
     speciesIds: [396, 399, 401, 403, 406, 412, 415, 417, 420, 427, 387, 492],
   },
@@ -378,7 +378,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '👻',
     accentColor: '#8b5cf6',
     description:
-      'Entre los molinos de Drifloon y la mansión encantada de Rotom y Darkrai.',
+      'Colinas azotadas por el viento y una vieja mansión abandonada.',
     costMultiplier: 1.06,
     speciesIds: [425, 431, 434, 479, 442, 439, 440, 491],
   },
@@ -389,7 +389,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🐊',
     accentColor: '#0ea5e9',
     description:
-      'Humedales de Ciudad Pradera y aguas lacustres habitadas por Azelf y Manaphy.',
+      'Humedales de Ciudad Pradera y aguas tranquilas de uno de los grandes lagos.',
     costMultiplier: 1.12,
     speciesIds: [418, 422, 451, 453, 455, 456, 458, 441, 393, 482, 489, 490],
   },
@@ -400,7 +400,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🪨',
     accentColor: '#d97706',
     description:
-      'Galerías subterráneas donde se ocultan fósiles de Sinnoh, Hippopotas y Gible.',
+      'Galerías subterráneas y antiguas excavaciones mineras de Sinnoh.',
     costMultiplier: 1.19,
     speciesIds: [408, 410, 436, 438, 443, 449, 433, 446],
   },
@@ -411,7 +411,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌋',
     accentColor: '#ef4444',
     description:
-      'Islas minerales y cráter volcánico del norte, refugio de Riolu, Heatran y Cresselia.',
+      'Islas minerales y terrenos abruptos en el extremo norte de la región.',
     costMultiplier: 1.25,
     speciesIds: [447, 390, 449, 436, 485, 488],
   },
@@ -422,7 +422,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '❄️',
     accentColor: '#38bdf8',
     description:
-      'Páramos nevados del extremo norte donde duermen Regigigas y Uxie.',
+      'Páramos nevados y un templo ancestral al norte de Sinnoh.',
     costMultiplier: 1.28,
     speciesIds: [459, 433, 427, 480, 486],
   },
@@ -433,7 +433,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌀',
     accentColor: '#7c3aed',
     description:
-      'Dimensión invertida más allá de la realidad, dominio de Giratina y Mesprit.',
+      'Caverna misteriosa que conecta con un plano fuera de la realidad.',
     costMultiplier: 1.34,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [442, 436, 433, 425, 481, 487],
@@ -445,7 +445,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '✨',
     accentColor: '#eab308',
     description:
-      'Cúspide del Monte Corona donde convergen el tiempo, el espacio y el creador Arceus.',
+      'Cúspide ancestral del Monte Corona envuelta en una energía sobrecogedora.',
     costMultiplier: 1.44,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
@@ -462,7 +462,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌿',
     accentColor: '#22c55e',
     description:
-      'Arboleda de Ciudad Esmalte con Snivy, los monos elementales y Virizion.',
+      'Arboleda extensa y ruinas tranquilas junto a Ciudad Esmalte.',
     costMultiplier: 1.0,
     speciesIds: [545, 554, 556, 559, 561, 563, 565, 567, 569, 590, 593, 596, 598, 581, 690],
   },
@@ -473,7 +473,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🏜️',
     accentColor: '#f59e0b',
     description:
-      'Dunas ardientes y ruinas enterradas con fósiles, Larvesta y Victini.',
+      'Dunas interminables y ruinas antiguas semienterradas por la arena.',
     costMultiplier: 1.07,
     speciesIds: [548, 601, 604, 606, 607, 609, 611, 612, 614, 616, 686, 544],
   },
@@ -484,7 +484,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '⚡',
     accentColor: '#eab308',
     description:
-      'Caverna magnética cargada de electricidad estática, hogar de Joltik, Thundurus y Genesect.',
+      'Caverna subterránea llena de rocas suspendidas y campos magnéticos.',
     costMultiplier: 1.11,
     speciesIds: [572, 574, 577, 579, 645, 647, 649, 652, 637, 692, 699],
   },
@@ -495,7 +495,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🕯️',
     accentColor: '#a855f7',
     description:
-      'Rutas cercanas a Ciudad Mayólica y la torre espiritual donde brillan Litwick y Meloetta.',
+      'Rutas cercanas a Ciudad Mayólica y una torre silenciosa mirando al cielo.',
     costMultiplier: 1.16,
     speciesIds: [618, 622, 624, 627, 657, 655, 620, 635, 640, 698],
   },
@@ -506,7 +506,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌊',
     accentColor: '#0ea5e9',
     description:
-      'Aguas costeras del este y marismas de Teselia donde entrena Keldeo.',
+      'Aguas costeras del este y marismas extensas en el corazón de Teselia.',
     costMultiplier: 1.2,
     speciesIds: [551, 585, 600, 630, 642, 644, 668, 638, 666, 697],
   },
@@ -517,7 +517,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '❄️',
     accentColor: '#38bdf8',
     description:
-      'Montaña helada y túneles mineros custodiados por Cobalion y Tornadus.',
+      'Montaña escarpada y túneles mineros recorridos por vientos fríos.',
     costMultiplier: 1.24,
     speciesIds: [582, 588, 589, 632, 663, 665, 660, 681, 682, 688, 691],
   },
@@ -528,7 +528,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🐉',
     accentColor: '#6366f1',
     description:
-      'Antigua torre de los dragones y cráter helado donde acechan Kyurem y Landorus.',
+      'Antigua torre monumental y un enorme cráter natural al norte de Teselia.',
     costMultiplier: 1.31,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [669, 671, 672, 674, 676, 677, 679, 683, 696, 695],
@@ -540,7 +540,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '👑',
     accentColor: '#f43f5e',
     description:
-      'Fortaleza final de Teselia donde resuenan la verdad y los ideales de Reshiram y Zekrom.',
+      'Fortaleza final al término de la Calle Victoria de Teselia.',
     costMultiplier: 1.4,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
@@ -557,7 +557,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🦋',
     accentColor: '#22c55e',
     description:
-      'Paseos florales del sur de Kalos llenos de Scatterbug, Flabébé y Chespin.',
+      'Paseos arbolados y jardines florales en el sur de Kalos.',
     costMultiplier: 1.0,
     speciesIds: [700, 709, 711, 714, 719, 722, 717, 724],
   },
@@ -568,7 +568,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🏰',
     accentColor: '#ec4899',
     description:
-      'Jardines señoriales donde pasean Furfrou, Honedge, Espurr y Fennekin.',
+      'Jardines señoriales y senderos cuidados alrededor del antiguo palacio.',
     costMultiplier: 1.07,
     speciesIds: [703, 726, 727, 729, 732, 734],
   },
@@ -579,7 +579,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '💎',
     accentColor: '#f59e0b',
     description:
-      'Sendero rocoso y cueva cristalina de fósiles prehistóricos y Diancie.',
+      'Sendero costero escarpado y gruta tapizada de minerales brillantes.',
     costMultiplier: 1.12,
     speciesIds: [744, 746, 748, 751, 753, 769],
   },
@@ -590,7 +590,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌊',
     accentColor: '#0ea5e9',
     description:
-      'Aguas cristalinas del oeste de Kalos habitadas por Froakie, Skrelp, Clauncher y Volcanion.',
+      'Aguas cristalinas y acantilados abiertos al oeste de Kalos.',
     costMultiplier: 1.15,
     speciesIds: [706, 736, 738, 740, 742, 771],
   },
@@ -601,7 +601,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🪞',
     accentColor: '#a855f7',
     description:
-      'Gruta de espejos naturales y prados húmedos de tipo Hada y Goomy.',
+      'Gruta de paredes reflectantes y prados húmedos alrededor de Romantis.',
     costMultiplier: 1.2,
     speciesIds: [752, 753, 754, 757, 732, 734],
   },
@@ -612,7 +612,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🎃',
     accentColor: '#9333ea',
     description:
-      'Pantano brumoso de calabazas encantadas y portales dimensionales de Hoopa.',
+      'Bosque brumoso y senderos pantanosos donde es fácil perder el rumbo.',
     costMultiplier: 1.25,
     speciesIds: [758, 760, 754, 757, 770],
   },
@@ -623,7 +623,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '❄️',
     accentColor: '#38bdf8',
     description:
-      'Cavernas gélidas de Ciudad Fractal y pasos escarpados de Noibat.',
+      'Cavernas gélidas cerca de Ciudad Fractal y pasos de alta montaña.',
     costMultiplier: 1.3,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [762, 764, 751, 729],
@@ -635,7 +635,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '✨',
     accentColor: '#14b8a6',
     description:
-      'Corazón energético de Kalos donde convergen Xerneas, Yveltal y Zygarde.',
+      'Profundidades ocultas donde confluye la energía natural de Kalos.',
     costMultiplier: 1.4,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
@@ -652,7 +652,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌺',
     accentColor: '#22c55e',
     description:
-      'Primera isla del archipiélago, protegida por el guardián Tapu Koko.',
+      'Senderos soleados y colinas verdes en la primera isla del archipiélago.',
     costMultiplier: 1.0,
     speciesIds: [772, 781, 784, 786, 789, 791, 792, 794, 795, 835],
   },
@@ -663,7 +663,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌋',
     accentColor: '#f97316',
     description:
-      'Selva tropical y laderas del volcán Wela en Akala, bajo la mirada de Tapu Lele.',
+      'Selva tropical frondosa y laderas escarpadas en la isla de Akala.',
     costMultiplier: 1.05,
     speciesIds: [775, 803, 805, 807, 809, 811, 814, 815, 816, 799, 836],
   },
@@ -674,7 +674,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌊',
     accentColor: '#0ea5e9',
     description:
-      'Arrecifes, playas de arena y lagunas tropicales custodiadas por Tapu Fini.',
+      'Arrecifes, playas de arena blanca y lagunas costeras del archipiélago.',
     costMultiplier: 1.09,
     speciesIds: [778, 796, 797, 801, 817, 819, 821, 829, 831, 838],
   },
@@ -685,7 +685,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '⚡',
     accentColor: '#eab308',
     description:
-      'Cumbre observatorio de Ula-Ula y local abandonado de Mimikyu, Tapu Bulu y Zeraora.',
+      'Cumbre observatorio de Ula-Ula y alrededores abandonados junto a la costa.',
     costMultiplier: 1.13,
     speciesIds: [824, 825, 826, 827, 828, 10007, 837, 857],
   },
@@ -696,7 +696,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '❄️',
     accentColor: '#38bdf8',
     description:
-      'Pico nevado de Alola donde habitan formas de hielo regionales, Drampa y Marshadow.',
+      'Pico más alto de Alola cubierto por nieve perpetua y vientos helados.',
     costMultiplier: 1.18,
     speciesIds: [10001, 10003, 790, 830, 852],
   },
@@ -707,7 +707,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🐉',
     accentColor: '#d97706',
     description:
-      'Desfiladero sagrado de los dragones Jangmo-o, Código Cero y Magearna.',
+      'Desfiladero monumental de piedra tallado por antiguas corrientes.',
     costMultiplier: 1.23,
     speciesIds: [832, 799, 795, 825, 822, 823, 851],
   },
@@ -718,7 +718,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '☀️',
     accentColor: '#f59e0b',
     description:
-      'Santuario astral donde despiertan Solgaleo, Lunala, Necrozma y Meltan.',
+      'Santuario ancestral en lo alto de la isla bajo un cielo despejado.',
     costMultiplier: 1.31,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
@@ -731,7 +731,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌌',
     accentColor: '#a855f7',
     description:
-      'Dimensión más allá de los Ultraumbrales poblada íntegramente por los Ultraentes.',
+      'Dimensión inexplorada más allá de los portales dimensionales.',
     costMultiplier: 1.38,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
@@ -748,7 +748,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌲',
     accentColor: '#22c55e',
     description:
-      'Bosque brumoso junto a Pueblo Yarda donde moran los héroes Zacian y Zamazenta.',
+      'Bosque brumoso junto a Pueblo Yarda rodeado de rutas verdes.',
     costMultiplier: 1.0,
     speciesIds: [860, 869, 871, 874, 877, 879, 881, 885, 890, 938, 939],
   },
@@ -759,7 +759,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '⛰️',
     accentColor: '#f59e0b',
     description:
-      'Inmensa planicie central y minas de carbón con Scorbunny y evoluciones regionales.',
+      'Inmensa planicie central y antiguas minas en el corazón de Galar.',
     costMultiplier: 1.06,
     speciesIds: [863, 887, 893, 898, 900, 928, 912, 913, 915, 917, 924],
   },
@@ -770,7 +770,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🍄',
     accentColor: '#ec4899',
     description:
-      'Selva bioluminiscente de setas brillantes, hadas traviesas y Zarude.',
+      'Selva bioluminiscente iluminada por setas y flora resplandeciente.',
     costMultiplier: 1.1,
     speciesIds: [904, 906, 909, 918, 926, 927, 914, 943],
   },
@@ -781,7 +781,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌊',
     accentColor: '#0ea5e9',
     description:
-      'Costas del Dojo Maestro donde entrenan Sobble, Slowpoke de Galar, Kubfu y Urshifu.',
+      'Costas abiertas y senderos insulares en torno al Dojo Maestro.',
     costMultiplier: 1.14,
     speciesIds: [866, 883, 895, 896, 902, 921, 920, 10010, 941, 942],
   },
@@ -792,7 +792,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '❄️',
     accentColor: '#38bdf8',
     description:
-      'Tundra helada del sur de Galar bajo el reinado ancestral de Calyrex y sus corceles.',
+      'Tundra helada y valles nevados en el extremo sur de Galar.',
     costMultiplier: 1.18,
     speciesIds: [922, 925, 916, 935, 934, 946, 947, 948],
   },
@@ -803,7 +803,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🏛️',
     accentColor: '#a8a29e',
     description:
-      'Templos antiguos que resguardan a los fósiles quimera de Galar, Regieleki y Regidrago.',
+      'Templos antiguos y restos arqueológicos dispersos por la tundra.',
     costMultiplier: 1.22,
     speciesIds: [930, 931, 932, 933, 924, 944, 945],
   },
@@ -814,7 +814,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🗻',
     accentColor: '#14b8a6',
     description:
-      'Praderas y tundras ancestrales de Hisui con sus formas regionales y Enamorus.',
+      'Praderas salvajes y tundras remotas de una era ancestral.',
     costMultiplier: 1.27,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [10005, 10011, 10017, 10020, 10021, 952, 953, 955],
@@ -826,7 +826,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🐉',
     accentColor: '#8b5cf6',
     description:
-      'Epicentro de la energía Dinamax donde aguarda el colosal Eternatus.',
+      'Epicentro de energía desbordante en las alturas de Galar.',
     costMultiplier: 1.35,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
@@ -843,7 +843,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌻',
     accentColor: '#22c55e',
     description:
-      'Caminos soleados del sur de Paldea con Sprigatito, Lechonk, Pawmi y Cyclizar.',
+      'Caminos soleados y amplias praderas en el sur de Paldea.',
     costMultiplier: 1.0,
     speciesIds: [956, 965, 967, 969, 971, 974, 976, 978, 981, 992, 1017, 1032],
   },
@@ -854,7 +854,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🏜️',
     accentColor: '#f97316',
     description:
-      'Áridas dunas y barrancos minerales con Fuecoco, Charcadet, Klawf y Ting-Lu.',
+      'Áridas dunas y barrancos minerales en la zona oriental de la región.',
     costMultiplier: 1.05,
     speciesIds: [959, 982, 985, 996, 997, 1000, 1001, 1003, 1005, 1018, 1015, 1053],
   },
@@ -865,7 +865,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🍄',
     accentColor: '#a855f7',
     description:
-      'Arboledas misteriosas y santuarios sellados de Wo-Chien y Chi-Yu.',
+      'Arboledas silenciosas y santuarios antiguos ocultos entre la vegetación.',
     costMultiplier: 1.08,
     speciesIds: [994, 998, 1007, 1021, 1019, 1049, 1030, 1051, 1054],
   },
@@ -876,7 +876,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🌊',
     accentColor: '#0ea5e9',
     description:
-      'Gran lago interior y playas de Paldea donde nadan Quaxly, Finizen, Dondozo y Tatsugiri.',
+      'Gran lago interior y extensas costas abiertas alrededor de Paldea.',
     costMultiplier: 1.12,
     speciesIds: [962, 988, 990, 1010, 1012, 1013, 1023, 1026, 1027, 1028],
   },
@@ -887,7 +887,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '❄️',
     accentColor: '#38bdf8',
     description:
-      'Cordillera nevada del norte donde habitan Cetoddle, Frigibax y Chien-Pao.',
+      'Cordillera nevada que domina el norte de Paldea.',
     costMultiplier: 1.15,
     speciesIds: [1024, 1046, 1021, 1019, 1052],
   },
@@ -898,7 +898,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '👹',
     accentColor: '#10b981',
     description:
-      'Tierras tradicionales de la máscara turquesa: Ogerpon, los Compatrones y Pecharunt.',
+      'Tierras tradicionales rodeadas de arrozales, montañas y santuarios.',
     costMultiplier: 1.2,
     rarityWeights: ENDGAME_WEIGHTS,
     speciesIds: [1062, 1064, 1065, 1066, 1067, 1075],
@@ -910,7 +910,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🦖',
     accentColor: '#ef4444',
     description:
-      'Abismo del Gran Cráter poblado por Pokémon Paradoja del pasado y Koraidon.',
+      'Abismo profundo del Gran Cráter envuelto en brumas ancestrales.',
     costMultiplier: 1.27,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,
@@ -923,7 +923,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     icon: '🤖',
     accentColor: '#06b6d4',
     description:
-      'Cavernas cristalinas de Teracristal con Pokémon Paradoja del futuro, Miraidon y Terapagos.',
+      'Cavernas cristalinas en lo más hondo del Gran Cráter de Paldea.',
     costMultiplier: 1.27,
     safariBalls: 12,
     rarityWeights: ENDGAME_WEIGHTS,

@@ -13,31 +13,42 @@ import { TypeBadge } from '../components/TypeBadge';
 
 type QuickFilter =
   | 'all'
-  | 'discovered'
-  | 'missing'
-  | 'final'
-  | 'branched'
-  | 'regional'
+  | 'caught'
+  | 'seen_only'
   | 'legendary'
-  | 'ditto';
+  | 'regional';
 
 const PAGE_SIZE = 60;
 
 interface SafariDexViewProps {
   discoveredSpeciesIds: readonly number[];
+  seenSpeciesIds?: readonly number[];
 }
 
-export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
+export function SafariDexView({
+  discoveredSpeciesIds,
+  seenSpeciesIds,
+}: SafariDexViewProps) {
   const [search, setSearch] = useState('');
   const [selectedRegion, setSelectedRegion] = useState<RegionId | 'ALL'>('ALL');
   const [selectedType, setSelectedType] = useState<PokemonType | 'ALL'>('ALL');
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const discoveredSet = useMemo(
+  const caughtSet = useMemo(
     () => new Set(discoveredSpeciesIds),
     [discoveredSpeciesIds],
   );
+
+  const seenSet = useMemo(() => {
+    const set = new Set(discoveredSpeciesIds);
+    if (seenSpeciesIds) {
+      for (const id of seenSpeciesIds) {
+        set.add(id);
+      }
+    }
+    return set;
+  }, [discoveredSpeciesIds, seenSpeciesIds]);
 
   const selectedRegionProgress = useMemo(
     () =>
@@ -50,28 +61,27 @@ export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
   const filteredSpecies = useMemo(() => {
     const q = search.trim().toLowerCase();
     return SPECIES_LIST.filter((species) => {
+      // Nunca mostrar especies no vistas ni capturadas (cero spoilers)
+      if (!seenSet.has(species.id)) return false;
+
       if (selectedRegion !== 'ALL' && getSpeciesRegionId(species) !== selectedRegion) {
         return false;
       }
       if (selectedType !== 'ALL' && !species.types.includes(selectedType)) {
         return false;
       }
-      if (quickFilter === 'discovered' && !discoveredSet.has(species.id)) return false;
-      if (quickFilter === 'missing' && discoveredSet.has(species.id)) return false;
-      if (quickFilter === 'final' && !species.isFinalStage) return false;
-      if (quickFilter === 'branched' && !species.isBranchedEvolution) return false;
+      if (quickFilter === 'caught' && !caughtSet.has(species.id)) return false;
+      if (quickFilter === 'seen_only' && caughtSet.has(species.id)) return false;
       if (quickFilter === 'regional' && !species.isRegionalForm) return false;
       if (quickFilter === 'legendary' && !species.isLegendary) return false;
-      if (quickFilter === 'ditto' && !species.isDitto) return false;
 
       if (!q) return true;
       return (
         species.name.toLowerCase().includes(q) ||
-        String(species.id).includes(q) ||
-        species.abilities.some((ab) => ab.toLowerCase().includes(q))
+        String(species.id).includes(q)
       );
     });
-  }, [search, selectedRegion, selectedType, quickFilter, discoveredSet]);
+  }, [search, selectedRegion, selectedType, quickFilter, caughtSet, seenSet]);
 
   const visibleSpecies = filteredSpecies.slice(0, visibleCount);
 
@@ -79,7 +89,7 @@ export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
     <section className="space-y-4">
       <div className="grid gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-300">
-          Buscar por nombre, ID o habilidad
+          Buscar por nombre o ID
           <input
             type="search"
             value={search}
@@ -87,7 +97,7 @@ export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
               setSearch(e.target.value);
               setVisibleCount(PAGE_SIZE);
             }}
-            placeholder="Ej. Eevee, 132, 10000..."
+            placeholder="Ej. Butterfree, 12..."
             className="min-h-11 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
           />
         </label>
@@ -139,8 +149,8 @@ export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
             {(
               [
                 ['all', 'Todos'],
-                ['discovered', 'Vistos'],
-                ['missing', 'Faltan'],
+                ['caught', 'Capturados'],
+                ['seen_only', 'Solo vistos'],
                 ['legendary', 'Legendarios'],
                 ['regional', '10000+'],
               ] as const
@@ -187,71 +197,79 @@ export function SafariDexView({ discoveredSpeciesIds }: SafariDexViewProps) {
         </div>
       )}
 
-      <div className="flex items-center justify-between text-xs text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
         <span>
           Mostrando <strong className="text-white">{visibleSpecies.length}</strong> de{' '}
-          <strong className="text-white">{filteredSpecies.length}</strong> especies
+          <strong className="text-white">{filteredSpecies.length}</strong> registradas
         </span>
-        <span>
-          Descubiertas:{' '}
-          <strong className="text-emerald-300">{discoveredSet.size}</strong>/
-          {SPECIES_LIST.length}
-        </span>
+        <div className="flex items-center gap-3">
+          <span>
+            Vistos: <strong className="text-sky-300">{seenSet.size}</strong>/{SPECIES_LIST.length}
+          </span>
+          <span>
+            Capturados: <strong className="text-emerald-300">{caughtSet.size}</strong>/{SPECIES_LIST.length}
+          </span>
+        </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {visibleSpecies.map((species) => {
-          const isDiscovered = discoveredSet.has(species.id);
-          return (
-            <article
-              key={species.id}
-              className={`flex flex-col gap-2.5 rounded-2xl border p-3.5 transition ${
-                isDiscovered
-                  ? 'border-emerald-500/35 bg-slate-900/85'
-                  : 'border-slate-800 bg-slate-900/70'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-3">
-                  <PokemonSprite slug={species.slug} name={species.name} size={56} />
-                  <div>
-                    <span className="font-mono text-xs text-slate-400">
-                      {formatSpeciesNumber(species.id)}
-                    </span>
-                    <h2 className="text-sm font-bold text-white">{species.name}</h2>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {species.types.map((t) => (
-                        <TypeBadge key={t} type={t} />
-                      ))}
+      {visibleSpecies.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-8 text-center">
+          <p className="text-sm font-semibold text-slate-300">
+            No hay especies registradas que coincidan con este filtro.
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Explora expediciones y captura Pokémon para ir completando tu SafariDex.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {visibleSpecies.map((species) => {
+            const isCaught = caughtSet.has(species.id);
+            return (
+              <article
+                key={species.id}
+                className={`flex flex-col gap-2.5 rounded-2xl border p-3.5 transition ${
+                  isCaught
+                    ? 'border-emerald-500/35 bg-slate-900/85'
+                    : 'border-amber-500/35 bg-slate-900/70'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <PokemonSprite slug={species.slug} name={species.name} size={56} />
+                    <div>
+                      <span className="font-mono text-xs text-slate-400">
+                        {formatSpeciesNumber(species.id)}
+                      </span>
+                      <h2 className="text-sm font-bold text-white">{species.name}</h2>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {species.types.map((t) => (
+                          <TypeBadge key={t} type={t} />
+                        ))}
+                      </div>
                     </div>
                   </div>
+
+                  {isCaught ? (
+                    <span className="rounded-lg bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                      ✓ Capturado
+                    </span>
+                  ) : (
+                    <span className="rounded-lg bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+                      👁️ Visto
+                    </span>
+                  )}
                 </div>
 
-                {isDiscovered ? (
-                  <span className="rounded-lg bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
-                    ✓ Visto
-                  </span>
-                ) : (
-                  <span className="rounded-lg bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-400">
-                    {species.hasGender ? '♂/♀' : 'Sin género'}
-                  </span>
-                )}
-              </div>
-
-              <div className="space-y-1 border-t border-slate-800/90 pt-2 text-xs text-slate-300">
-                <div>
+                <div className="border-t border-slate-800/90 pt-2 text-xs text-slate-300">
                   <span className="text-amber-300">★ Naturalezas:</span>{' '}
                   {species.bestNatures.join(', ')}
                 </div>
-                <div>
-                  <span className="text-amber-300">★ Habilidad:</span>{' '}
-                  {species.bestAbilities.length > 0 ? species.bestAbilities.join(', ') : '—'}
-                </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       {visibleCount < filteredSpecies.length && (
         <div className="flex justify-center pt-2">

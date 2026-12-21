@@ -18,7 +18,6 @@ import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
 import { TabErrorBoundary } from './components/TabErrorBoundary';
 import { ExpeditionView } from './views/ExpeditionView';
 import { HabitatsView } from './views/HabitatsView';
-import { IncubatorView } from './views/IncubatorView';
 import { PcHubView } from './views/PcHubView';
 import { SafariDexView } from './views/SafariDexView';
 
@@ -28,7 +27,6 @@ export function App() {
   const {
     state,
     offlineSummary,
-    recentHatches,
     recentVisitorCaptures,
     activityLog,
     unreadActivityCount,
@@ -153,7 +151,6 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         evaluationBadge={evaluationCount + pendingEvolutionsCount}
-        eggBadge={state.eggs.filter((e) => e.source === 'breeding').length}
         hasActiveExpedition={activeExpedition !== null}
       />
 
@@ -264,16 +261,11 @@ export function App() {
             />
           )}
 
-          {activeTab === 'incubators' && (
-            <IncubatorView
-              state={state}
-              recentHatches={recentHatches}
-              store={store}
-            />
-          )}
-
           {activeTab === 'dex' && (
-            <SafariDexView discoveredSpeciesIds={state.discoveredSpeciesIds} />
+            <SafariDexView
+              discoveredSpeciesIds={state.discoveredSpeciesIds}
+              seenSpeciesIds={state.seenSpeciesIds}
+            />
           )}
         </TabErrorBoundary>
       </main>

@@ -9,6 +9,7 @@ import {
 import {
   canStartExpedition,
   getRegionLockReason,
+  getSeenSpeciesSet,
   getStarterExpeditionPassSecondsRemaining,
   getStarterExpeditionPasses,
   getZoneEncounterPool,
@@ -22,7 +23,6 @@ import type { SaveState } from '../types';
 import { formatDuration, formatMoney } from '../utils/formatters';
 import { CaptureScene } from '../components/CaptureScene';
 import { PokemonSprite } from '../components/PokemonSprite';
-import { TypeBadge } from '../components/TypeBadge';
 
 interface ExpeditionViewProps {
   state: SaveState;
@@ -38,9 +38,13 @@ export function ExpeditionView({
   const [selectedRegionId, setSelectedRegionId] = useState<RegionId>('kanto');
   const [radarByZone, setRadarByZone] = useState<Record<string, boolean>>({});
 
-  const discoveredSet = useMemo(
+  const caughtSet = useMemo(
     () => new Set(state.discoveredSpeciesIds),
     [state.discoveredSpeciesIds],
+  );
+  const seenSet = useMemo(
+    () => getSeenSpeciesSet(state),
+    [state],
   );
   const starterPasses = getStarterExpeditionPasses(state);
   const nextPassSeconds = getStarterExpeditionPassSecondsRemaining(state);
@@ -220,15 +224,13 @@ export function ExpeditionView({
           const isStarterZone = zone.id === STARTER_EXPEDITION_ZONE_ID;
           const willUseFreePass = isStarterZone && starterPasses > 0;
 
-          const discoveredInPool = fullPool.all.filter((sp) =>
-            discoveredSet.has(sp.id),
-          ).length;
-
-          // Muestra hasta 5 sprites representativos (priorizando no descubiertos)
-          const previewSpecies = [
-            ...activePool.all.filter((sp) => !discoveredSet.has(sp.id)),
-            ...activePool.all.filter((sp) => discoveredSet.has(sp.id)),
-          ].slice(0, 5);
+          const seenNotCaught = fullPool.all.filter(
+            (sp) => seenSet.has(sp.id) && !caughtSet.has(sp.id),
+          );
+          const caughtInZone = fullPool.all.filter((sp) => caughtSet.has(sp.id));
+          const seenCount = seenNotCaught.length + caughtInZone.length;
+          const caughtCount = caughtInZone.length;
+          const totalCount = fullPool.all.length;
 
           return (
             <article
@@ -252,7 +254,7 @@ export function ExpeditionView({
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <h4 className="text-sm font-bold text-white">{zone.zoneLabel}</h4>
-                        {fullPool.all.length > 0 && discoveredInPool >= fullPool.all.length && (
+                        {totalCount > 0 && caughtCount >= totalCount && (
                           <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
                             ✓ 100%
                           </span>
@@ -283,17 +285,9 @@ export function ExpeditionView({
                   {zone.description}
                 </p>
 
-                {/* Tipos predominantes */}
-                <div className="flex flex-wrap items-center gap-1">
-                  {zone.types.slice(0, 4).map((t) => (
-                    <TypeBadge key={t} type={t} />
-                  ))}
-                  {zone.types.length > 4 && (
-                    <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
-                      +{zone.types.length - 4}
-                    </span>
-                  )}
-                  {totalLegendaries > 0 && (
+                {/* Estado de Legendarios (Opción B: sin tipos capturables) */}
+                {totalLegendaries > 0 && (
+                  <div className="flex flex-wrap items-center gap-1">
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                         pendingLegendaries.length > 0
@@ -305,39 +299,64 @@ export function ExpeditionView({
                         ? `♛ ${pendingLegendaries.length}/${totalLegendaries} Legendarios pendientes`
                         : `♛ ${totalLegendaries}/${totalLegendaries} capturados`}
                     </span>
-                  )}
-                </div>
+                  </div>
+                )}
 
-                {/* Avistamientos */}
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-slate-950/60 px-3 py-2">
-                  <div className="flex items-center gap-1">
-                    {previewSpecies.length > 0 ? (
-                      previewSpecies.map((sp) => (
+                {/* Avistamientos y capturas (cero spoilers de especies no vistas) */}
+                <div className="space-y-2 rounded-xl border border-slate-800/90 bg-slate-950/60 px-3 py-2.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>
+                      Vistos:{' '}
+                      <strong className="text-sky-300">
+                        {seenCount}/{totalCount}
+                      </strong>
+                    </span>
+                    <span>
+                      Capturados:{' '}
+                      <strong className="text-emerald-300">
+                        {caughtCount}/{totalCount}
+                      </strong>
+                    </span>
+                  </div>
+
+                  {seenCount > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {seenNotCaught.map((sp) => (
                         <div
                           key={sp.id}
-                          title={`${sp.name}${sp.isLegendary ? ' (Legendario)' : ''}`}
-                          className={discoveredSet.has(sp.id) ? '' : 'opacity-80'}
+                          title={`${sp.name} (Visto, aún no capturado)`}
+                          className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/50 bg-amber-500/10"
                         >
-                          <PokemonSprite slug={sp.slug} name={sp.name} size={34} />
+                          <PokemonSprite slug={sp.slug} name={sp.name} size={32} />
+                          <span
+                            className="absolute -right-1 -bottom-1 rounded-full bg-slate-950 px-1 text-[9px] leading-tight text-amber-300"
+                            aria-label="Visto sin capturar"
+                          >
+                            👁️
+                          </span>
                         </div>
-                      ))
-                    ) : (
-                      <span className="text-[11px] text-slate-500">
-                        Sin especies en este bioma
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-right text-[11px] text-slate-400">
-                    <div>
-                      Pool: <strong className="text-white">{fullPool.all.length}</strong>
+                      ))}
+                      {caughtInZone.map((sp) => (
+                        <div
+                          key={sp.id}
+                          title={`${sp.name} (Capturado)`}
+                          className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-500/35 bg-emerald-500/10"
+                        >
+                          <PokemonSprite slug={sp.slug} name={sp.name} size={32} />
+                          <span
+                            className="absolute -right-1 -bottom-1 rounded-full bg-slate-950 px-1 text-[9px] leading-tight font-bold text-emerald-300"
+                            aria-label="Capturado"
+                          >
+                            ✓
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                    <div>
-                      Vistos:{' '}
-                      <strong className="text-emerald-300">
-                        {discoveredInPool}/{fullPool.all.length}
-                      </strong>
-                    </div>
-                  </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500">
+                      Zona sin explorar aún. Inicia una expedición para descubrir su fauna.
+                    </p>
+                  )}
                 </div>
 
                 {/* Toggle Radar Legendario (10 PE) */}
@@ -377,7 +396,7 @@ export function ExpeditionView({
               >
                 {!selectedRegionEntry.unlocked
                   ? 'Región bloqueada'
-                  : fullPool.all.length === 0
+                  : totalCount === 0
                     ? 'Sin especies en este bioma'
                     : !startCheck.ok
                       ? startCheck.error

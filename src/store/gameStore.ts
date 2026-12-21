@@ -14,6 +14,7 @@ import {
   ensureEggShopState,
   harvestAllReadyPlots,
   harvestPlot,
+  markSpeciesSeen,
   migrateSpeciesConfigsToFinalStage,
   movePokemonToEvaluation,
   movePokemonToPc,
@@ -920,8 +921,22 @@ export class GameStore {
       undefined,
       this.snapshot.state,
     );
+    let nextState = this.snapshot.state;
+    if (nextSession.currentEncounter) {
+      const marked = markSpeciesSeen(nextState, nextSession.currentEncounter.speciesId);
+      if (marked !== nextState) {
+        nextState = {
+          ...marked,
+          updatedAt: new Date().toISOString(),
+        };
+        this.repository.save(nextState);
+        this.dirtySinceLastSave = false;
+        this.lastTickAtMs = Date.now();
+      }
+    }
     this.snapshot = {
       ...this.snapshot,
+      state: nextState,
       activeExpedition: nextSession,
     };
     this.emit();

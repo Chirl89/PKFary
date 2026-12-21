@@ -149,4 +149,35 @@ describe('GameStore (Paso 3)', () => {
     expect(store.getSnapshot().activityLog).toHaveLength(0);
     expect(store.getSnapshot().unreadActivityCount).toBe(0);
   });
+
+  it('registra en seenSpeciesIds cada encuentro salvaje en expedición aunque se huya', () => {
+    const repo = new LocalSaveRepository(createMemoryStorage());
+    const store = new GameStore(repo);
+
+    expect(store.startExpedition('kanto-bosque-verde')).toBe(true);
+    const firstId = store.getSnapshot().activeExpedition?.currentEncounter?.speciesId;
+    expect(firstId).toBeDefined();
+    if (firstId !== undefined) {
+      const stateAfterStart = store.getSnapshot().state;
+      const seenAfterStart = new Set([
+        ...stateAfterStart.discoveredSpeciesIds,
+        ...(stateAfterStart.seenSpeciesIds ?? []),
+      ]);
+      expect(seenAfterStart.has(firstId)).toBe(true);
+    }
+
+    // Huir y avanzar al segundo encuentro registra también la nueva especie como vista
+    expect(store.performSafariAction('flee')).toBe(true);
+    store.nextExpeditionEncounter();
+    const secondId = store.getSnapshot().activeExpedition?.currentEncounter?.speciesId;
+    expect(secondId).toBeDefined();
+    if (secondId !== undefined) {
+      const stateAfterNext = store.getSnapshot().state;
+      const seenAfterNext = new Set([
+        ...stateAfterNext.discoveredSpeciesIds,
+        ...(stateAfterNext.seenSpeciesIds ?? []),
+      ]);
+      expect(seenAfterNext.has(secondId)).toBe(true);
+    }
+  });
 });
