@@ -98,6 +98,14 @@ export interface ActionFeedback {
   text: string;
 }
 
+export type CloudMutationPriority = 'debounced' | 'immediate';
+
+export interface CloudMutationEvent {
+  seq: number;
+  priority: CloudMutationPriority;
+  reason: string;
+}
+
 export interface GameStoreSnapshot {
   state: SaveState;
   offlineSummary: OfflineSummary | null;
@@ -214,10 +222,16 @@ export class GameStore {
   private readonly persistActivityLog: boolean;
   private snapshot: GameStoreSnapshot;
   private readonly listeners = new Set<() => void>();
+  private readonly mutationListeners = new Set<(event: CloudMutationEvent) => void>();
   private lastTickAtMs: number;
   private dirtySinceLastSave = false;
+  private cloudDirty = false;
+  private hasLocalUserChangesSinceCloudSync = false;
+  private isFreshStarterSave = false;
   private activitySeq = 0;
+  private mutationSeq = 0;
   private bootLoadedUpdatedAt: string | null = null;
+  private resumeAnchorUpdatedAt: string | null = null;
   private hasSyncedCloudThisSession = false;
 
   constructor(repository?: SaveRepository) {
@@ -269,8 +283,10 @@ export class GameStore {
         }
         this.repository.save(initialState);
       }
+      this.isFreshStarterSave = false;
     } else {
       initialState = createPlayableInitialSaveState();
+      this.isFreshStarterSave = true;
       this.repository.save(initialState);
     }
 
@@ -449,10 +465,38 @@ export class GameStore {
     }
   }
 
+  private emitMutation(
+    priority: CloudMutationPriority,
+    reason: string,
+    isUserAction = true,
+  ): void {
+    this.cloudDirty = true;
+    if (isUserAction) {
+      this.isFreshStarterSave = false;
+      this.hasLocalUserChangesSinceCloudSync = true;
+    }
+    this.mutationSeq += 1;
+    const event: CloudMutationEvent = {
+      seq: this.mutationSeq,
+      priority,
+      reason,
+    };
+    for (const listener of this.mutationListeners) {
+      listener(event);
+    }
+  }
+
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
+    };
+  };
+
+  subscribeMutations = (listener: (event: CloudMutationEvent) => void): (() => void) => {
+    this.mutationListeners.add(listener);
+    return () => {
+      this.mutationListeners.delete(listener);
     };
   };
 
@@ -528,6 +572,7 @@ export class GameStore {
       offlineSummary,
     };
     this.dirtySinceLastSave = true;
+    this.cloudDirty = true;
 
     if (
       newHatches.length > 0 ||
@@ -535,6 +580,7 @@ export class GameStore {
       result.visitorCaptures.length > 0
     ) {
       this.persistNow();
+      this.emitMutation('debounced', 'live_event', false);
     }
 
     this.emit();
@@ -542,12 +588,19 @@ export class GameStore {
 
   handleVisibilityResume = (): void => {
     const now = Date.now();
+    const previousUpdatedAt = this.snapshot.state.updatedAt;
     const dtSeconds = Math.max(
       (now - this.lastTickAtMs) / 1000,
-      this.computeElapsedSecondsSince(this.snapshot.state.updatedAt),
+      this.computeElapsedSecondsSince(previousUpdatedAt),
     );
     this.lastTickAtMs = now;
     if (dtSeconds < 2) return;
+
+    // Congela el timestamp real previo al tick offline para que useCloudSync compare
+    // contra la nube con la antigüedad real y no con `now()`.
+    if (this.resumeAnchorUpdatedAt === null) {
+      this.resumeAnchorUpdatedAt = previousUpdatedAt;
+    }
 
     const result = simulateTick(this.snapshot.state, dtSeconds);
     const nextState: SaveState = {
@@ -595,6 +648,7 @@ export class GameStore {
           : this.snapshot.offlineSummary,
     };
     this.dirtySinceLastSave = true;
+    this.cloudDirty = true;
     this.persistNow();
     this.emit();
   };
@@ -625,6 +679,7 @@ export class GameStore {
       state: stamped,
       feedback: successText ? { kind: 'ok', text: successText } : null,
     };
+    this.emitMutation('debounced', 'engine_action');
     this.emit();
     return true;
   }
@@ -823,6 +878,7 @@ export class GameStore {
             : '🧪 Tónico Incubador aplicado (-2 min a los huevos activos).',
       },
     };
+    this.emitMutation('debounced', 'incubator_tonic');
     this.emit();
     return true;
   };
@@ -859,6 +915,7 @@ export class GameStore {
       activeExpedition: result.session,
       feedback: null,
     };
+    this.emitMutation('debounced', 'expedition_start');
     this.emit();
     return true;
   };
@@ -910,6 +967,9 @@ export class GameStore {
         '🧭',
         `${result.caughtSpeciesName} capturado en expedición`,
       );
+      this.emitMutation('immediate', 'expedition_capture');
+    } else if (stateChanged) {
+      this.emitMutation('debounced', 'expedition_action');
     }
     this.emit();
     return true;
@@ -933,6 +993,7 @@ export class GameStore {
         this.repository.save(nextState);
         this.dirtySinceLastSave = false;
         this.lastTickAtMs = Date.now();
+        this.emitMutation('debounced', 'species_seen');
       }
     }
     this.snapshot = {
@@ -949,6 +1010,8 @@ export class GameStore {
       ...this.snapshot,
       activeExpedition: null,
     };
+    this.persistNow();
+    this.emitMutation('immediate', 'expedition_end');
     this.emit();
   };
 
@@ -1094,6 +1157,7 @@ export class GameStore {
     if (this.persistActivityLog) {
       saveActivityLogToStorage([]);
     }
+    this.emitMutation('immediate', 'import_save');
     this.emit();
     return result;
   };
@@ -1120,24 +1184,44 @@ export class GameStore {
     if (this.persistActivityLog) {
       saveActivityLogToStorage([]);
     }
+    this.emitMutation('immediate', 'reset_save');
     this.emit();
   };
 
   /**
-   * Devuelve el timestamp real de referencia para la primera sincronización en nube
-   * de la sesión (evita que el tick offline al arrancar iOS haga parecer "más nueva"
-   * una partida local antigua respecto a otra jugada más recientemente en PC).
+   * Devuelve el timestamp real de referencia para reconciliar con la nube
+   * (evita que el tick offline al arrancar o volver de segundo plano haga parecer
+   * "más nueva" una partida local antigua respecto a otra jugada más recientemente en otro dispositivo).
    */
   getSyncAnchorUpdatedAt = (): string => {
+    if (this.resumeAnchorUpdatedAt) {
+      return this.resumeAnchorUpdatedAt;
+    }
     if (!this.hasSyncedCloudThisSession && this.bootLoadedUpdatedAt) {
       return this.bootLoadedUpdatedAt;
     }
     return this.snapshot.state.updatedAt;
   };
 
+  isFreshUntouchedSave = (): boolean => {
+    return this.isFreshStarterSave;
+  };
+
+  hasPendingCloudChanges = (): boolean => {
+    return this.cloudDirty;
+  };
+
+  hasUserChangesSinceCloudSync = (): boolean => {
+    return this.hasLocalUserChangesSinceCloudSync;
+  };
+
   markCloudSynced = (): void => {
     this.hasSyncedCloudThisSession = true;
     this.bootLoadedUpdatedAt = null;
+    this.resumeAnchorUpdatedAt = null;
+    this.cloudDirty = false;
+    this.hasLocalUserChangesSinceCloudSync = false;
+    this.isFreshStarterSave = false;
   };
 
   replaceStateFromCloud = (remoteState: SaveState): void => {
@@ -1159,8 +1243,12 @@ export class GameStore {
     this.repository.save(nextState);
     this.lastTickAtMs = Date.now();
     this.dirtySinceLastSave = false;
+    this.cloudDirty = false;
+    this.hasLocalUserChangesSinceCloudSync = false;
+    this.isFreshStarterSave = false;
     this.hasSyncedCloudThisSession = true;
     this.bootLoadedUpdatedAt = null;
+    this.resumeAnchorUpdatedAt = null;
     this.snapshot = {
       state: nextState,
       offlineSummary: null,

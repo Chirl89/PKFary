@@ -83,11 +83,17 @@ export function isValidSaveState(value: unknown): value is SaveState {
   return true;
 }
 
-export function exportSaveJson(state: SaveState): string {
+export function exportSaveJson(
+  state: SaveState,
+  options?: { preserveUpdatedAt?: boolean },
+): string {
   const snapshot: SaveState = {
     ...state,
     saveVersion: CURRENT_SAVE_VERSION,
-    updatedAt: new Date().toISOString(),
+    updatedAt:
+      options?.preserveUpdatedAt && state.updatedAt
+        ? state.updatedAt
+        : new Date().toISOString(),
   };
   return JSON.stringify(snapshot, null, 2);
 }
@@ -135,7 +141,7 @@ export class LocalSaveRepository implements SaveRepository {
   }
 
   save(state: SaveState): void {
-    const serialized = exportSaveJson(state);
+    const serialized = exportSaveJson(state, { preserveUpdatedAt: true });
     this.storage.setItem(this.storageKey, serialized);
   }
 

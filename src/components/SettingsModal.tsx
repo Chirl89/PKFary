@@ -103,6 +103,7 @@ export function SettingsModal({
                 {cloudSync.status === 'unconfigured' && 'Sin credenciales .env.local'}
                 {cloudSync.status === 'signed_out' && 'Desconectado'}
                 {cloudSync.status === 'idle' && 'Listo'}
+                {cloudSync.status === 'pending' && 'Pendiente de subir'}
                 {cloudSync.status === 'syncing' && 'Sincronizando...'}
                 {cloudSync.status === 'synced' && 'Sincronizado'}
                 {cloudSync.status === 'conflict' && 'Conflicto detectado'}
@@ -153,6 +154,9 @@ export function SettingsModal({
                     Última sincronización: {new Date(cloudSync.lastSyncedAt).toLocaleString('es-ES')}
                   </p>
                 )}
+                <p className="text-[11px] text-slate-500">
+                  Autoguardado en nube activo tras cada acción relevante y cada 60 s.
+                </p>
 
                 <div className="flex flex-wrap gap-2">
                   <button
