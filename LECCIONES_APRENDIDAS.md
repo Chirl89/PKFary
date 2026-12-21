@@ -184,3 +184,9 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Captura indiscriminada de ocupantes en `processEconomyTick()` y destino `'evaluation'` por defecto en `addPokemonAndRoute()` / `SpeciesDetailSheet`.
   - *Causa técnica:* Falta de filtro `!species.isLegendary` en el selector de capturas de visitantes y coexistencia redundante de `evaluation` frente a `pc`.
   - *Solución Definitiva Comprobada:* Excluir a los Legendarios de las capturas de visitantes en `processEconomyTick()` (exhibición pura para `PE/s` y satisfacción) y enrutar directamente a `location: 'pc'` al retirar de cría/hábitat, eclosionar huevos y capturar sin suelta automática.
+
+* **Mapeo de habilidades entre etapa final y etapa base al criar (Paso 12):**
+  - *Problema:* Como solo crían etapas finales y los huevos nacen en etapa base (`baseStageId`), comparar `childSpecies.abilities.includes(parent.ability)` por nombre exacto rompía la herencia en todas las familias donde la habilidad cambia de nombre al evolucionar (ej. *Butterfree* `Ojo Compuesto` → *Caterpie* `Polvo Escudo`).
+  - *Intento preliminar / fallo:* Filtrado por nombre exacto en `inheritAbility()` antes del Paso 12, que dejaba vacío `matchingParentAbilities` y caía a 100 % aleatorio si ningún padre tenía ★.
+  - *Causa técnica:* Las habilidades por especie en ChirlGold cambian de nombre entre pre-evolución y etapa final pero mantienen correspondencia por índice de slot.
+  - *Solución Definitiva Comprobada:* Resolver `mapParentAbilityToChild()` buscando primero coincidencia exacta en `childSpecies.abilities` y, en su defecto, mapeando por `parentSpecies.abilities.indexOf(parent.ability)` → `childSpecies.abilities[slotIndex]`; devolver `null` para Ditto hace además que la regla `40 / 40 / 20` degrade de forma natural y simétrica a `40 %` progenitor / `60 %` aleatorio.

@@ -307,3 +307,23 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 11 queda cerrado y fusionado en `main` en `v0.12.0` (`eslint` 0/0, `vitest` 57/57 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.13.0] - Paso 12.0: Herencia de Cría 40/40/20 (Naturaleza y Habilidad)
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituida la herencia oculta con sesgo ★ en la Zona de Cría por un modelo transparente y determinista **`40 %` progenitor A / `40 %` progenitor B / `20 %` aleatorio puro** tanto en naturalezas como en habilidades, permitiendo desbloquear nuevas combinaciones mediante cría y corrigiendo el mapeo de habilidades entre etapas finales y etapas base.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Constante de dominio (`src/engine/constants.ts`):** Añadida `BREEDING_PARENT_INHERIT_CHANCE = 0.4`.
+- **Motor de Cría (`src/engine/breedingEngine.ts`):**
+  - `inheritNature()`: `40 %` padre A, `40 %` padre B y `20 %` aleatorio puro sobre las 25 `NATURES` (mismo comportamiento con Ditto).
+  - `inheritAbility()` + `mapParentAbilityToChild()`: mapea cada habilidad de progenitor no-Ditto por nombre exacto o por índice de slot hacia `childSpecies.abilities` (evitando perder herencia en líneas como *Butterfree* → *Caterpie*), aplicando `40 / 40 / 20` en parejas estándar y `40 %` progenitor / `60 %` aleatorio puro en parejas con Ditto (simétrico para `A` y `B`).
+- **Tests (`tests/engine/breedingEngine.test.ts`):** Añadidos 2 tests estadísticos deterministas (4.000 muestras) validando frecuencias `40/40/20`, desbloqueo de habilidades nuevas, mapeo por slot y regla `40/60` con Ditto (**59/59 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 12 queda cerrado y fusionado en `main` en `v0.13.0` (`eslint` 0/0, `vitest` 59/59 y `tsc -b && vite build` PWA en verde).
