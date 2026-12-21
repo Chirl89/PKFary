@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXPEDITION_ZONES, getExpeditionZonesByRegion } from '../../src/data/expeditions';
 import {
+  areRegionLegendariesUnlocked,
   getRegionDexProgress,
   getRegionSpecies,
   getSpeciesRegionId,
@@ -134,34 +135,43 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     expect(getZoneEncounterPool(cuevaCeleste).legendaries.some((s) => s.id === 150)).toBe(true);
     expect(getZoneEncounterPool(centralEnergia).legendaries.some((s) => s.id === 145)).toBe(true);
 
-    // En una zona con 1 solo Legendario (Mew), si ya se capturó y no queda otro nuevo, vuelve a estar disponible
-    const afterMewPool = getZoneEncounterPool(torreMansion, [151]);
+    // En una zona con 1 solo Legendario (Mew), una vez completados los no-legendarios de Kanto,
+    // si ya se capturó Mew y no queda otro nuevo, vuelve a estar disponible
+    const kantoNonLegIds = getRegionSpecies('kanto')
+      .filter((s) => !s.isLegendary)
+      .map((s) => s.id);
+    const afterMewPool = getZoneEncounterPool(torreMansion, [...kantoNonLegIds, 151]);
     expect(afterMewPool.legendaries.some((s) => s.id === 151)).toBe(true);
 
-    // En una zona con múltiples Legendarios, al capturar uno se priorizan los todavía no capturados
+    // En una zona con múltiples Legendarios, al capturar uno (tras completar no-legendarios de su región)
+    // se priorizan los todavía no capturados
     const multiLegZone = EXPEDITION_ZONES.find(
       (z) => getZoneEncounterPool(z).legendaries.length >= 2,
     );
     if (multiLegZone) {
+      const regionNonLegIds = getRegionSpecies(multiLegZone.regionId)
+        .filter((s) => !s.isLegendary)
+        .map((s) => s.id);
       const allZoneLegs = getZoneEncounterPool(multiLegZone).legendaries;
       const firstLegId = allZoneLegs[0].id;
-      const partialPool = getZoneEncounterPool(multiLegZone, [firstLegId]);
+      const partialPool = getZoneEncounterPool(multiLegZone, [...regionNonLegIds, firstLegId]);
       expect(partialPool.legendaries.some((s) => s.id === firstLegId)).toBe(false);
       expect(partialPool.legendaries.length).toBe(allZoneLegs.length - 1);
 
       // Al capturar TODOS los Legendarios de esa zona, vuelven a estar disponibles todos
-      const allDiscoveredPool = getZoneEncounterPool(
-        multiLegZone,
-        allZoneLegs.map((s) => s.id),
-      );
+      const allDiscoveredPool = getZoneEncounterPool(multiLegZone, [
+        ...regionNonLegIds,
+        ...allZoneLegs.map((s) => s.id),
+      ]);
       expect(allDiscoveredPool.legendaries.length).toBe(allZoneLegs.length);
     }
 
-    // Radar Legendario cuesta 10 PE
+    // Radar Legendario cuesta 10 PE (requiere los 146 no-legendarios de Kanto)
     const poorPeState: SaveState = {
       ...createInitialSaveState(),
       money: 5000,
       specialPoints: LEGENDARY_RADAR_PE_COST - 1,
+      discoveredSpeciesIds: kantoNonLegIds,
     };
     expect(
       canStartExpedition(poorPeState, 'kanto-cueva-celeste', { useLegendaryRadar: true }).ok,
@@ -287,8 +297,14 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     expect(seenSet.has(firstId)).toBe(true);
     expect(started.state.discoveredSpeciesIds.includes(firstId)).toBe(false);
 
-    // Marcar como visto a Zapdos (#145) no lo elimina del pool de Legendarios hasta capturarlo
-    const withSeenZapdos = markSpeciesSeen(started.state, 145);
+    // Marcar como visto a Zapdos (#145) no lo elimina del pool de Legendarios una vez desbloqueados
+    const kantoNonLegIds = getRegionSpecies('kanto')
+      .filter((s) => !s.isLegendary)
+      .map((s) => s.id);
+    const withSeenZapdos = markSpeciesSeen(
+      { ...started.state, discoveredSpeciesIds: kantoNonLegIds },
+      145,
+    );
     expect(getSeenSpeciesSet(withSeenZapdos).has(145)).toBe(true);
     const centralEnergia = EXPEDITION_ZONES.find((z) => z.id === 'kanto-central-energia')!;
     expect(
@@ -296,6 +312,75 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
         (sp) => sp.id === 145,
       ),
     ).toBe(true);
+  });
+
+  it('bloquea Legendarios y Radar en una región hasta capturar todos sus Pokémon no legendarios (146 en Kanto)', () => {
+    const kantoNonLegIds = getRegionSpecies('kanto')
+      .filter((s) => !s.isLegendary)
+      .map((s) => s.id);
+    expect(kantoNonLegIds).toHaveLength(146);
+
+    const centralEnergia = EXPEDITION_ZONES.find((z) => z.id === 'kanto-central-energia')!;
+    const missingOneNonLeg = kantoNonLegIds.slice(0, -1); // 145/146
+
+    // Con 145/146 (aunque se haya capturado ya algún Legendario previamente): siguen bloqueados
+    const progressLocked = getRegionDexProgress('kanto', [...missingOneNonLeg, 145]);
+    expect(progressLocked.total).toBe(151);
+    expect(progressLocked.nonLegendaryTotal).toBe(146);
+    expect(progressLocked.nonLegendaryDiscovered).toBe(145);
+    expect(progressLocked.legendariesUnlocked).toBe(false);
+    expect(areRegionLegendariesUnlocked('kanto', missingOneNonLeg)).toBe(false);
+
+    const lockedPool = getZoneEncounterPool(centralEnergia, missingOneNonLeg);
+    expect(lockedPool.legendaries).toHaveLength(0);
+    expect(lockedPool.all.some((sp) => sp.isLegendary)).toBe(false);
+
+    // El Radar Legendario también queda bloqueado con 145/146
+    const lockedState: SaveState = {
+      ...createInitialSaveState(),
+      money: 5000,
+      specialPoints: LEGENDARY_RADAR_PE_COST + 10,
+      discoveredSpeciesIds: missingOneNonLeg,
+    };
+    const radarDenied = canStartExpedition(lockedState, 'kanto-central-energia', {
+      useLegendaryRadar: true,
+    });
+    expect(radarDenied.ok).toBe(false);
+
+    // Ningún encuentro generado con 145/146 puede ser Legendario
+    const rng = createSeededRng(3301);
+    for (let i = 0; i < 200; i += 1) {
+      const enc = generateWildEncounter(centralEnergia, rng, {
+        discoveredSpeciesIds: missingOneNonLeg,
+        legendaryRadarActive: true,
+      });
+      expect(getSpeciesById(enc.speciesId)?.isLegendary).toBe(false);
+    }
+
+    // Al completar los 146/146 no-legendarios de Kanto: Zapdos aparece y Radar se habilita
+    const progressUnlocked = getRegionDexProgress('kanto', kantoNonLegIds);
+    expect(progressUnlocked.legendariesUnlocked).toBe(true);
+    const unlockedPool = getZoneEncounterPool(centralEnergia, kantoNonLegIds);
+    expect(unlockedPool.legendaries.some((sp) => sp.id === 145)).toBe(true);
+
+    const unlockedState: SaveState = {
+      ...lockedState,
+      discoveredSpeciesIds: kantoNonLegIds,
+    };
+    expect(
+      canStartExpedition(unlockedState, 'kanto-central-energia', {
+        useLegendaryRadar: true,
+      }).ok,
+    ).toBe(true);
+
+    // Ninguna de las 72 zonas queda vacía antes de desbloquear Legendarios
+    for (const zone of EXPEDITION_ZONES) {
+      const poolWithoutLegs = getZoneEncounterPool(zone, []);
+      expect(poolWithoutLegs.all.length, `Zona vacía sin Legendarios: ${zone.id}`).toBeGreaterThan(
+        0,
+      );
+      expect(poolWithoutLegs.legendaries).toHaveLength(0);
+    }
   });
 
   it('permite mejorar hábitats desbloqueados ampliando capacidad hasta 100', () => {

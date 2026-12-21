@@ -4,6 +4,7 @@ import {
   type ExpeditionZone,
 } from '../data/expeditions';
 import {
+  areRegionLegendariesUnlocked,
   getRegionById,
   getRegionDexProgress,
   getRegionOrder,
@@ -250,7 +251,9 @@ function getStaticBaseZonePool(zone: ExpeditionZone): ZoneEncounterPool {
 /**
  * Devuelve el pool de encuentros de una zona.
  * Si se pasa `discoveredSpeciesIds`:
- * - Prioriza los Legendarios de la zona que aún NO han sido capturados.
+ * - Bloquea todos los Legendarios de la zona hasta haber capturado el 100 %
+ *   de las especies NO legendarias de esa región.
+ * - Una vez desbloqueados, prioriza los Legendarios de la zona que aún NO han sido capturados.
  * - Si ya se capturaron todos los Legendarios de esa zona, vuelven a estar
  *   disponibles todos los Legendarios de la zona para poder criarlos o recapturarlos.
  */
@@ -261,6 +264,17 @@ export function getZoneEncounterPool(
   const base = getStaticBaseZonePool(zone);
   if (!discoveredSpeciesIds || base.legendaries.length === 0) {
     return base;
+  }
+
+  if (!areRegionLegendariesUnlocked(zone.regionId, discoveredSpeciesIds)) {
+    return {
+      common: base.common,
+      uncommon: base.uncommon,
+      rare: base.rare,
+      special: base.special,
+      legendaries: [],
+      all: [...base.common, ...base.uncommon, ...base.rare, ...base.special],
+    };
   }
 
   const discoveredSet = new Set(discoveredSpeciesIds);
@@ -406,6 +420,14 @@ export function canStartExpedition(
     (mateSearchBoost ? MATE_SEARCH_PE_COST : 0);
 
   if (useLegendaryRadar && pool.legendaries.length === 0) {
+    if (!areRegionLegendariesUnlocked(zone.regionId, state.discoveredSpeciesIds)) {
+      const region = getRegionById(zone.regionId);
+      const progress = getRegionDexProgress(zone.regionId, state.discoveredSpeciesIds);
+      return {
+        ok: false,
+        error: `Captura todos los Pokémon no legendarios de ${region.name} (${progress.nonLegendaryDiscovered}/${progress.nonLegendaryTotal}) para desbloquear sus Legendarios.`,
+      };
+    }
     return {
       ok: false,
       error: `Ya has capturado todos los Legendarios disponibles en ${zone.name}.`,

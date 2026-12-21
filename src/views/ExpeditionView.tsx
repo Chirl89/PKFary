@@ -212,10 +212,18 @@ export function ExpeditionView({
         {zonesForRegion.map((zone) => {
           const fullPool = getZoneEncounterPool(zone);
           const activePool = getZoneEncounterPool(zone, state.discoveredSpeciesIds);
+          const legendariesUnlocked = selectedRegionEntry.progress.legendariesUnlocked;
+          const visiblePoolSpecies = legendariesUnlocked
+            ? fullPool.all
+            : fullPool.all.filter((sp) => !sp.isLegendary);
           const pendingLegendaries = activePool.legendaries;
-          const totalLegendaries = fullPool.legendaries.length;
+          const totalLegendaries = legendariesUnlocked
+            ? fullPool.legendaries.length
+            : 0;
           const radarEnabled =
-            Boolean(radarByZone[zone.id]) && pendingLegendaries.length > 0;
+            legendariesUnlocked &&
+            Boolean(radarByZone[zone.id]) &&
+            pendingLegendaries.length > 0;
 
           const freePassCheck = canStartExpedition(state, zone.id, {
             useLegendaryRadar: radarEnabled,
@@ -226,13 +234,15 @@ export function ExpeditionView({
             useFreePass: false,
           });
 
-          const seenNotCaught = fullPool.all.filter(
+          const seenNotCaught = visiblePoolSpecies.filter(
             (sp) => seenSet.has(sp.id) && !caughtSet.has(sp.id),
           );
-          const caughtInZone = fullPool.all.filter((sp) => caughtSet.has(sp.id));
+          const caughtInZone = visiblePoolSpecies.filter((sp) =>
+            caughtSet.has(sp.id),
+          );
           const seenCount = seenNotCaught.length + caughtInZone.length;
           const caughtCount = caughtInZone.length;
-          const totalCount = fullPool.all.length;
+          const totalCount = visiblePoolSpecies.length;
           const showDualActionButtons =
             selectedRegionEntry.unlocked && totalCount > 0 && starterPasses > 0;
 
