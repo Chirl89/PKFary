@@ -1,12 +1,15 @@
 import { getEvolutionStageIndex, getSpeciesById } from '../data/speciesCatalog';
 import type {
+  HabitatCaptureRecord,
   HabitatId,
+  HabitatState,
   PokemonInstance,
   SaveState,
   Species,
 } from '../types';
 import {
   BREEDING_CYCLE_SECONDS,
+  MAX_HABITAT_CAPTURE_HISTORY,
   MAX_IV_TOTAL,
   VISITOR_CAPTURE_THRESHOLD,
 } from './constants';
@@ -90,6 +93,37 @@ export interface VisitorCaptureRecord {
   geneticScore: number;
   moneyEarned: number;
   specialPointsEarned: number;
+}
+
+/**
+ * Actualiza el historial de capturas de visitantes de un hábitat concreto:
+ * - `recentVisitorCaptures`: hasta `limit` últimas capturas (más reciente primero).
+ * - `topVisitorCaptures`: hasta `limit` capturas más caras (desempate por PE, nivel, genética y recencia).
+ */
+export function appendHabitatCaptureHistory(
+  habitat: HabitatState,
+  record: HabitatCaptureRecord,
+  limit = MAX_HABITAT_CAPTURE_HISTORY,
+): Pick<HabitatState, 'recentVisitorCaptures' | 'topVisitorCaptures'> {
+  const prevRecent = habitat.recentVisitorCaptures ?? [];
+  const prevTop = habitat.topVisitorCaptures ?? [];
+
+  const recentVisitorCaptures = [record, ...prevRecent].slice(0, limit);
+  const topVisitorCaptures = [record, ...prevTop]
+    .sort((a, b) => {
+      if (b.moneyEarned !== a.moneyEarned) return b.moneyEarned - a.moneyEarned;
+      if (b.specialPointsEarned !== a.specialPointsEarned) {
+        return b.specialPointsEarned - a.specialPointsEarned;
+      }
+      if (b.level !== a.level) return b.level - a.level;
+      return b.geneticScore - a.geneticScore;
+    })
+    .slice(0, limit);
+
+  return {
+    recentVisitorCaptures,
+    topVisitorCaptures,
+  };
 }
 
 /**
@@ -432,17 +466,30 @@ export function processEconomyTick(
 
       const species = getSpeciesById(capturedMon.speciesId);
       const reward = calculateVisitorCaptureReward(capturedMon);
+      const geneticScore = calculateGeneticScore(capturedMon);
 
       nextMoney += reward.money;
       nextSpecialPoints += reward.specialPoints;
       totalMoneyEarned += reward.money;
       totalSpecialPointsEarned += reward.specialPoints;
 
+      const historyEntry: HabitatCaptureRecord = {
+        id: capturedMon.uid,
+        speciesId: capturedMon.speciesId,
+        level: capturedMon.level,
+        isShiny: capturedMon.isShiny,
+        geneticScore,
+        moneyEarned: reward.money,
+        specialPointsEarned: reward.specialPoints,
+      };
+      const updatedHistory = appendHabitatCaptureHistory(chosenHabitat, historyEntry);
+
       nextHabitats = {
         ...nextHabitats,
         [chosenHabitatId]: {
           ...chosenHabitat,
           pokemonUids: chosenHabitat.pokemonUids.filter((uid) => uid !== chosenUid),
+          ...updatedHistory,
         },
       };
       nextPokemon = nextPokemon.filter((p) => p.uid !== chosenUid);
@@ -454,7 +501,7 @@ export function processEconomyTick(
         habitatId: chosenHabitatId,
         level: capturedMon.level,
         isShiny: capturedMon.isShiny,
-        geneticScore: calculateGeneticScore(capturedMon),
+        geneticScore,
         moneyEarned: reward.money,
         specialPointsEarned: reward.specialPoints,
       });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendHabitatCaptureHistory,
   assignPokemonToBreeding,
   assignPokemonToHabitat,
   BASE_SHINY_CHANCE,
@@ -15,6 +16,7 @@ import {
   EGG_SHOP_SIZE,
   getSecondsForNextLevel,
   getStarterExpeditionPasses,
+  MAX_HABITAT_CAPTURE_HISTORY,
   movePokemonToPc,
   processEconomyTick,
   processExpeditionPassTick,
@@ -24,8 +26,12 @@ import {
   startExpedition,
 } from '../../src/engine';
 import { getSpeciesById } from '../../src/data/speciesCatalog';
-import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
-import type { SaveState } from '../../src/types';
+import {
+  createInitialSaveState,
+  exportSaveJson,
+  importSaveJson,
+} from '../../src/persistence/localSaveRepository';
+import type { HabitatCaptureRecord, SaveState } from '../../src/types';
 
 describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de Huevos', () => {
   it('tasa shiny clásica 1/8192 base y 1/4096 únicamente cuando ambos padres son shiny', () => {
@@ -108,6 +114,82 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(eco.state.habitats.bicho.pokemonUids).toHaveLength(0);
     expect(eco.state.pokemon.some((p) => p.uid === 'pc_mon')).toBe(true);
     expect(eco.state.pokemon.some((p) => p.uid === 'breed_mon')).toBe(true);
+    // El historial del hábitat Bicho registra la captura en recientes y en top caras, sin afectar a otros hábitats
+    expect(eco.state.habitats.bicho.recentVisitorCaptures).toHaveLength(1);
+    expect(eco.state.habitats.bicho.recentVisitorCaptures?.[0].id).toBe('hab_shiny');
+    expect(eco.state.habitats.bicho.topVisitorCaptures).toHaveLength(1);
+    expect(eco.state.habitats.bicho.topVisitorCaptures?.[0].moneyEarned).toBe(shinyReward.money);
+    expect(eco.state.habitats.fuego.recentVisitorCaptures).toBeUndefined();
+  });
+
+  it('historial por hábitat guarda 10 últimas y Top 10 más caras con desempate y persistencia en SaveState', () => {
+    const baseState = createInitialSaveState();
+    let habitat = baseState.habitats.bicho;
+
+    // 1) Registramos primero una captura cara histórica (50 ₽) y luego 12 baratas (2..13 ₽)
+    const expensiveRecord: HabitatCaptureRecord = {
+      id: 'cap_expensive',
+      speciesId: 123,
+      level: 45,
+      isShiny: true,
+      geneticScore: 180,
+      moneyEarned: 50,
+      specialPointsEarned: 5,
+    };
+    habitat = { ...habitat, ...appendHabitatCaptureHistory(habitat, expensiveRecord) };
+
+    for (let i = 1; i <= 12; i++) {
+      const cheapRecord: HabitatCaptureRecord = {
+        id: `cap_cheap_${i}`,
+        speciesId: 10,
+        level: i,
+        isShiny: false,
+        geneticScore: 60 + i,
+        moneyEarned: 2 + (i % 5),
+        specialPointsEarned: 0,
+      };
+      habitat = { ...habitat, ...appendHabitatCaptureHistory(habitat, cheapRecord) };
+    }
+
+    // Recientes: exactamente 10, la más nueva primero (cap_cheap_12 .. cap_cheap_3)
+    expect(habitat.recentVisitorCaptures).toHaveLength(MAX_HABITAT_CAPTURE_HISTORY);
+    expect(habitat.recentVisitorCaptures?.[0].id).toBe('cap_cheap_12');
+    expect(habitat.recentVisitorCaptures?.[9].id).toBe('cap_cheap_3');
+    expect(habitat.recentVisitorCaptures?.some((r) => r.id === 'cap_expensive')).toBe(false);
+
+    // Top 10 más caras: conserva la captura cara histórica en #1 pese a las 12 baratas posteriores
+    expect(habitat.topVisitorCaptures).toHaveLength(MAX_HABITAT_CAPTURE_HISTORY);
+    expect(habitat.topVisitorCaptures?.[0].id).toBe('cap_expensive');
+    expect(habitat.topVisitorCaptures?.[0].moneyEarned).toBe(50);
+
+    // Desempate por PE y nivel al empatar en ₽
+    const tieBetterPe: HabitatCaptureRecord = {
+      id: 'cap_tie_pe',
+      speciesId: 123,
+      level: 30,
+      isShiny: true,
+      geneticScore: 150,
+      moneyEarned: 50,
+      specialPointsEarned: 10,
+    };
+    habitat = { ...habitat, ...appendHabitatCaptureHistory(habitat, tieBetterPe) };
+    expect(habitat.topVisitorCaptures?.[0].id).toBe('cap_tie_pe');
+    expect(habitat.topVisitorCaptures?.[1].id).toBe('cap_expensive');
+
+    // Aislamiento por hábitat y persistencia intacta en export/import JSON (saveVersion 1)
+    const stateToExport: SaveState = {
+      ...baseState,
+      habitats: {
+        ...baseState.habitats,
+        bicho: habitat,
+      },
+    };
+    const imported = importSaveJson(exportSaveJson(stateToExport));
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+    expect(imported.state.habitats.bicho.recentVisitorCaptures).toHaveLength(10);
+    expect(imported.state.habitats.bicho.topVisitorCaptures?.[0].id).toBe('cap_tie_pe');
+    expect(imported.state.habitats.agua.topVisitorCaptures).toBeUndefined();
   });
 
   it('Tienda de Huevos estilo PokéFarm Q genera ofertas, permite comprar y renovar', () => {

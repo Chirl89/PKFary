@@ -14,8 +14,8 @@ import {
   MAX_HABITAT_LEVEL,
   type SafariEconomySnapshot,
 } from '../engine';
-import type { GameStore, RecentVisitorCaptureEvent } from '../store/gameStore';
-import type { HabitatId, PokemonInstance, SaveState } from '../types';
+import type { GameStore } from '../store/gameStore';
+import type { HabitatCaptureRecord, HabitatId, PokemonInstance, SaveState } from '../types';
 import { formatMoney } from '../utils/formatters';
 import { HabitatScene } from '../components/HabitatScene';
 import { PokemonSprite } from '../components/PokemonSprite';
@@ -24,7 +24,6 @@ import { TypeBadge } from '../components/TypeBadge';
 interface HabitatsViewProps {
   state: SaveState;
   economy: SafariEconomySnapshot;
-  recentVisitorCaptures: RecentVisitorCaptureEvent[];
   store: GameStore;
   onInspectFamily: (familyId: number) => void;
 }
@@ -32,7 +31,6 @@ interface HabitatsViewProps {
 export function HabitatsView({
   state,
   economy,
-  recentVisitorCaptures,
   store,
   onInspectFamily,
 }: HabitatsViewProps) {
@@ -491,57 +489,140 @@ export function HabitatsView({
               )}
             </div>
           </div>
-          {/* Registro de capturas recientes de visitantes */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-white">
-                🎯 Capturas de visitantes recientes
-              </h3>
-              <span className="text-[11px] text-slate-400">
-                Los Pokémon en hábitat son capturables (PC y Cría están protegidos)
-              </span>
-            </div>
-            {recentVisitorCaptures.length === 0 ? (
-              <p className="mt-2 text-xs text-slate-400">
-                Cuando los visitantes capturen ejemplares de tus hábitats, verás aquí cuánto
-                pagaron según rareza, genética, nivel y shiny.
-                {housedPokemon.length > 0 && (
-                  <>
-                    {' '}
-                    Valor estimado de captura actual aquí:{' '}
-                    <span className="font-semibold text-amber-300">
-                      {formatMoney(
-                        calculateVisitorCaptureReward(housedPokemon[0]).money,
+          {/* Registro de capturas de visitantes del hábitat dividido en 2: 10 últimas y Top 10 más caras */}
+          {(() => {
+            const recentCaptures: HabitatCaptureRecord[] =
+              selectedState.recentVisitorCaptures ?? [];
+            const topCaptures: HabitatCaptureRecord[] =
+              selectedState.topVisitorCaptures ?? [];
+
+            return (
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                {/* 10 últimas capturas de este hábitat */}
+                <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-white">
+                      🕒 10 últimas capturas
+                    </h3>
+                    <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
+                      {recentCaptures.length}/10
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    En {selectedConfig.name} · PC y Cría están protegidos
+                  </p>
+                  {recentCaptures.length === 0 ? (
+                    <p className="mt-2.5 text-xs text-slate-400">
+                      Cuando los visitantes capturen ejemplares en {selectedConfig.name}, verás
+                      aquí las 10 últimas capturas.
+                      {housedPokemon.length > 0 && (
+                        <>
+                          {' '}
+                          Valor estimado actual:{' '}
+                          <span className="font-semibold text-amber-300">
+                            {formatMoney(
+                              calculateVisitorCaptureReward(housedPokemon[0]).money,
+                            )}
+                          </span>
+                          .
+                        </>
                       )}
+                    </p>
+                  ) : (
+                    <ul className="mt-2.5 space-y-1.5">
+                      {recentCaptures.slice(0, 10).map((cap) => {
+                        const sp = getSpeciesById(cap.speciesId);
+                        return (
+                          <li
+                            key={cap.id}
+                            className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/70 px-3 py-2 text-xs"
+                          >
+                            <span className="min-w-0 truncate font-semibold text-white">
+                              {sp?.name ?? `#${cap.speciesId}`} Nv.{cap.level}{' '}
+                              {cap.isShiny && (
+                                <span className="text-amber-300">★ Shiny</span>
+                              )}
+                            </span>
+                            <span className="shrink-0 font-mono font-bold text-emerald-300">
+                              +{formatMoney(cap.moneyEarned)}
+                              {cap.specialPointsEarned > 0 && (
+                                <span className="ml-1.5 text-fuchsia-300">
+                                  +{cap.specialPointsEarned} PE
+                                </span>
+                              )}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Top 10 capturas más caras de este hábitat */}
+                <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-white">
+                      💎 Top 10 más caras
+                    </h3>
+                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                      {topCaptures.length}/10
                     </span>
-                    .
-                  </>
-                )}
-              </p>
-            ) : (
-              <ul className="mt-2.5 space-y-1.5">
-                {recentVisitorCaptures.slice(0, 6).map((cap) => (
-                  <li
-                    key={cap.id}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/70 px-3 py-2 text-xs"
-                  >
-                    <span className="font-semibold text-white">
-                      {cap.speciesName} Nv.{cap.level}{' '}
-                      {cap.isShiny && <span className="text-amber-300">★ Shiny</span>}
-                    </span>
-                    <span className="font-mono font-bold text-emerald-300">
-                      +{formatMoney(cap.moneyEarned)}
-                      {cap.specialPointsEarned > 0 && (
-                        <span className="ml-1.5 text-fuchsia-300">
-                          +{cap.specialPointsEarned} PE
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Récord histórico en {selectedConfig.name}
+                  </p>
+                  {topCaptures.length === 0 ? (
+                    <p className="mt-2.5 text-xs text-slate-400">
+                      Aquí se guardará el ranking histórico con las 10 capturas mejor pagadas
+                      de {selectedConfig.name}.
+                    </p>
+                  ) : (
+                    <ul className="mt-2.5 space-y-1.5">
+                      {topCaptures.slice(0, 10).map((cap, index) => {
+                        const sp = getSpeciesById(cap.speciesId);
+                        const rankClass =
+                          index === 0
+                            ? 'text-amber-300'
+                            : index === 1
+                              ? 'text-slate-200'
+                              : index === 2
+                                ? 'text-orange-300'
+                                : 'text-slate-500';
+                        return (
+                          <li
+                            key={cap.id}
+                            className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/70 px-3 py-2 text-xs"
+                          >
+                            <span className="flex min-w-0 items-center gap-2 font-semibold text-white">
+                              <span
+                                className={`w-5 shrink-0 font-mono text-[11px] font-bold ${rankClass}`}
+                              >
+                                #{index + 1}
+                              </span>
+                              <span className="truncate">
+                                {sp?.name ?? `#${cap.speciesId}`} Nv.{cap.level}{' '}
+                                {cap.isShiny && (
+                                  <span className="text-amber-300">★ Shiny</span>
+                                )}
+                              </span>
+                            </span>
+                            <span className="shrink-0 font-mono font-bold text-amber-300">
+                              +{formatMoney(cap.moneyEarned)}
+                              {cap.specialPointsEarned > 0 && (
+                                <span className="ml-1.5 text-fuchsia-300">
+                                  +{cap.specialPointsEarned} PE
+                                </span>
+                              )}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       ) : (
         /* Tarjeta de desbloqueo de hábitat bloqueado */

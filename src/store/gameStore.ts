@@ -41,7 +41,6 @@ import {
   type SafariAction,
   type StartExpeditionOptions,
   type TickResult,
-  type VisitorCaptureRecord,
 } from '../engine';
 import {
   loadCloudSyncMeta,
@@ -82,11 +81,6 @@ export interface RecentHatchEvent {
   outcome: NewPokemonRouteOutcome;
 }
 
-export interface RecentVisitorCaptureEvent extends VisitorCaptureRecord {
-  id: string;
-  timestamp: string;
-}
-
 export type ActivityLogCategory = 'capture' | 'egg' | 'evolution' | 'other';
 
 export interface ActivityLogEntry {
@@ -114,7 +108,6 @@ export interface GameStoreSnapshot {
   state: SaveState;
   offlineSummary: OfflineSummary | null;
   recentHatches: RecentHatchEvent[];
-  recentVisitorCaptures: RecentVisitorCaptureEvent[];
   activityLog: ActivityLogEntry[];
   unreadActivityCount: number;
   feedback: ActionFeedback | null;
@@ -123,7 +116,6 @@ export interface GameStoreSnapshot {
 
 const OFFLINE_BANNER_MIN_SECONDS = 60;
 const MAX_RECENT_HATCHES = 20;
-const MAX_RECENT_CAPTURES = 20;
 export const MAX_ACTIVITY_LOG_ENTRIES = 100;
 const ACTIVITY_LOG_STORAGE_KEY = 'pkfary_activity_log_v1';
 
@@ -247,7 +239,6 @@ export class GameStore {
     let initialState: SaveState;
     let offlineSummary: OfflineSummary | null = null;
     let recentHatches: RecentHatchEvent[] = [];
-    let recentVisitorCaptures: RecentVisitorCaptureEvent[] = [];
     let activityLog: ActivityLogEntry[] = this.persistActivityLog
       ? loadActivityLogFromStorage()
       : [];
@@ -275,7 +266,6 @@ export class GameStore {
           updatedAt: new Date().toISOString(),
         };
         recentHatches = this.extractHatchEvents(tickResult);
-        recentVisitorCaptures = this.extractCaptureEvents(tickResult);
         const tickActivities = this.extractActivityFromTick(tickResult);
         if (tickActivities.length > 0) {
           activityLog = [...tickActivities.reverse(), ...activityLog].slice(
@@ -306,7 +296,6 @@ export class GameStore {
       state: initialState,
       offlineSummary,
       recentHatches,
-      recentVisitorCaptures,
       activityLog,
       unreadActivityCount,
       feedback: null,
@@ -334,16 +323,6 @@ export class GameStore {
       evolvedCount: result.evolved.length,
       plotsMaturedCount: result.plotsMaturedCount,
     };
-  }
-
-  private extractCaptureEvents(result: TickResult): RecentVisitorCaptureEvent[] {
-    if (result.visitorCaptures.length === 0) return [];
-    const nowIso = new Date().toISOString();
-    return result.visitorCaptures.map((record, idx) => ({
-      ...record,
-      id: `${record.pokemonUid}-${nowIso}-${idx}`,
-      timestamp: nowIso,
-    }));
   }
 
   private extractHatchEvents(result: TickResult): RecentHatchEvent[] {
@@ -567,15 +546,6 @@ export class GameStore {
         ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(0, MAX_RECENT_HATCHES)
         : this.snapshot.recentHatches;
 
-    const newCaptures = this.extractCaptureEvents(result);
-    const mergedCaptures =
-      newCaptures.length > 0
-        ? [...newCaptures.reverse(), ...this.snapshot.recentVisitorCaptures].slice(
-            0,
-            MAX_RECENT_CAPTURES,
-          )
-        : this.snapshot.recentVisitorCaptures;
-
     const newActivities = this.extractActivityFromTick(result);
     const mergedActivityLog = this.mergeActivityEntries(
       this.snapshot.activityLog,
@@ -591,7 +561,6 @@ export class GameStore {
       ...this.snapshot,
       state: nextState,
       recentHatches: mergedHatches,
-      recentVisitorCaptures: mergedCaptures,
       activityLog: mergedActivityLog,
       unreadActivityCount:
         newActivities.length > 0
@@ -645,15 +614,6 @@ export class GameStore {
         ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(0, MAX_RECENT_HATCHES)
         : this.snapshot.recentHatches;
 
-    const newCaptures = this.extractCaptureEvents(result);
-    const mergedCaptures =
-      newCaptures.length > 0
-        ? [...newCaptures.reverse(), ...this.snapshot.recentVisitorCaptures].slice(
-            0,
-            MAX_RECENT_CAPTURES,
-          )
-        : this.snapshot.recentVisitorCaptures;
-
     const newActivities = this.extractActivityFromTick(result);
     const mergedActivityLog = this.mergeActivityEntries(
       this.snapshot.activityLog,
@@ -664,7 +624,6 @@ export class GameStore {
       ...this.snapshot,
       state: nextState,
       recentHatches: mergedHatches,
-      recentVisitorCaptures: mergedCaptures,
       activityLog: mergedActivityLog,
       unreadActivityCount:
         newActivities.length > 0
@@ -1180,7 +1139,6 @@ export class GameStore {
       },
       offlineSummary: null,
       recentHatches: [],
-      recentVisitorCaptures: [],
       activityLog: [],
       unreadActivityCount: 0,
       activeExpedition: null,
@@ -1207,7 +1165,6 @@ export class GameStore {
       state: fresh,
       offlineSummary: null,
       recentHatches: [],
-      recentVisitorCaptures: [],
       activityLog: [],
       unreadActivityCount: 0,
       activeExpedition: null,
@@ -1269,7 +1226,6 @@ export class GameStore {
     };
     let offlineSummary: OfflineSummary | null = null;
     let recentHatches: RecentHatchEvent[] = [];
-    let recentVisitorCaptures: RecentVisitorCaptureEvent[] = [];
     let activityLog = this.snapshot.activityLog;
     let unreadActivityCount = this.snapshot.unreadActivityCount;
 
@@ -1281,7 +1237,6 @@ export class GameStore {
         updatedAt: new Date().toISOString(),
       };
       recentHatches = this.extractHatchEvents(tickResult);
-      recentVisitorCaptures = this.extractCaptureEvents(tickResult);
       const tickActivities = this.extractActivityFromTick(tickResult);
       if (tickActivities.length > 0) {
         activityLog = this.mergeActivityEntries(activityLog, tickActivities);
@@ -1307,7 +1262,6 @@ export class GameStore {
       state: nextState,
       offlineSummary,
       recentHatches,
-      recentVisitorCaptures,
       activityLog,
       unreadActivityCount,
       activeExpedition: null,
