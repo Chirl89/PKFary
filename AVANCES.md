@@ -250,3 +250,32 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 9 queda cerrado y fusionado en `main` en `v0.10.0` (`eslint` 0/0, `vitest` 57/57 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.11.0] - Paso 10.0: XP en PC/Eval, Huevos 64×64, Prados Ilustrados, Capacidad 100 y Estabilidad iOS/Nube
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Corregida la progresión de niveles (XP a `1×` en PC y Evaluación y congelada a `0×` en Zona de Cría), rediseñados los huevos a pixel-art `64×64` optimizado y los 18 prados con 1 sprite limpio por especie (sin texto y con tope visual rotable de 16), ampliada la capacidad de hábitats hasta `100` en 10 niveles, rediseñadas las tarjetas de reproductores con desglose completo de los 6 IVs y resueltos los cuelgues de pestañas, la pérdida de sesión y la falta de sincronización automática en iOS PWA ↔ PC.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **XP y Capacidad de Hábitats (`src/engine/evolutionEngine.ts`, `src/engine/habitatEngine.ts`, `src/engine/constants.ts`, `src/views/HabitatsView.tsx`, `src/store/gameStore.ts`):**
+  - `processLevelingAndEvolutionTick()` otorga XP `1×` a `habitat`, `pc` y `evaluation`, y `0×` a `breeding` (`BREEDING_XP_RATE_FACTOR = 0`).
+  - `MAX_HABITAT_LEVEL = 10` con curva `HABITAT_CAPACITY_BY_LEVEL = [12, 18, 24, 32, 40, 50, 60, 75, 90, 100]` y migración automática al alza (`syncHabitatCapacitiesToCurve`) sin romper `saveVersion: 1`.
+- **Huevos `64×64` y 18 Prados Ilustrados (`src/components/EggGraphic.tsx`, `src/components/HabitatBackdrop.tsx`, `src/components/HabitatScene.tsx`):**
+  - Generador pixel-art `64×64` con sombreado esférico de 4 tonos, 9 patrones temáticos y renderizado SVG RLE (`~10` `<path>` por huevo).
+  - 18 escenarios SVG offline en capas por bioma; `HabitatScene` muestra 1 sprite representativo por especie sin texto debajo (priorizando Shiny/nivel) con tope de 16 especies simultáneas y botón `↻` de rotación.
+- **Vista de Cría (`src/components/SpeciesDetailSheet.tsx`):**
+  - Cabecera compacta con chips de estado y tarjetas de reproductores con Naturaleza ★, Habilidad ★, IVs %/Score y rejilla coloreada de los 6 IVs (`31` en dorado).
+- **Estabilidad iOS, Login Persistente y Auto-Sync Nube (`src/App.tsx`, `src/components/TabErrorBoundary.tsx`, `src/persistence/firebaseClient.ts`, `src/persistence/cloudSaveRepository.ts`, `src/hooks/useCloudSync.ts`, `src/components/SafariHeader.tsx`):**
+  - Eliminado `React.lazy` en las 5 vistas principales + añadido `TabErrorBoundary` para eliminar cuelgues al cambiar de pestaña en iOS PWA.
+  - `initializeAuth` con persistencia `[indexedDBLocalPersistence, browserLocalPersistence]` + `signInWithPopup` prioritario en iOS y `waitForAuthReady`.
+  - Auto-sync en `useCloudSync` al iniciar sesión, al volver de segundo plano (`visibilitychange`), cada 60 s y en `pagehide`, usando `getSyncAnchorUpdatedAt()` en `GameStore` para evitar que el tick offline al arrancar pise una partida más reciente en la nube, e indicador `☁️✓`/`☁️↻`/`☁️!` en `SafariHeader`.
+- **Tests (`tests/engine/incubationAndEvolution.test.ts`, `tests/persistence/cloudSaveRepository.test.ts`, `tests/store/gameStore.test.ts`):**
+  - Suite ampliada a **58/58 tests Vitest** en verde.
+
+### 3. Resultado Operativo
+- El Paso 10 queda cerrado y fusionado en `main` en `v0.11.0` (`eslint` 0/0, `vitest` 58/58 y `tsc -b && vite build` PWA en verde).

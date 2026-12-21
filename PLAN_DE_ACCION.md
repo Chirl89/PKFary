@@ -1,9 +1,9 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.10.0`
+* **Versión Activa:** `0.11.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
-* **Última Actualización:** `2026-12-18`
+* **Última Actualización:** `2026-12-21`
 
 ---
 
@@ -21,11 +21,12 @@
 | 7.0 | Despliegue GitHub Pages, Economía por Capturas y Tienda de Huevos | Workflow GitHub Pages (`/PKFary/`), capturas de visitantes en hábitat con mantenimiento, curva progresiva de XP, tiempos realistas de cría/incubación, tasa shiny `1/8192` (`1/4096` doble padre shiny) y Tienda de Huevos estilo PokéFarm Q | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 8.0 | Economía Hardcore 100 % por Capturas y Pases de Expedición | Eliminación de costes pasivos (`upkeepPerSec = 0`), ratio fijo por captura según rareza (aparición + tiempo de cría), nivel, IVs, ★ y shiny (Butterfree ≤ `10 ₽`), precios *hardcore* con `150 ₽` iniciales y *Sendero del Claro* de pago (`80 ₽`) con 1 pase gratis cada 4 h (máx. 6) | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 | 9.0 | Grupos por Etapa Final, Cría/Incubación 1:1 y Log de Actividad | Agrupación por etapa final con backlog Top 5 rotativo e intocables (Shinies), 1 pareja y 1 incubadora dedicada por línea evolutiva con pausa de cría al 0 % durante la incubación, 1 incubadora dedicada para Tienda, hábitat destino estrictamente ligado a `autoRelease` y modal de Registro de Actividad (`📜`, máx. 100 entradas) | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
+| 10.0 | XP en PC/Eval, Huevos 64×64, Prados Ilustrados, Capacidad 100 y Estabilidad iOS/Nube | XP a `1×` en PC y Evaluación con congelación (`0×`) en Cría, huevos pixel-art `64×64` (SVG RLE), 18 fondos de prado + 1 sprite por especie sin texto (tope 16 rotables), capacidad escalable de hábitats (`12→100` en 10 niveles), tarjetas de Cría con 6 IVs y badges visuales, corrección de cuelgues de pestañas y login persistente en iOS PWA, y auto-sync real iOS ↔ PC con indicador `☁️` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.10.0`)
-* **Estado:** Los 10 hitos (`Paso 0.0` → `Paso 9.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (57/57) y `tsc -b && vite build` PWA en verde.
-* **Siguientes pasos opcionales (camino a v1.0.0):** Pruebas prolongadas en móvil/PC sobre el ritmo de cría 1:1 y la economía *hardcore*, posibles ampliaciones de contenido y despliegue continuo en GitHub Pages (`/PKFary/`).
+### Estado Actual (`v0.11.0`)
+* **Estado:** Los 11 hitos (`Paso 0.0` → `Paso 10.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (58/58) y `tsc -b && vite build` PWA en verde.
+* **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada de sincronización en vivo iOS PWA ↔ PC tras despliegue en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.

@@ -159,3 +159,15 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Cupo global compartido de 6 incubadoras y rama heredada en `addPokemonAndRoute()` que priorizaba `targetHabitatId` incluso con `autoRelease = false`.
   - *Causa técnica:* Mezclar el cupo de huevos comprados en tienda con la cría natural por especie, y no acoplar el destino automático al interruptor `autoRelease`.
   - *Solución Definitiva Comprobada:* Asignar **1 incubadora dedicada por línea evolutiva final** en paralelo con bloqueo de cría al `0 %` mientras incuba (`pauseReason = 'incubating'`), separar la **Incubadora de Tienda (`MAX_SHOP_INCUBATORS = 1`)**, limitar a 1 pareja (`MAX_BREEDERS_PER_SPECIES = 2`) con migración automática al PC para excedentes, y restringir `targetHabitatId` estrictamente al modo `autoRelease = true`.
+
+* **Renderizado pixel-art `64×64` eficiente en SVG (Paso 10):**
+  - *Problema:* Escalar un generador pixel-art SVG de `24×24` a `64×64` dibujando un `<rect>` por píxel produciría ~1.800 nodos DOM por huevo (~50.000 nodos en `IncubatorView`), degradando el rendimiento en iOS Safari.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el diseño del Paso 10.
+  - *Causa técnica:* Sobrecarga de nodos DOM en SVG cuando se pintan píxeles individuales sin agrupar.
+  - *Solución Definitiva Comprobada:* Construir la matriz `64×64` en memoria y agrupar corridas horizontales por color (*run-length encoding*) en un único `<path>` por tono (`~10` nodos `<path>` por huevo), manteniendo `shapeRendering="crispEdges"` e `imageRendering: 'pixelated'`.
+
+* **Cuelgues al cambiar de pestaña, pérdida de sesión y desincronización en iOS PWA (Paso 10):**
+  - *Problema:* En iOS PWA sobre GitHub Pages, `React.lazy()` en pestañas principales sin `ErrorBoundary` colgaba la UI al fallar/actualizarse chunks; `signInWithRedirect` cross-origin (`github.io` ↔ `firebaseapp.com`) perdía la sesión por ITP; y el tick offline en `GameStore.constructor` sobrescribía `updatedAt` con `now()` antes del primer `pull`, haciendo parecer más nueva una partida vieja y bloqueando el auto-sync.
+  - *Intento preliminar / fallo:* `React.lazy` sin boundary, `getAuth()` por defecto + redirect forzado en iOS, y sincronización estrictamente manual en `useCloudSync`.
+  - *Causa técnica:* Chunks dinámicos tras redeploy del Service Worker, aislamiento de almacenamiento ITP en WebKit standalone y falta de ancla temporal previa al tick offline.
+  - *Solución Definitiva Comprobada:* Importación directa de las 5 vistas principales + `TabErrorBoundary`, `initializeAuth` con `[indexedDBLocalPersistence, browserLocalPersistence]` + `signInWithPopup` prioritario y `waitForAuthReady`, y auto-sync real en `useCloudSync` apoyado en `store.getSyncAnchorUpdatedAt()` y `compareLocalAndRemoteSave(..., { preferNewer: true })`.
