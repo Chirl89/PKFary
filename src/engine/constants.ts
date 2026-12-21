@@ -92,6 +92,8 @@ export const BREEDING_XP_RATE_FACTOR = 0;
 
 /** Umbral de progreso para que un visitante capture un Pokémon de un hábitat (segundos base). */
 export const VISITOR_CAPTURE_THRESHOLD = 180;
+/** Número máximo de registros por lista en el historial de capturas de cada hábitat. */
+export const MAX_HABITAT_CAPTURE_HISTORY = 10;
 
 /** Pases gratuitos para la expedición inicial (Kanto · Bosque Verde: 1 cada 4 h, máx. 6). */
 export const STARTER_EXPEDITION_ZONE_ID = 'kanto-bosque-verde';

@@ -136,12 +136,26 @@ export interface HabitatConfig {
   isStarter: boolean;
 }
 
+export interface HabitatCaptureRecord {
+  id: string;
+  speciesId: number;
+  level: number;
+  isShiny: boolean;
+  geneticScore: number;
+  moneyEarned: number;
+  specialPointsEarned: number;
+}
+
 export interface HabitatState {
   id: HabitatId;
   unlocked: boolean;
   level: number;
   capacity: number;
   pokemonUids: string[];
+  /** 10 últimas capturas de visitantes en este hábitat (más reciente primero). */
+  recentVisitorCaptures?: HabitatCaptureRecord[];
+  /** Top 10 capturas más caras de visitantes en este hábitat. */
+  topVisitorCaptures?: HabitatCaptureRecord[];
 }
 
 export interface PokemonInstance {

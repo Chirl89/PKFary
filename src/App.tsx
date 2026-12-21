@@ -28,7 +28,6 @@ export function App() {
   const {
     state,
     offlineSummary,
-    recentVisitorCaptures,
     activityLog,
     unreadActivityCount,
     feedback,
@@ -241,7 +240,6 @@ export function App() {
             <HabitatsView
               state={state}
               economy={economy}
-              recentVisitorCaptures={recentVisitorCaptures}
               store={store}
               onInspectFamily={(familyId) => setSelectedFamilyId(familyId)}
             />
