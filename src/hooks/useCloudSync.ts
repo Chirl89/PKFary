@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  clearCloudSyncMeta,
   compareLocalAndRemoteSave,
   FirebaseCloudSaveRepository,
+  loadCloudSyncMeta,
+  saveCloudSyncMeta,
   type CloudConflict,
   type CloudSaveRepository,
   type CloudSyncStatus,
@@ -12,6 +15,7 @@ import type { CloudMutationPriority, GameStore } from '../store/gameStore';
 const AUTO_CLOUD_PUSH_INTERVAL_MS = 60_000;
 const DEBOUNCED_MUTATION_PUSH_MS = 2_500;
 const IMMEDIATE_MUTATION_PUSH_MS = 400;
+const FOCUS_SYNC_COOLDOWN_MS = 5_000;
 
 export interface CloudSyncController {
   isConfigured: boolean;
@@ -53,8 +57,19 @@ export function useCloudSync(
   const reconciledRef = useRef(false);
   const pendingPushRef = useRef(false);
   const lastKnownRemoteUpdatedAtRef = useRef<string | null>(null);
+  const lastFocusSyncAtRef = useRef<number>(0);
   const debounceTimerRef = useRef<number | null>(null);
   const scheduledPriorityRef = useRef<CloudMutationPriority | null>(null);
+
+  const recordCloudSyncedMeta = useCallback((uid: string, remoteUpdatedAt: string) => {
+    lastKnownRemoteUpdatedAtRef.current = remoteUpdatedAt;
+    saveCloudSyncMeta({
+      uid,
+      lastSyncedRemoteUpdatedAt: remoteUpdatedAt,
+      hasUnsyncedUserAction: false,
+      lastUserActionAt: null,
+    });
+  }, []);
 
   const clearScheduledPush = useCallback(() => {
     if (debounceTimerRef.current !== null) {
@@ -76,7 +91,13 @@ export function useCloudSync(
       setErrorMessage(null);
       reconciledRef.current = false;
       pendingPushRef.current = false;
-      lastKnownRemoteUpdatedAtRef.current = null;
+      if (nextUser) {
+        const persistedMeta = loadCloudSyncMeta();
+        lastKnownRemoteUpdatedAtRef.current =
+          persistedMeta.uid === nextUser.uid ? persistedMeta.lastSyncedRemoteUpdatedAt : null;
+      } else {
+        lastKnownRemoteUpdatedAtRef.current = null;
+      }
       clearScheduledPush();
       setStatus(nextUser ? 'idle' : 'signed_out');
     });
@@ -105,6 +126,7 @@ export function useCloudSync(
     reconciledRef.current = false;
     pendingPushRef.current = false;
     lastKnownRemoteUpdatedAtRef.current = null;
+    clearCloudSyncMeta();
     setErrorMessage(null);
     setConflict(null);
     await repository.signOut();
@@ -147,7 +169,7 @@ export function useCloudSync(
         const saved = await repository.push(user.uid, localState);
         store.markCloudSynced();
         reconciledRef.current = true;
-        lastKnownRemoteUpdatedAtRef.current = saved.updatedAt;
+        recordCloudSyncedMeta(user.uid, saved.updatedAt);
         setLastSyncedAt(saved.updatedAt);
         setConflict(null);
         setStatus('synced');
@@ -168,7 +190,7 @@ export function useCloudSync(
         }
       }
     },
-    [clearScheduledPush, isConfigured, repository, store, user],
+    [clearScheduledPush, isConfigured, recordCloudSyncedMeta, repository, store, user],
   );
 
   const pushNow = useCallback(async () => {
@@ -191,18 +213,26 @@ export function useCloudSync(
       setStatus('syncing');
 
       try {
+        lastFocusSyncAtRef.current = Date.now();
         const anchorUpdatedAt = store.getSyncAnchorUpdatedAt();
         const localIsFreshStarter = store.isFreshUntouchedSave();
         const localHasUserChanges = store.hasUserChangesSinceCloudSync();
-        store.persistNow();
+        if (lastKnownRemoteUpdatedAtRef.current === null) {
+          const persistedMeta = loadCloudSyncMeta();
+          if (persistedMeta.uid === user.uid && persistedMeta.lastSyncedRemoteUpdatedAt) {
+            lastKnownRemoteUpdatedAtRef.current = persistedMeta.lastSyncedRemoteUpdatedAt;
+          }
+        }
         const localState = store.getSnapshot().state;
         const remote = await repository.pull(user.uid);
 
         if (!remote) {
-          const saved = await repository.push(user.uid, localState);
+          store.persistNow();
+          const latestLocal = store.getSnapshot().state;
+          const saved = await repository.push(user.uid, latestLocal);
           store.markCloudSynced();
           reconciledRef.current = true;
-          lastKnownRemoteUpdatedAtRef.current = saved.updatedAt;
+          recordCloudSyncedMeta(user.uid, saved.updatedAt);
           setLastSyncedAt(saved.updatedAt);
           setConflict(null);
           setStatus('synced');
@@ -220,22 +250,24 @@ export function useCloudSync(
         if (comparison === 'equal') {
           store.markCloudSynced();
           reconciledRef.current = true;
-          lastKnownRemoteUpdatedAtRef.current = remote.updatedAt;
+          recordCloudSyncedMeta(user.uid, remote.updatedAt);
           setLastSyncedAt(remote.updatedAt);
           setConflict(null);
           setStatus('synced');
         } else if (comparison === 'local_newer') {
-          const saved = await repository.push(user.uid, localState);
+          store.persistNow();
+          const latestLocal = store.getSnapshot().state;
+          const saved = await repository.push(user.uid, latestLocal);
           store.markCloudSynced();
           reconciledRef.current = true;
-          lastKnownRemoteUpdatedAtRef.current = saved.updatedAt;
+          recordCloudSyncedMeta(user.uid, saved.updatedAt);
           setLastSyncedAt(saved.updatedAt);
           setConflict(null);
           setStatus('synced');
         } else if (comparison === 'remote_newer') {
           store.replaceStateFromCloud(remote.state);
           reconciledRef.current = true;
-          lastKnownRemoteUpdatedAtRef.current = remote.updatedAt;
+          recordCloudSyncedMeta(user.uid, remote.updatedAt);
           setLastSyncedAt(remote.updatedAt);
           setConflict(null);
           setStatus('synced');
@@ -266,7 +298,7 @@ export function useCloudSync(
         }
       }
     },
-    [clearScheduledPush, executePush, isConfigured, repository, store, user],
+    [clearScheduledPush, executePush, isConfigured, recordCloudSyncedMeta, repository, store, user],
   );
 
   const syncNow = useCallback(async () => {
@@ -349,8 +381,18 @@ export function useCloudSync(
 
     const handleOnline = () => {
       if (!hasConflictRef.current) {
+        reconciledRef.current = false;
         void runSync(true);
       }
+    };
+
+    const handleFocus = () => {
+      if (hasConflictRef.current || document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastFocusSyncAtRef.current < FOCUS_SYNC_COOLDOWN_MS) return;
+      lastFocusSyncAtRef.current = now;
+      reconciledRef.current = false;
+      void runSync(true);
     };
 
     const periodicTimer = window.setInterval(() => {
@@ -367,6 +409,7 @@ export function useCloudSync(
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('online', handleOnline);
+    window.addEventListener('focus', handleFocus);
 
     return () => {
       unsubscribeMutations();
@@ -375,6 +418,7 @@ export function useCloudSync(
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('online', handleOnline);
+      window.removeEventListener('focus', handleFocus);
     };
   }, [clearScheduledPush, executePush, isConfigured, runSync, scheduleReactivePush, store, user]);
 
@@ -386,11 +430,15 @@ export function useCloudSync(
     if (!conflict) return;
     store.replaceStateFromCloud(conflict.remoteState);
     reconciledRef.current = true;
-    lastKnownRemoteUpdatedAtRef.current = conflict.remoteUpdatedAt;
+    if (user) {
+      recordCloudSyncedMeta(user.uid, conflict.remoteUpdatedAt);
+    } else {
+      lastKnownRemoteUpdatedAtRef.current = conflict.remoteUpdatedAt;
+    }
     setLastSyncedAt(conflict.remoteUpdatedAt);
     setConflict(null);
     setStatus('synced');
-  }, [conflict, store]);
+  }, [conflict, recordCloudSyncedMeta, store, user]);
 
   return {
     isConfigured,
