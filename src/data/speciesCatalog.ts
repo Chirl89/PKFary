@@ -54,8 +54,10 @@ export function resolveSingleFinalStageId(speciesId: number): number | null {
 
 /**
  * Resuelve la clave de grupo en PC Hub / `speciesConfigs`:
- * - Si hay `inheritedBranchId`, usa su etapa final.
- * - Si la especie pertenece a una línea lineal o ya es etapa final, devuelve su etapa final.
+ * - Si la especie ya pertenece a una línea con etapa final única (lineal, rama
+ *   intermedia ya decidida o etapa final), devuelve siempre su etapa final.
+ * - Si es una pre-evolución ramificada sin rama física aún y tiene `inheritedBranchId`,
+ *   usa la etapa final de esa rama heredada.
  * - Si es una pre-evolución ramificada sin rama decidida, devuelve su `baseStageId`
  *   (grupo temporal "Sin rama" hasta evolucionar).
  */
@@ -63,12 +65,12 @@ export function getSpeciesGroupId(
   speciesId: number,
   inheritedBranchId?: number,
 ): number {
-  if (inheritedBranchId !== undefined) {
-    return resolveSingleFinalStageId(inheritedBranchId) ?? inheritedBranchId;
-  }
   const singleFinal = resolveSingleFinalStageId(speciesId);
   if (singleFinal !== null) {
     return singleFinal;
+  }
+  if (inheritedBranchId !== undefined) {
+    return resolveSingleFinalStageId(inheritedBranchId) ?? inheritedBranchId;
   }
   const species = SPECIES_BY_ID.get(speciesId);
   return species ? species.baseStageId : speciesId;

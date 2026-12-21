@@ -289,3 +289,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Buscar por `sprite_id = 484 + f10` / `428 + f10`, usar `drawW = 28` sobre `384×192` con `max-h-72 object-cover` y bloquear el bucle con `prefers-reduced-motion`.
   - *Causa técnica:* `Overlay 131` intercala 56 `sprite_id` de NPCs/Pokéathlon a mitad de tabla, el reescalado no entero con *nearest-neighbor* descarta filas/columnas de píxeles, y `globPatterns: ['**/*.png']` de Workbox incluye todo `public/`.
   - *Solución Definitiva Comprobada:* Indexar directamente la tabla secuencial de seguidores en `Overlay 131` (`0x248A + f10[species] * 6`) obteniendo `1.052/1.052` sprites exactos; usar Canvas `640×320` en proporción `2:1` sin `object-cover` dibujando sprites a escala `1:1` exacta (`32×32` y `64×64`) con máscaras de colisión `24×12` por mapa; y añadir `globIgnores: ['**/followers/**', '**/habitats/**']` + `runtimeCaching` `CacheFirst` en `vite.config.ts`.
+
+
+* **`inheritedBranchId` obsoleto atrapando formas regionales o ramas alternativas en la misma tarjeta (Paso 28):**
+  - *Problema:* Al evolucionar manualmente un *Pikachu* criado por *Raichu* (`inheritedBranchId: 26`) hacia *Raichu de Alola* (`#10000`), ambos quedaban atrapados en la tarjeta de *Raichu*, con evaluación ★ incorrecta y etiqueta residual `Rama: Raichu`.
+  - *Intento preliminar / fallo:* En Pasos 2–9 se comprobaba `inheritedBranchId` antes que `resolveSingleFinalStageId(speciesId)` en `getSpeciesGroupId()` y solo se limpiaba `inheritedBranchId` cuando `inheritedBranchId === newSpecies.id`.
+  - *Causa técnica:* Divergir manualmente de la rama heredada dejaba un `inheritedBranchId` huérfano que sobrescribía la especie física final del Pokémon.
+  - *Solución Definitiva Comprobada:* Priorizar siempre `resolveSingleFinalStageId(speciesId)` en `getSpeciesGroupId()`, limpiar `inheritedBranchId` en `applyEvolutionToInstance()` al alcanzar cualquier etapa final o rama desde la que el destino heredado ya no sea alcanzable (`!canReachEvolutionTarget`), y sanear residuos en `migrateSpeciesConfigsToFinalStage()` al cargar partidas existentes.
