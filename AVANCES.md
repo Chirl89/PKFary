@@ -854,3 +854,21 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 34 queda cerrado y fusionado en `main` en `v0.35.0` (`eslint` 0/0, `vitest` 89/89 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+---
+
+## [v0.35.1] - Hotfix: Recorte Visual de Filtros en Registro de Actividad
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado (Hotfix UI)
+
+### 1. Qué se ha hecho
+- Corregido el bug visual del modal **Registro de Actividad** (`📜`) donde la barra de filtros (`Todo`, `Capturas`, `Huevos`, `Evolución`, `Otros`) se recortaba verticalmente y mostraba una barra de scroll vertical no deseada al acumular decenas de eventos.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Layout Flexbox (`src/components/ActivityLogModal.tsx`):**
+  - Añadido `shrink-0` a la cabecera y a la barra de filtros (`overflow-x-auto`) para evitar que Flexbox comprima su altura por debajo de los botones `min-h-11` (`44px`) cuando la lista inferior desborda `max-h-[85dvh]`.
+  - Añadido `min-h-0` al contenedor desplazable de eventos (`flex-1 overflow-y-auto`) para garantizar un scroll consistente en escritorio y Safari iOS.
+
+### 3. Resultado Operativo
+- Hotfix verificado e integrado en `main` en `v0.35.1` (`eslint` 0/0, `vitest` 89/89 y `tsc -b && vite build` PWA 53 entradas en verde).

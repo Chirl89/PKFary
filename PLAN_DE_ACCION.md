@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.35.0`
+* **Versión Activa:** `0.35.1`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -51,6 +51,6 @@
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.35.0`)
+### Estado Actual (`v0.35.1`)
 * **Estado:** Los 35 hitos (`Paso 0.0` → `Paso 34.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (89/89) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.

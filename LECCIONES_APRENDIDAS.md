@@ -343,3 +343,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evaluado y descartado tanto subir `levelMultiplier` (inflaba demasiado a Legendarios como Mewtwo) como añadir bonos planos por nivel (alteraba la jerarquía entre comunes Nv. 100 y raros Nv. 10).
   - *Causa técnica:* Baja resolución entera de la moneda (`×1`) en el tramo bajo de precios.
   - *Solución Definitiva Comprobada:* Reescalar toda la economía en bloque `×10` (`ECONOMY_SCALE = 10`, preservando el 100 % de proporciones matemáticas) y añadir `economyScale?: number` en `SaveState` (`saveVersion: 1`) junto con `migrateEconomyScaleToCurrent()` en todos los puntos de entrada (`constructor`, `importJson`, `replaceStateFromCloud`) para migrar saldo e historiales exactamente una vez sin pérdida de poder adquisitivo.
+
+
+* **Recorte vertical y scrollbar en barras `overflow-x-auto` dentro de modales `flex-col` (v0.35.1):**
+  - *Problema:* En `ActivityLogModal.tsx`, la barra de filtros (`flex overflow-x-auto`) dentro de un modal `flex flex-col max-h-[85dvh]` se encogía verticalmente al llenarse la lista inferior de eventos, cortando los botones `min-h-11` y mostrando una barra de scroll vertical no deseada.
+  - *Intento preliminar / fallo:* Ninguno (causa raíz identificada directamente en CSS Flexbox).
+  - *Causa técnica:* En CSS, `overflow-x: auto` computa `overflow-y: auto` y reduce `min-height: auto` del ítem flex a `0`; sin `shrink-0`, Flexbox comprime verticalmente la barra para ceder espacio al listado.
+  - *Solución Definitiva Comprobada:* Añadir siempre `shrink-0` en cabeceras y barras de filtros `overflow-x-auto` dentro de contenedores `flex-col` con altura acotada, y `min-h-0` en el cuerpo desplazable (`flex-1 overflow-y-auto`).

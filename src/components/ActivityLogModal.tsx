@@ -51,7 +51,7 @@ export function ActivityLogModal({
       data-focus-scope="modal"
     >
       <div className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-3xl border border-slate-800 bg-slate-900 shadow-2xl sm:rounded-3xl">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
           <div>
             <h2 className="text-base font-bold text-white">📜 Registro de Actividad</h2>
             <p className="text-[11px] text-slate-400">
@@ -79,7 +79,7 @@ export function ActivityLogModal({
           </div>
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto border-b border-slate-800/80 px-4 py-2.5">
+        <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-slate-800/80 px-4 py-2.5">
           {FILTER_OPTIONS.map((opt) => (
             <button
               key={opt.id}
@@ -96,7 +96,7 @@ export function ActivityLogModal({
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
           {filteredEntries.length === 0 ? (
             <div className="flex min-h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 p-6 text-center">
               <span className="text-2xl opacity-50" aria-hidden="true">
