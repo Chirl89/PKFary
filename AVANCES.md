@@ -573,3 +573,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 22 queda cerrado y fusionado en `main` en `v0.23.0` (`eslint` 0/0, `vitest` 73/73 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.24.0] - Paso 23.0: Búsqueda de Pareja con PE, Filtro Sin Pareja y Compatibles en Hábitats Bloqueados
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Añadido el botón **`💞 Buscar pareja`** dentro de la ficha de especie (`SpeciesDetailSheet`) para lanzar directamente una expedición en la zona donde se capturó el Pokémon (con fallback automático para ejemplares existentes, huevos o ramas) indicando su coste en `₽`/pases y con toggle opcional de **Cebo de Pareja (`5 PE`)** que aumenta la probabilidad de encontrar esa especie (`45 %`) y el género contrario (`85 %`), incorporado el filtro rápido **`Sin pareja`** en Zona de Cría (`PcHubView`) y añadido el contador de **especies compatibles y urgentes** (con vista previa de sprites) en los hábitats sin desbloquear (`HabitatsView`).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Tipos y Constantes (`src/types/index.ts`, `src/engine/constants.ts`):**
+  - Añadido `capturedZoneId?: string` en `PokemonInstance` (100 % retrocompatible con `saveVersion: 1`) y definidas `MATE_SEARCH_PE_COST = 5`, `MATE_SEARCH_SPECIES_CHANCE = 0.45` y `MATE_SEARCH_GENDER_CHANCE = 0.85`.
+- **Motor Puro (`src/engine/expeditionEngine.ts`, `src/engine/habitatEngine.ts`):**
+  - `performSafariAction()` persiste `capturedZoneId: session.zoneId` en cada captura.
+  - `findMateSearchInfoForGroup()` prioriza la zona de captura del grupo y cae a la zona desbloqueada más económica/concentrada donde aparece su familia (`baseStageId`), excluyendo Legendarios, Ditto y especies ya emparejadas.
+  - `canStartExpedition()`, `startExpedition()`, `advanceExpeditionEncounter()` y `generateWildEncounter()` soportan `MateSearchBoost` con validación/descuento de `PE` y sesgo determinista de especie + género contrario.
+  - Añadida `getLockedHabitatCompatibleStats()` que devuelve `compatibleSpeciesIds` (especies distintas poseídas compatibles) y `urgentSpeciesIds` (las que aún no tienen ningún hábitat desbloqueado).
+- **UI y Navegación (`src/App.tsx`, `src/components/SpeciesDetailSheet.tsx`, `src/components/CaptureScene.tsx`, `src/views/PcHubView.tsx`, `src/views/HabitatsView.tsx`):**
+  - Bloque `💞 Buscar pareja` renderizado incluso en pre-evoluciones sin rama (`Eevee`, `Pikachu`), con doble botón pase/pago, toggle de `5 PE` y salto directo a `Explorar` mostrando el badge `💞 Cebo: [Especie] ♂/♀` en `CaptureScene`.
+  - Nuevo chip `Sin pareja (N)` en `PcHubView` filtrando únicamente especies con género sin pareja activa a las que les falta `♂` o `♀`.
+  - Contador `X esp.` en todos los hábitats bloqueados (carrusel móvil y panel `2×9` de PC, resaltado en ámbar si hay especies urgentes) + desglose con sprites en la tarjeta de desbloqueo.
+- **Tests (`tests/engine/expeditionEngine.test.ts`):**
+  - 2 nuevos tests deterministas verificando `capturedZoneId`, fallback, exclusiones, validación/sesgo estadístico del Cebo de Pareja y cálculo de especies compatibles/urgentes (**75/75 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 23 queda cerrado y fusionado en `main` en `v0.24.0` (`eslint` 0/0, `vitest` 75/75 y `tsc -b && vite build` PWA en verde).

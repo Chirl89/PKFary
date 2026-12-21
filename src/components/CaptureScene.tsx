@@ -153,12 +153,24 @@ export function CaptureScene({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {session.legendaryRadarActive && (
             <span className="rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/15 px-2.5 py-1.5 text-[11px] font-bold text-fuchsia-200">
               ✨ Radar Legendario
             </span>
           )}
+          {session.mateSearchBoost && (() => {
+            const targetSp = getSpeciesById(
+              session.mateSearchBoost.groupSpeciesId ??
+                session.mateSearchBoost.targetSpeciesIds[0],
+            );
+            const gSymbol = session.mateSearchBoost.targetGender === 'M' ? '♂' : '♀';
+            return (
+              <span className="rounded-xl border border-pink-500/40 bg-pink-500/15 px-2.5 py-1.5 text-[11px] font-bold text-pink-200">
+                💞 Cebo: {targetSp?.name ?? 'Pareja'} {gSymbol}
+              </span>
+            );
+          })()}
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-300">
             ⚾ {session.ballsRemaining}/{session.totalBalls}
           </div>

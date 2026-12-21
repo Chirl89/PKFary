@@ -172,6 +172,8 @@ export interface PokemonInstance {
   habitatId: HabitatId | null;
   inheritedBranchId?: number;
   pendingEvolution?: boolean;
+  /** ID de la zona de expedición donde fue capturado (opcional, retrocompatible con v1). */
+  capturedZoneId?: string;
 }
 
 export interface SpeciesBreedingConfig {

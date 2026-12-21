@@ -16,12 +16,16 @@ import {
   canStartExpedition,
   createPokemonInstance,
   createSeededRng,
+  findMateSearchInfoForGroup,
   generateWildEncounter,
+  getLockedHabitatCompatibleStats,
+  getPokemonGroupId,
   getSeenSpeciesSet,
   getZoneEncounterPool,
   isWildEligibleInOwnRegion,
   LEGENDARY_RADAR_PE_COST,
   markSpeciesSeen,
+  MATE_SEARCH_PE_COST,
   performSafariAction,
   processEconomyTick,
   startExpedition,
@@ -281,5 +285,202 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     }
     expect(state.habitats.bicho.capacity).toBe(100);
     expect(upgradeHabitat(state, 'bicho').ok).toBe(false);
+  });
+
+  it('guarda capturedZoneId al capturar y resuelve zona de búsqueda de pareja con impulso PE', () => {
+    const rng = createSeededRng(101);
+    const baseState: SaveState = {
+      ...createInitialSaveState(),
+      money: 5_000,
+      specialPoints: 20,
+      starterExpeditionPasses: 0,
+    };
+
+    // 1. Capturar en kanto-central-energia guarda capturedZoneId
+    const started = startExpedition(baseState, 'kanto-central-energia', rng, {
+      useFreePass: false,
+    });
+    expect(started.ok).toBe(true);
+    if (!started.ok || !started.session.currentEncounter) return;
+
+    const catchRes = performSafariAction(started.state, started.session, 'throw_ball', {
+      rng: { next: () => 0.0 },
+    });
+    expect(catchRes.ok).toBe(true);
+    if (!catchRes.ok) return;
+    const captured = catchRes.state.pokemon.find(
+      (p) => p.uid === started.session.currentEncounter?.uid,
+    );
+    expect(captured?.capturedZoneId).toBe('kanto-central-energia');
+
+    // 2. findMateSearchInfoForGroup prioriza capturedZoneId del ejemplar poseído (Pikachu #25 -> Raichu #26 en Central de Energía)
+    const pikachuMale = createPokemonInstance({
+      speciesId: 25,
+      level: 10,
+      gender: 'M',
+      location: 'pc',
+      habitatId: null,
+    });
+    pikachuMale.capturedZoneId = 'kanto-central-energia';
+
+    const stateWithOnePikachu: SaveState = {
+      ...baseState,
+      pokemon: [pikachuMale],
+    };
+    const infoOrigin = findMateSearchInfoForGroup(
+      stateWithOnePikachu,
+      getPokemonGroupId(pikachuMale),
+    );
+    expect(infoOrigin).not.toBeNull();
+    expect(infoOrigin?.zone.id).toBe('kanto-central-energia');
+    expect(infoOrigin?.isCapturedOriginZone).toBe(true);
+    expect(infoOrigin?.missingGender).toBe('F');
+    expect(infoOrigin?.targetWildSpeciesIds).toContain(25);
+
+    // 3. Fallback sin capturedZoneId (ej. Butterfree #12 sin pareja) encuentra Bosque Verde
+    const butterfreeFemale = createPokemonInstance({
+      speciesId: 12,
+      level: 15,
+      gender: 'F',
+      location: 'pc',
+      habitatId: null,
+    });
+    const stateButterfreeOnlyF: SaveState = {
+      ...baseState,
+      pokemon: [butterfreeFemale],
+    };
+    const infoFallback = findMateSearchInfoForGroup(stateButterfreeOnlyF, 12);
+    expect(infoFallback).not.toBeNull();
+    expect(infoFallback?.zone.id).toBe('kanto-bosque-verde');
+    expect(infoFallback?.isCapturedOriginZone).toBe(false);
+    expect(infoFallback?.missingGender).toBe('M');
+    expect(infoFallback?.targetWildSpeciesIds).toContain(10);
+
+    // 4. Con pareja completa, Ditto o Legendario devuelve null
+    const butterfreeMale = createPokemonInstance({
+      speciesId: 12,
+      level: 15,
+      gender: 'M',
+      location: 'pc',
+      habitatId: null,
+    });
+    const ditto = createPokemonInstance({
+      speciesId: 132,
+      level: 10,
+      location: 'pc',
+      habitatId: null,
+    });
+    const zapdos = createPokemonInstance({
+      speciesId: 145,
+      level: 50,
+      location: 'pc',
+      habitatId: null,
+    });
+    const statePairedAndSpecial: SaveState = {
+      ...baseState,
+      pokemon: [butterfreeFemale, butterfreeMale, ditto, zapdos],
+    };
+    expect(findMateSearchInfoForGroup(statePairedAndSpecial, 12)).toBeNull();
+    expect(findMateSearchInfoForGroup(statePairedAndSpecial, 132)).toBeNull();
+    expect(findMateSearchInfoForGroup(statePairedAndSpecial, 145)).toBeNull();
+
+    // 5. Cebo de Pareja valida y descuenta MATE_SEARCH_PE_COST (5 PE)
+    const noPeState: SaveState = { ...stateButterfreeOnlyF, specialPoints: 0 };
+    const denied = canStartExpedition(noPeState, 'kanto-bosque-verde', {
+      useFreePass: false,
+      mateSearchBoost: {
+        targetSpeciesIds: [10],
+        targetGender: 'M',
+        groupSpeciesId: 12,
+      },
+    });
+    expect(denied.ok).toBe(false);
+
+    const boostedStart = startExpedition(
+      stateButterfreeOnlyF,
+      'kanto-bosque-verde',
+      createSeededRng(42),
+      {
+        useFreePass: false,
+        mateSearchBoost: {
+          targetSpeciesIds: [10],
+          targetGender: 'M',
+          groupSpeciesId: 12,
+        },
+      },
+    );
+    expect(boostedStart.ok).toBe(true);
+    if (!boostedStart.ok) return;
+    expect(boostedStart.state.specialPoints).toBe(
+      stateButterfreeOnlyF.specialPoints - MATE_SEARCH_PE_COST,
+    );
+    expect(boostedStart.session.mateSearchBoost?.targetGender).toBe('M');
+
+    // 6. Verificación estadística determinista del sesgo de especie (45 %) y género contrario (85 %)
+    const bosqueVerde = EXPEDITION_ZONES.find((z) => z.id === 'kanto-bosque-verde')!;
+    const sampleRng = createSeededRng(2026);
+    let caterpieCount = 0;
+    let caterpieMaleCount = 0;
+    const samples = 600;
+    for (let i = 0; i < samples; i += 1) {
+      const enc = generateWildEncounter(bosqueVerde, sampleRng, {
+        mateSearchBoost: {
+          targetSpeciesIds: [10],
+          targetGender: 'M',
+          groupSpeciesId: 12,
+        },
+      });
+      if (enc.speciesId === 10) {
+        caterpieCount += 1;
+        if (enc.gender === 'M') caterpieMaleCount += 1;
+      }
+    }
+    expect(caterpieCount / samples).toBeGreaterThan(0.35);
+    expect(caterpieMaleCount / caterpieCount).toBeGreaterThan(0.75);
+  });
+
+  it('calcula especies compatibles y urgentes en hábitats sin desbloquear', () => {
+    const base = createInitialSaveState(); // Solo 'bicho' está desbloqueado
+    const butterfree1 = createPokemonInstance({
+      speciesId: 12, // Bicho / Volador (ya tiene Bicho desbloqueado -> compatible con Volador, NO urgente)
+      level: 14,
+      location: 'pc',
+      habitatId: null,
+    });
+    const butterfree2 = createPokemonInstance({
+      speciesId: 12, // Duplicado de la misma especie -> no debe contar doble
+      level: 12,
+      location: 'pc',
+      habitatId: null,
+    });
+    const pidgey = createPokemonInstance({
+      speciesId: 16, // Normal / Volador (ni Normal ni Volador desbloqueados -> urgente)
+      level: 8,
+      location: 'pc',
+      habitatId: null,
+    });
+    const pikachu = createPokemonInstance({
+      speciesId: 25, // Eléctrico -> urgente para Eléctrico, 0 para Volador
+      level: 10,
+      location: 'pc',
+      habitatId: null,
+    });
+
+    const state: SaveState = {
+      ...base,
+      pokemon: [butterfree1, butterfree2, pidgey, pikachu],
+    };
+
+    const voladorStats = getLockedHabitatCompatibleStats(state, 'volador');
+    expect(voladorStats.compatibleSpeciesIds).toEqual([12, 16]);
+    expect(voladorStats.urgentSpeciesIds).toEqual([16]);
+
+    const electricoStats = getLockedHabitatCompatibleStats(state, 'electrico');
+    expect(electricoStats.compatibleSpeciesIds).toEqual([25]);
+    expect(electricoStats.urgentSpeciesIds).toEqual([25]);
+
+    const fuegoStats = getLockedHabitatCompatibleStats(state, 'fuego');
+    expect(fuegoStats.compatibleSpeciesIds).toEqual([]);
+    expect(fuegoStats.urgentSpeciesIds).toEqual([]);
   });
 });

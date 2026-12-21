@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.23.0`
+* **Versión Activa:** `0.24.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -34,11 +34,12 @@
 | 20.0 | Historial de Capturas de Visitantes por Hábitat (10 Últimas + Top 10 Más Caras) | División del registro de capturas de visitantes en dos paneles independientes por hábitat (`🕒 10 últimas capturas` y `💎 Top 10 más caras` con ranking `#1–#10`), persistidos en `HabitatState` (`saveVersion: 1`, sincronizable en nube) desde el motor puro `economyEngine.ts` y limpieza del historial global redundante en RAM | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 21.0 | Zona de Cría Móvil Minimalista, Exclusión de Hábitats y Avisos de Seguridad | Cuadrícula minimalista de 2 columnas y filtros compactos en móvil (`< sm`) manteniendo tarjetas completas en PC, ocultación en Zona de Cría de especies solo en hábitats, listado principal exclusivo de Reserva en `SpeciesDetailSheet` con acordeón colapsado `En hábitats`, y avisos con confirmación al alojar/soltar el último Pokémon o el último de su género (`getPokemonExposureWarning`) | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 22.0 | Pases Gratuitos Universales de Expedición y Doble Botón (Pase / Pagar) | Pases gratuitos (`1/4 h`, máx. `6`) válidos en cualquier zona desbloqueada de cualquier región, opción explícita `useFreePass?: boolean` en el motor manteniendo bloqueo regional y Radar (`10 PE`), y doble botón (`🎟️ Pase gratis` / `Pagar X ₽`) en `ExpeditionView` con retrocompatibilidad `saveVersion: 1` | Gemini 4 Carbon / Hydrogen | implementado |
+| 23.0 | Búsqueda de Pareja con PE, Filtro Sin Pareja y Compatibles en Hábitats Bloqueados | Botón `💞 Buscar pareja` en `SpeciesDetailSheet` que redirige a la zona de captura (`capturedZoneId` con fallback automático) mostrando coste y opción de **Cebo de Pareja (`5 PE`: `45 %` especie y `85 %` género contrario)**, filtro rápido `Sin pareja` en Zona de Cría y contador de especies compatibles/urgentes con vista de sprites en hábitats sin desbloquear | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.23.0`)
-* **Estado:** Los 23 hitos (`Paso 0.0` → `Paso 22.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (73/73) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.24.0`)
+* **Estado:** Los 24 hitos (`Paso 0.0` → `Paso 23.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (75/75) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.
