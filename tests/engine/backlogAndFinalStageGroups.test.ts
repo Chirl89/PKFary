@@ -11,6 +11,7 @@ import {
   createEggShopState,
   createPokemonInstance,
   createSeededRng,
+  evaluateGroupBreedingAttention,
   getGroupBacklogStats,
   getPokemonGroupId,
   INCUBATION_SECONDS,
@@ -18,6 +19,8 @@ import {
   migrateSpeciesConfigsToFinalStage,
   processBreedingTick,
   processIncubationTick,
+  processLevelingAndEvolutionTick,
+  unlockHabitat,
   updateSpeciesBreedingConfig,
 } from '../../src/engine';
 import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
@@ -271,7 +274,7 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     const pausedTick = processBreedingTick(state, BREEDING_CYCLE_SECONDS.fast * 2, rng);
     expect(pausedTick.eggsCreated).toHaveLength(0);
 
-    // Al activar autoReleaseShinies=true -> ya no son intocables y la cría reanuda + permite rotar shinies
+    // Al activar autoReleaseShinies=true -> limpia inmediatamente los Shinies que no mejoran a los padres y reanuda la cría
     const cfg2 = updateSpeciesBreedingConfig(state, 12, { autoReleaseShinies: true });
     if (!cfg2.ok) return;
     state = cfg2.state;
@@ -280,11 +283,12 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     const resumedTick = processBreedingTick(state, BREEDING_CYCLE_SECONDS.fast * 2, rng);
     expect(resumedTick.eggsCreated.length).toBeGreaterThan(0);
 
-    // Un 6º Shiny mejor desplaza al peor Shiny cuando autoReleaseShinies=true
+    // Un Shiny que SÍ mejora a los padres (31x6) se conserva en Reserva
     const betterShiny = createPokemonInstance(
       {
         speciesId: 10,
         uid: 'sh_best',
+        gender: 'M',
         ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
         isShiny: true,
       },
@@ -295,7 +299,6 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     const evalShinies = rotated.state.pokemon.filter(
       (p) => p.location === 'pc' || p.location === 'evaluation',
     );
-    expect(evalShinies).toHaveLength(5);
     expect(evalShinies.some((p) => p.uid === 'sh_best')).toBe(true);
     expect(evalShinies.some((p) => p.uid === 'sh_0')).toBe(false);
   });
@@ -393,5 +396,230 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     expect(migrated.speciesConfigs[12].autoRelease).toBe(true);
     expect(migrated.speciesConfigs[136].breederUids).toEqual(['fl_1']);
     expect(migrated.speciesConfigs[134].breederUids).toEqual(['va_1']);
+  });
+
+  it('Paso 19: con autoRelease=true y pareja activa solo conserva en Reserva mejoras de padres y envía el resto al instante', () => {
+    const rng = createSeededRng(1901);
+    const bfM = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        uid: 'bf_m',
+        ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+        nature: 'Seria',
+        ability: 'Ojo Compuesto',
+      },
+      rng,
+    );
+    const bfF = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'F',
+        uid: 'bf_f',
+        ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+        nature: 'Seria',
+        ability: 'Ojo Compuesto',
+      },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      pokemon: [bfM, bfF],
+    };
+    const a1 = assignPokemonToBreeding(state, 'bf_m');
+    if (!a1.ok) return;
+    const a2 = assignPokemonToBreeding(a1.state, 'bf_f');
+    if (!a2.ok) return;
+    const cfg = updateSpeciesBreedingConfig(a2.state, 12, {
+      autoRelease: true,
+      autoReleaseFinalStageOnly: false,
+      targetHabitatId: 'bicho',
+    });
+    if (!cfg.ok) return;
+    state = cfg.state;
+
+    // Cría peor que el padre -> sale inmediatamente al hábitat destino (0 en Reserva)
+    const weakerMale = createPokemonInstance(
+      {
+        speciesId: 10,
+        gender: 'M',
+        uid: 'weak_m',
+        ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
+        nature: 'Seria',
+        ability: 'Polvo Escudo',
+      },
+      rng,
+    );
+    const resWeak = addPokemonAndRoute(state, weakerMale);
+    expect(resWeak.outcome).toBe('habitat');
+    expect(resWeak.state.habitats.bicho.pokemonUids).toContain('weak_m');
+    expect(
+      resWeak.state.pokemon.filter((p) => p.location === 'pc' || p.location === 'evaluation'),
+    ).toHaveLength(0);
+
+    // Cría mejor que la madre -> SÍ se conserva en Reserva
+    const betterFemale = createPokemonInstance(
+      {
+        speciesId: 10,
+        gender: 'F',
+        uid: 'better_f',
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+        nature: 'Seria',
+        ability: 'Polvo Escudo',
+      },
+      rng,
+    );
+    const resBetter = addPokemonAndRoute(resWeak.state, betterFemale);
+    expect(resBetter.outcome).toBe('pc');
+    expect(
+      resBetter.state.pokemon.some((p) => p.uid === 'better_f' && p.location === 'pc'),
+    ).toBe(true);
+  });
+
+  it('Paso 19: autoReleaseFinalStageOnly retiene Caterpie/Metapod en Reserva y al evolucionar a Butterfree lo envía al hábitat Volador', () => {
+    const rng = createSeededRng(1902);
+    const bfM = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        uid: 'bf_m',
+        ivs: { hp: 25, atk: 25, def: 25, spa: 25, spd: 25, spe: 25 },
+        nature: 'Seria',
+        ability: 'Ojo Compuesto',
+      },
+      rng,
+    );
+    const bfF = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'F',
+        uid: 'bf_f',
+        ivs: { hp: 25, atk: 25, def: 25, spa: 25, spd: 25, spe: 25 },
+        nature: 'Seria',
+        ability: 'Ojo Compuesto',
+      },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 5000,
+      pokemon: [bfM, bfF],
+    };
+    const u1 = unlockHabitat(state, 'volador');
+    expect(u1.ok).toBe(true);
+    if (!u1.ok) return;
+    const a1 = assignPokemonToBreeding(u1.state, 'bf_m');
+    if (!a1.ok) return;
+    const a2 = assignPokemonToBreeding(a1.state, 'bf_f');
+    if (!a2.ok) return;
+    const cfg = updateSpeciesBreedingConfig(a2.state, 12, {
+      autoRelease: true,
+      autoReleaseFinalStageOnly: true,
+      targetHabitatId: 'volador',
+    });
+    if (!cfg.ok) return;
+    state = cfg.state;
+
+    // Llega un Caterpie peor que el padre: con autoReleaseFinalStageOnly=true se queda en Reserva esperando evolucionar
+    const cat = createPokemonInstance(
+      {
+        speciesId: 10,
+        gender: 'M',
+        level: 6,
+        uid: 'wait_cat',
+        ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
+        nature: 'Seria',
+        ability: 'Polvo Escudo',
+      },
+      rng,
+    );
+    const routed = addPokemonAndRoute(state, cat);
+    expect(routed.outcome).toBe('pc');
+    expect(routed.state.habitats.volador.pokemonUids).toHaveLength(0);
+
+    // Sube a Nv. 7 -> evoluciona a Metapod (#11): todavía NO es etapa final, sigue en Reserva
+    const toMetapod = processLevelingAndEvolutionTick(routed.state, 120);
+    const meta = toMetapod.state.pokemon.find((p) => p.uid === 'wait_cat');
+    expect(meta?.speciesId).toBe(11);
+    expect(meta?.location).toBe('pc');
+    expect(toMetapod.state.habitats.volador.pokemonUids).toHaveLength(0);
+
+    // Sube a Nv. 10 -> evoluciona a Butterfree (#12): al ser etapa final y no mejorar al padre, pasa al hábitat Volador
+    const toButterfree = processLevelingAndEvolutionTick(toMetapod.state, 1200);
+    const bf = toButterfree.state.pokemon.find((p) => p.uid === 'wait_cat');
+    expect(bf?.speciesId).toBe(12);
+    expect(bf?.location).toBe('habitat');
+    expect(bf?.habitatId).toBe('volador');
+    expect(toButterfree.state.habitats.volador.pokemonUids).toContain('wait_cat');
+  });
+
+  it('Paso 19: pausa en waiting_evolution al llenar 5 pre-evoluciones en Reserva (sin alerta crítica) y reanuda al evolucionar', () => {
+    const rng = createSeededRng(1903);
+    const bfM = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'M',
+        uid: 'bf_m',
+        ivs: { hp: 25, atk: 25, def: 25, spa: 25, spd: 25, spe: 25 },
+        nature: 'Seria',
+      },
+      rng,
+    );
+    const bfF = createPokemonInstance(
+      {
+        speciesId: 12,
+        gender: 'F',
+        uid: 'bf_f',
+        ivs: { hp: 25, atk: 25, def: 25, spa: 25, spd: 25, spe: 25 },
+        nature: 'Seria',
+      },
+      rng,
+    );
+    const fiveWaiting = Array.from({ length: 5 }, (_, i) =>
+      createPokemonInstance(
+        {
+          speciesId: 10,
+          gender: 'M',
+          level: i === 0 ? 9 : 1,
+          uid: `w_${i}`,
+          ivs: { hp: 8, atk: 8, def: 8, spa: 8, spd: 8, spe: 8 },
+          nature: 'Seria',
+          location: 'pc',
+        },
+        rng,
+      ),
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      pokemon: [bfM, bfF, ...fiveWaiting],
+    };
+    const a1 = assignPokemonToBreeding(state, 'bf_m');
+    if (!a1.ok) return;
+    const a2 = assignPokemonToBreeding(a1.state, 'bf_f');
+    if (!a2.ok) return;
+    const cfg = updateSpeciesBreedingConfig(a2.state, 12, {
+      autoRelease: true,
+      autoReleaseFinalStageOnly: true,
+      targetHabitatId: 'bicho',
+    });
+    if (!cfg.ok) return;
+    state = cfg.state;
+
+    const statsPaused = getGroupBacklogStats(state, 12);
+    expect(statsPaused.pauseReason).toBe('waiting_evolution');
+    expect(statsPaused.waitingEvolutionCount).toBe(5);
+    expect(evaluateGroupBreedingAttention(state, 12).needsAttention).toBe(false);
+
+    // La cría permanece en pausa mientras los 5 huecos están esperando evolución
+    const pausedBreeding = processBreedingTick(state, BREEDING_CYCLE_SECONDS.fast * 2, rng);
+    expect(pausedBreeding.eggsCreated).toHaveLength(0);
+
+    // En cuanto w_0 (Nv. 9) sube a Nv. 10 y evoluciona a Butterfree, sale al hábitat y reanuda la cría
+    const afterEvo = processLevelingAndEvolutionTick(state, 300);
+    expect(afterEvo.state.habitats.bicho.pokemonUids).toContain('w_0');
+    expect(getGroupBacklogStats(afterEvo.state, 12).pauseReason).toBeNull();
   });
 });
