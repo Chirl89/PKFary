@@ -11,6 +11,7 @@ import {
   type ActionResult,
 } from './constants';
 import {
+  enforceAutoReleaseForGroup,
   getPokemonGroupId,
   getSpeciesBreedingConfig,
   isSpeciesCompatibleWithHabitat,
@@ -163,6 +164,19 @@ export function chooseEvolutionBranch(
 
   nextState = ensureHabitatCompatibilityAfterEvolution(nextState, evolved);
 
+  const targetSpecies = getSpeciesById(evolved.speciesId);
+  const evolvedAfterCheck = nextState.pokemon.find((p) => p.uid === evolved.uid);
+  if (
+    targetSpecies?.isFinalStage &&
+    evolvedAfterCheck &&
+    (evolvedAfterCheck.location === 'pc' || evolvedAfterCheck.location === 'evaluation')
+  ) {
+    const groupId = getPokemonGroupId(evolvedAfterCheck);
+    if (getSpeciesBreedingConfig(nextState, groupId).autoRelease) {
+      nextState = enforceAutoReleaseForGroup(nextState, groupId).state;
+    }
+  }
+
   return { ok: true, state: nextState };
 }
 
@@ -305,11 +319,27 @@ export function processLevelingAndEvolutionTick(
     pokemon: updatedPokemonList,
   };
 
+  const groupsToSweep = new Set<number>();
   for (const record of evolvedRecords) {
     const evolvedMon = nextState.pokemon.find((p) => p.uid === record.uid);
     if (evolvedMon) {
       nextState = ensureHabitatCompatibilityAfterEvolution(nextState, evolvedMon);
+      const afterCheck = nextState.pokemon.find((p) => p.uid === record.uid);
+      if (
+        afterCheck &&
+        (afterCheck.location === 'pc' || afterCheck.location === 'evaluation') &&
+        getSpeciesById(afterCheck.speciesId)?.isFinalStage
+      ) {
+        const groupId = getPokemonGroupId(afterCheck);
+        if (getSpeciesBreedingConfig(nextState, groupId).autoRelease) {
+          groupsToSweep.add(groupId);
+        }
+      }
     }
+  }
+
+  for (const groupId of groupsToSweep) {
+    nextState = enforceAutoReleaseForGroup(nextState, groupId).state;
   }
 
   return {

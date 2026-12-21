@@ -1,4 +1,4 @@
-import { getSpeciesById } from '../data/speciesCatalog';
+import { getEvolutionStageIndex, getSpeciesById } from '../data/speciesCatalog';
 import type {
   HabitatId,
   PokemonInstance,
@@ -159,7 +159,8 @@ export function calculateVisitorCaptureReward(
     abilityMultiplier *
     shinyMultiplier;
 
-  const money = Math.max(1, Math.round(rawMoney));
+  const evolutionBonus = getEvolutionStageIndex(species.id);
+  const money = Math.max(1, Math.round(rawMoney) + evolutionBonus);
 
   let specialPoints = 0;
   if (pokemon.isShiny) specialPoints += 5;

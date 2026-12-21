@@ -148,7 +148,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(refRes.state.eggShop?.offers.every((o) => !o.purchased)).toBe(true);
   });
 
-  it('sin costes pasivos, Butterfree perfecto shiny nunca supera 10 ₽ y la rareza escala por aparición y tiempo de cría', () => {
+  it('sin costes pasivos, Butterfree perfecto shiny nunca supera 12 ₽ (10 + 2 por evolución) y cada evolución suma +1 ₽', () => {
     const rng = createSeededRng(909);
     const bfSpecies = getSpeciesById(12)!;
     const perfectShinyButterfree = createPokemonInstance(
@@ -185,10 +185,30 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     const scytherReward = calculateVisitorCaptureReward(scyther);
     const mewtwoReward = calculateVisitorCaptureReward(mewtwo);
 
-    expect(bfReward.money).toBeLessThanOrEqual(10);
-    expect(bfReward.money).toBeGreaterThanOrEqual(8);
+    expect(bfReward.money).toBeLessThanOrEqual(12);
+    expect(bfReward.money).toBeGreaterThanOrEqual(10);
     expect(scytherReward.money).toBeGreaterThan(bfReward.money);
     expect(mewtwoReward.money).toBeGreaterThan(scytherReward.money * 10);
+
+    // Bono exacto por evolución: Caterpie (x) -> Metapod (x+1) -> Butterfree (x+2)
+    const sameIvs = { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 };
+    const caterpie = createPokemonInstance(
+      { speciesId: 10, level: 10, ivs: sameIvs, nature: 'Seria', isShiny: false },
+      rng,
+    );
+    const metapod = createPokemonInstance(
+      { speciesId: 11, level: 10, ivs: sameIvs, nature: 'Seria', isShiny: false },
+      rng,
+    );
+    const butterfree = createPokemonInstance(
+      { speciesId: 12, level: 10, ivs: sameIvs, nature: 'Seria', isShiny: false },
+      rng,
+    );
+    const catMoney = calculateVisitorCaptureReward(caterpie).money;
+    const metaMoney = calculateVisitorCaptureReward(metapod).money;
+    const bfMoney = calculateVisitorCaptureReward(butterfree).money;
+    expect(metaMoney).toBe(catMoney + 1);
+    expect(bfMoney).toBe(catMoney + 2);
 
     // Dejar el juego abandonado 8 h sin Pokémon no drena nunca el dinero
     const idleState: SaveState = { ...createInitialSaveState(), money: 250 };

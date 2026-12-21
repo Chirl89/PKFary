@@ -1102,7 +1102,11 @@ export class GameStore {
     patch: Partial<
       Pick<
         SpeciesBreedingConfig,
-        'autoRelease' | 'autoReleaseShinies' | 'targetHabitatId' | 'autoEvolveBranch'
+        | 'autoRelease'
+        | 'autoReleaseShinies'
+        | 'autoReleaseFinalStageOnly'
+        | 'targetHabitatId'
+        | 'autoEvolveBranch'
       >
     >,
   ): boolean => {

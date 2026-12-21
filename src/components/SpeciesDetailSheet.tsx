@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
 import { HABITAT_MAP } from '../data/habitats';
-import { getSpeciesById, isUnbranchedPreEvoGroup } from '../data/speciesCatalog';
+import {
+  getSpeciesById,
+  groupHasPreEvolutions,
+  isUnbranchedPreEvoGroup,
+} from '../data/speciesCatalog';
 import {
   BREEDING_CYCLE_SECONDS,
   MAX_BACKLOG_PER_GROUP,
@@ -100,6 +104,7 @@ export function SpeciesDetailSheet({
   }
 
   const isUnbranched = isUnbranchedPreEvoGroup(familyId);
+  const hasPreEvolutions = groupHasPreEvolutions(familyId);
   const validPairs = findValidBreedingPairs(breeders);
   const backlogStats = getGroupBacklogStats(state, familyId);
   const attention = evaluateGroupBreedingAttention(state, familyId);
@@ -278,6 +283,10 @@ export function SpeciesDetailSheet({
                     ) : backlogStats.pauseReason === 'untouchables_full' ? (
                       <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
                         ⏸ Shinies {backlogStats.untouchableCount}/{MAX_BACKLOG_PER_GROUP}
+                      </span>
+                    ) : backlogStats.pauseReason === 'waiting_evolution' ? (
+                      <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 text-[11px] font-semibold text-cyan-200">
+                        ⏳ Esperando evo ({backlogStats.waitingEvolutionCount})
                       </span>
                     ) : (
                       <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
@@ -480,11 +489,11 @@ export function SpeciesDetailSheet({
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2">
               <div>
                 <div className="text-xs font-bold text-white">
-                  Suelta automática (Top {MAX_BACKLOG_PER_GROUP})
+                  Suelta automática (solo mejoras)
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Conserva siempre los {MAX_BACKLOG_PER_GROUP} mejores en backlog y rota el 6º al
-                  hábitat destino o lo suelta.
+                  Conserva en Reserva solo ejemplares que mejoren a tus reproductores (máx.{' '}
+                  {MAX_BACKLOG_PER_GROUP}) y envía el resto al hábitat destino o lo suelta.
                 </div>
               </div>
               <input
@@ -520,6 +529,36 @@ export function SpeciesDetailSheet({
               />
             </label>
 
+            {hasPreEvolutions && (
+              <label
+                className={`flex min-h-11 items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 sm:col-span-2 ${
+                  config.autoRelease ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'
+                }`}
+              >
+                <div>
+                  <div className="text-xs font-bold text-white">
+                    Soltar solo última etapa evolutiva
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Retiene en Reserva las crías pre-evolucionadas hasta alcanzar su etapa final
+                    (+₽ por evolución y compatibilidad con su 2.º tipo) antes de enviarlas al
+                    hábitat o soltarlas.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  disabled={!config.autoRelease}
+                  checked={config.autoReleaseFinalStageOnly ?? false}
+                  onChange={(e) =>
+                    store.updateFamilyConfig(familyId, {
+                      autoReleaseFinalStageOnly: e.target.checked,
+                    })
+                  }
+                  className="h-5 w-5 accent-cyan-400"
+                />
+              </label>
+            )}
+
             <label
               className={`flex flex-col justify-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs sm:col-span-2 ${
                 config.autoRelease ? '' : 'opacity-55'
@@ -529,7 +568,7 @@ export function SpeciesDetailSheet({
                 <span className="font-bold text-white">Hábitat destino automático</span>
                 {!config.autoRelease && (
                   <span className="text-[10px] text-slate-400">
-                    Solo activo con Suelta automática (Top {MAX_BACKLOG_PER_GROUP})
+                    Solo activo con Suelta automática
                   </span>
                 )}
               </div>
@@ -543,7 +582,7 @@ export function SpeciesDetailSheet({
                 }
                 className="min-h-10 rounded-lg border border-slate-700 bg-slate-950 px-2.5 text-xs text-white focus:border-emerald-400 focus:outline-none disabled:cursor-not-allowed"
               >
-                <option value="">Ninguno (soltar el 6º desplazado)</option>
+                <option value="">Ninguno (liberar excedentes)</option>
                 {unlockedCompatibleHabitats.map((hId) => (
                   <option key={hId} value={hId}>
                     {HABITAT_MAP[hId].icon} {HABITAT_MAP[hId].name} ({HABITAT_MAP[hId].type})

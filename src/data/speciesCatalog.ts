@@ -80,3 +80,59 @@ export function isUnbranchedPreEvoGroup(groupId: number): boolean {
   if (!species) return false;
   return !species.isFinalStage && resolveSingleFinalStageId(groupId) === null;
 }
+
+/**
+ * Profundidad evolutiva de cada especie dentro de su línea (`0` = etapa base,
+ * `1` = primera evolución, `2` = segunda evolución).
+ */
+const EVOLUTION_STAGE_DEPTH_MAP: ReadonlyMap<number, number> = (() => {
+  const depthMap = new Map<number, number>();
+  const queue: Array<{ id: number; depth: number }> = [];
+
+  for (const species of SPECIES_LIST) {
+    if (species.id === species.baseStageId) {
+      depthMap.set(species.id, 0);
+      queue.push({ id: species.id, depth: 0 });
+    }
+  }
+
+  let head = 0;
+  while (head < queue.length) {
+    const { id, depth } = queue[head];
+    head += 1;
+    const species = SPECIES_BY_ID.get(id);
+    if (!species) continue;
+    for (const evo of species.evolvesTo) {
+      const nextDepth = depth + 1;
+      const prev = depthMap.get(evo.id);
+      if (prev === undefined || nextDepth > prev) {
+        depthMap.set(evo.id, nextDepth);
+        queue.push({ id: evo.id, depth: nextDepth });
+      }
+    }
+  }
+
+  return depthMap;
+})();
+
+/**
+ * Devuelve la etapa evolutiva de `speciesId`:
+ * `0` para etapa base (ej. Caterpie, Pinsir), `1` para 1.ª evolución (ej. Metapod, Raichu),
+ * `2` para 2.ª evolución (ej. Butterfree, Charizard).
+ */
+export function getEvolutionStageIndex(speciesId: number): number {
+  const depth = EVOLUTION_STAGE_DEPTH_MAP.get(speciesId);
+  if (depth !== undefined) {
+    return depth;
+  }
+  const species = SPECIES_BY_ID.get(speciesId);
+  if (!species) return 0;
+  return species.id === species.baseStageId ? 0 : 1;
+}
+
+/** Indica si el grupo (`groupId`) tiene pre-evoluciones (es decir, no es una especie de etapa única). */
+export function groupHasPreEvolutions(groupId: number): boolean {
+  const species = SPECIES_BY_ID.get(groupId);
+  if (!species) return false;
+  return species.id !== species.baseStageId || !species.isFinalStage;
+}

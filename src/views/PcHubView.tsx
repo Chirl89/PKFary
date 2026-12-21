@@ -382,16 +382,20 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                         className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
                           group.pauseReason === 'incubating'
                             ? 'bg-indigo-500/20 text-indigo-200'
-                            : 'bg-amber-500/20 text-amber-200'
+                            : group.pauseReason === 'waiting_evolution'
+                              ? 'bg-cyan-500/20 text-cyan-200'
+                              : 'bg-amber-500/20 text-amber-200'
                         }`}
                       >
                         {group.pauseReason === 'incubating'
                           ? group.incubatingSecondsRemaining !== null
                             ? `🥚 ${formatDuration(group.incubatingSecondsRemaining)}`
                             : '🥚 Incubando'
-                          : group.pauseReason === 'untouchables_full'
-                            ? '⏸ 5 Shinies'
-                            : '⏸ Cría 5/5'}
+                          : group.pauseReason === 'waiting_evolution'
+                            ? '⏳ Esperando evo'
+                            : group.pauseReason === 'untouchables_full'
+                              ? '⏸ 5 Shinies'
+                              : '⏸ Cría 5/5'}
                       </span>
                     )}
                   </div>
