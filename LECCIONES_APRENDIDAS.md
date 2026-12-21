@@ -190,3 +190,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Filtrado por nombre exacto en `inheritAbility()` antes del Paso 12, que dejaba vacío `matchingParentAbilities` y caía a 100 % aleatorio si ningún padre tenía ★.
   - *Causa técnica:* Las habilidades por especie en ChirlGold cambian de nombre entre pre-evolución y etapa final pero mantienen correspondencia por índice de slot.
   - *Solución Definitiva Comprobada:* Resolver `mapParentAbilityToChild()` buscando primero coincidencia exacta en `childSpecies.abilities` y, en su defecto, mapeando por `parentSpecies.abilities.indexOf(parent.ability)` → `childSpecies.abilities[slotIndex]`; devolver `null` para Ditto hace además que la regla `40 / 40 / 20` degrade de forma natural y simétrica a `40 %` progenitor / `60 %` aleatorio.
+
+
+* **Curación de 72 zonas icónicas explícitas (`speciesIds`) sin soft-locks ni huecos de catálogo (Paso 13):**
+  - *Problema:* Filtrar expediciones por 4 sub-biomas genéricos de tipos generaba pools demasiado grandes (~35–40 especies) e impersonales; pero pasar a listas manuales `speciesIds` en 9 regiones (1.052 especies) introduce el riesgo de omitir 1 especie y causar un soft-lock que bloquee la región siguiente.
+  - *Intento preliminar / fallo:* Evitado preventivamente extrayendo primero la lista exacta de especies elegibles salvajes por región desde `src/data/species.json` (`isWildEligibleInOwnRegion`) antes de redactar las 72 zonas.
+  - *Causa técnica:* En ChirlGold existen formas regionales con IDs `10000+` y algunas evoluciones sin enlace `evolvesTo` directo desde su pre-evolución (ej. `Crabominable`, `Lycanroc`, `Brambleghast`), que requieren aparecer explícitamente en el pool de su región.
+  - *Solución Definitiva Comprobada:* Definir `speciesIds` explícitos en `src/data/expeditions.ts` derivando `types` automáticamente por frecuencia, y exigir en `tests/engine/expeditionEngine.test.ts` que las 72 zonas estén pobladas, solo contengan especies válidas de su región y alcancen el cierre transitivo de las **1.052/1.052 especies** región a región.

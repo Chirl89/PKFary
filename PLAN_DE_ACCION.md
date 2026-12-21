@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.13.0`
+* **Versión Activa:** `0.14.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -24,11 +24,12 @@
 | 10.0 | XP en PC/Eval, Huevos 64×64, Prados Ilustrados, Capacidad 100 y Estabilidad iOS/Nube | XP a `1×` en PC y Evaluación con congelación (`0×`) en Cría, huevos pixel-art `64×64` (SVG RLE), 18 fondos de prado + 1 sprite por especie sin texto (tope 16 rotables), capacidad escalable de hábitats (`12→100` en 10 niveles), tarjetas de Cría con 6 IVs y badges visuales, corrección de cuelgues de pestañas y login persistente en iOS PWA, y auto-sync real iOS ↔ PC con indicador `☁️` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 11.0 | Expediciones por Región/Bioma, Legendarios Únicos y Simplificación del Bucle | 9 regiones × 4 sub-biomas (36 rutas) desbloqueadas al completar el 100 % de la Pokédex de la región anterior (regla anti-soft-lock de bebés), Legendarios únicos (1 captura por especie) inmunes en hábitat con Radar Legendario (`10 PE`), eliminación de MOs, Huerto y Tienda de Huevos (5 pestañas limpias + filtro regional en SafariDex) y envío directo al PC al retirar/eclosionar/capturar | Claude Sonnet 5.5 | implementado |
 | 12.0 | Herencia de Cría 40/40/20 (Naturaleza y Habilidad) | Reemplazo del sesgo oculto ★ por herencia pura 40 % padre A / 40 % padre B / 20 % aleatoria en naturaleza y habilidad, mapeo de habilidades por índice de slot entre etapa final y base, y regla Ditto 40/60 en habilidad | Gemini 4 Neon / Carbon | implementado |
+| 13.0 | 72 Zonas Icónicas WikiDex por Región | Sustitución de los 4 sub-biomas genéricos por 8 zonas icónicas con nombre oficial WikiDex por región (72 rutas totales) con listas curadas `speciesIds`, solapes naturales, ubicación temática de iniciales/fósiles/singulares y verificación automática de 1.052/1.052 especies sin soft-locks | Gemini 4 Neon | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.13.0`)
-* **Estado:** Los 13 hitos (`Paso 0.0` → `Paso 12.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (59/59) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.14.0`)
+* **Estado:** Los 14 hitos (`Paso 0.0` → `Paso 13.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (59/59) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.

@@ -327,3 +327,26 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 12 queda cerrado y fusionado en `main` en `v0.13.0` (`eslint` 0/0, `vitest` 59/59 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.14.0] - Paso 13.0: 72 Zonas Icónicas WikiDex por Región
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituidos los 4 sub-biomas genéricos por región por **72 zonas icónicas con nomenclatura oficial WikiDex** (**8 zonas por cada una de las 9 regiones**, de Kanto a Paldea), con fauna curada por zona, solapes naturales propios de Pokémon, ubicación temática de iniciales/fósiles/regalos/Legendarios/Singulares y validación matemática de cobertura 100 % sin soft-locks.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo de Zonas Icónicas (`src/data/expeditions.ts`):**
+  - Reemplazado `BIOME_TEMPLATES` por `RAW_ZONES` (72 zonas con `speciesIds` explícitos, descripciones temáticas, costes escalados dentro de cada región y derivación automática de `types` por frecuencia).
+  - *Bosque Verde* (`kanto-bosque-verde`) pasa a ser la zona inicial compatible con los pases gratuitos cada 4 h (`STARTER_EXPEDITION_ZONE_ID` en `src/engine/constants.ts`), sin afectar a `saveVersion: 1`.
+- **Motor y UI (`src/engine/expeditionEngine.ts`, `src/views/ExpeditionView.tsx`):**
+  - `getStaticBaseZonePool()` construye los pools directamente desde `zone.speciesIds` conservando la clasificación de rarezas, Legendarios únicos y Radar Legendario (`10 PE`).
+  - `ExpeditionView` muestra el nombre y descripción de cada zona, hasta 4 badges de tipos predominantes (`+N`) y un badge `✓ 100%` cuando se han descubierto todas las especies de esa zona.
+- **Tests (`tests/engine/expeditionEngine.test.ts`, `tests/engine/rebalanceAndEggShop.test.ts`, `tests/store/gameStore.test.ts`):**
+  - Validación automática de 9 regiones × 8 zonas = 72 zonas, 0 zonas vacías, 0 especies fuera de región o no elegibles, y **1.052/1.052 especies** alcanzables sin soft-locks (**59/59 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 13 queda cerrado y fusionado en `main` en `v0.14.0` (`eslint` 0/0, `vitest` 59/59 y `tsc -b && vite build` PWA en verde).
