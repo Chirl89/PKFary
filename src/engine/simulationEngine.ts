@@ -4,6 +4,7 @@ import { MAX_OFFLINE_DT_SECONDS, SIMULATION_STEP_SECONDS } from './constants';
 import {
   processEconomyTick,
   type VisitorCaptureRecord,
+  type VisitorVisitReport,
 } from './economyEngine';
 import { processExpeditionPassTick } from './expeditionEngine';
 import {
@@ -26,6 +27,7 @@ export interface TickResult {
   specialPointsEarned: number;
   eggsCreated: Egg[];
   visitorCaptures: VisitorCaptureRecord[];
+  visitorReports: VisitorVisitReport[];
   hatched: HatchedEggRecord[];
   evolved: EvolutionRecord[];
   pendingEvolutionUids: string[];
@@ -53,6 +55,7 @@ export function simulateTick(
       specialPointsEarned: 0,
       eggsCreated: [],
       visitorCaptures: [],
+      visitorReports: [],
       hatched: [],
       evolved: [],
       pendingEvolutionUids: [],
@@ -71,6 +74,7 @@ export function simulateTick(
   let specialPointsEarned = 0;
   const eggsCreated: Egg[] = [];
   const visitorCaptures: VisitorCaptureRecord[] = [];
+  const visitorReports: VisitorVisitReport[] = [];
   const hatched: HatchedEggRecord[] = [];
   const evolved: EvolutionRecord[] = [];
   const pendingEvolutionSet = new Set<string>();
@@ -88,6 +92,9 @@ export function simulateTick(
     specialPointsEarned += eco.specialPointsEarned;
     if (eco.visitorCaptures.length > 0) {
       visitorCaptures.push(...eco.visitorCaptures);
+    }
+    if (eco.visitorReports.length > 0) {
+      visitorReports.push(...eco.visitorReports);
     }
 
     // 2. Recarga de pases de expedición inicial
@@ -128,6 +135,7 @@ export function simulateTick(
     specialPointsEarned,
     eggsCreated,
     visitorCaptures,
+    visitorReports,
     hatched,
     evolved,
     pendingEvolutionUids: Array.from(pendingEvolutionSet),

@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react';
-import { HABITAT_MAP } from '../data/habitats';
 import { CROP_MAP, RECIPE_MAP } from '../data/recipes';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
@@ -42,6 +41,7 @@ import {
   type SafariAction,
   type StartExpeditionOptions,
   type TickResult,
+  type VisitorVisitReport,
 } from '../engine';
 import {
   loadCloudSyncMeta,
@@ -84,14 +84,9 @@ export interface RecentHatchEvent {
   outcome: NewPokemonRouteOutcome;
 }
 
-export type ActivityLogCategory = 'capture' | 'egg' | 'evolution' | 'other';
-
-export interface ActivityLogEntry {
+export interface StoredVisitorReport extends VisitorVisitReport {
   id: string;
   timestamp: string;
-  category: ActivityLogCategory;
-  icon: string;
-  text: string;
 }
 
 export interface ActionFeedback {
@@ -111,47 +106,48 @@ export interface GameStoreSnapshot {
   state: SaveState;
   offlineSummary: OfflineSummary | null;
   recentHatches: RecentHatchEvent[];
-  activityLog: ActivityLogEntry[];
-  unreadActivityCount: number;
+  visitorReports: StoredVisitorReport[];
+  unreadVisitorReportsCount: number;
   feedback: ActionFeedback | null;
   activeExpedition: ExpeditionSession | null;
 }
 
 const OFFLINE_BANNER_MIN_SECONDS = 60;
 const MAX_RECENT_HATCHES = 20;
-export const MAX_ACTIVITY_LOG_ENTRIES = 100;
-const ACTIVITY_LOG_STORAGE_KEY = 'pkfary_activity_log_v1';
+export const MAX_VISITOR_REPORTS = 100;
+const VISITOR_REPORTS_STORAGE_KEY = 'pkfary_visitor_reports_v1';
 
-function loadActivityLogFromStorage(): ActivityLogEntry[] {
+function loadVisitorReportsFromStorage(): StoredVisitorReport[] {
   if (typeof globalThis.localStorage === 'undefined') return [];
   try {
-    const raw = globalThis.localStorage.getItem(ACTIVITY_LOG_STORAGE_KEY);
+    const raw = globalThis.localStorage.getItem(VISITOR_REPORTS_STORAGE_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter(
-        (item): item is ActivityLogEntry =>
+        (item): item is StoredVisitorReport =>
           Boolean(
             item &&
               typeof item === 'object' &&
-              typeof (item as ActivityLogEntry).id === 'string' &&
-              typeof (item as ActivityLogEntry).timestamp === 'string' &&
-              typeof (item as ActivityLogEntry).text === 'string',
+              typeof (item as StoredVisitorReport).id === 'string' &&
+              typeof (item as StoredVisitorReport).timestamp === 'string' &&
+              typeof (item as StoredVisitorReport).totalMoney === 'number' &&
+              Array.isArray((item as StoredVisitorReport).encounters),
           ),
       )
-      .slice(0, MAX_ACTIVITY_LOG_ENTRIES);
+      .slice(0, MAX_VISITOR_REPORTS);
   } catch {
     return [];
   }
 }
 
-function saveActivityLogToStorage(entries: readonly ActivityLogEntry[]): void {
+function saveVisitorReportsToStorage(reports: readonly StoredVisitorReport[]): void {
   if (typeof globalThis.localStorage === 'undefined') return;
   try {
     globalThis.localStorage.setItem(
-      ACTIVITY_LOG_STORAGE_KEY,
-      JSON.stringify(entries.slice(0, MAX_ACTIVITY_LOG_ENTRIES)),
+      VISITOR_REPORTS_STORAGE_KEY,
+      JSON.stringify(reports.slice(0, MAX_VISITOR_REPORTS)),
     );
   } catch {
     // Ignorar errores de cuota o modo privado en Safari iOS
@@ -218,7 +214,7 @@ export function createPlayableInitialSaveState(): SaveState {
 
 export class GameStore {
   private readonly repository: SaveRepository;
-  private readonly persistActivityLog: boolean;
+  private readonly persistVisitorReports: boolean;
   private snapshot: GameStoreSnapshot;
   private readonly listeners = new Set<() => void>();
   private readonly mutationListeners = new Set<(event: CloudMutationEvent) => void>();
@@ -227,7 +223,7 @@ export class GameStore {
   private cloudDirty = false;
   private hasLocalUserChangesSinceCloudSync = false;
   private isFreshStarterSave = false;
-  private activitySeq = 0;
+  private visitorReportSeq = 0;
   private mutationSeq = 0;
   private bootLoadedUpdatedAt: string | null = null;
   private resumeAnchorUpdatedAt: string | null = null;
@@ -235,19 +231,19 @@ export class GameStore {
 
   constructor(repository?: SaveRepository) {
     this.repository = repository ?? new LocalSaveRepository();
-    this.persistActivityLog = repository === undefined;
+    this.persistVisitorReports = repository === undefined;
     this.lastTickAtMs = Date.now();
 
     const loaded = this.repository.load();
     let initialState: SaveState;
     let offlineSummary: OfflineSummary | null = null;
     let recentHatches: RecentHatchEvent[] = [];
-    let activityLog: ActivityLogEntry[] = this.persistActivityLog
-      ? loadActivityLogFromStorage()
+    let visitorReports: StoredVisitorReport[] = this.persistVisitorReports
+      ? loadVisitorReportsFromStorage()
       : [];
-    let unreadActivityCount = 0;
+    let unreadVisitorReportsCount = 0;
 
-    if (this.persistActivityLog) {
+    if (this.persistVisitorReports) {
       const cloudMeta = loadCloudSyncMeta();
       this.hasLocalUserChangesSinceCloudSync = cloudMeta.hasUnsyncedUserAction;
     }
@@ -271,16 +267,10 @@ export class GameStore {
           updatedAt: new Date().toISOString(),
         };
         recentHatches = this.extractHatchEvents(tickResult);
-        const tickActivities = this.extractActivityFromTick(tickResult);
-        if (tickActivities.length > 0) {
-          activityLog = [...tickActivities.reverse(), ...activityLog].slice(
-            0,
-            MAX_ACTIVITY_LOG_ENTRIES,
-          );
-          unreadActivityCount = tickActivities.length;
-          if (this.persistActivityLog) {
-            saveActivityLogToStorage(activityLog);
-          }
+        const tickReports = this.extractVisitorReportsFromTick(tickResult);
+        if (tickReports.length > 0) {
+          visitorReports = this.mergeVisitorReports(visitorReports, tickReports);
+          unreadVisitorReportsCount = Math.min(MAX_VISITOR_REPORTS, tickReports.length);
         }
         if (elapsedSeconds >= OFFLINE_BANNER_MIN_SECONDS) {
           offlineSummary = this.buildOfflineSummary(tickResult);
@@ -301,8 +291,8 @@ export class GameStore {
       state: initialState,
       offlineSummary,
       recentHatches,
-      activityLog,
-      unreadActivityCount,
+      visitorReports,
+      unreadVisitorReportsCount,
       feedback: null,
       activeExpedition: null,
     };
@@ -348,124 +338,32 @@ export class GameStore {
     });
   }
 
-  private createActivityEntry(
-    category: ActivityLogCategory,
-    icon: string,
-    text: string,
+  private extractVisitorReportsFromTick(
+    result: TickResult,
     timestamp = new Date().toISOString(),
-  ): ActivityLogEntry {
-    this.activitySeq += 1;
-    return {
-      id: `act-${Date.now()}-${this.activitySeq}`,
-      timestamp,
-      category,
-      icon,
-      text,
-    };
+  ): StoredVisitorReport[] {
+    if (result.visitorReports.length === 0) return [];
+    const nowMs = Date.now();
+    return result.visitorReports.map((report) => {
+      this.visitorReportSeq += 1;
+      return {
+        ...report,
+        id: `vis-${nowMs}-${this.visitorReportSeq}`,
+        timestamp,
+      };
+    });
   }
 
-  private mergeActivityEntries(
-    current: readonly ActivityLogEntry[],
-    added: readonly ActivityLogEntry[],
-  ): ActivityLogEntry[] {
-    if (added.length === 0) return current as ActivityLogEntry[];
-    const merged = [...[...added].reverse(), ...current].slice(0, MAX_ACTIVITY_LOG_ENTRIES);
-    if (this.persistActivityLog) {
-      saveActivityLogToStorage(merged);
+  private mergeVisitorReports(
+    current: readonly StoredVisitorReport[],
+    added: readonly StoredVisitorReport[],
+  ): StoredVisitorReport[] {
+    if (added.length === 0) return current as StoredVisitorReport[];
+    const merged = [...[...added].reverse(), ...current].slice(0, MAX_VISITOR_REPORTS);
+    if (this.persistVisitorReports) {
+      saveVisitorReportsToStorage(merged);
     }
     return merged;
-  }
-
-  private extractActivityFromTick(result: TickResult): ActivityLogEntry[] {
-    const entries: ActivityLogEntry[] = [];
-    const nowIso = new Date().toISOString();
-
-    if (result.visitorsCount > 0 && result.entryFeesEarned > 0) {
-      entries.push(
-        this.createActivityEntry(
-          'other',
-          '🎫',
-          `${result.visitorsCount} visitante(s) en el Safari: +${result.entryFeesEarned} ₽ entradas`,
-          nowIso,
-        ),
-      );
-    }
-
-    for (const cap of result.visitorCaptures) {
-      const shinyPrefix = cap.isShiny ? '✨ ' : '';
-      const peSuffix = cap.specialPointsEarned > 0 ? ` · +${cap.specialPointsEarned} PE` : '';
-      entries.push(
-        this.createActivityEntry(
-          'capture',
-          '🎯',
-          `${shinyPrefix}${cap.speciesName} capturado: +${cap.moneyEarned} ₽${peSuffix}`,
-          nowIso,
-        ),
-      );
-    }
-
-    for (const egg of result.eggsCreated) {
-      const sp = getSpeciesById(egg.speciesId);
-      entries.push(
-        this.createActivityEntry(
-          'egg',
-          '🥚',
-          `Nuevo huevo de ${sp?.name ?? `#${egg.speciesId}`}`,
-          nowIso,
-        ),
-      );
-    }
-
-    for (const record of result.hatched) {
-      const sp = getSpeciesById(record.pokemon.speciesId);
-      const shinyPrefix = record.pokemon.isShiny ? '✨ ' : '';
-      const dest =
-        record.outcome === 'habitat'
-          ? 'Hábitat'
-          : record.outcome === 'released'
-            ? 'Suelta auto'
-            : 'PC';
-      entries.push(
-        this.createActivityEntry(
-          'egg',
-          '🐣',
-          `${shinyPrefix}${sp?.name ?? `#${record.pokemon.speciesId}`} eclosionado → ${dest}`,
-          nowIso,
-        ),
-      );
-    }
-
-    for (const evo of result.evolved) {
-      const fromSp = getSpeciesById(evo.fromSpeciesId);
-      const toSp = getSpeciesById(evo.toSpeciesId);
-      entries.push(
-        this.createActivityEntry(
-          'evolution',
-          '✨',
-          `${fromSp?.name ?? `#${evo.fromSpeciesId}`} evolucionó a ${toSp?.name ?? `#${evo.toSpeciesId}`}`,
-          nowIso,
-        ),
-      );
-    }
-
-    return entries;
-  }
-
-  private appendSingleActivity(
-    category: ActivityLogCategory,
-    icon: string,
-    text: string,
-  ): void {
-    const entry = this.createActivityEntry(category, icon, text);
-    const merged = this.mergeActivityEntries(this.snapshot.activityLog, [entry]);
-    this.snapshot = {
-      ...this.snapshot,
-      activityLog: merged,
-      unreadActivityCount: Math.min(
-        MAX_ACTIVITY_LOG_ENTRIES,
-        this.snapshot.unreadActivityCount + 1,
-      ),
-    };
   }
 
   private emit(): void {
@@ -483,7 +381,7 @@ export class GameStore {
     if (isUserAction) {
       this.isFreshStarterSave = false;
       this.hasLocalUserChangesSinceCloudSync = true;
-      if (this.persistActivityLog) {
+      if (this.persistVisitorReports) {
         const currentMeta = loadCloudSyncMeta();
         saveCloudSyncMeta({
           ...currentMeta,
@@ -525,7 +423,7 @@ export class GameStore {
     if (!this.dirtySinceLastSave) return;
     if (
       options?.passive &&
-      this.persistActivityLog &&
+      this.persistVisitorReports &&
       !this.hasSyncedCloudThisSession &&
       !this.hasLocalUserChangesSinceCloudSync &&
       loadCloudSyncMeta().uid !== null
@@ -564,10 +462,10 @@ export class GameStore {
         ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(0, MAX_RECENT_HATCHES)
         : this.snapshot.recentHatches;
 
-    const newActivities = this.extractActivityFromTick(result);
-    const mergedActivityLog = this.mergeActivityEntries(
-      this.snapshot.activityLog,
-      newActivities,
+    const newReports = this.extractVisitorReportsFromTick(result, new Date(now).toISOString());
+    const mergedVisitorReports = this.mergeVisitorReports(
+      this.snapshot.visitorReports,
+      newReports,
     );
 
     const offlineSummary =
@@ -579,14 +477,14 @@ export class GameStore {
       ...this.snapshot,
       state: nextState,
       recentHatches: mergedHatches,
-      activityLog: mergedActivityLog,
-      unreadActivityCount:
-        newActivities.length > 0
+      visitorReports: mergedVisitorReports,
+      unreadVisitorReportsCount:
+        newReports.length > 0
           ? Math.min(
-              MAX_ACTIVITY_LOG_ENTRIES,
-              this.snapshot.unreadActivityCount + newActivities.length,
+              MAX_VISITOR_REPORTS,
+              this.snapshot.unreadVisitorReportsCount + newReports.length,
             )
-          : this.snapshot.unreadActivityCount,
+          : this.snapshot.unreadVisitorReportsCount,
       offlineSummary,
     };
     this.dirtySinceLastSave = true;
@@ -632,24 +530,24 @@ export class GameStore {
         ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(0, MAX_RECENT_HATCHES)
         : this.snapshot.recentHatches;
 
-    const newActivities = this.extractActivityFromTick(result);
-    const mergedActivityLog = this.mergeActivityEntries(
-      this.snapshot.activityLog,
-      newActivities,
+    const newReports = this.extractVisitorReportsFromTick(result, new Date(now).toISOString());
+    const mergedVisitorReports = this.mergeVisitorReports(
+      this.snapshot.visitorReports,
+      newReports,
     );
 
     this.snapshot = {
       ...this.snapshot,
       state: nextState,
       recentHatches: mergedHatches,
-      activityLog: mergedActivityLog,
-      unreadActivityCount:
-        newActivities.length > 0
+      visitorReports: mergedVisitorReports,
+      unreadVisitorReportsCount:
+        newReports.length > 0
           ? Math.min(
-              MAX_ACTIVITY_LOG_ENTRIES,
-              this.snapshot.unreadActivityCount + newActivities.length,
+              MAX_VISITOR_REPORTS,
+              this.snapshot.unreadVisitorReportsCount + newReports.length,
             )
-          : this.snapshot.unreadActivityCount,
+          : this.snapshot.unreadVisitorReportsCount,
       offlineSummary:
         dtSeconds >= OFFLINE_BANNER_MIN_SECONDS
           ? this.buildOfflineSummary(result)
@@ -693,38 +591,17 @@ export class GameStore {
   }
 
   unlockHabitat = (habitatId: HabitatId): boolean => {
-    const ok = this.applyEngineResult(
+    return this.applyEngineResult(
       unlockHabitat(this.snapshot.state, habitatId),
       '¡Hábitat desbloqueado!',
     );
-    if (ok) {
-      const habitat = HABITAT_MAP[habitatId];
-      this.appendSingleActivity(
-        'other',
-        '🏞️',
-        `Hábitat desbloqueado: ${habitat?.name ?? habitatId}`,
-      );
-      this.emit();
-    }
-    return ok;
   };
 
   upgradeHabitat = (habitatId: HabitatId): boolean => {
-    const ok = this.applyEngineResult(
+    return this.applyEngineResult(
       upgradeHabitat(this.snapshot.state, habitatId),
       '¡Área del hábitat mejorada!',
     );
-    if (ok) {
-      const habitat = HABITAT_MAP[habitatId];
-      const level = this.snapshot.state.habitats[habitatId]?.level ?? 1;
-      this.appendSingleActivity(
-        'other',
-        '⬆️',
-        `${habitat?.name ?? habitatId} mejorado a Nv. ${level}`,
-      );
-      this.emit();
-    }
-    return ok;
   };
 
   unlockGardenPlot = (plotId: number): boolean => {
@@ -753,15 +630,10 @@ export class GameStore {
         return `${crop.icon} +${qty} ${crop.name}`;
       })
       .join(', ');
-    const ok = this.applyEngineResult(
+    return this.applyEngineResult(
       { ok: true, state: result.state },
       `Cosechado: ${summary}.`,
     );
-    if (ok) {
-      this.appendSingleActivity('other', '🌱', `Cosecha: ${summary}`);
-      this.emit();
-    }
-    return ok;
   };
 
   harvestAllPlots = (): boolean => {
@@ -775,15 +647,10 @@ export class GameStore {
         return `${crop.icon} +${qty}`;
       })
       .join(' · ');
-    const ok = this.applyEngineResult(
+    return this.applyEngineResult(
       { ok: true, state: result.state },
       `¡Cosecha completa! ${summary}`,
     );
-    if (ok) {
-      this.appendSingleActivity('other', '🌱', `Cosecha: ${summary}`);
-      this.emit();
-    }
-    return ok;
   };
 
   craftRecipe = (recipeId: CraftableItemId): boolean => {
@@ -845,39 +712,10 @@ export class GameStore {
           )
         : this.snapshot.recentHatches;
 
-    const tonicHatchActivities: ActivityLogEntry[] = result.hatched.map((record) => {
-      const sp = getSpeciesById(record.pokemon.speciesId);
-      const shinyPrefix = record.pokemon.isShiny ? '✨ ' : '';
-      const dest =
-        record.outcome === 'habitat'
-          ? 'Hábitat'
-          : record.outcome === 'released'
-            ? 'Suelta auto'
-            : 'PC';
-      return this.createActivityEntry(
-        'egg',
-        '🐣',
-        `${shinyPrefix}${sp?.name ?? `#${record.pokemon.speciesId}`} eclosionado → ${dest}`,
-        nowIso,
-      );
-    });
-    const mergedActivityLog = this.mergeActivityEntries(
-      this.snapshot.activityLog,
-      tonicHatchActivities,
-    );
-
     this.snapshot = {
       ...this.snapshot,
       state: stamped,
       recentHatches: mergedHatches,
-      activityLog: mergedActivityLog,
-      unreadActivityCount:
-        tonicHatchActivities.length > 0
-          ? Math.min(
-              MAX_ACTIVITY_LOG_ENTRIES,
-              this.snapshot.unreadActivityCount + tonicHatchActivities.length,
-            )
-          : this.snapshot.unreadActivityCount,
       feedback: {
         kind: 'ok',
         text:
@@ -970,11 +808,6 @@ export class GameStore {
         : null,
     };
     if (result.caughtSpeciesName) {
-      this.appendSingleActivity(
-        'capture',
-        '🧭',
-        `${result.caughtSpeciesName} capturado en expedición`,
-      );
       this.emitMutation('immediate', 'expedition_capture');
     } else if (stateChanged) {
       this.emitMutation('debounced', 'expedition_action');
@@ -1094,35 +927,17 @@ export class GameStore {
 
   chooseEvolutionBranch = (pokemonUid: string, targetSpeciesId: number): boolean => {
     const targetSpecies = getSpeciesById(targetSpeciesId);
-    const ok = this.applyEngineResult(
+    return this.applyEngineResult(
       chooseEvolutionBranch(this.snapshot.state, pokemonUid, targetSpeciesId),
       targetSpecies ? `¡Ha evolucionado a ${targetSpecies.name}!` : '¡Evolución completada!',
     );
-    if (ok && targetSpecies) {
-      this.appendSingleActivity('evolution', '✨', `Evolución completada: ${targetSpecies.name}`);
-      this.emit();
-    }
-    return ok;
   };
 
   buyEggFromShop = (offerId: string): boolean => {
-    const offer = this.snapshot.state.eggShop?.offers.find((o) => o.id === offerId);
-    const wasDiscovered = offer
-      ? this.snapshot.state.discoveredSpeciesIds.includes(offer.speciesId)
-      : false;
-    const ok = this.applyEngineResult(
+    return this.applyEngineResult(
       buyEggFromShop(this.snapshot.state, offerId),
       '🥚 ¡Huevo comprado y colocado en la incubadora de tienda!',
     );
-    if (ok && offer) {
-      const sp = getSpeciesById(offer.speciesId);
-      const label = wasDiscovered
-        ? `Huevo de ${sp?.name ?? `#${offer.speciesId}`}`
-        : 'Huevo Misterioso';
-      this.appendSingleActivity('egg', '🥚', `${label} comprado (-${offer.priceMoney} ₽)`);
-      this.emit();
-    }
-    return ok;
   };
 
   refreshEggShop = (): boolean => {
@@ -1163,16 +978,16 @@ export class GameStore {
       state: nextState,
       offlineSummary: null,
       recentHatches: [],
-      activityLog: [],
-      unreadActivityCount: 0,
+      visitorReports: [],
+      unreadVisitorReportsCount: 0,
       activeExpedition: null,
       feedback: {
         kind: 'ok',
         text: `Partida importada (${Math.floor(nextState.money).toLocaleString('es-ES')} ₽).`,
       },
     };
-    if (this.persistActivityLog) {
-      saveActivityLogToStorage([]);
+    if (this.persistVisitorReports) {
+      saveVisitorReportsToStorage([]);
     }
     this.emitMutation('immediate', 'import_save');
     this.emit();
@@ -1189,16 +1004,16 @@ export class GameStore {
       state: fresh,
       offlineSummary: null,
       recentHatches: [],
-      activityLog: [],
-      unreadActivityCount: 0,
+      visitorReports: [],
+      unreadVisitorReportsCount: 0,
       activeExpedition: null,
       feedback: {
         kind: 'ok',
         text: 'Partida reiniciada en el Claro de los Insectos.',
       },
     };
-    if (this.persistActivityLog) {
-      saveActivityLogToStorage([]);
+    if (this.persistVisitorReports) {
+      saveVisitorReportsToStorage([]);
     }
     this.emitMutation('immediate', 'reset_save');
     this.emit();
@@ -1252,8 +1067,8 @@ export class GameStore {
     };
     let offlineSummary: OfflineSummary | null = null;
     let recentHatches: RecentHatchEvent[] = [];
-    let activityLog = this.snapshot.activityLog;
-    let unreadActivityCount = this.snapshot.unreadActivityCount;
+    let visitorReports = this.snapshot.visitorReports;
+    let unreadVisitorReportsCount = this.snapshot.unreadVisitorReportsCount;
 
     const elapsedSeconds = this.computeElapsedSecondsSince(remoteState.updatedAt);
     if (elapsedSeconds >= 2) {
@@ -1263,12 +1078,12 @@ export class GameStore {
         updatedAt: new Date().toISOString(),
       };
       recentHatches = this.extractHatchEvents(tickResult);
-      const tickActivities = this.extractActivityFromTick(tickResult);
-      if (tickActivities.length > 0) {
-        activityLog = this.mergeActivityEntries(activityLog, tickActivities);
-        unreadActivityCount = Math.min(
-          MAX_ACTIVITY_LOG_ENTRIES,
-          unreadActivityCount + tickActivities.length,
+      const tickReports = this.extractVisitorReportsFromTick(tickResult);
+      if (tickReports.length > 0) {
+        visitorReports = this.mergeVisitorReports(visitorReports, tickReports);
+        unreadVisitorReportsCount = Math.min(
+          MAX_VISITOR_REPORTS,
+          unreadVisitorReportsCount + tickReports.length,
         );
       }
       if (elapsedSeconds >= OFFLINE_BANNER_MIN_SECONDS) {
@@ -1288,8 +1103,8 @@ export class GameStore {
       state: nextState,
       offlineSummary,
       recentHatches,
-      activityLog,
-      unreadActivityCount,
+      visitorReports,
+      unreadVisitorReportsCount,
       activeExpedition: null,
       feedback: {
         kind: 'ok',
@@ -1299,26 +1114,29 @@ export class GameStore {
     this.emit();
   };
 
-  markActivityLogRead = (): void => {
-    if (this.snapshot.unreadActivityCount === 0) return;
+  markVisitorReportsRead = (): void => {
+    if (this.snapshot.unreadVisitorReportsCount === 0) return;
     this.snapshot = {
       ...this.snapshot,
-      unreadActivityCount: 0,
+      unreadVisitorReportsCount: 0,
     };
     this.emit();
   };
 
-  clearActivityLog = (): void => {
-    if (this.snapshot.activityLog.length === 0 && this.snapshot.unreadActivityCount === 0) {
+  clearVisitorReports = (): void => {
+    if (
+      this.snapshot.visitorReports.length === 0 &&
+      this.snapshot.unreadVisitorReportsCount === 0
+    ) {
       return;
     }
-    if (this.persistActivityLog) {
-      saveActivityLogToStorage([]);
+    if (this.persistVisitorReports) {
+      saveVisitorReportsToStorage([]);
     }
     this.snapshot = {
       ...this.snapshot,
-      activityLog: [],
-      unreadActivityCount: 0,
+      visitorReports: [],
+      unreadVisitorReportsCount: 0,
     };
     this.emit();
   };

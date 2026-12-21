@@ -12,12 +12,12 @@ import { useGameStore } from './store/gameStore';
 import { formatDuration, formatMoney } from './utils/formatters';
 import { MAIN_TAB_ORDER, type MainTab } from './input';
 import { ActionPrompt } from './components/ActionPrompt';
-import { ActivityLogModal } from './components/ActivityLogModal';
 import { NavBar } from './components/NavBar';
 import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
 import { TabErrorBoundary } from './components/TabErrorBoundary';
+import { VisitorReportModal } from './components/VisitorReportModal';
 import { ExpeditionView } from './views/ExpeditionView';
 import { HabitatsView } from './views/HabitatsView';
 import { PcHubView } from './views/PcHubView';
@@ -29,8 +29,8 @@ export function App() {
   const {
     state,
     offlineSummary,
-    activityLog,
-    unreadActivityCount,
+    visitorReports,
+    unreadVisitorReportsCount,
     feedback,
     activeExpedition,
     store,
@@ -41,7 +41,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<MainTab>('habitats');
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [activityLogOpen, setActivityLogOpen] = useState(false);
+  const [visitorReportOpen, setVisitorReportOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
   useEffect(() => {
@@ -64,24 +64,24 @@ export function App() {
   }, [feedback, store]);
 
   const handleTabPrev = useCallback(() => {
-    if (settingsOpen || activityLogOpen || selectedFamilyId !== null) return;
+    if (settingsOpen || visitorReportOpen || selectedFamilyId !== null) return;
     setActiveTab((prev) => {
       const idx = MAIN_TAB_ORDER.indexOf(prev);
       return MAIN_TAB_ORDER[(idx - 1 + MAIN_TAB_ORDER.length) % MAIN_TAB_ORDER.length];
     });
-  }, [activityLogOpen, selectedFamilyId, settingsOpen]);
+  }, [visitorReportOpen, selectedFamilyId, settingsOpen]);
 
   const handleTabNext = useCallback(() => {
-    if (settingsOpen || activityLogOpen || selectedFamilyId !== null) return;
+    if (settingsOpen || visitorReportOpen || selectedFamilyId !== null) return;
     setActiveTab((prev) => {
       const idx = MAIN_TAB_ORDER.indexOf(prev);
       return MAIN_TAB_ORDER[(idx + 1) % MAIN_TAB_ORDER.length];
     });
-  }, [activityLogOpen, selectedFamilyId, settingsOpen]);
+  }, [visitorReportOpen, selectedFamilyId, settingsOpen]);
 
   const handleCancel = useCallback(() => {
-    if (activityLogOpen) {
-      setActivityLogOpen(false);
+    if (visitorReportOpen) {
+      setVisitorReportOpen(false);
       return;
     }
     if (settingsOpen) {
@@ -95,21 +95,21 @@ export function App() {
     if (activeTab === 'expeditions' && activeExpedition) {
       store.exitExpedition();
     }
-  }, [activeExpedition, activeTab, activityLogOpen, selectedFamilyId, settingsOpen, store]);
+  }, [activeExpedition, activeTab, visitorReportOpen, selectedFamilyId, settingsOpen, store]);
 
   const handleQuickAction = useCallback(() => {
-    if (activityLogOpen) {
-      setActivityLogOpen(false);
+    if (visitorReportOpen) {
+      setVisitorReportOpen(false);
     } else if (settingsOpen) {
       setSettingsOpen(false);
     } else if (selectedFamilyId === null) {
       setSettingsOpen(true);
     }
-  }, [activityLogOpen, selectedFamilyId, settingsOpen]);
+  }, [visitorReportOpen, selectedFamilyId, settingsOpen]);
 
-  const handleOpenActivityLog = useCallback(() => {
-    setActivityLogOpen(true);
-    store.markActivityLogRead();
+  const handleOpenVisitorReport = useCallback(() => {
+    setVisitorReportOpen(true);
+    store.markVisitorReportsRead();
   }, [store]);
 
   const handleStartMateSearch = useCallback(
@@ -156,11 +156,11 @@ export function App() {
         satisfaction={state.satisfaction}
         economy={economy}
         pendingEvolutionsCount={pendingEvolutionsCount}
-        unreadActivityCount={unreadActivityCount}
+        unreadVisitorReportsCount={unreadVisitorReportsCount}
         isOnline={isOnline}
         cloudSyncStatus={cloudSync.status}
         cloudSignedIn={cloudSync.user !== null}
-        onOpenActivityLog={handleOpenActivityLog}
+        onOpenVisitorReport={handleOpenVisitorReport}
         onOpenSettings={() => setSettingsOpen(true)}
         onGoToPendingEvolutions={() => setActiveTab('pc')}
       />
@@ -299,11 +299,11 @@ export function App() {
         onClose={() => setSelectedFamilyId(null)}
       />
 
-      <ActivityLogModal
-        isOpen={activityLogOpen}
-        entries={activityLog}
-        onClear={store.clearActivityLog}
-        onClose={() => setActivityLogOpen(false)}
+      <VisitorReportModal
+        isOpen={visitorReportOpen}
+        reports={visitorReports}
+        onClear={store.clearVisitorReports}
+        onClose={() => setVisitorReportOpen(false)}
       />
 
       <SettingsModal
