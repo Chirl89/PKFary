@@ -1324,52 +1324,72 @@ export function enforceAutoReleaseForGroup(
     }
 
     // 3. Si todos los hábitats compatibles están llenos, comprobamos si el recién llegado
-    //    vale más ₽ que el ejemplar más barato (no Shiny ni Legendario) del hábitat destino.
+    //    vale más ₽ que el ejemplar más barato (no Shiny ni Legendario) primero en el hábitat
+    //    destino elegido (si es compatible) y, en su defecto, en el resto de hábitats compatibles
+    //    desbloqueados (ej. Charmander en Fuego cuando Charizard apunta a Volador, o 2.º tipo).
     const preferredId = config.targetHabitatId;
-    const preferredHabitat = preferredId ? nextHabitats[preferredId] : undefined;
-    if (
-      preferredId &&
-      preferredHabitat?.unlocked &&
-      preferredHabitat.capacity > 0 &&
-      isSpeciesCompatibleWithHabitat(displaced.speciesId, preferredId)
-    ) {
-      const displacedValue = calculateVisitorCaptureReward(displaced).money;
-      let cheapestUid: string | null = null;
-      let cheapestMoney = Infinity;
-      let cheapestScore = Infinity;
-
-      for (const occUid of preferredHabitat.pokemonUids) {
-        const occ = pokemonByUid.get(occUid);
-        if (!occ || occ.isShiny) continue;
-        const occSpecies = getSpeciesById(occ.speciesId);
-        if (occSpecies?.isLegendary) continue;
-
-        const occMoney = calculateVisitorCaptureReward(occ).money;
-        const occScore = calculateGeneticScore(occ);
-        if (
-          occMoney < cheapestMoney ||
-          (occMoney === cheapestMoney && occScore < cheapestScore)
-        ) {
-          cheapestMoney = occMoney;
-          cheapestScore = occScore;
-          cheapestUid = occUid;
+    const displacedSpecies = getSpeciesById(displaced.speciesId);
+    if (preferredId && displacedSpecies) {
+      const compatibleIds = getCompatibleHabitatIds(displacedSpecies);
+      const replacementHabitatIds: HabitatId[] = [];
+      if (compatibleIds.includes(preferredId)) {
+        replacementHabitatIds.push(preferredId);
+      }
+      for (const hId of compatibleIds) {
+        if (hId !== preferredId) {
+          replacementHabitatIds.push(hId);
         }
       }
 
-      if (cheapestUid !== null && displacedValue > cheapestMoney) {
-        nextHabitats = {
-          ...nextHabitats,
-          [preferredId]: {
-            ...preferredHabitat,
-            pokemonUids: [
-              ...preferredHabitat.pokemonUids.filter((uid) => uid !== cheapestUid),
-              displaced.uid,
-            ],
-          },
-        };
-        movedToHabitatMap.delete(cheapestUid);
-        releasedUids.add(cheapestUid);
-        movedToHabitatMap.set(displaced.uid, preferredId);
+      const displacedValue = calculateVisitorCaptureReward(displaced).money;
+      let replacedInHabitat = false;
+
+      for (const candidateHabitatId of replacementHabitatIds) {
+        const candidateHabitat = nextHabitats[candidateHabitatId];
+        if (!candidateHabitat?.unlocked || candidateHabitat.capacity <= 0) continue;
+
+        let cheapestUid: string | null = null;
+        let cheapestMoney = Infinity;
+        let cheapestScore = Infinity;
+
+        for (const occUid of candidateHabitat.pokemonUids) {
+          const occ = pokemonByUid.get(occUid);
+          if (!occ || occ.isShiny) continue;
+          const occSpecies = getSpeciesById(occ.speciesId);
+          if (occSpecies?.isLegendary) continue;
+
+          const occMoney = calculateVisitorCaptureReward(occ).money;
+          const occScore = calculateGeneticScore(occ);
+          if (
+            occMoney < cheapestMoney ||
+            (occMoney === cheapestMoney && occScore < cheapestScore)
+          ) {
+            cheapestMoney = occMoney;
+            cheapestScore = occScore;
+            cheapestUid = occUid;
+          }
+        }
+
+        if (cheapestUid !== null && displacedValue > cheapestMoney) {
+          nextHabitats = {
+            ...nextHabitats,
+            [candidateHabitatId]: {
+              ...candidateHabitat,
+              pokemonUids: [
+                ...candidateHabitat.pokemonUids.filter((uid) => uid !== cheapestUid),
+                displaced.uid,
+              ],
+            },
+          };
+          movedToHabitatMap.delete(cheapestUid);
+          releasedUids.add(cheapestUid);
+          movedToHabitatMap.set(displaced.uid, candidateHabitatId);
+          replacedInHabitat = true;
+          break;
+        }
+      }
+
+      if (replacedInHabitat) {
         continue;
       }
     }
