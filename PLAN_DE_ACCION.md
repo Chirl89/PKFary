@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.27.0`
+* **Versión Activa:** `0.28.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -38,11 +38,12 @@
 | 24.0 | Filtro "Con Cría" Estricto (2/2) y Barra de Progreso Global en Zona de Cría | Filtro rápido `Con Cría (N)` restringido a parejas válidas (`validPairsCount > 0`, excluyendo `1/2`) y barra de progreso en vivo en las tarjetas de `PcHubView` (verde en cría con `%` y cuenta atrás en PC, índigo en incubación y barra ultrafina `h-1` en móvil) | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 25.0 | Visitantes Realistas (5 Safari Balls), Cría/Evolución Ágiles y Legendarios Capturables | Rebalanceo integral del bucle: visitantes con `5` Safari Balls y probabilidades reales de captura/huida rotando por hábitats más poblados, tasa de entrada `1–20 ₽` por variedad (`sqrt` sobre `1..1.000`), intervalo dinámico por felicidad × población exhibida, modal de desglose `😊`, cría/incubación aceleradas (`13/24/45/70 min`), curva XP en 2 tramos (`Nv. 1–55` ágil / `56–100` dura) y Legendarios capturables en hábitat con re-aparición en expediciones al completar el área | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 | 26.0 | Ganancia de XP (`1×`) en Zona de Cría | Activación de la subida orgánica de nivel a ritmo `1×` (`BREEDING_XP_RATE_FACTOR = 1`) para todos los reproductores en Zona de Cría (`location === 'breeding'`), tanto en vivo como en simulación offline | Gemini 4 Carbon / Hydrogen | implementado |
+| 27.0 | Hábitats estilo Rutas Pokémon SoulSilver y Sprites Acompañantes | Extracción de los `1.052/1.052` sprites acompañantes de ChirlGold (normal + shiny, 4 direcciones × 2 frames), 18 mapas de ruta pixel-art SoulSilver (`768×384` WebP) con máscaras de colisión `24×12` individuales, renderizado Canvas 2D `640×320` a escala entera 1:1, cartel de madera HGSS, Top 10 especies únicas más caras con relleno hasta 10 y caché PWA `CacheFirst` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.27.0`)
-* **Estado:** Los 27 hitos (`Paso 0.0` → `Paso 26.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (76/76) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.28.0`)
+* **Estado:** Los 28 hitos (`Paso 0.0` → `Paso 27.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (79/79) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.

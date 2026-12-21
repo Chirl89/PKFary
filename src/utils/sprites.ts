@@ -6,3 +6,22 @@ export function getSpriteUrl(slug: string, isShiny = false): string {
 export function getFallbackSpriteUrl(slug: string): string {
   return `https://play.pokemonshowdown.com/sprites/dex/${slug}.png`;
 }
+
+/**
+ * URL local/PWA de la hoja de sprites acompañante estilo SoulSilver/ChirlGold
+ * (8 frames horizontales: arriba×2, abajo×2, izquierda×2, derecha×2).
+ * Respeta `import.meta.env.BASE_URL` para despliegue en GitHub Pages (`/PKFary/`).
+ */
+export function getFollowerSpriteUrl(speciesId: number, isShiny = false): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return isShiny
+    ? `${normalizedBase}followers/shiny/${speciesId}.png`
+    : `${normalizedBase}followers/${speciesId}.png`;
+}
+
+export function getHabitatBackdropUrl(habitatId: string): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}habitats/${habitatId}.webp`;
+}
