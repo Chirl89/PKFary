@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.21.0`
+* **Versión Activa:** `0.22.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -32,11 +32,12 @@
 | 18.0 | Reconciliación Cloud Persistente al Abrir, Refrescar y Volver al Foco | Persistencia de metadatos cloud (`pkfary_cloud_meta_v1`) que sobrevive a cierres y `F5`, lectura forzada de servidor (`getDocFromServer`), bloqueo de guardado pasivo previo a reconciliación para no envenenar `updatedAt`, re-sincronización al recuperar foco en PC (`window.focus`) y banner `offlineSummary` + log `📜` al aplicar progreso offline sobre partidas descargadas de la nube | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 | 19.0 | Autosuelta por Mejoras, Última Etapa Evolutiva y Bono por Evolución | Reserva inteligente con `autoRelease=true` que solo conserva mejoras reales de reproductores (por género/Ditto) e intocables, nueva opción `autoReleaseFinalStageOnly` que retiene pre-evoluciones en Reserva hasta evolucionar a su etapa final (con pausa pasiva `⏳ Esperando evo` al llenar 5 huecos y barrido automático al evolucionar), y bono económico exacto `+0/+1/+2 ₽` por etapa evolutiva (`getEvolutionStageIndex`) | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 | 20.0 | Historial de Capturas de Visitantes por Hábitat (10 Últimas + Top 10 Más Caras) | División del registro de capturas de visitantes en dos paneles independientes por hábitat (`🕒 10 últimas capturas` y `💎 Top 10 más caras` con ranking `#1–#10`), persistidos en `HabitatState` (`saveVersion: 1`, sincronizable en nube) desde el motor puro `economyEngine.ts` y limpieza del historial global redundante en RAM | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
+| 21.0 | Zona de Cría Móvil Minimalista, Exclusión de Hábitats y Avisos de Seguridad | Cuadrícula minimalista de 2 columnas y filtros compactos en móvil (`< sm`) manteniendo tarjetas completas en PC, ocultación en Zona de Cría de especies solo en hábitats, listado principal exclusivo de Reserva en `SpeciesDetailSheet` con acordeón colapsado `En hábitats`, y avisos con confirmación al alojar/soltar el último Pokémon o el último de su género (`getPokemonExposureWarning`) | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.21.0`)
-* **Estado:** Los 21 hitos (`Paso 0.0` → `Paso 20.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (72/72) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.22.0`)
+* **Estado:** Los 22 hitos (`Paso 0.0` → `Paso 21.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (73/73) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.

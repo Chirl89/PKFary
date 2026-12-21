@@ -8,10 +8,12 @@ import {
   getHabitatIncomeMultiplier,
   getHabitatUpgradeCost,
   getNextHabitatUnlockCost,
+  getPokemonExposureWarning,
   getPokemonGroupId,
   HABITAT_INCOME_BONUS_PER_LEVEL,
   isSpeciesCompatibleWithHabitat,
   MAX_HABITAT_LEVEL,
+  type PokemonExposureWarning,
   type SafariEconomySnapshot,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
@@ -36,6 +38,11 @@ export function HabitatsView({
 }: HabitatsViewProps) {
   const [selectedHabitatId, setSelectedHabitatId] = useState<HabitatId>('bicho');
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
+  const [confirmHouse, setConfirmHouse] = useState<{
+    uid: string;
+    habitatId: HabitatId;
+    warning: PokemonExposureWarning;
+  } | null>(null);
 
   const visibleHabitats = useMemo(
     () =>
@@ -428,60 +435,107 @@ export function HabitatsView({
                     const sp = getSpeciesById(mon.speciesId);
                     if (!sp) return null;
                     const isFull = selectedState.pokemonUids.length >= selectedState.capacity;
+                    const warning = getPokemonExposureWarning(state, mon.uid, 'habitat');
+                    const isConfirming =
+                      confirmHouse !== null &&
+                      confirmHouse.uid === mon.uid &&
+                      confirmHouse.habitatId === selectedHabitatId;
 
                     return (
                       <div
                         key={mon.uid}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2"
+                        className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2"
                       >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <PokemonSprite
-                            slug={sp.slug}
-                            name={sp.name}
-                            isShiny={mon.isShiny}
-                            size={44}
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                              <span className="truncate">{sp.name}</span>
-                              {mon.gender && (
-                                <span
-                                  className={
-                                    mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'
-                                  }
-                                >
-                                  {mon.gender === 'M' ? '♂' : '♀'}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <PokemonSprite
+                              slug={sp.slug}
+                              name={sp.name}
+                              isShiny={mon.isShiny}
+                              size={44}
+                            />
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-white">
+                                <span className="truncate">{sp.name}</span>
+                                {mon.gender && (
+                                  <span
+                                    className={
+                                      mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'
+                                    }
+                                  >
+                                    {mon.gender === 'M' ? '♂' : '♀'}
+                                  </span>
+                                )}
+                                {warning && (
+                                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                                    ⚠️ {warning.title}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-400">
+                                <span>Nv.{mon.level}</span>
+                                <span>·</span>
+                                <span>IVs {calculateIvPercent(mon.ivs)}%</span>
+                                <span>·</span>
+                                <span>
+                                  {mon.location === 'habitat' && mon.habitatId
+                                    ? `En ${HABITAT_MAP[mon.habitatId].type}`
+                                    : 'Reserva'}
                                 </span>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-400">
-                              <span>Nv.{mon.level}</span>
-                              <span>·</span>
-                              <span>IVs {calculateIvPercent(mon.ivs)}%</span>
-                              <span>·</span>
-                              <span>
-                                {mon.location === 'habitat' && mon.habitatId
-                                  ? `En ${HABITAT_MAP[mon.habitatId].type}`
-                                  : mon.location === 'evaluation'
-                                    ? 'Evaluación'
-                                    : 'PC'}
-                              </span>
+                              </div>
                             </div>
                           </div>
+
+                          <button
+                            type="button"
+                            disabled={isFull}
+                            onClick={() => {
+                              if (warning) {
+                                setConfirmHouse({
+                                  uid: mon.uid,
+                                  habitatId: selectedHabitatId,
+                                  warning,
+                                });
+                                return;
+                              }
+                              store.assignToHabitat(mon.uid, selectedHabitatId);
+                            }}
+                            className={`min-h-11 shrink-0 rounded-xl px-3 text-xs font-semibold transition ${
+                              isFull
+                                ? 'cursor-not-allowed bg-slate-800 text-slate-500'
+                                : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                            }`}
+                          >
+                            {isFull ? 'Lleno' : 'Alojar'}
+                          </button>
                         </div>
 
-                        <button
-                          type="button"
-                          disabled={isFull}
-                          onClick={() => store.assignToHabitat(mon.uid, selectedHabitatId)}
-                          className={`min-h-11 shrink-0 rounded-xl px-3 text-xs font-semibold transition ${
-                            isFull
-                              ? 'cursor-not-allowed bg-slate-800 text-slate-500'
-                              : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                          }`}
-                        >
-                          {isFull ? 'Lleno' : 'Alojar'}
-                        </button>
+                        {isConfirming && (
+                          <div className="space-y-2 rounded-xl border border-amber-500/45 bg-amber-950/35 p-2.5">
+                            <p className="text-xs font-semibold text-amber-200">
+                              ⚠️ {confirmHouse.warning.message}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  store.assignToHabitat(mon.uid, selectedHabitatId);
+                                  setConfirmHouse(null);
+                                }}
+                                className="min-h-10 rounded-xl bg-amber-400 px-3 text-xs font-bold text-slate-950 hover:bg-amber-300"
+                              >
+                                Alojar igualmente
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmHouse(null)}
+                                className="min-h-10 rounded-xl bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
