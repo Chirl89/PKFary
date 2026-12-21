@@ -425,3 +425,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 16 queda cerrado y fusionado en `main` en `v0.17.0` (`eslint` 0/0, `vitest` 63/63 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.18.0] - Paso 17.0: Sincronización Reactiva en Nube y Blindaje Anti-Sobrescritura
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Blindado el sistema de guardado y sincronización en la nube (Firebase Firestore) para eliminar riesgos de pérdida de progreso entre dispositivos (iOS PWA ↔ PC): ahora sube automáticamente tras cada acción relevante del jugador (agrupando clics rápidos con *debounce* de `2,5 s` y subiendo en `400 ms` tras capturas o fin de expedición), mantiene el respaldo cada `60 s` solo cuando existen cambios pendientes, reconcilia obligatoriamente contra la nube antes de permitir ningún `push` al abrir o volver de segundo plano, impide que una partida virgen recién creada pise una partida existente en la nube y muestra estado vivo `☁️•` en el HUD.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Mutaciones reactivas y anclas temporales (`src/store/gameStore.ts`, `src/persistence/localSaveRepository.ts`):**
+  - Añadido `subscribeMutations` con prioridades `'debounced'` (gestión de cría, suelta, hábitats, evolución, eventos en vivo) e `'immediate'` (captura en expedición, salida de expedición, importar/reiniciar partida).
+  - `handleVisibilityResume()` congela `resumeAnchorUpdatedAt` con el `updatedAt` previo al tick offline hasta completar la reconciliación cloud; `isFreshUntouchedSave()` identifica partidas vírgenes en dispositivos nuevos sin acciones del usuario.
+  - `exportSaveJson(..., { preserveUpdatedAt: true })` usado en `LocalSaveRepository.save()` y `FirebaseCloudSaveRepository.push()` para mantener `updatedAt` exacto entre el documento Firestore y el `payloadJson`.
+- **Reconciliación blindada y cola anti-colisión (`src/persistence/cloudSaveRepository.ts`, `src/hooks/useCloudSync.ts`):**
+  - `compareLocalAndRemoteSave()` protege partidas vírgenes (`localIsFreshStarter` → `'remote_newer'`) y detecta escrituras intermedias de otro dispositivo vía `lastKnownRemoteUpdatedAt` (adopta remoto si solo hubo ticks pasivos; abre conflicto si hubo acciones locales divergentes).
+  - `useCloudSync` bloquea cualquier push automático hasta cerrar la reconciliación inicial o tras volver a `visible` (`reconciledRef`), encadena mutaciones concurrentes mediante `pendingPushRef` y reintenta automáticamente al recuperar conexión (`window.online`).
+- **UI y Tests (`src/components/SafariHeader.tsx`, `src/components/SettingsModal.tsx`, `tests/persistence/cloudSaveRepository.test.ts`, `tests/store/gameStore.test.ts`):**
+  - Nuevo estado `CloudSyncStatus = 'pending'` (`☁️•` en `SafariHeader`, *"Pendiente de subir"* en `SettingsModal`).
+  - Añadidos 3 tests unitarios de regresión (**66/66 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 17 queda cerrado y fusionado en `main` en `v0.18.0` (`eslint` 0/0, `vitest` 66/66 y `tsc -b && vite build` PWA en verde).
