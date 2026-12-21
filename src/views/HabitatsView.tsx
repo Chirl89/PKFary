@@ -13,6 +13,8 @@ import {
   isPerfectPokemon,
   isSpeciesCompatibleWithHabitat,
   MAX_HABITAT_LEVEL,
+  VISITOR_MAX_ENCOUNTERS,
+  VISITOR_SAFARI_BALLS,
   type LockedHabitatCompatibleStats,
   type PokemonExposureWarning,
   type SafariEconomySnapshot,
@@ -330,7 +332,8 @@ export function HabitatsView({
                   : 'Pausados'}
               </div>
               <div className="mt-0.5 text-[10px] text-slate-500">
-                Entrada {formatMoney(economy.visitorEntryFee)} · 5 Balls
+                Entrada {formatMoney(economy.visitorEntryFee)} · {VISITOR_SAFARI_BALLS} Balls /{' '}
+                {VISITOR_MAX_ENCOUNTERS} enc.
               </div>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">

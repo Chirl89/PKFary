@@ -38,6 +38,7 @@ import {
   unlockHabitat,
   VISITOR_ENTRY_FEE_MAX,
   VISITOR_ENTRY_FEE_MIN,
+  VISITOR_MAX_ENCOUNTERS,
   VISITOR_SAFARI_BALLS,
 } from '../../src/engine';
 import { getSpeciesById } from '../../src/data/speciesCatalog';
@@ -524,19 +525,34 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
       if (r.ok) state = r.state;
     }
 
-    // Forzamos captura en cada una de las 5 Safari Balls (rng = 0.0) en exactamente 1 visita
+    // Forzamos captura en cada lanzamiento (rng = 0.0) en exactamente 1 visita:
+    // con 10 Safari Balls y tope de 6 encuentros, captura exactamente 6 ejemplares y sobran 4 balls.
     const eco = processEconomyTick(state, 1200, { next: () => 0.0 });
     expect(eco.visitorsCount).toBe(1);
-    expect(eco.visitorCaptures).toHaveLength(VISITOR_SAFARI_BALLS);
-    // Alterna entre bicho (4) -> agua (3) -> bicho (3) -> agua (2) -> bicho (2)
+    expect(eco.visitorCaptures).toHaveLength(VISITOR_MAX_ENCOUNTERS);
+    expect(eco.visitorReports[0]?.ballsTotal).toBe(VISITOR_SAFARI_BALLS);
+    expect(eco.visitorReports[0]?.ballsUsed).toBe(VISITOR_MAX_ENCOUNTERS);
+    expect(eco.visitorReports[0]?.encounters).toHaveLength(VISITOR_MAX_ENCOUNTERS);
+    // Alterna entre bicho (4) -> agua (3) -> bicho (3) -> agua (2) -> bicho (2) -> agua (1)
     expect(eco.visitorCaptures.map((c) => c.habitatId)).toEqual([
       'bicho',
       'agua',
       'bicho',
       'agua',
       'bicho',
+      'agua',
     ]);
     expect(eco.entryFeesEarned).toBe(calculateVisitorEntryFee(2));
+
+    // Si falla todas las capturas y no huye (rng = 0.999), gasta las 10 Safari Balls en 1 encuentro
+    const stubbornEco = processEconomyTick(state, 1200, { next: () => 0.999 });
+    expect(stubbornEco.visitorsCount).toBe(1);
+    expect(stubbornEco.visitorCaptures).toHaveLength(0);
+    expect(stubbornEco.visitorReports[0]?.ballsTotal).toBe(VISITOR_SAFARI_BALLS);
+    expect(stubbornEco.visitorReports[0]?.ballsUsed).toBe(VISITOR_SAFARI_BALLS);
+    expect(stubbornEco.visitorReports[0]?.encounters).toHaveLength(1);
+    expect(stubbornEco.visitorReports[0]?.encounters[0]?.outcome).toBe('out_of_balls');
+    expect(stubbornEco.visitorReports[0]?.encounters[0]?.ballsThrown).toBe(VISITOR_SAFARI_BALLS);
   });
 
   it('Paso 29: felicidad global nunca baja al abrir hábitats nuevos y termostato de visitantes acelera por encima del 55 % de ocupación', () => {

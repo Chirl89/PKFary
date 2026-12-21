@@ -17,6 +17,8 @@ import {
   canStartExpedition,
   createPokemonInstance,
   createSeededRng,
+  EXPEDITION_ENCOUNTERS_PER_RUN,
+  EXPEDITION_SAFARI_BALLS,
   findMateSearchInfoForGroup,
   generateWildEncounter,
   getLockedHabitatCompatibleStats,
@@ -41,6 +43,12 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
   it('cubre las 1.052 especies en 72 zonas icónicas (8 por región) sin soft-locks ni IDs fuera de región', () => {
     expect(REGIONS).toHaveLength(9);
     expect(EXPEDITION_ZONES).toHaveLength(72);
+
+    // Todas las expediciones ofrecen exactamente 10 Safari Balls y 6 encuentros
+    for (const zone of EXPEDITION_ZONES) {
+      expect(zone.safariBalls).toBe(EXPEDITION_SAFARI_BALLS);
+      expect(zone.encountersPerRun).toBe(EXPEDITION_ENCOUNTERS_PER_RUN);
+    }
 
     // Verificar que cada especie del catálogo pertenece a exactamente 1 región
     const totalInRegions = REGIONS.reduce(
