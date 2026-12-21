@@ -712,3 +712,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 28 queda cerrado y fusionado en `main` en `v0.29.0` (`eslint` 0/0, `vitest` 81/81 y `tsc -b && vite build` PWA en verde).
+
+
+
+---
+
+## [v0.30.0] - Paso 29.0: Autosuelta Opción A, Felicidad Global y Termostato de Visitantes 50–60 %
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Mejorada la **autosuelta automática (`autoRelease`)** con estrategia **Opción A** ante hábitats llenos (fallback a 2.º hábitat compatible en doble tipo + sustitución del ejemplar más barato no-Shiny/no-Legendario si el nuevo vale más `₽`), reajustada la **Felicidad del Safari (`😊`)** a valores absolutos globales sin penalizar la expansión, y calibrado el **ciclo de visitantes** con un termostato centrado en el **50–60 % de ocupación por hábitat**, cadencia estable y cuenta atrás en vivo `Próximo visitante`.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Autosuelta Opción A (`src/engine/habitatEngine.ts`):**
+  - `enforceAutoReleaseForGroup()` busca primero hueco en `targetHabitatId`, luego en cualquier otro hábitat compatible desbloqueado (priorizando el de menor ocupación) y, si todos están llenos, reemplaza al ocupante más barato en `₽` (protegiendo Shinies y Legendarios) cuando el recién llegado tiene mayor valor de captura.
+- **Felicidad global y termostato de visitantes (`src/engine/economyEngine.ts`, `src/engine/constants.ts`):**
+  - Nuevo desglose `SatisfactionBreakdown` sobre techos absolutos (`SATISFACTION_HABITATS_CAP = 18`, `SATISFACTION_POPULATION_CAP = 1000`, `SATISFACTION_VARIETY_CAP = 1000`, `SATISFACTION_SPECIALS_CAP = 50`) con curvas `sqrt` para que expandir el Safari siempre sume.
+  - `calculateHabitatOccupancyPressure()` y `calculateVisitorOccupancyFactor()` centrados en `VISITOR_TARGET_OCCUPANCY = 0.55` (`0.40× → 1.0× → 5.0×`, `VISITOR_ARRIVAL_BASE_SECONDS = 900`, `MIN_VISITOR_ARRIVAL_SECONDS = 2`), ordenando la ruta del visitante por mayor `%` de ocupación (`fillRatio`) y manteniendo selección uniforme por ejemplar dentro de cada hábitat.
+  - Cálculo de `visitorIntervalSeconds` sobre `targetSatisfaction` (eliminando la deriva ascendente mientras converge `state.satisfaction`) y exposición de `nextVisitorInSeconds` en `SafariEconomySnapshot`.
+- **UI y Tests (`src/components/SafariHeader.tsx`, `tests/engine/*.test.ts`):**
+  - Actualizado el modal `😊` con los nuevos bloques globales y la fila descendente **Próximo visitante**.
+  - Añadidos 2 tests unitarios validando la Opción A de autosuelta, la felicidad global no decreciente al expandir y el termostato de ocupación (**83/83 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 29 queda cerrado y fusionado en `main` en `v0.30.0` (`eslint` 0/0, `vitest` 83/83 y `tsc -b && vite build` PWA en verde).

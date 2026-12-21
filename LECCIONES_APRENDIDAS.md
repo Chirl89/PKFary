@@ -296,3 +296,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* En Pasos 2–9 se comprobaba `inheritedBranchId` antes que `resolveSingleFinalStageId(speciesId)` en `getSpeciesGroupId()` y solo se limpiaba `inheritedBranchId` cuando `inheritedBranchId === newSpecies.id`.
   - *Causa técnica:* Divergir manualmente de la rama heredada dejaba un `inheritedBranchId` huérfano que sobrescribía la especie física final del Pokémon.
   - *Solución Definitiva Comprobada:* Priorizar siempre `resolveSingleFinalStageId(speciesId)` en `getSpeciesGroupId()`, limpiar `inheritedBranchId` en `applyEvolutionToInstance()` al alcanzar cualquier etapa final o rama desde la que el destino heredado ya no sea alcanzable (`!canReachEvolutionTarget`), y sanear residuos en `migrateSpeciesConfigsToFinalStage()` al cargar partidas existentes.
+
+
+
+* **Felicidad relativa que penalizaba expandir y deriva ascendente del intervalo de visitantes (Paso 29):**
+  - *Problema:* Calcular la ocupación de felicidad como `totalExhibited / totalUnlockedCapacity` hacía que comprar o mejorar hábitats bajara la felicidad; además, calcular `visitorIntervalSeconds` sobre `state.satisfaction` (en lugar de `targetSatisfaction`) provocaba que, al bajar la felicidad objetivo tras un reajuste, el texto `1 cada X` subiera segundo a segundo pareciendo un contador ascendente.
+  - *Intento preliminar / fallo:* Usar `state.satisfaction` suavizada en `calculateSafariEconomySnapshot()` y no mostrar una cuenta atrás separada para la próxima visita.
+  - *Causa técnica:* Mezclar el valor suavizado en transición (`state.satisfaction`) dentro de una métrica de cadencia en UI, y acoplar la felicidad a la capacidad actual en vez de a techos globales del juego.
+  - *Solución Definitiva Comprobada:* Basar la felicidad en techos globales absolutos con curvas `sqrt` (coherentes con el 50–60 % de ocupación objetivo: `1.000` población, `1.000` variedad, `18` hábitats), calcular `visitorIntervalSeconds` sobre `targetSatisfaction` junto con un termostato `calculateVisitorOccupancyFactor()` sobre hábitats poblados, y exponer `nextVisitorInSeconds` como cuenta atrás real en `SafariHeader.tsx`.
