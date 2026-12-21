@@ -20,6 +20,15 @@ describe('CloudSaveRepository & conflict detection', () => {
 
     const emptyRemote = { ...base, updatedAt: t2, pokemon: [] };
     expect(compareLocalAndRemoteSave(local, emptyRemote)).toBe('remote_newer');
+
+    // En auto-sync entre dispositivos (preferNewer: true) con ancla anterior, adopta remoto sin conflicto
+    expect(
+      compareLocalAndRemoteSave(
+        { ...base, updatedAt: '2026-12-18T10:10:00.000Z', money: 1000 },
+        remoteDiverged,
+        { preferNewer: true, localUpdatedAtOverride: t1 },
+      ),
+    ).toBe('remote_newer');
   });
 
   it('soporta push y pull aislados por uid en InMemoryCloudSaveRepository', async () => {

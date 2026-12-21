@@ -5,11 +5,11 @@ import {
   calculateIvPercent,
   calculateVisitorCaptureReward,
   getActiveBuffs,
+  getHabitatCapacityForLevel,
   getHabitatIncomeMultiplier,
   getHabitatUpgradeCost,
   getInventoryCount,
   getPokemonGroupId,
-  HABITAT_CAPACITY_PER_UPGRADE,
   HABITAT_INCOME_BONUS_PER_LEVEL,
   isSpeciesCompatibleWithHabitat,
   MAX_HABITAT_LEVEL,
@@ -68,6 +68,11 @@ export function HabitatsView({
   const canAffordUnlock = state.money >= selectedConfig.cost;
   const upgradeCost = getHabitatUpgradeCost(selectedHabitatId, selectedState.level);
   const canAffordUpgrade = upgradeCost !== null && state.money >= upgradeCost;
+  const nextLevelCapacity =
+    selectedState.level < MAX_HABITAT_LEVEL
+      ? getHabitatCapacityForLevel(selectedState.level + 1)
+      : selectedState.capacity;
+  const nextCapacityGain = Math.max(0, nextLevelCapacity - selectedState.capacity);
   const currentIncomeBonusPct = Math.round(
     (getHabitatIncomeMultiplier(selectedState.level) - 1) * 100,
   );
@@ -201,7 +206,7 @@ export function HabitatsView({
               </div>
               <p className="text-[11px] text-slate-400">
                 {upgradeCost !== null
-                  ? `Siguiente nivel: +${HABITAT_CAPACITY_PER_UPGRADE} capacidad (hasta ${selectedState.capacity + HABITAT_CAPACITY_PER_UPGRADE}) y +${nextIncomeBonusPct}% velocidad de visitas en este hábitat.`
+                  ? `Siguiente nivel: +${nextCapacityGain} capacidad (hasta ${nextLevelCapacity}) y +${nextIncomeBonusPct}% velocidad de visitas en este hábitat.`
                   : 'Este hábitat ha alcanzado su nivel máximo de desarrollo.'}
               </p>
             </div>

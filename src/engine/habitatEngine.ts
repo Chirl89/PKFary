@@ -15,7 +15,7 @@ import type {
   SpeciesBreedingConfig,
 } from '../types';
 import {
-  HABITAT_CAPACITY_PER_UPGRADE,
+  HABITAT_CAPACITY_BY_LEVEL,
   HABITAT_INCOME_BONUS_PER_LEVEL,
   MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
@@ -355,6 +355,26 @@ export function unlockHabitat(
   };
 }
 
+export function getHabitatCapacityForLevel(level: number): number {
+  const idx = Math.max(0, Math.min(HABITAT_CAPACITY_BY_LEVEL.length - 1, Math.floor(level) - 1));
+  return HABITAT_CAPACITY_BY_LEVEL[idx];
+}
+
+export function syncHabitatCapacitiesToCurve(state: SaveState): SaveState {
+  let changed = false;
+  const nextHabitats = { ...state.habitats };
+  for (const hId of Object.keys(state.habitats) as HabitatId[]) {
+    const h = state.habitats[hId];
+    if (!h) continue;
+    const expectedCap = getHabitatCapacityForLevel(h.level);
+    if (h.capacity < expectedCap) {
+      nextHabitats[hId] = { ...h, capacity: expectedCap };
+      changed = true;
+    }
+  }
+  return changed ? { ...state, habitats: nextHabitats } : state;
+}
+
 export function getHabitatIncomeMultiplier(level: number): number {
   return 1 + Math.max(0, level - 1) * HABITAT_INCOME_BONUS_PER_LEVEL;
 }
@@ -368,7 +388,7 @@ export function getHabitatUpgradeCost(
     return null;
   }
   const baseCost = Math.max(500, Math.round(config.cost * 0.6));
-  return Math.round(baseCost * Math.pow(1.8, Math.max(0, currentLevel - 1)));
+  return Math.round(baseCost * Math.pow(1.55, Math.max(0, currentLevel - 1)));
 }
 
 export function upgradeHabitat(
@@ -403,10 +423,11 @@ export function upgradeHabitat(
     };
   }
 
+  const nextLevel = habitatState.level + 1;
   const nextHabitat: HabitatState = {
     ...habitatState,
-    level: habitatState.level + 1,
-    capacity: habitatState.capacity + HABITAT_CAPACITY_PER_UPGRADE,
+    level: nextLevel,
+    capacity: Math.max(habitatState.capacity, getHabitatCapacityForLevel(nextLevel)),
   };
 
   return {

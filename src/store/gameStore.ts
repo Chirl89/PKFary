@@ -23,6 +23,7 @@ import {
   releasePokemon,
   simulateTick,
   startExpedition,
+  syncHabitatCapacitiesToCurve,
   unlockGardenPlot,
   unlockHabitat,
   updateSpeciesBreedingConfig,
@@ -213,6 +214,8 @@ export class GameStore {
   private lastTickAtMs: number;
   private dirtySinceLastSave = false;
   private activitySeq = 0;
+  private bootLoadedUpdatedAt: string | null = null;
+  private hasSyncedCloudThisSession = false;
 
   constructor(repository?: SaveRepository) {
     this.repository = repository ?? new LocalSaveRepository();
@@ -230,7 +233,10 @@ export class GameStore {
     let unreadActivityCount = 0;
 
     if (loaded) {
-      const migrated = migrateSpeciesConfigsToFinalStage(loaded);
+      this.bootLoadedUpdatedAt = loaded.updatedAt;
+      const migrated = syncHabitatCapacitiesToCurve(
+        migrateSpeciesConfigsToFinalStage(loaded),
+      );
       initialState = {
         ...migrated,
         eggShop: ensureEggShopState(migrated),
@@ -1084,16 +1090,46 @@ export class GameStore {
     this.emit();
   };
 
+  /**
+   * Devuelve el timestamp real de referencia para la primera sincronización en nube
+   * de la sesión (evita que el tick offline al arrancar iOS haga parecer "más nueva"
+   * una partida local antigua respecto a otra jugada más recientemente en PC).
+   */
+  getSyncAnchorUpdatedAt = (): string => {
+    if (!this.hasSyncedCloudThisSession && this.bootLoadedUpdatedAt) {
+      return this.bootLoadedUpdatedAt;
+    }
+    return this.snapshot.state.updatedAt;
+  };
+
+  markCloudSynced = (): void => {
+    this.hasSyncedCloudThisSession = true;
+    this.bootLoadedUpdatedAt = null;
+  };
+
   replaceStateFromCloud = (remoteState: SaveState): void => {
-    const migrated = migrateSpeciesConfigsToFinalStage(remoteState);
-    this.repository.save(migrated);
+    const migrated = syncHabitatCapacitiesToCurve(
+      migrateSpeciesConfigsToFinalStage(remoteState),
+    );
+    let nextState: SaveState = {
+      ...migrated,
+      eggShop: ensureEggShopState(migrated),
+    };
+    const elapsedSeconds = this.computeElapsedSecondsSince(remoteState.updatedAt);
+    if (elapsedSeconds >= 2) {
+      const tickResult = simulateTick(nextState, elapsedSeconds);
+      nextState = {
+        ...tickResult.state,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    this.repository.save(nextState);
     this.lastTickAtMs = Date.now();
     this.dirtySinceLastSave = false;
+    this.hasSyncedCloudThisSession = true;
+    this.bootLoadedUpdatedAt = null;
     this.snapshot = {
-      state: {
-        ...migrated,
-        eggShop: ensureEggShopState(migrated),
-      },
+      state: nextState,
       offlineSummary: null,
       recentHatches: [],
       recentVisitorCaptures: [],
@@ -1102,7 +1138,7 @@ export class GameStore {
       activeExpedition: null,
       feedback: {
         kind: 'ok',
-        text: `☁️ Partida sincronizada desde la nube (${Math.floor(remoteState.money).toLocaleString('es-ES')} ₽).`,
+        text: `☁️ Partida sincronizada desde la nube (${Math.floor(nextState.money).toLocaleString('es-ES')} ₽).`,
       },
     };
     this.emit();

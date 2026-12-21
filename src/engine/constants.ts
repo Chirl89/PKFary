@@ -19,8 +19,11 @@ export const MAX_BACKLOG_PER_GROUP = 5;
 export const MAX_CONCURRENT_EGGS_WHEN_BACKLOG_FULL = 1;
 export const MAX_SHOP_INCUBATORS = 1;
 export const DEFAULT_MAX_INCUBATORS = MAX_SHOP_INCUBATORS;
-export const MAX_HABITAT_LEVEL = 5;
-export const HABITAT_CAPACITY_PER_UPGRADE = 2;
+export const MAX_HABITAT_LEVEL = 10;
+export const HABITAT_CAPACITY_BY_LEVEL: readonly number[] = [
+  12, 18, 24, 32, 40, 50, 60, 75, 90, 100,
+] as const;
+export const HABITAT_CAPACITY_PER_UPGRADE = 6;
 export const HABITAT_INCOME_BONUS_PER_LEVEL = 0.15;
 
 /** Tope máximo de progreso offline por llamada a simulateTick (8 horas). */
@@ -64,8 +67,8 @@ export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
   legendary: 2.2,
 };
 
-/** Factor de velocidad de XP en Zona de Cría respecto a Hábitat. */
-export const BREEDING_XP_RATE_FACTOR = 0.35;
+/** Factor de velocidad de XP en Zona de Cría (0: los reproductores no suben de nivel mientras crían). */
+export const BREEDING_XP_RATE_FACTOR = 0;
 
 /** Umbral de progreso para que un visitante capture un Pokémon de un hábitat (segundos base). */
 export const VISITOR_CAPTURE_THRESHOLD = 180;

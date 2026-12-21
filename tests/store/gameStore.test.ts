@@ -92,7 +92,7 @@ describe('GameStore (Paso 3)', () => {
     // Con 1.000 ₽ en saldo puede mejorar Claro de los Insectos (500 ₽)
     expect(store.upgradeHabitat('bicho')).toBe(true);
     expect(store.getSnapshot().state.habitats.bicho.level).toBe(2);
-    expect(store.getSnapshot().state.habitats.bicho.capacity).toBe(14);
+    expect(store.getSnapshot().state.habitats.bicho.capacity).toBe(18);
 
     // Iniciar expedición en Sendero del Claro usando pase gratuito (2 -> 1)
     expect(store.startExpedition('claro-inicial')).toBe(true);

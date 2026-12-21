@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   calculateSafariEconomySnapshot,
   getReadyPlotsCount,
@@ -16,31 +16,13 @@ import { NavBar } from './components/NavBar';
 import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
+import { TabErrorBoundary } from './components/TabErrorBoundary';
+import { ExpeditionView } from './views/ExpeditionView';
+import { GardenView } from './views/GardenView';
 import { HabitatsView } from './views/HabitatsView';
-
-const ExpeditionView = lazy(() =>
-  import('./views/ExpeditionView').then((m) => ({ default: m.ExpeditionView })),
-);
-const GardenView = lazy(() =>
-  import('./views/GardenView').then((m) => ({ default: m.GardenView })),
-);
-const IncubatorView = lazy(() =>
-  import('./views/IncubatorView').then((m) => ({ default: m.IncubatorView })),
-);
-const PcHubView = lazy(() =>
-  import('./views/PcHubView').then((m) => ({ default: m.PcHubView })),
-);
-const SafariDexView = lazy(() =>
-  import('./views/SafariDexView').then((m) => ({ default: m.SafariDexView })),
-);
-
-function ViewFallback() {
-  return (
-    <div className="flex min-h-48 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/60 text-xs text-slate-400">
-      Cargando vista...
-    </div>
-  );
-}
+import { IncubatorView } from './views/IncubatorView';
+import { PcHubView } from './views/PcHubView';
+import { SafariDexView } from './views/SafariDexView';
 
 export function App() {
   useGameLoop();
@@ -165,6 +147,8 @@ export function App() {
         unreadActivityCount={unreadActivityCount}
         isOnline={isOnline}
         isDexActive={activeTab === 'dex'}
+        cloudSyncStatus={cloudSync.status}
+        cloudSignedIn={cloudSync.user !== null}
         onOpenDex={() => setActiveTab('dex')}
         onOpenActivityLog={handleOpenActivityLog}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -263,17 +247,17 @@ export function App() {
           </div>
         )}
 
-        {activeTab === 'habitats' && (
-          <HabitatsView
-            state={state}
-            economy={economy}
-            recentVisitorCaptures={recentVisitorCaptures}
-            store={store}
-            onInspectFamily={(familyId) => setSelectedFamilyId(familyId)}
-          />
-        )}
+        <TabErrorBoundary resetKey={activeTab}>
+          {activeTab === 'habitats' && (
+            <HabitatsView
+              state={state}
+              economy={economy}
+              recentVisitorCaptures={recentVisitorCaptures}
+              store={store}
+              onInspectFamily={(familyId) => setSelectedFamilyId(familyId)}
+            />
+          )}
 
-        <Suspense fallback={<ViewFallback />}>
           {activeTab === 'expeditions' && (
             <ExpeditionView
               state={state}
@@ -304,7 +288,7 @@ export function App() {
           {activeTab === 'dex' && (
             <SafariDexView discoveredSpeciesIds={state.discoveredSpeciesIds} />
           )}
-        </Suspense>
+        </TabErrorBoundary>
       </main>
 
       <SpeciesDetailSheet
