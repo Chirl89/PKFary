@@ -15,7 +15,6 @@ import {
   getZoneEncounterPool,
   LEGENDARY_RADAR_PE_COST,
   STARTER_EXPEDITION_MAX_PASSES,
-  STARTER_EXPEDITION_ZONE_ID,
   type ExpeditionSession,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
@@ -98,9 +97,9 @@ export function ExpeditionView({
           <div className="flex flex-wrap items-center gap-2">
             <span
               className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200"
-              title="Pases gratuitos para Kanto · Bosque Verde: se recarga 1 cada 4 horas (máximo 6)."
+              title="Pases gratuitos válidos para cualquier zona desbloqueada: se recarga 1 cada 4 horas (máximo 6)."
             >
-              🎟️ Pases Kanto: {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
+              🎟️ Pases gratis: {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
               {nextPassSeconds > 0 && (
                 <span className="ml-1.5 font-mono text-[11px] text-amber-300/80">
                   (+1 en {formatDuration(nextPassSeconds)})
@@ -218,11 +217,14 @@ export function ExpeditionView({
           const radarEnabled =
             Boolean(radarByZone[zone.id]) && pendingLegendaries.length > 0;
 
-          const startCheck = canStartExpedition(state, zone.id, {
+          const freePassCheck = canStartExpedition(state, zone.id, {
             useLegendaryRadar: radarEnabled,
+            useFreePass: true,
           });
-          const isStarterZone = zone.id === STARTER_EXPEDITION_ZONE_ID;
-          const willUseFreePass = isStarterZone && starterPasses > 0;
+          const paidCheck = canStartExpedition(state, zone.id, {
+            useLegendaryRadar: radarEnabled,
+            useFreePass: false,
+          });
 
           const seenNotCaught = fullPool.all.filter(
             (sp) => seenSet.has(sp.id) && !caughtSet.has(sp.id),
@@ -231,6 +233,8 @@ export function ExpeditionView({
           const seenCount = seenNotCaught.length + caughtInZone.length;
           const caughtCount = caughtInZone.length;
           const totalCount = fullPool.all.length;
+          const showDualActionButtons =
+            selectedRegionEntry.unlocked && totalCount > 0 && starterPasses > 0;
 
           return (
             <article
@@ -269,9 +273,7 @@ export function ExpeditionView({
 
                   <div className="text-right">
                     <div className="text-xs font-bold text-amber-300">
-                      {willUseFreePass
-                        ? '🎟️ Gratis (1 pase)'
-                        : formatMoney(zone.entryCost)}
+                      {formatMoney(zone.entryCost)}
                     </div>
                     {radarEnabled && (
                       <div className="text-[11px] font-bold text-fuchsia-300">
@@ -380,30 +382,74 @@ export function ExpeditionView({
                 )}
               </div>
 
-              <button
-                type="button"
-                disabled={!startCheck.ok}
-                onClick={() =>
-                  store.startExpedition(zone.id, {
-                    useLegendaryRadar: radarEnabled,
-                  })
-                }
-                className={`min-h-11 w-full rounded-xl px-4 text-xs font-bold transition ${
-                  startCheck.ok
-                    ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                    : 'cursor-not-allowed bg-slate-800 text-slate-400'
-                }`}
-              >
-                {!selectedRegionEntry.unlocked
-                  ? 'Región bloqueada'
-                  : totalCount === 0
-                    ? 'Sin especies en este bioma'
-                    : !startCheck.ok
-                      ? startCheck.error
-                      : willUseFreePass
-                        ? `Explorar con pase gratis${radarEnabled ? ` + ${LEGENDARY_RADAR_PE_COST} PE` : ''}`
+              {showDualActionButtons ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={!freePassCheck.ok}
+                    title={!freePassCheck.ok ? freePassCheck.error : undefined}
+                    onClick={() =>
+                      store.startExpedition(zone.id, {
+                        useLegendaryRadar: radarEnabled,
+                        useFreePass: true,
+                      })
+                    }
+                    className={`min-h-11 w-full rounded-xl px-2.5 text-xs font-bold transition ${
+                      freePassCheck.ok
+                        ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                        : 'cursor-not-allowed bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {radarEnabled
+                      ? `🎟️ Pase + ${LEGENDARY_RADAR_PE_COST} PE`
+                      : '🎟️ Pase gratis'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!paidCheck.ok}
+                    title={!paidCheck.ok ? paidCheck.error : undefined}
+                    onClick={() =>
+                      store.startExpedition(zone.id, {
+                        useLegendaryRadar: radarEnabled,
+                        useFreePass: false,
+                      })
+                    }
+                    className={`min-h-11 w-full rounded-xl border px-2.5 text-xs font-bold transition ${
+                      paidCheck.ok
+                        ? 'border-slate-600 bg-slate-800 text-white hover:border-emerald-400 hover:bg-slate-700'
+                        : 'cursor-not-allowed border-slate-800 bg-slate-900/70 text-slate-500'
+                    }`}
+                  >
+                    {radarEnabled
+                      ? `${formatMoney(zone.entryCost)} + ${LEGENDARY_RADAR_PE_COST} PE`
+                      : `Pagar ${formatMoney(zone.entryCost)}`}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!paidCheck.ok}
+                  onClick={() =>
+                    store.startExpedition(zone.id, {
+                      useLegendaryRadar: radarEnabled,
+                      useFreePass: false,
+                    })
+                  }
+                  className={`min-h-11 w-full rounded-xl px-4 text-xs font-bold transition ${
+                    paidCheck.ok
+                      ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                      : 'cursor-not-allowed bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {!selectedRegionEntry.unlocked
+                    ? 'Región bloqueada'
+                    : totalCount === 0
+                      ? 'Sin especies en este bioma'
+                      : !paidCheck.ok
+                        ? paidCheck.error
                         : `Explorar (${formatMoney(zone.entryCost)}${radarEnabled ? ` + ${LEGENDARY_RADAR_PE_COST} PE` : ''})`}
-              </button>
+                </button>
+              )}
             </article>
           );
         })}

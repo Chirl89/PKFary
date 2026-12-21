@@ -550,3 +550,26 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 21 queda cerrado y fusionado en `main` en `v0.22.0` (`eslint` 0/0, `vitest` 73/73 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.23.0] - Paso 22.0: Pases Gratuitos Universales de Expedición y Doble Botón (Pase / Pagar)
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Extendidos los **pases gratuitos de expedición** (`1 cada 4 h`, máx. `6`) para que puedan utilizarse en **cualquier área desbloqueada** de cualquier región (no únicamente en *Kanto · Bosque Verde*), añadiendo en cada tarjeta de zona un **doble botón (`🎟️ Pase gratis` / `Pagar X ₽`)** para que el jugador elija al instante si gastar un pase o pagar en `₽` y reservar los pases para zonas más caras.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor de Expediciones (`src/engine/expeditionEngine.ts`, `src/engine/constants.ts`):**
+  - Eliminada la restricción `zone.id === STARTER_EXPEDITION_ZONE_ID` (y retirada la constante huérfana) en `canStartExpedition()` manteniendo `getRegionLockReason` (regiones cerradas siguen bloqueadas) y el coste adicional de `10 PE` del Radar Legendario.
+  - Añadido `useFreePass?: boolean` en `StartExpeditionOptions` para soportar pago explícito en `₽` aun teniendo pases disponibles, conservando intactos los campos persistidos `starterExpeditionPasses` y `starterExpeditionPassProgress` en `SaveState` (`saveVersion: 1`).
+- **UI y Catálogo (`src/views/ExpeditionView.tsx`, `src/data/expeditions.ts`):**
+  - Actualizado el badge superior a `🎟️ Pases gratis: X/6` y limpiada la descripción de *Bosque Verde*.
+  - Precio base visible siempre en la esquina superior derecha de cada tarjeta; cuando la región está desbloqueada y hay pases (`starterPasses > 0`), se muestran dos botones `grid-cols-2` (`min-h-11`) para elegir entre **`🎟️ Pase gratis`** y **`Pagar X ₽`** (con `+ 10 PE` si el Radar está activo), colapsando a un único botón limpio con `0` pases o regiones bloqueadas.
+- **Tests (`tests/engine/rebalanceAndEggShop.test.ts`):**
+  - Ampliado el test de pases gratuitos cubriendo cualquier zona desbloqueada, `useFreePass: false`, bloqueo de regiones cerradas y Radar Legendario (**73/73 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 22 queda cerrado y fusionado en `main` en `v0.23.0` (`eslint` 0/0, `vitest` 73/73 y `tsc -b && vite build` PWA en verde).

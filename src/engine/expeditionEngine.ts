@@ -26,7 +26,6 @@ import {
   STARTER_EXPEDITION_INITIAL_PASSES,
   STARTER_EXPEDITION_MAX_PASSES,
   STARTER_EXPEDITION_PASS_RECHARGE_SECONDS,
-  STARTER_EXPEDITION_ZONE_ID,
 } from './constants';
 import {
   addPokemonAndRoute,
@@ -107,6 +106,11 @@ export interface ExpeditionSession {
 
 export interface StartExpeditionOptions {
   useLegendaryRadar?: boolean;
+  /**
+   * Permite elegir explícitamente si usar un pase gratuito (`true`) o pagar en ₽ (`false`).
+   * Si se omite (`undefined`), usa un pase gratuito automáticamente si hay disponibles.
+   */
+  useFreePass?: boolean;
 }
 
 export type ExpeditionStartResult =
@@ -397,15 +401,26 @@ export function canStartExpedition(
     };
   }
 
-  const usesFreePass =
-    zone.id === STARTER_EXPEDITION_ZONE_ID &&
-    getStarterExpeditionPasses(state) > 0;
+  const availablePasses = getStarterExpeditionPasses(state);
+  const wantsFreePass =
+    options.useFreePass !== undefined
+      ? options.useFreePass
+      : availablePasses > 0;
+
+  if (wantsFreePass && availablePasses <= 0) {
+    return {
+      ok: false,
+      error: 'No tienes pases gratuitos disponibles.',
+    };
+  }
+
+  const usesFreePass = wantsFreePass && availablePasses > 0;
 
   if (!usesFreePass && state.money < zone.entryCost) {
     return {
       ok: false,
       error:
-        zone.id === STARTER_EXPEDITION_ZONE_ID
+        availablePasses === 0 && options.useFreePass === undefined
           ? `Sin pases gratis y saldo insuficiente (cuesta ${zone.entryCost} ₽).`
           : `Saldo insuficiente para explorar ${zone.name} (cuesta ${zone.entryCost} ₽).`,
     };

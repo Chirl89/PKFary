@@ -298,39 +298,68 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(idleTick.state.money).toBe(250);
   });
 
-  it('Kanto · Bosque Verde cuesta 80 ₽ con 1 pase gratuito cada 4 h acumulable hasta 6 máx.', () => {
+  it('Los pases gratuitos sirven para cualquier zona desbloqueada, permiten pagar en ₽ opcionalmente y respetan bloqueos/Radar', () => {
     const rng = createSeededRng(303);
     let state: SaveState = {
       ...createInitialSaveState(),
-      money: 50,
-      starterExpeditionPasses: 1,
+      money: 200,
+      specialPoints: 15,
+      starterExpeditionPasses: 2,
       starterExpeditionPassProgress: 0,
     };
 
-    // Con 1 pase gratuito y solo 50 ₽ (< 80 ₽), entra usando el pase sin gastar dinero
-    const checkWithPass = canStartExpedition(state, 'kanto-bosque-verde');
-    expect(checkWithPass.ok).toBe(true);
-    if (checkWithPass.ok) expect(checkWithPass.usesFreePass).toBe(true);
+    // 1. Con pases disponibles, el jugador puede elegir pagar en ₽ en Bosque Verde sin gastar pases
+    const paidWithPasses = startExpedition(state, 'kanto-bosque-verde', rng, {
+      useFreePass: false,
+    });
+    expect(paidWithPasses.ok).toBe(true);
+    if (!paidWithPasses.ok) return;
+    state = paidWithPasses.state;
+    expect(state.money).toBe(120);
+    expect(getStarterExpeditionPasses(state)).toBe(2);
 
-    const startedFree = startExpedition(state, 'kanto-bosque-verde', rng);
-    expect(startedFree.ok).toBe(true);
-    if (!startedFree.ok) return;
-    state = startedFree.state;
+    // 2. Puede usar un pase gratuito en cualquier otra zona desbloqueada (ej. Central de Energía) + Radar Legendario (10 PE)
+    const checkOtherZone = canStartExpedition(state, 'kanto-central-energia', {
+      useFreePass: true,
+      useLegendaryRadar: true,
+    });
+    expect(checkOtherZone.ok).toBe(true);
+    if (checkOtherZone.ok) {
+      expect(checkOtherZone.usesFreePass).toBe(true);
+      expect(checkOtherZone.peCost).toBe(10);
+    }
+
+    const startedOtherFree = startExpedition(state, 'kanto-central-energia', rng, {
+      useFreePass: true,
+      useLegendaryRadar: true,
+    });
+    expect(startedOtherFree.ok).toBe(true);
+    if (!startedOtherFree.ok) return;
+    state = startedOtherFree.state;
+    expect(state.money).toBe(120);
+    expect(state.specialPoints).toBe(5);
+    expect(getStarterExpeditionPasses(state)).toBe(1);
+
+    // 3. El pase gratuito NO desbloquea regiones cerradas (Johto sigue bloqueada sin completar Kanto)
+    const lockedRegionCheck = canStartExpedition(state, 'johto-encinar', {
+      useFreePass: true,
+    });
+    expect(lockedRegionCheck.ok).toBe(false);
+
+    // 4. Consume el último pase en Mt. Moon con saldo insuficiente para pagar (< 90 ₽)
+    state = { ...state, money: 50 };
+    const startedMtMoon = startExpedition(state, 'kanto-mt-moon', rng);
+    expect(startedMtMoon.ok).toBe(true);
+    if (!startedMtMoon.ok) return;
+    state = startedMtMoon.state;
     expect(state.money).toBe(50);
     expect(getStarterExpeditionPasses(state)).toBe(0);
 
-    // Sin pases y con 50 ₽ (< 80 ₽) queda bloqueado
+    // 5. Sin pases y con 50 ₽ (< 80 ₽), tanto pase explícito como acceso por defecto quedan bloqueados
+    expect(canStartExpedition(state, 'kanto-bosque-verde', { useFreePass: true }).ok).toBe(false);
     expect(canStartExpedition(state, 'kanto-bosque-verde').ok).toBe(false);
 
-    // Con 100 ₽ y sin pases, paga 80 ₽
-    state = { ...state, money: 100 };
-    const startedPaid = startExpedition(state, 'kanto-bosque-verde', rng);
-    expect(startedPaid.ok).toBe(true);
-    if (!startedPaid.ok) return;
-    state = startedPaid.state;
-    expect(state.money).toBe(20);
-
-    // Recarga 1 pase cada 4 h (14.400 s) con tope estricto de 6 pases
+    // 6. Recarga 1 pase cada 4 h (14.400 s) con tope estricto de 6 pases
     state = processExpeditionPassTick(
       state,
       STARTER_EXPEDITION_PASS_RECHARGE_SECONDS * 2,
