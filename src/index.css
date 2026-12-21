@@ -41,26 +41,6 @@
   image-rendering: crisp-edges;
 }
 
-@keyframes safari-roam-horizontal {
-  0%,
-  100% {
-    transform: translate3d(-14px, 0, 0);
-  }
-  50% {
-    transform: translate3d(14px, -4px, 0);
-  }
-}
-
-@keyframes safari-roam-diagonal {
-  0%,
-  100% {
-    transform: translate3d(-10px, 4px, 0);
-  }
-  50% {
-    transform: translate3d(12px, -6px, 0);
-  }
-}
-
 @keyframes safari-bob {
   0%,
   100% {
@@ -71,24 +51,12 @@
   }
 }
 
-.safari-roam-a {
-  animation: safari-roam-horizontal var(--roam-duration, 7s) ease-in-out var(--roam-delay, 0s) infinite;
-  will-change: transform;
-}
-
-.safari-roam-b {
-  animation: safari-roam-diagonal var(--roam-duration, 8.5s) ease-in-out var(--roam-delay, 0s) infinite;
-  will-change: transform;
-}
-
 .safari-bob {
   animation: safari-bob var(--bob-duration, 2.2s) ease-in-out var(--roam-delay, 0s) infinite;
   will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .safari-roam-a,
-  .safari-roam-b,
   .safari-bob {
     animation: none;
   }

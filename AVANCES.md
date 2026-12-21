@@ -669,3 +669,27 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 26 queda cerrado y fusionado en `main` en `v0.27.0` (`eslint` 0/0, `vitest` 76/76 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.28.0] - Paso 27.0: Hábitats estilo Rutas Pokémon SoulSilver y Sprites Acompañantes
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituida la escena SVG estática de los hábitats por **18 rutas pixel-art estilo Pokémon SoulSilver** con **cartel de madera HGSS** y los **1.052 sprites acompañantes reales de ChirlGold** (normal y shiny, 4 direcciones × 2 frames) caminando en vivo en Canvas 2D con colisiones individuales por mapa y selección de los **Top 10 Pokémon únicos más caros** (con relleno hasta 10 si hay menos de 10 especies).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Extractor de acompañantes ChirlGold (`scripts/extract-followers.py`, `public/followers/`, `src/data/followerMeta.json`):**
+  - Decodificación `BTX0/TEX0` desde `Pokemon ChirlGold.nds` (`a/0/2/8` + tabla secuencial de seguidores en `Overlay 131` desde `0x248A` + `a/0/8/1`), extrayendo `1.052/1.052` pares normal/shiny (`4,03 MB`, 0 faltantes, 31 especies `64×64`).
+- **18 Rutas SoulSilver y Colisiones (`public/habitats/*.webp`, `src/data/habitatCollisions.ts`, `src/components/habitatTilemaps.ts`):**
+  - 18 mapas `768×384` WebP (12 nativos + 6 variantes espejadas y adaptadas por paleta para `hielo`, `fantasma`, `siniestro`, `acero`, `hada` y `dragon`) con su máscara de colisión `24×12` individual bloqueando árboles, vallas, acantilados, edificios, agua y lava.
+- **Escena Canvas 2D y Top 10 (`src/components/HabitatScene.tsx`, `src/utils/habitatShowcase.ts`, `src/utils/sprites.ts`, `vite.config.ts`):**
+  - Canvas `640×320` (`aspect-[2/1]` sin recorte `object-cover`) renderizando sprites `32×32` y `64×64` a escala entera exacta `1:1`, *Y-sorting*, sombras ovaladas, destello Shiny, corona Legendaria, cartel de madera SoulSilver y eliminación del antiguo `HabitatBackdrop.tsx`.
+  - Excluidos `**/followers/**` y `**/habitats/**` del precaché Workbox (`17 entries`) con reglas `CacheFirst` en `runtimeCaching` y URLs relativas a `import.meta.env.BASE_URL`.
+- **Tests (`tests/utils/habitatShowcase.test.ts`):**
+  - 3 nuevos tests unitarios validando Top 10 únicos más caros, paginación `↻` y relleno hasta 10 (**79/79 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 27 queda cerrado y fusionado en `main` en `v0.28.0` (`eslint` 0/0, `vitest` 79/79 y `tsc -b && vite build` PWA en verde).

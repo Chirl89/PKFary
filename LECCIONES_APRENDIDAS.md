@@ -282,3 +282,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Ninguno (detectado en la inspección previa al `"procede"`).
   - *Causa técnica:* Excluir `breeding` por filtro literal en el `if` en lugar de aplicar `BREEDING_XP_RATE_FACTOR` sobre `dtSeconds`.
   - *Solución Definitiva Comprobada:* Importar y aplicar `BREEDING_XP_RATE_FACTOR` (`1`) directamente en `processLevelingAndEvolutionTick()` para que cualquier ajuste futuro de velocidad de XP en cría se controle desde una única constante.
+
+
+* **Extracción de seguidores NDS (`Overlay 131`), escala entera 1:1 en Canvas 2D y precaché PWA de miles de assets (Paso 27):**
+  - *Problema:* Al extraer los 1.052 sprites acompañantes desde `Pokemon ChirlGold.nds`, sumar un `sprite_id` base fijo (`428 + f10[id]`) desplazaba en 56 posiciones a todos los Pokémon de Gen 5–9; en la UI, escalar sprites `32×32` a `28×28` o `64×64` con `object-cover` deformaba píxeles, agrandaba demasiado los Pokémon y recortaba filas enteras (ocultando ejemplares); además, `prefers-reduced-motion: reduce` en Windows congelaba el paseo y precachear 2.104 PNGs en Workbox habría bloqueado la PWA en iOS.
+  - *Intento preliminar / fallo:* Buscar por `sprite_id = 484 + f10` / `428 + f10`, usar `drawW = 28` sobre `384×192` con `max-h-72 object-cover` y bloquear el bucle con `prefers-reduced-motion`.
+  - *Causa técnica:* `Overlay 131` intercala 56 `sprite_id` de NPCs/Pokéathlon a mitad de tabla, el reescalado no entero con *nearest-neighbor* descarta filas/columnas de píxeles, y `globPatterns: ['**/*.png']` de Workbox incluye todo `public/`.
+  - *Solución Definitiva Comprobada:* Indexar directamente la tabla secuencial de seguidores en `Overlay 131` (`0x248A + f10[species] * 6`) obteniendo `1.052/1.052` sprites exactos; usar Canvas `640×320` en proporción `2:1` sin `object-cover` dibujando sprites a escala `1:1` exacta (`32×32` y `64×64`) con máscaras de colisión `24×12` por mapa; y añadir `globIgnores: ['**/followers/**', '**/habitats/**']` + `runtimeCaching` `CacheFirst` en `vite.config.ts`.

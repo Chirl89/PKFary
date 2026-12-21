@@ -51,8 +51,37 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
+        globIgnores: ['**/followers/**', '**/habitats/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
+          {
+            urlPattern: /\/habitats\/[a-z]+\.(?:webp|png)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pkfary-habitats-hgss-v1',
+              expiration: {
+                maxEntries: 40,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /\/followers\/(?:shiny\/)?\d+\.png$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pkfary-followers-hgss-v1',
+              expiration: {
+                maxEntries: 2500,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
           {
             urlPattern: /^https:\/\/play\.pokemonshowdown\.com\/sprites\/gen5(?:-shiny)?\/.*\.png$/i,
             handler: 'CacheFirst',
