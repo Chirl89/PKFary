@@ -248,45 +248,57 @@ export function SpeciesDetailSheet({
 
           {/* 2. Zona de Cría (1 pareja intocable) */}
           {isUnbranched ? (
-            <div className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-950/20 p-4 text-xs text-fuchsia-100">
-              <strong>Grupo temporal sin rama evolutiva:</strong> sube de nivel a estos ejemplares
-              para elegir su evolución final. Cada etapa final tiene su propia pareja de cría (
-              {MAX_BREEDERS_PER_SPECIES} reproductores), su propia incubadora y su backlog de{' '}
-              {MAX_BACKLOG_PER_GROUP} sin mezclar ramas.
+            <div className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-950/20 p-3.5 text-xs text-fuchsia-100">
+              <strong>Sin rama elegida:</strong> sube de nivel para elegir su evolución final y habilitar su pareja de cría.
             </div>
           ) : (
-            <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+            <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-bold text-white">
-                    Zona de Cría ({breeders.length}/{MAX_BREEDERS_PER_SPECIES} intocables)
+                    Zona de Cría
                   </h3>
-                  <p className="text-xs text-slate-400">
-                    {validPairs.length > 0
-                      ? backlogStats.pauseReason === 'incubating'
-                        ? '🥚 Incubando su huevo propio — la cría permanece al 0 % hasta que eclosione.'
-                        : backlogStats.pauseReason === 'backlog_full'
-                          ? `⏸ Cría pausada: backlog completo (${backlogStats.totalCount}/${MAX_BACKLOG_PER_GROUP} entre Evaluación, PC y huevos).`
-                          : backlogStats.pauseReason === 'untouchables_full'
-                            ? `⏸ Cría pausada: ${backlogStats.untouchableCount}/${MAX_BACKLOG_PER_GROUP} intocables (Shinies) en backlog.`
-                            : 'Pareja activa preparando su siguiente huevo'
-                      : `Asigna 2 ${groupSpecies.name} (♂ + ♀) o 1 ${groupSpecies.name} + Ditto para criar.`}
-                  </p>
+                  <span className="rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-200">
+                    {breeders.length}/{MAX_BREEDERS_PER_SPECIES}
+                  </span>
+                  {validPairs.length > 0 ? (
+                    backlogStats.pauseReason === 'incubating' ? (
+                      <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[11px] font-semibold text-indigo-200">
+                        🥚 Incubando
+                      </span>
+                    ) : backlogStats.pauseReason === 'backlog_full' ? (
+                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+                        ⏸ Backlog {backlogStats.totalCount}/{MAX_BACKLOG_PER_GROUP}
+                      </span>
+                    ) : backlogStats.pauseReason === 'untouchables_full' ? (
+                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+                        ⏸ Shinies {backlogStats.untouchableCount}/{MAX_BACKLOG_PER_GROUP}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                        ✓ Activa · {Math.round(breedingProgressPct)}%
+                      </span>
+                    )
+                  ) : (
+                    <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-400">
+                      ♂ + ♀ o Ditto
+                    </span>
+                  )}
                 </div>
 
                 {canAssignDittoHere && (
                   <button
                     type="button"
                     onClick={() => store.assignToBreeding(freeDittos[0].uid, familyId)}
-                    className="min-h-11 rounded-xl bg-pink-500/20 px-3 text-xs font-semibold text-pink-200 ring-1 ring-pink-400/40 hover:bg-pink-500/30"
+                    className="min-h-10 rounded-xl bg-pink-500/20 px-3 text-xs font-semibold text-pink-200 ring-1 ring-pink-400/40 hover:bg-pink-500/30"
                   >
-                    + Añadir Ditto libre ({freeDittos.length})
+                    + Ditto ({freeDittos.length})
                   </button>
                 )}
               </div>
 
               {activeBreedingEgg && (
-                <div className="flex items-center gap-3 rounded-2xl border border-indigo-500/40 bg-indigo-950/30 p-3">
+                <div className="flex items-center gap-3 rounded-xl border border-indigo-500/40 bg-indigo-950/30 px-3 py-2">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-950/80">
                     {activeEggSpecies ? (
                       <EggGraphic
@@ -294,135 +306,168 @@ export function SpeciesDetailSheet({
                         secondaryType={activeEggSpecies.types[1] ?? null}
                         speciesId={activeBreedingEgg.speciesId}
                         isLegendary={activeBreedingEgg.isLegendary}
-                        size={40}
+                        size={44}
                       />
                     ) : (
                       <span className="text-xl">🥚</span>
                     )}
                   </div>
-                  <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="truncate font-bold text-indigo-100">
-                        Huevo de {activeEggSpecies?.name ?? `#${activeBreedingEgg.speciesId}`}
+                        {activeEggSpecies?.name ?? `#${activeBreedingEgg.speciesId}`}
                       </span>
-                      <span className="shrink-0 font-mono font-bold text-amber-300">
+                      <span className="shrink-0 font-mono text-xs font-bold text-amber-300">
                         {formatDuration(activeBreedingEgg.ticksRemaining)}
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-950">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-950">
                       <div
                         className="h-full rounded-full bg-indigo-400 transition-all duration-500"
                         style={{ width: `${activeEggProgressPct}%` }}
                       />
                     </div>
-                    <div className="flex items-center justify-between text-[10px] text-indigo-200/80">
-                      <span>Incubando en el nido (cría al 0 % hasta eclosión)</span>
-                      <span>{Math.round(activeEggProgressPct)}%</span>
-                    </div>
                   </div>
                 </div>
               )}
-
-              {validPairs.length > 0 &&
-                backlogStats.pauseReason &&
-                backlogStats.pauseReason !== 'incubating' && (
-                  <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
-                    {backlogStats.pauseReason === 'untouchables_full'
-                      ? `Tienes ${backlogStats.untouchableCount} Shinies intocables en backlog. Libera o mueve alguno a un hábitat, o activa "Soltar también Shinies" para seguir rotando.`
-                      : `Has alcanzado el límite de ${MAX_BACKLOG_PER_GROUP} en backlog (${backlogStats.backlogCount} en Eval/PC + ${backlogStats.eggCount} huevo(s)). Envía alguno a un hábitat, suelta o activa la suelta automática Top ${MAX_BACKLOG_PER_GROUP}.`}
-                  </div>
-                )}
 
               {validPairs.length > 0 && !activeBreedingEgg && (
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[11px] text-slate-400">
-                    <span>
-                      Progreso del ciclo de huevo
-                      {backlogStats.pauseReason ? ' (Pausado)' : ''}
-                    </span>
-                    <span>{Math.round(breedingProgressPct)}%</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        backlogStats.pauseReason ? 'bg-amber-400/70' : 'bg-emerald-400'
-                      }`}
-                      style={{ width: `${breedingProgressPct}%` }}
-                    />
-                  </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-900">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      backlogStats.pauseReason ? 'bg-amber-400/70' : 'bg-emerald-400'
+                    }`}
+                    style={{ width: `${breedingProgressPct}%` }}
+                  />
                 </div>
               )}
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {Array.from({ length: MAX_BREEDERS_PER_SPECIES }, (_, idx) => {
-                const mon = breeders[idx];
-                if (!mon) {
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {Array.from({ length: MAX_BREEDERS_PER_SPECIES }, (_, idx) => {
+                  const mon = breeders[idx];
+                  if (!mon) {
+                    return (
+                      <div
+                        key={`slot-${idx}`}
+                        className="flex min-h-28 items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 text-xs text-slate-500"
+                      >
+                        Slot #{idx + 1} vacío
+                      </div>
+                    );
+                  }
+                  const sp = getSpeciesById(mon.speciesId);
+                  if (!sp) return null;
+                  const starNature = isBestNature(sp, mon.nature);
+                  const starAbility = isBestAbility(sp, mon.ability);
+                  const ivPct = calculateIvPercent(mon.ivs);
+                  const score = calculateGeneticScore(mon);
+
                   return (
                     <div
-                      key={`slot-${idx}`}
-                      className="flex min-h-16 items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 text-xs text-slate-500"
+                      key={mon.uid}
+                      className="space-y-2 rounded-xl border border-emerald-500/35 bg-slate-900/90 p-2.5"
                     >
-                      Slot de cría #{idx + 1} vacío
-                    </div>
-                  );
-                }
-                const sp = getSpeciesById(mon.speciesId);
-                if (!sp) return null;
-                const starNature = isBestNature(sp, mon.nature);
-                const starAbility = isBestAbility(sp, mon.ability);
+                      {/* Cabecera compacta del reproductor */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <PokemonSprite
+                            slug={sp.slug}
+                            name={sp.name}
+                            isShiny={mon.isShiny}
+                            size={48}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1 text-xs font-bold text-white">
+                              <span className="truncate">{sp.name}</span>
+                              {mon.gender && (
+                                <span
+                                  className={
+                                    mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'
+                                  }
+                                >
+                                  {mon.gender === 'M' ? '♂' : '♀'}
+                                </span>
+                              )}
+                              <span className="font-mono text-[11px] font-medium text-slate-400">
+                                Nv.{mon.level}
+                              </span>
+                              {mon.isShiny && <span className="text-amber-300">★</span>}
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
+                              <span className="font-mono font-bold text-emerald-300">
+                                {ivPct}%
+                              </span>
+                              <span className="text-slate-600">·</span>
+                              <span className="font-mono text-slate-400">
+                                Sc {score}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => store.moveToEvaluation(mon.uid)}
+                          className="min-h-9 shrink-0 rounded-lg bg-slate-800 px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
+                        >
+                          Retirar
+                        </button>
+                      </div>
 
-                return (
-                  <div
-                    key={mon.uid}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-slate-900/90 p-2.5"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <PokemonSprite
-                        slug={sp.slug}
-                        name={sp.name}
-                        isShiny={mon.isShiny}
-                        size={44}
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1 text-xs font-bold text-white">
-                          <span className="truncate">{sp.name}</span>
-                          {mon.gender && (
-                            <span
-                              className={
-                                mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'
-                              }
-                            >
-                              {mon.gender === 'M' ? '♂' : '♀'}
-                            </span>
-                          )}
-                          {mon.isShiny && <span className="text-amber-300">★</span>}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% ·{' '}
-                          <span className={starNature ? 'text-amber-300' : ''}>
-                            {mon.nature}
-                            {starNature ? '★' : ''}
-                          </span>
-                          {' / '}
-                          <span className={starAbility ? 'text-amber-300' : ''}>
-                            {mon.ability}
-                            {starAbility ? '★' : ''}
-                          </span>
-                        </div>
+                      {/* Badges visuales de Naturaleza y Habilidad */}
+                      <div className="flex flex-wrap gap-1.5">
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                            starNature
+                              ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40'
+                              : 'bg-slate-800/90 text-slate-300'
+                          }`}
+                        >
+                          {starNature ? '★ ' : ''}
+                          {mon.nature}
+                        </span>
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                            starAbility
+                              ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40'
+                              : 'bg-slate-800/90 text-slate-300'
+                          }`}
+                        >
+                          {starAbility ? '★ ' : ''}
+                          {mon.ability}
+                        </span>
+                      </div>
+
+                      {/* Rejilla visual de los 6 IVs */}
+                      <div className="grid grid-cols-6 gap-1 rounded-lg bg-slate-950/90 px-1.5 py-1.5 text-center">
+                        {IV_LABELS.map(({ key, label }) => {
+                          const val = mon.ivs[key];
+                          return (
+                            <div key={key}>
+                              <div className="text-[9px] font-medium text-slate-500">
+                                {label}
+                              </div>
+                              <div
+                                className={`font-mono text-xs font-bold ${
+                                  val === 31
+                                    ? 'text-amber-300'
+                                    : val >= 28
+                                      ? 'text-emerald-300'
+                                      : val >= 20
+                                        ? 'text-sky-200'
+                                        : 'text-slate-400'
+                                }`}
+                              >
+                                {val}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => store.moveToEvaluation(mon.uid)}
-                      className="min-h-11 shrink-0 rounded-xl bg-slate-800 px-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
-                    >
-                      Retirar
-                    </button>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
           )}
 
           {/* 3. Automatización del grupo */}
@@ -655,11 +700,13 @@ export function SpeciesDetailSheet({
                               <div className="text-[10px] text-slate-500">{label}</div>
                               <div
                                 className={`font-mono text-xs font-bold ${
-                                  val >= 28
-                                    ? 'text-emerald-300'
-                                    : val >= 20
-                                      ? 'text-sky-200'
-                                      : 'text-slate-300'
+                                  val === 31
+                                    ? 'text-amber-300'
+                                    : val >= 28
+                                      ? 'text-emerald-300'
+                                      : val >= 20
+                                        ? 'text-sky-200'
+                                        : 'text-slate-300'
                                 }`}
                               >
                                 {val}

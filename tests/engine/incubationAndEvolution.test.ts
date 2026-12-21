@@ -142,4 +142,35 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(evolved.habitatId).toBeNull();
     expect(chosen.state.habitats.normal.pokemonUids).toEqual([]);
   });
+
+  it('sube de nivel en PC y Evaluación a 1x y congela la XP de los reproductores en Zona de Cría', () => {
+    const rng = createSeededRng(909);
+    const inPc = createPokemonInstance(
+      { speciesId: 10, level: 1, uid: 'cat_pc', location: 'pc' },
+      rng,
+    );
+    const inEval = createPokemonInstance(
+      { speciesId: 10, level: 1, uid: 'cat_eval', location: 'evaluation' },
+      rng,
+    );
+    const inBreeding = createPokemonInstance(
+      { speciesId: 12, level: 14, uid: 'bf_breed', location: 'breeding' },
+      rng,
+    );
+
+    const state = {
+      ...createInitialSaveState(),
+      pokemon: [inPc, inEval, inBreeding],
+    };
+
+    const res = processLevelingAndEvolutionTick(state, 960);
+    const pcAfter = res.state.pokemon.find((p) => p.uid === 'cat_pc');
+    const evalAfter = res.state.pokemon.find((p) => p.uid === 'cat_eval');
+    const breedAfter = res.state.pokemon.find((p) => p.uid === 'bf_breed');
+
+    expect(pcAfter?.speciesId).toBe(12); // Caterpie -> Metapod -> Butterfree en PC
+    expect(evalAfter?.speciesId).toBe(12); // Igual en Evaluación (1x)
+    expect(breedAfter?.level).toBe(14); // Congelado en Zona de Cría
+    expect(breedAfter?.xpProgress ?? 0).toBe(0);
+  });
 });

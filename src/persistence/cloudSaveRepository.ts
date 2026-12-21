@@ -6,6 +6,7 @@ import {
   isFirebaseConfigured,
   resolvePendingGoogleRedirect,
   signInWithGoogleSmart,
+  waitForAuthReady,
 } from './firebaseClient';
 import {
   APP_VERSION,
@@ -81,11 +82,25 @@ export class FirebaseCloudSaveRepository implements CloudSaveRepository {
       return () => undefined;
     }
 
-    void resolvePendingGoogleRedirect(services.auth);
+    let cancelled = false;
+    void (async () => {
+      await waitForAuthReady(services.auth);
+      const redirectedUser = await resolvePendingGoogleRedirect(services.auth);
+      if (!cancelled && redirectedUser) {
+        listener(mapFirebaseUser(redirectedUser));
+      }
+    })();
 
-    return onAuthStateChanged(services.auth, (user) => {
-      listener(mapFirebaseUser(user));
+    const unsubscribe = onAuthStateChanged(services.auth, (user) => {
+      if (!cancelled) {
+        listener(mapFirebaseUser(user));
+      }
     });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }
 
   async signInWithGoogle(): Promise<CloudUser | null> {
@@ -168,6 +183,13 @@ export type SaveComparison = 'equal' | 'local_newer' | 'remote_newer' | 'conflic
 
 const TIMESTAMP_TOLERANCE_MS = 5_000;
 
+export interface CompareSaveOptions {
+  /** Si true (auto-sync entre dispositivos), adopta la versión más reciente por timestamp sin bloquear con conflicto. */
+  preferNewer?: boolean;
+  /** Timestamp real de referencia local (ej. antes de simular el tick offline al arrancar). */
+  localUpdatedAtOverride?: string;
+}
+
 /**
  * Compara la partida local y la remota para decidir si se sincronizan automáticamente
  * o requieren confirmación del usuario.
@@ -175,8 +197,9 @@ const TIMESTAMP_TOLERANCE_MS = 5_000;
 export function compareLocalAndRemoteSave(
   localState: SaveState,
   remoteState: SaveState,
+  options?: CompareSaveOptions,
 ): SaveComparison {
-  const localMs = Date.parse(localState.updatedAt);
+  const localMs = Date.parse(options?.localUpdatedAtOverride ?? localState.updatedAt);
   const remoteMs = Date.parse(remoteState.updatedAt);
 
   const sameProgress =
@@ -194,8 +217,12 @@ export function compareLocalAndRemoteSave(
     return 'equal';
   }
 
-  // Si ambos tienen partidas reales distintas y difieren en más de 5s, marcamos conflicto
-  // para que el jugador elija conscientemente entre conservar local o descargar nube.
+  if (options?.preferNewer) {
+    return diffMs >= 0 ? 'local_newer' : 'remote_newer';
+  }
+
+  // En sincronización manual, si ambos tienen partidas distintas y difieren en más de 5s,
+  // marcamos conflicto para que el jugador elija conscientemente entre local o nube.
   if (
     Math.abs(diffMs) > TIMESTAMP_TOLERANCE_MS &&
     !sameProgress &&

@@ -1,4 +1,5 @@
 import { APP_VERSION } from '../persistence/localSaveRepository';
+import type { CloudSyncStatus } from '../persistence/cloudSaveRepository';
 import type { SafariEconomySnapshot } from '../engine';
 import {
   formatMoney,
@@ -14,6 +15,8 @@ interface SafariHeaderProps {
   unreadActivityCount: number;
   isOnline: boolean;
   isDexActive: boolean;
+  cloudSyncStatus: CloudSyncStatus;
+  cloudSignedIn: boolean;
   onOpenDex: () => void;
   onOpenActivityLog: () => void;
   onOpenSettings: () => void;
@@ -29,11 +32,22 @@ export function SafariHeader({
   unreadActivityCount,
   isOnline,
   isDexActive,
+  cloudSyncStatus,
+  cloudSignedIn,
   onOpenDex,
   onOpenActivityLog,
   onOpenSettings,
   onGoToPendingEvolutions,
 }: SafariHeaderProps) {
+  const cloudIndicator = !cloudSignedIn
+    ? null
+    : cloudSyncStatus === 'syncing'
+      ? { label: '☁️↻', color: 'bg-sky-500/20 text-sky-200 border-sky-500/40', title: 'Sincronizando partida con la nube...' }
+      : cloudSyncStatus === 'synced'
+        ? { label: '☁️✓', color: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', title: 'Partida sincronizada en la nube' }
+        : cloudSyncStatus === 'conflict' || cloudSyncStatus === 'error'
+          ? { label: '☁️!', color: 'bg-amber-500/20 text-amber-200 border-amber-500/45', title: 'Revisa el estado de sincronización en Ajustes' }
+          : { label: '☁️', color: 'bg-slate-800 text-slate-300 border-slate-700', title: 'Sesión en la nube activa' };
   const roundedSatisfaction = Math.round(satisfaction);
   const satisfactionColor =
     roundedSatisfaction >= 70
@@ -150,6 +164,18 @@ export function SafariHeader({
               />
             )}
           </button>
+
+          {cloudIndicator && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              title={cloudIndicator.title}
+              aria-label={cloudIndicator.title}
+              className={`flex min-h-11 items-center justify-center rounded-xl border px-2 text-xs font-bold transition hover:brightness-110 ${cloudIndicator.color}`}
+            >
+              {cloudIndicator.label}
+            </button>
+          )}
 
           <button
             type="button"
