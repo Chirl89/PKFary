@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.39.0`
+* **Versión Activa:** `0.40.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-21`
@@ -50,11 +50,12 @@
 | 36.0 | Visitantes por Hábitat Más Lleno y Reporte Detallado por Visitante | Presión de ocupación basada 100 % en el hábitat más lleno (`maxFillRatio`), eliminación de la rotación forzada (`withoutLast`) para drenar primero zonas saturadas sin vaciar hábitats con `1` ejemplar, y sustitución del antiguo Registro de Actividad (`ActivityLogModal`) por `VisitorReportModal` (`🎫`) con desglose completo por visitante (entrada, capturas, fugas, sin balls y pagos) | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 37.0 | Cola de Espera para Hábitats, Drenaje por Cola Más Larga y Envío al Cambiar Reproductor | Retención en cola de Reserva (`pendingAutoRelease: true`, máx. `5`) de excedentes de autosuelta cuando el hábitat está lleno o sin área compatible desbloqueada (liberando solo al superar `5`), drenaje equitativo priorizando siempre la cola más larga al abrir/ampliar hábitats o liberarse plazas, envío directo al hábitat al sustituir reproductor con `autoRelease` (protegiendo Ditto y Shinies intocables) y badges `⏳ En espera de hábitat` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 38.0 | Herencia de IVs `2+2+2` con Deriva Simétrica `±5` | Sustitución de la herencia `3+3` + mutación 25 % (`93,75 %` `6×31` con padres perfectos) por modelo `2+2+2` (`2` IVs exactos del progenitor A, `2` del B y `2` stats variables con base `50/50` entre progenitores y deriva `50 %` igual / `25 %` `+1..+5` / `25 %` `-1..-5` acotada en `0..31`), logrando mayoría real de perfectos (`56,25 %` `6×31`) con margen simétrico de mejora y empeora | Gemini 4 Carbon / Hydrogen | implementado |
+| 39.0 | Paridad `10` Safari Balls y `6` Encuentros en Visitantes y Expediciones | Unificación de reglas de captura a `10` Safari Balls para hasta `6` encuentros tanto en visitantes del Safari (`VISITOR_SAFARI_BALLS = 10`, `VISITOR_MAX_ENCOUNTERS = 6`) como en las `72/72` expediciones (`EXPEDITION_SAFARI_BALLS = 10`, `EXPEDITION_ENCOUNTERS_PER_RUN = 6`), sincronizando textos de UI y cobertura Vitest | Gemini 4 Carbon / Hydrogen | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.39.0`)
-* **Estado:** Los 39 hitos (`Paso 0.0` → `Paso 38.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (94/94) y `tsc -b && vite build` PWA en verde.
+### Estado Actual (`v0.40.0`)
+* **Estado:** Los 40 hitos (`Paso 0.0` → `Paso 39.0`) han sido implementados, verificados y fusionados en `main` con `eslint` (0 errores/warnings), `vitest` (94/94) y `tsc -b && vite build` PWA en verde.
 * **Siguientes pasos opcionales (camino a v1.0.0):** Verificación prolongada en vivo en GitHub Pages (`/PKFary/`) y futuras ampliaciones de contenido.

@@ -967,3 +967,27 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 38 queda cerrado y fusionado en `main` en `v0.39.0` (`eslint` 0/0, `vitest` 94/94 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+
+---
+
+## [v0.40.0] - Paso 39.0: Paridad `10` Safari Balls y `6` Encuentros en Visitantes y Expediciones
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Unificadas las reglas de captura a **`10` Safari Balls en un máximo de `6` encuentros** tanto para los visitantes del parque Safari como para las **72 expediciones** de las 9 regiones, sincronizando textos de interfaz y pruebas automatizadas sin afectar a `saveVersion: 1`.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Constantes de dominio (`src/engine/constants.ts`):**
+  - Actualizado `VISITOR_SAFARI_BALLS` a `10` y añadidos `VISITOR_MAX_ENCOUNTERS = 6`, `EXPEDITION_SAFARI_BALLS = 10` y `EXPEDITION_ENCOUNTERS_PER_RUN = 6`.
+- **Motor de visitantes y catálogo de expediciones (`src/engine/economyEngine.ts`, `src/data/expeditions.ts`):**
+  - Incorporada en `processEconomyTick()` la guarda `if (!activeEncounter && visitEncounters.length >= VISITOR_MAX_ENCOUNTERS) break;` para detener la visita al completar `6` encuentros aunque sobren balls, manteniendo la persistencia en un mismo encuentro hasta captura, huida o fin de las `10` balls.
+  - Eliminados los overrides manuales de `safariBalls` y `encountersPerRun` en `RAW_ZONES` (`kanto-bosque-verde` `8/5` y 12 zonas finales `12/6`) para garantizar `10/6` en las 72 zonas.
+- **UI y Tests (`src/views/HabitatsView.tsx`, `src/components/SafariHeader.tsx`, `tests/engine/rebalanceAndEggShop.test.ts`, `tests/engine/expeditionEngine.test.ts`):**
+  - Eliminado el texto literal `"5 Balls"` en `HabitatsView` y actualizado el desglose de Felicidad en `SafariHeader` usando las constantes del motor.
+  - Ampliadas las aserciones de Vitest cubriendo corte por `6` encuentros, corte por `10` balls y uniformidad `10/6` en las `72/72` zonas (**94/94 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 39 queda cerrado y fusionado en `main` en `v0.40.0` (`eslint` 0/0, `vitest` 94/94 y `tsc -b && vite build` PWA 53 entradas en verde).

@@ -381,3 +381,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente mediante cálculo probabilístico exacto previo al `"procede"`.
   - *Causa técnica:* Independencia multiplicativa de dos variables uniformes (`p²`) y compresión hacia el promedio al combinar valores extremos.
   - *Solución Definitiva Comprobada:* Usar base `50/50` entre progenitor A o B en los 2 stats variables y aplicar deriva con probabilidad `IV_VARIATION_CHANCE = 0.5` (`50 %` exacto / `25 %` `+1..+5` / `25 %` `-1..-5`), logrando `0,75² = 56,25 %` de `6×31` con padres perfectos y progresión 100 % simétrica en padres imperfectos.
+
+
+
+* **Desacoplo entre tope de Safari Balls y tope de encuentros en visitantes + eliminación de literales UI (Paso 39):**
+  - *Problema:* El bucle de visitantes en `processEconomyTick()` solo controlaba `while (ballsRemaining > 0)` sin límite de encuentros, por lo que subir `VISITOR_SAFARI_BALLS` de `5` a `10` habría permitido hasta `10` capturas por visita; además, `HabitatsView.tsx` mostraba el literal `"5 Balls"` escrito a mano en lugar de importar la constante del motor.
+  - *Intento preliminar / fallo:* Evitado preventivamente durante la auditoría previa al `"procede"`.
+  - *Causa técnica:* Asumir que el número máximo de encuentros coincide con el número de Safari Balls y duplicar constantes de dominio como texto estático en la UI.
+  - *Solución Definitiva Comprobada:* Separar explícitamente `VISITOR_SAFARI_BALLS` (`10`) y `VISITOR_MAX_ENCOUNTERS` (`6`) con guarda `if (!activeEncounter && visitEncounters.length >= VISITOR_MAX_ENCOUNTERS) break;` en `economyEngine.ts`, centralizar `EXPEDITION_SAFARI_BALLS`/`EXPEDITION_ENCOUNTERS_PER_RUN` en `constants.ts` y consumir siempre las constantes directamente desde los componentes UI.
