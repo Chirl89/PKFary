@@ -197,3 +197,9 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente extrayendo primero la lista exacta de especies elegibles salvajes por región desde `src/data/species.json` (`isWildEligibleInOwnRegion`) antes de redactar las 72 zonas.
   - *Causa técnica:* En ChirlGold existen formas regionales con IDs `10000+` y algunas evoluciones sin enlace `evolvesTo` directo desde su pre-evolución (ej. `Crabominable`, `Lycanroc`, `Brambleghast`), que requieren aparecer explícitamente en el pool de su región.
   - *Solución Definitiva Comprobada:* Definir `speciesIds` explícitos en `src/data/expeditions.ts` derivando `types` automáticamente por frecuencia, y exigir en `tests/engine/expeditionEngine.test.ts` que las 72 zonas estén pobladas, solo contengan especies válidas de su región y alcancen el cierre transitivo de las **1.052/1.052 especies** región a región.
+
+* **Navegación de 18 hábitats en PC vs. táctil iOS y estado `seenSpeciesIds` vs. `discoveredSpeciesIds` (Paso 14):**
+  - *Problema:* Un carrusel horizontal único (`overflow-x-auto`) de 18 tarjetas (~3.200 px) es cómodo con el dedo en iOS Safari pero muy incómodo en PC con ratón de rueda vertical; por otro lado, mezclar especies vistas y capturadas en `discoveredSpeciesIds` rompería el desbloqueo regional al 100 % y la unicidad de Legendarios.
+  - *Intento preliminar / fallo:* Carrusel horizontal compartido para todos los dispositivos en Pasos 3–13.
+  - *Causa técnica:* Falta de layout adaptativo Maestro-Detalle en `lg:` para PC y ausencia de campo separado para avistamientos.
+  - *Solución Definitiva Comprobada:* Usar un panel lateral `lg:sticky` en cuadrícula **`2×9`** (18 celdas exactas sin scroll) en `HabitatsView.tsx` para PC (`≥ 1024 px`) conservando el carrusel táctil en `< lg` y listas `xl:grid-cols-2`, y almacenar avistamientos en `seenSpeciesIds?: number[]` independiente de `discoveredSpeciesIds`.

@@ -350,3 +350,27 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 13 queda cerrado y fusionado en `main` en `v0.14.0` (`eslint` 0/0, `vitest` 59/59 y `tsc -b && vite build` PWA en verde).
+
+
+---
+
+## [v0.15.0] - Paso 14.0: 4 Pestañas, Avistamientos (`seenSpeciesIds`) y Panel Lateral `2×9` de Hábitats en PC
+* **Fecha:** 2026-12-21
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Simplificada la navegación global a **4 pestañas limpias** eliminando la vista redundante de incubadoras (`IncubatorView.tsx`), añadido el **registro de especies avistadas (`seenSpeciesIds`)** en expediciones/captura/SafariDex sin alterar desbloqueos ni Legendarios, y rediseñada la navegación de los **18 hábitats en PC** con un panel lateral fijo **`2×9`** (Opción 1A) que elimina el scroll horizontal en escritorio.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **4 Pestañas y Limpieza (`src/App.tsx`, `src/components/NavBar.tsx`, `src/input/types.ts`, eliminación de `src/views/IncubatorView.tsx`):**
+  - Eliminada la pestaña `incubators` en barra superior de PC y barra inferior móvil (`grid-cols-4`), manteniendo `Hábitats`, `Explorar`, `PC` y `SafariDex`.
+- **Avistamientos en Expediciones (`src/types/index.ts`, `src/engine/expeditionEngine.ts`, `src/store/gameStore.ts`, `src/components/CaptureScene.tsx`, `src/views/ExpeditionView.tsx`, `src/views/SafariDexView.tsx`, `src/data/expeditions.ts`):**
+  - Añadido campo opcional `seenSpeciesIds?: number[]` en `SaveState` (100 % compatible con `saveVersion: 1`) con helpers `getSeenSpeciesSet()` y `markSpeciesSeen()` invocados al iniciar expedición y al pasar al siguiente encuentro.
+  - Diferenciación visual entre visto y capturado en `SafariDexView`, `ExpeditionView` y `CaptureScene` (icono mini-Pokéball), sin desbloquear regiones ni retirar Legendarios del pool antes de su captura real.
+- **Panel Lateral `2×9` de Hábitats en PC (`src/views/HabitatsView.tsx`):**
+  - Layout Maestro-Detalle en `lg:` (`lg:grid-cols-[296px_minmax(0,1fr)]`) con panel izquierdo `lg:sticky` en cuadrícula `2×9` (18 hábitats visibles sin scroll), toggle `Ver todos` / `Solo activos`, resaltado en ámbar de hábitats llenos y en verde de hábitats comprables, manteniendo intacto el carrusel horizontal táctil en `< lg` y pasando las listas inferiores a `xl:grid-cols-2`.
+- **Tests (`tests/engine/expeditionEngine.test.ts`, `tests/store/gameStore.test.ts`):**
+  - Añadidos 2 tests unitarios verificando el registro de `seenSpeciesIds` y la permanencia de Legendarios no capturados (**61/61 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 14 queda cerrado y fusionado en `main` en `v0.15.0` (`eslint` 0/0, `vitest` 61/61 y `tsc -b && vite build` PWA en verde).
