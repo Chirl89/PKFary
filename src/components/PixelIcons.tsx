@@ -1,0 +1,305 @@
+import type { CSSProperties } from 'react';
+
+export interface PixelIconProps {
+  size?: number;
+  className?: string;
+  style?: CSSProperties;
+}
+
+const baseProps = (size: number, className?: string, style?: CSSProperties) => ({
+  width: size,
+  height: size,
+  viewBox: '0 0 16 16',
+  fill: 'none',
+  shapeRendering: 'crispEdges' as const,
+  'aria-hidden': true as const,
+  className: `inline-block shrink-0 ${className ?? ''}`.trim(),
+  style,
+});
+
+/** Safari Ball clásica (camuflaje verde/arena + banda oscura + botón blanco) */
+export function SafariBallIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Contorno */}
+      <rect x="5" y="1" width="6" height="1" fill="#101820" />
+      <rect x="3" y="2" width="2" height="1" fill="#101820" />
+      <rect x="11" y="2" width="2" height="1" fill="#101820" />
+      <rect x="2" y="3" width="1" height="2" fill="#101820" />
+      <rect x="13" y="3" width="1" height="2" fill="#101820" />
+      <rect x="1" y="5" width="1" height="6" fill="#101820" />
+      <rect x="14" y="5" width="1" height="6" fill="#101820" />
+      <rect x="2" y="11" width="1" height="2" fill="#101820" />
+      <rect x="13" y="11" width="1" height="2" fill="#101820" />
+      <rect x="3" y="13" width="2" height="1" fill="#101820" />
+      <rect x="11" y="13" width="2" height="1" fill="#101820" />
+      <rect x="5" y="14" width="6" height="1" fill="#101820" />
+      {/* Mitad superior verde Safari con manchas camuflaje */}
+      <rect x="5" y="2" width="6" height="1" fill="#4aa95c" />
+      <rect x="3" y="3" width="10" height="2" fill="#4aa95c" />
+      <rect x="2" y="5" width="12" height="2" fill="#3a8c4a" />
+      <rect x="4" y="3" width="2" height="2" fill="#2b6b38" />
+      <rect x="9" y="2" width="2" height="2" fill="#c7b26b" />
+      <rect x="11" y="4" width="2" height="2" fill="#2b6b38" />
+      <rect x="5" y="2" width="2" height="1" fill="#78d486" />
+      {/* Banda central */}
+      <rect x="2" y="7" width="12" height="2" fill="#1c2530" />
+      {/* Mitad inferior blanca/crema */}
+      <rect x="2" y="9" width="12" height="2" fill="#eef2f6" />
+      <rect x="3" y="11" width="10" height="2" fill="#d3dce6" />
+      <rect x="5" y="13" width="6" height="1" fill="#b4c2d1" />
+      {/* Botón central */}
+      <rect x="6" y="6" width="4" height="4" fill="#101820" />
+      <rect x="7" y="7" width="2" height="2" fill="#ffffff" />
+    </svg>
+  );
+}
+
+/** Mapa / Brújula de expedición estilo Pokégear Johto */
+export function CompassMapIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="2" y="2" width="12" height="12" fill="#101820" />
+      <rect x="3" y="3" width="10" height="10" fill="#e8d8a6" />
+      {/* Pliegue central */}
+      <rect x="7" y="3" width="1" height="10" fill="#bfa86f" />
+      {/* Rutas / bosque / costa */}
+      <rect x="4" y="4" width="3" height="3" fill="#4ca65b" />
+      <rect x="8" y="4" width="4" height="2" fill="#5da6e8" />
+      <rect x="9" y="6" width="3" height="2" fill="#4ca65b" />
+      <rect x="4" y="8" width="3" height="4" fill="#d4a45c" />
+      <rect x="8" y="9" width="4" height="3" fill="#74c27f" />
+      {/* Ruta roja */}
+      <rect x="5" y="7" width="4" height="1" fill="#d94545" />
+      <rect x="8" y="7" width="1" height="3" fill="#d94545" />
+      <rect x="8" y="9" width="2" height="1" fill="#d94545" />
+    </svg>
+  );
+}
+
+/** Caja del PC de Bill (estilo monitor / caja NDS) */
+export function PcBoxIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Carcasa monitor */}
+      <rect x="2" y="2" width="12" height="9" fill="#101820" />
+      <rect x="3" y="3" width="10" height="7" fill="#c2d1e5" />
+      <rect x="4" y="4" width="8" height="5" fill="#2c6eb5" />
+      {/* Brillo pantalla + mini pokeball */}
+      <rect x="5" y="5" width="2" height="1" fill="#7bc0ff" />
+      <rect x="7" y="6" width="2" height="2" fill="#f5d35e" />
+      {/* Base */}
+      <rect x="6" y="11" width="4" height="1" fill="#101820" />
+      <rect x="4" y="12" width="8" height="2" fill="#101820" />
+      <rect x="5" y="12" width="6" height="1" fill="#92a7c4" />
+    </svg>
+  );
+}
+
+/** Poké Mart / Tienda estilo HGSS */
+export function PokeMartIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Techo azul Mart */}
+      <rect x="2" y="2" width="12" height="4" fill="#101820" />
+      <rect x="3" y="3" width="10" height="2" fill="#3a84d6" />
+      <rect x="3" y="3" width="10" height="1" fill="#6ab0fa" />
+      {/* Fachada blanca */}
+      <rect x="2" y="6" width="12" height="8" fill="#101820" />
+      <rect x="3" y="6" width="10" height="7" fill="#eef3fa" />
+      {/* Puerta y escaparate */}
+      <rect x="4" y="8" width="3" height="5" fill="#465d82" />
+      <rect x="5" y="9" width="1" height="3" fill="#8cc4ff" />
+      <rect x="8" y="8" width="4" height="3" fill="#f2b830" />
+      <rect x="9" y="9" width="2" height="1" fill="#fff2b2" />
+    </svg>
+  );
+}
+
+/** Pokédex / SafariDex estilo Johto HGSS */
+export function PokeDexIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="3" y="1" width="10" height="14" fill="#101820" />
+      <rect x="4" y="2" width="8" height="12" fill="#d94242" />
+      <rect x="4" y="2" width="8" height="1" fill="#f26b6b" />
+      {/* Lente azul */}
+      <rect x="5" y="3" width="2" height="2" fill="#101820" />
+      <rect x="5" y="3" width="1" height="1" fill="#7be0ff" />
+      {/* LEDs */}
+      <rect x="8" y="3" width="1" height="1" fill="#ffdf5d" />
+      <rect x="10" y="3" width="1" height="1" fill="#63e084" />
+      {/* Pantalla */}
+      <rect x="5" y="6" width="6" height="5" fill="#101820" />
+      <rect x="6" y="7" width="4" height="3" fill="#8de0a6" />
+      {/* Cruceta */}
+      <rect x="5" y="12" width="3" height="1" fill="#1f2937" />
+      <rect x="10" y="12" width="1" height="1" fill="#ffdf5d" />
+    </svg>
+  );
+}
+
+/** Moneda PokéDólar ₽ dorada */
+export function PokeDollarIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="5" y="1" width="6" height="1" fill="#101820" />
+      <rect x="3" y="2" width="2" height="1" fill="#101820" />
+      <rect x="11" y="2" width="2" height="1" fill="#101820" />
+      <rect x="2" y="3" width="1" height="10" fill="#101820" />
+      <rect x="13" y="3" width="1" height="10" fill="#101820" />
+      <rect x="3" y="13" width="2" height="1" fill="#101820" />
+      <rect x="11" y="13" width="2" height="1" fill="#101820" />
+      <rect x="5" y="14" width="6" height="1" fill="#101820" />
+      {/* Relleno dorado */}
+      <rect x="5" y="2" width="6" height="12" fill="#f0b835" />
+      <rect x="3" y="3" width="10" height="10" fill="#f0b835" />
+      <rect x="4" y="3" width="8" height="2" fill="#ffe484" />
+      <rect x="4" y="11" width="8" height="2" fill="#c78816" />
+      {/* Letra P estilizada */}
+      <rect x="6" y="4" width="1" height="8" fill="#5c3a04" />
+      <rect x="7" y="4" width="3" height="1" fill="#5c3a04" />
+      <rect x="9" y="5" width="1" height="2" fill="#5c3a04" />
+      <rect x="7" y="7" width="3" height="1" fill="#5c3a04" />
+      <rect x="5" y="9" width="5" height="1" fill="#5c3a04" />
+    </svg>
+  );
+}
+
+/** Estrella PE (Puntos Especiales) */
+export function StarPeIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="7" y="1" width="2" height="14" fill="#e879f9" />
+      <rect x="1" y="7" width="14" height="2" fill="#e879f9" />
+      <rect x="5" y="4" width="6" height="8" fill="#f0abfc" />
+      <rect x="4" y="5" width="8" height="6" fill="#f0abfc" />
+      <rect x="6" y="6" width="4" height="4" fill="#ffffff" />
+    </svg>
+  );
+}
+
+/** Corazón de Felicidad estilo HGSS */
+export function HappinessHeartIcon({
+  size = 16,
+  tone = 'high',
+  className,
+  style,
+}: PixelIconProps & { tone?: 'high' | 'mid' | 'low' }) {
+  const fillMain =
+    tone === 'high' ? '#52c77d' : tone === 'mid' ? '#f0b835' : '#e05365';
+  const fillLight =
+    tone === 'high' ? '#9bf0b8' : tone === 'mid' ? '#ffe58f' : '#ff9aa8';
+
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="3" y="2" width="4" height="1" fill="#101820" />
+      <rect x="9" y="2" width="4" height="1" fill="#101820" />
+      <rect x="2" y="3" width="1" height="5" fill="#101820" />
+      <rect x="7" y="3" width="2" height="1" fill="#101820" />
+      <rect x="13" y="3" width="1" height="5" fill="#101820" />
+      <rect x="3" y="8" width="1" height="2" fill="#101820" />
+      <rect x="12" y="8" width="1" height="2" fill="#101820" />
+      <rect x="4" y="10" width="2" height="1" fill="#101820" />
+      <rect x="10" y="10" width="2" height="1" fill="#101820" />
+      <rect x="6" y="11" width="1" height="2" fill="#101820" />
+      <rect x="9" y="11" width="1" height="2" fill="#101820" />
+      <rect x="7" y="13" width="2" height="1" fill="#101820" />
+      {/* Interior */}
+      <rect x="3" y="3" width="4" height="5" fill={fillMain} />
+      <rect x="9" y="3" width="4" height="5" fill={fillMain} />
+      <rect x="7" y="4" width="2" height="9" fill={fillMain} />
+      <rect x="4" y="8" width="8" height="2" fill={fillMain} />
+      <rect x="6" y="10" width="4" height="1" fill={fillMain} />
+      <rect x="7" y="11" width="2" height="2" fill={fillMain} />
+      <rect x="4" y="4" width="2" height="2" fill={fillLight} />
+    </svg>
+  );
+}
+
+/** Ticket de visitantes del Safari */
+export function TicketIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="1" y="4" width="14" height="8" fill="#101820" />
+      <rect x="2" y="5" width="12" height="6" fill="#f2d27a" />
+      <rect x="2" y="5" width="12" height="1" fill="#fff0b8" />
+      {/* Muescas laterales */}
+      <rect x="1" y="7" width="2" height="2" fill="#101820" />
+      <rect x="13" y="7" width="2" height="2" fill="#101820" />
+      {/* Línea perforada */}
+      <rect x="10" y="5" width="1" height="1" fill="#9c7322" />
+      <rect x="10" y="7" width="1" height="2" fill="#9c7322" />
+      <rect x="10" y="10" width="1" height="1" fill="#9c7322" />
+      {/* Detalle Safari */}
+      <rect x="4" y="7" width="4" height="2" fill="#3a8c4a" />
+    </svg>
+  );
+}
+
+/** Engranaje metálico de Ajustes estilo Pokégear */
+export function GearIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="6" y="1" width="4" height="14" fill="#a8bede" />
+      <rect x="1" y="6" width="14" height="4" fill="#a8bede" />
+      <rect x="3" y="3" width="10" height="10" fill="#7c96bd" />
+      <rect x="4" y="4" width="8" height="8" fill="#c7d8f0" />
+      <rect x="6" y="6" width="4" height="4" fill="#1c283d" />
+      <rect x="7" y="7" width="2" height="2" fill="#101820" />
+    </svg>
+  );
+}
+
+/** Nube pixel-art de sincronización */
+export function CloudSyncIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="5" y="4" width="5" height="2" fill="#c8e3ff" />
+      <rect x="3" y="6" width="9" height="4" fill="#e6f3ff" />
+      <rect x="2" y="7" width="12" height="4" fill="#c8e3ff" />
+      <rect x="3" y="10" width="10" height="2" fill="#90bbe8" />
+    </svg>
+  );
+}
+
+/** Triángulo de alerta pixel-art (sustituye ⚠️ en badges) */
+export function AlertIcon({ size = 14, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="7" y="2" width="2" height="2" fill="#f5c344" />
+      <rect x="6" y="4" width="4" height="2" fill="#f5c344" />
+      <rect x="5" y="6" width="6" height="2" fill="#f5c344" />
+      <rect x="4" y="8" width="8" height="2" fill="#f5c344" />
+      <rect x="3" y="10" width="10" height="3" fill="#e09c19" />
+      <rect x="7" y="5" width="2" height="4" fill="#141c2b" />
+      <rect x="7" y="10" width="2" height="2" fill="#141c2b" />
+    </svg>
+  );
+}
+
+/** Destello pixel-art para evolución / shiny */
+export function SparkleIcon({ size = 14, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="7" y="1" width="2" height="14" fill="#fde047" />
+      <rect x="1" y="7" width="14" height="2" fill="#fde047" />
+      <rect x="5" y="5" width="6" height="6" fill="#fef08a" />
+      <rect x="7" y="7" width="2" height="2" fill="#ffffff" />
+    </svg>
+  );
+}
+
+/** Mando pixel-art para indicador de Gamepad */
+export function GamepadIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="2" y="5" width="12" height="6" fill="#101820" />
+      <rect x="3" y="6" width="10" height="4" fill="#8ea7cc" />
+      <rect x="4" y="7" width="3" height="1" fill="#141c2b" />
+      <rect x="5" y="6" width="1" height="3" fill="#141c2b" />
+      <rect x="10" y="6" width="1" height="1" fill="#52c77d" />
+      <rect x="11" y="8" width="1" height="1" fill="#e05365" />
+    </svg>
+  );
+}

@@ -19,6 +19,7 @@ import type { GameStore } from '../store/gameStore';
 import type { SaveState } from '../types';
 import { formatDuration, formatMoney } from '../utils/formatters';
 import { CaptureScene } from '../components/CaptureScene';
+import { CompassMapIcon, TicketIcon } from '../components/PixelIcons';
 
 interface ExpeditionViewProps {
   state: SaveState;
@@ -78,12 +79,13 @@ export function ExpeditionView({
 
   return (
     <section className="space-y-4">
-      {/* Cabecera de expediciones por región */}
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+      {/* Cabecera de expediciones por región (sin recuadro extra envolviendo los botones) */}
+      <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-white">
-              Expediciones por Región y Zona
+            <h2 className="hgss-pixel-shadow flex items-center gap-2 text-base font-extrabold text-white">
+              <CompassMapIcon size={18} />
+              <span>Expediciones por Región y Zona</span>
             </h2>
             <p className="text-xs text-slate-400">
               Pulsa una zona para ver su fauna y lanzar una expedición. Completa el 100 % de la región para abrir la siguiente.
@@ -91,12 +93,15 @@ export function ExpeditionView({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200"
+              className="hgss-hud-strip inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-200"
               title="Pases gratuitos válidos para cualquier zona desbloqueada: se recarga 1 cada 4 horas (máximo 6)."
             >
-              🎟️ Pases gratis: {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
+              <TicketIcon size={15} />
+              <span>
+                Pases gratis: {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
+              </span>
               {nextPassSeconds > 0 && (
-                <span className="ml-1.5 font-mono text-[11px] text-amber-300/80">
+                <span className="ml-1 font-mono text-[11px] text-amber-300/90">
                   (+1 en {formatDuration(nextPassSeconds)})
                 </span>
               )}
@@ -157,7 +162,7 @@ export function ExpeditionView({
       </div>
 
       {/* Progreso de la región seleccionada */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+      <div className="hgss-window p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span

@@ -84,7 +84,7 @@ export function VisitorReportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0a0d12]/80 p-2 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Reporte de visitantes del Safari"
@@ -92,7 +92,7 @@ export function VisitorReportModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-3xl border border-slate-800 bg-slate-900 shadow-2xl sm:rounded-3xl"
+        className="hgss-window flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden p-1.5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">

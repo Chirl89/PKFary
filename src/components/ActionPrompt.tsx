@@ -25,7 +25,7 @@ export function ActionPrompt({
   return (
     <kbd
       aria-hidden="true"
-      className={`inline-flex items-center justify-center rounded-md border border-slate-600/80 bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-slate-200 shadow-xs ${className}`}
+      className={`inline-flex items-center justify-center rounded border-2 border-[#0c121d] bg-[#2c3e5c] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-amber-200 shadow-[0_2px_0_#0c121d] ${className}`}
     >
       {label}
     </kbd>

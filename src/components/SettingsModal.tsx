@@ -67,13 +67,13 @@ export function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 p-3 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0a0d12]/80 p-3 sm:items-center"
       role="dialog"
       aria-modal="true"
       data-focus-scope="modal"
       aria-label="Ajustes y guardado"
     >
-      <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-4 shadow-2xl sm:p-5">
+      <div className="hgss-window max-h-[88dvh] w-full max-w-lg overflow-y-auto p-5">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
             <h2 className="text-base font-bold text-white">Ajustes y Guardado</h2>

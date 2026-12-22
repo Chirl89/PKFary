@@ -21,6 +21,7 @@ import { ExpeditionDetailModal } from './components/ExpeditionDetailModal';
 import { NavBar } from './components/NavBar';
 import { NewGameStarterModal } from './components/NewGameStarterModal';
 import { OfflineSummaryModal } from './components/OfflineSummaryModal';
+import { GamepadIcon, PcBoxIcon, PokeDexIcon } from './components/PixelIcons';
 import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
@@ -304,7 +305,7 @@ export function App() {
   );
 
   return (
-    <div className="min-h-dvh bg-slate-950 pb-24 text-slate-100 lg:pb-8">
+    <div className="hgss-shell min-h-dvh pb-24 text-slate-100 lg:pb-8">
       <SafariHeader
         money={state.money}
         specialPoints={state.specialPoints}
@@ -332,12 +333,15 @@ export function App() {
 
       {mode === 'gamepad' && gamepadConnected && (
         <div
-          className="border-b border-emerald-500/20 bg-emerald-950/30 px-3 py-1.5 text-[11px] text-emerald-200"
+          className="border-b-2 border-[#0c121d] bg-[#162b22] px-3 py-1.5 text-[11px] text-emerald-200"
           role="status"
           aria-live="polite"
         >
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold">🎮 Modo Gamepad activo (ROG Ally X / Xbox)</span>
+            <span className="inline-flex items-center gap-1.5 font-bold">
+              <GamepadIcon size={16} />
+              <span>Modo Gamepad activo (ROG Ally X / Xbox)</span>
+            </span>
             <div className="flex flex-wrap items-center gap-3 text-slate-300">
               <span className="inline-flex items-center gap-1">
                 <ActionPrompt gamepadLabel="D-Pad" /> Navegar
@@ -364,17 +368,17 @@ export function App() {
         {feedback && (
           <div
             role="status"
-            className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            className={`hgss-window flex items-center justify-between gap-2 border-l-4 px-3.5 py-2.5 text-xs font-semibold ${
               feedback.kind === 'ok'
-                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+                ? 'border-l-emerald-400 text-emerald-200'
+                : 'border-l-rose-400 text-rose-200'
             }`}
           >
             <span>{feedback.text}</span>
             <button
               type="button"
               onClick={store.clearFeedback}
-              className="rounded-lg px-2 py-1 text-slate-300 hover:bg-slate-800"
+              className="hgss-btn hgss-btn-steel px-2 py-1 text-[11px]"
               aria-label="Cerrar aviso"
             >
               ✕
@@ -412,20 +416,20 @@ export function App() {
               <div
                 role="tablist"
                 aria-label="Secciones de PC"
-                className="inline-flex w-full rounded-2xl border border-slate-800 bg-slate-900/80 p-1 sm:w-auto"
+                className="hgss-tab-strip w-full sm:w-auto"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={pcSubTab === 'storage'}
                   onClick={() => setPcSubTab('storage')}
-                  className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition sm:flex-none ${
+                  className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-2 px-4 text-xs font-bold sm:flex-none ${
                     pcSubTab === 'storage'
-                      ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                      : 'text-slate-300 hover:bg-slate-800'
+                      ? 'hgss-tab-active'
+                      : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
                   }`}
                 >
-                  <span aria-hidden="true">📦</span>
+                  <PcBoxIcon size={16} />
                   <span>Almacén PC</span>
                 </button>
                 <button
@@ -433,21 +437,15 @@ export function App() {
                   role="tab"
                   aria-selected={pcSubTab === 'dex'}
                   onClick={() => setPcSubTab('dex')}
-                  className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition sm:flex-none ${
+                  className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-2 px-4 text-xs font-bold sm:flex-none ${
                     pcSubTab === 'dex'
-                      ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                      : 'text-slate-300 hover:bg-slate-800'
+                      ? 'hgss-tab-active'
+                      : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
                   }`}
                 >
-                  <span aria-hidden="true">📖</span>
+                  <PokeDexIcon size={16} />
                   <span>SafariDex</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      pcSubTab === 'dex'
-                        ? 'bg-slate-950 text-emerald-300'
-                        : 'bg-slate-800 text-emerald-300'
-                    }`}
-                  >
+                  <span className="font-mono text-[11px] font-bold text-amber-300">
                     {state.discoveredSpeciesIds.length}
                   </span>
                 </button>

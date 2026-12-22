@@ -1,5 +1,38 @@
 @import "tailwindcss";
 
+/*
+ * Sistema visual Pokémon HeartGold / SoulSilver (HGSS)
+ * - Marco oficial de diálogo HGSS: contorno carbón + filete dorado #d4a64a + bisel gris grafito
+ * - Placas de estado limpias (estilo HUD combate HGSS) sin cajas anidadas ni brillo plástico
+ */
+@theme {
+  --color-slate-950: #161b22;
+  --color-slate-900: #202731;
+  --color-slate-800: #2d3643;
+  --color-slate-700: #46505e;
+  --color-slate-600: #606d7e;
+  --color-slate-500: #8290a2;
+  --color-slate-400: #a5b2c2;
+  --color-slate-300: #cbd4e0;
+  --color-slate-200: #e4e9f0;
+  --color-slate-100: #f3f6fa;
+
+  --color-emerald-950: #142b1f;
+  --color-emerald-900: #1b402c;
+  --color-emerald-600: #2f8550;
+  --color-emerald-500: #3ba363;
+  --color-emerald-400: #56c27e;
+  --color-emerald-300: #8ce0a8;
+
+  --color-amber-500: #c99636;
+  --color-amber-400: #d4a64a;
+  --color-amber-300: #ecc874;
+
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.25rem;
+  --radius-2xl: 0.375rem;
+}
+
 @layer base {
   html,
   body,
@@ -16,6 +49,8 @@
     padding-bottom: env(safe-area-inset-bottom);
     padding-left: env(safe-area-inset-left);
     touch-action: manipulation;
+    background-color: #161b22;
+    color: #f3f6fa;
   }
 
   button,
@@ -31,9 +66,129 @@
   select:focus-visible,
   textarea:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid #34d399;
+    outline: 2px solid #ecc874;
     outline-offset: 2px;
   }
+}
+
+/* Fondo limpio estilo consola NDS (sin ruido excesivo) */
+.hgss-shell {
+  background-color: #161b22;
+}
+
+/* Cabecera y barra móvil sobrias con filete dorado HGSS */
+.hgss-header-bar {
+  background-color: #202731;
+  border-bottom: 3px solid #12161c;
+  box-shadow: inset 0 -2px 0 #d4a64a;
+}
+
+.hgss-bottom-bar {
+  background-color: #1c222b;
+  border-top: 3px solid #12161c;
+  box-shadow: inset 0 2px 0 #464e58;
+}
+
+/* Marco oficial de cuadro de diálogo HeartGold / SoulSilver:
+ * Contorno carbón + filete dorado (#d4a64a) + bisel gris grafito (#464e58) + línea interior oscura */
+.hgss-window {
+  background-color: #222934;
+  border: 2px solid #12161c;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 2px #d4a64a,
+    inset 0 0 0 5px #464e58,
+    inset 0 0 0 6px #171b22,
+    0 2px 0 rgba(10, 12, 16, 0.65);
+}
+
+/* Placa limpia estilo marcador de combate HGSS (HAUNTER / Nando):
+ * Franja superior gris-acero, borde nítido oscuro y fondo plano sin recuadros anidados */
+.hgss-plate {
+  background-color: #212832;
+  border: 2px solid #12161c;
+  border-top: 4px solid #48515c;
+  border-radius: 4px;
+  box-shadow: 0 2px 0 rgba(10, 12, 16, 0.5);
+}
+
+/* Tira HUD unificada para recursos sin cajitas sueltas */
+.hgss-hud-strip {
+  background-color: #181e26;
+  border: 2px solid #12161c;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #464e58;
+}
+
+/* Subpestañas planas estilo separador HGSS (sin caja envolvente extra) */
+.hgss-tab-strip {
+  display: inline-flex;
+  gap: 0.25rem;
+  border-bottom: 2px solid #3c444f;
+}
+
+.hgss-tab {
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  border-radius: 4px 4px 0 0;
+  transition: background-color 100ms ease, color 100ms ease, border-color 100ms ease;
+}
+
+.hgss-tab-active {
+  background-color: #262f3c;
+  border-bottom-color: #d4a64a;
+  color: #ffffff;
+}
+
+/* Franja de título dentro de modales HGSS */
+.hgss-title-bar {
+  background-color: #363f4a;
+  border-bottom: 2px solid #12161c;
+}
+
+/* Botón táctil plano/nítido estilo HGSS (sin brillo plástico) */
+.hgss-btn {
+  border: 2px solid #12161c;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.3),
+    0 2px 0 rgba(10, 12, 16, 0.6);
+  transition: transform 70ms ease, filter 100ms ease, box-shadow 70ms ease;
+}
+
+.hgss-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.hgss-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.hgss-btn-steel {
+  background-color: #2e3744;
+  color: #e4e9f0;
+}
+
+.hgss-btn-safari {
+  background-color: #358f57;
+  color: #f4fff7;
+}
+
+.hgss-btn-gold {
+  background-color: #d4a64a;
+  color: #181307;
+}
+
+.hgss-btn-crimson {
+  background-color: #b84242;
+  color: #fff5f5;
+}
+
+/* Sombra sutil de texto tipo fuente NDS */
+.hgss-pixel-shadow {
+  text-shadow: 1px 1px 0 #10141a;
 }
 
 .pixel-sprite {

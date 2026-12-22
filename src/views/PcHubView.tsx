@@ -14,6 +14,7 @@ import {
 import { POKEMON_TYPES, type PokemonType, type SaveState } from '../types';
 import { formatSpeciesNumber } from '../utils/formatters';
 import { PokemonSprite } from '../components/PokemonSprite';
+import { PcBoxIcon, SparkleIcon } from '../components/PixelIcons';
 import { TypeBadge } from '../components/TypeBadge';
 
 interface PcHubViewProps {
@@ -189,33 +190,37 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
   return (
     <section className="space-y-3 sm:space-y-4">
       {pendingGroups.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-fuchsia-500/40 bg-fuchsia-950/30 px-3.5 py-2.5 sm:px-4 sm:py-3">
-          <p className="text-xs font-semibold text-fuchsia-200">
-            ✨ Tienes evoluciones ramificadas esperando decisión manual en{' '}
-            {pendingGroups.map((g) => g.name).join(', ')}.
+        <div className="hgss-window flex flex-wrap items-center justify-between gap-2 border-l-4 border-l-fuchsia-400 px-3.5 py-2.5 sm:px-4 sm:py-3">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-fuchsia-200">
+            <SparkleIcon size={14} />
+            <span>
+              Tienes evoluciones ramificadas esperando decisión manual en{' '}
+              {pendingGroups.map((g) => g.name).join(', ')}.
+            </span>
           </p>
           <button
             type="button"
             onClick={() => onSelectFamily(pendingGroups[0].groupId)}
-            className="min-h-11 rounded-xl bg-fuchsia-400 px-3.5 text-xs font-bold text-slate-950 hover:bg-fuchsia-300"
+            className="hgss-btn hgss-btn-gold min-h-11 px-3.5 text-xs font-extrabold"
           >
             Elegir evolución
           </button>
         </div>
       )}
 
-      {/* Banner informativo de PC en frío (0× XP) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 px-3.5 py-2.5 text-xs text-slate-300">
+      {/* Nota informativa ligera de PC en frío (0× XP), sin recuadro sobrante */}
+      <p className="flex items-center gap-2 px-0.5 text-xs text-slate-400">
+        <PcBoxIcon size={15} />
         <span>
-          📦 <strong className="text-white">PC / Almacén general (0× XP):</strong> visualiza tus
+          <strong className="text-slate-200">PC / Almacén (0× XP):</strong> visualiza tus
           ejemplares y envíalos a una{' '}
           <strong className="text-indigo-300">Zona de Cría</strong> o a un{' '}
           <strong className="text-sky-300">Hábitat</strong>.
         </span>
-      </div>
+      </p>
 
       {/* Filtros y ordenación */}
-      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 p-3 sm:gap-3 sm:p-4 lg:grid-cols-4">
+      <div className="hgss-plate grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4 lg:grid-cols-4">
         <label className="col-span-2 flex flex-col gap-1 text-[11px] font-medium text-slate-300 sm:col-span-1 sm:text-xs">
           Buscar especie o ID
           <input

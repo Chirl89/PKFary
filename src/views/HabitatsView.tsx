@@ -209,10 +209,12 @@ export function HabitatsView({
   return (
     <section className="space-y-4 lg:grid lg:grid-cols-[296px_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
       {/* Selector de hábitats: desplegable en móvil/tablet y panel lateral 2×9 en PC */}
-      <aside className="space-y-2 lg:sticky lg:top-4 lg:rounded-2xl lg:border lg:border-slate-800 lg:bg-slate-900/70 lg:p-3">
+      <aside className="space-y-2 lg:hgss-plate lg:sticky lg:top-4 lg:p-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-white">Hábitats ({visibleHabitats.length})</h2>
+            <h2 className="hgss-pixel-shadow text-sm font-extrabold text-white">
+              Hábitats ({visibleHabitats.length})
+            </h2>
             <span className="text-[11px] text-slate-400">
               {economy.unlockedHabitatsCount}/18 desbloqueados
             </span>
@@ -222,22 +224,18 @@ export function HabitatsView({
               <button
                 type="button"
                 onClick={handleToggleReordering}
-                className={`min-h-9 rounded-xl border px-2.5 text-[11px] font-semibold transition ${
-                  reorderingActive
-                    ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
-                    : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:border-slate-600 hover:text-white'
+                className={`hgss-btn min-h-9 px-2.5 text-[11px] font-bold ${
+                  reorderingActive ? 'hgss-btn-gold' : 'hgss-btn-steel'
                 }`}
               >
-                {reorderingActive ? '✓ Listo' : '↕️ Ordenar'}
+                {reorderingActive ? '✓ Listo' : '↕ Ordenar'}
               </button>
             )}
             <button
               type="button"
               onClick={handleToggleOnlyUnlocked}
-              className={`min-h-9 rounded-xl border px-2.5 text-[11px] font-semibold transition ${
-                onlyUnlocked
-                  ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                  : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:border-slate-600 hover:text-white'
+              className={`hgss-btn min-h-9 px-2.5 text-[11px] font-bold ${
+                onlyUnlocked ? 'hgss-btn-safari' : 'hgss-btn-steel'
               }`}
             >
               {onlyUnlocked ? 'Solo activos' : 'Ver todos'}

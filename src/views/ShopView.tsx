@@ -15,6 +15,7 @@ import type { GameStore } from '../store/gameStore';
 import type { BreedingZoneItemId, HabitatId, SaveState } from '../types';
 import { formatMoney } from '../utils/formatters';
 import { ItemIcon } from '../components/ItemIcon';
+import { PokeMartIcon, SparkleIcon } from '../components/PixelIcons';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeIcon } from '../components/TypeIcon';
 
@@ -62,17 +63,15 @@ export function ShopView({ state, store, onNavigateToBreedingZone }: ShopViewPro
     return (
       <article
         key={item.id}
-        className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 transition ${
-          owned > 0
-            ? 'border-emerald-500/35 bg-emerald-950/15'
-            : 'border-slate-800 bg-slate-900/80'
+        className={`hgss-plate flex flex-col justify-between gap-3 p-4 ${
+          owned > 0 ? 'border-t-emerald-500' : ''
         }`}
       >
         <div className="space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-950"
+                className="flex h-10 w-10 shrink-0 items-center justify-center"
                 aria-hidden="true"
               >
                 <ItemIcon itemId={item.id} size={36} />
@@ -117,7 +116,11 @@ export function ShopView({ state, store, onNavigateToBreedingZone }: ShopViewPro
             type="button"
             disabled={!canBuy}
             onClick={() => store.buyShopItem(item.id)}
-            className="min-h-11 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+            className={`hgss-btn min-h-11 px-4 text-xs font-extrabold ${
+              canBuy
+                ? 'hgss-btn-safari'
+                : 'hgss-btn-steel cursor-not-allowed opacity-50'
+            }`}
           >
             {owned > 0 ? 'Comprar +1' : 'Comprar'}
           </button>
@@ -136,12 +139,12 @@ export function ShopView({ state, store, onNavigateToBreedingZone }: ShopViewPro
     return (
       <article
         key={item.id}
-        className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-4"
+        className="hgss-plate flex flex-col gap-3 p-4"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <span
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-950"
+              className="flex h-10 w-10 shrink-0 items-center justify-center"
               aria-hidden="true"
             >
               <ItemIcon itemId={item.id} size={36} />
@@ -254,41 +257,38 @@ export function ShopView({ state, store, onNavigateToBreedingZone }: ShopViewPro
 
   return (
     <section className="space-y-4">
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-white">🏪 Tienda del Safari</h2>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Todos los objetos son <strong className="text-slate-200">permanentes (no consumibles)</strong>.
-              Cada Zona de Cría dispone de <strong className="text-slate-200">2 slots independientes</strong>{' '}
-              (1 Evolutivo + 1 Especial) y cada unidad comprada se equipa en 1 zona a la vez.
-            </p>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs font-semibold text-slate-300">
-            En mochila:{' '}
-            <strong className="text-emerald-300">{totalOwnedUnits}</strong>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="hgss-pixel-shadow flex items-center gap-2 text-base font-extrabold text-white">
+            <PokeMartIcon size={18} />
+            <span>Tienda del Safari</span>
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-400">
+            Objetos <strong className="text-slate-200">permanentes</strong> · 2 slots por Zona de Cría (Evolutivo + Especial).
+          </p>
+        </div>
+        <div className="text-xs font-bold text-slate-300">
+          En mochila: <strong className="font-mono text-amber-300">{totalOwnedUnits}</strong>
         </div>
       </div>
 
-      {/* Subpestañas de la Tienda (Evolutivos abierta por defecto) */}
+      {/* Subpestañas planas estilo HGSS (sin recuadro envolvente) */}
       <div
         role="tablist"
         aria-label="Secciones de la Tienda"
-        className="inline-flex w-full rounded-2xl border border-slate-800 bg-slate-900/80 p-1 sm:w-auto"
+        className="hgss-tab-strip w-full sm:w-auto"
       >
         <button
           type="button"
           role="tab"
           aria-selected={subTab === 'evolution'}
           onClick={() => setSubTab('evolution')}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition sm:flex-none ${
+          className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-1.5 px-3.5 text-xs font-bold sm:flex-none ${
             subTab === 'evolution'
-              ? 'bg-emerald-500 text-slate-950 shadow-sm'
-              : 'text-slate-300 hover:bg-slate-800'
+              ? 'hgss-tab-active'
+              : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
           }`}
         >
-          <span aria-hidden="true">💠</span>
           <span>Evolutivos</span>
         </button>
 
@@ -297,13 +297,13 @@ export function ShopView({ state, store, onNavigateToBreedingZone }: ShopViewPro
           role="tab"
           aria-selected={subTab === 'special'}
           onClick={() => setSubTab('special')}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition sm:flex-none ${
+          className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-1.5 px-3.5 text-xs font-bold sm:flex-none ${
             subTab === 'special'
-              ? 'bg-emerald-500 text-slate-950 shadow-sm'
-              : 'text-slate-300 hover:bg-slate-800'
+              ? 'hgss-tab-active'
+              : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
           }`}
         >
-          <span aria-hidden="true">✨</span>
+          <SparkleIcon size={13} />
           <span>Especiales</span>
         </button>
 
@@ -312,21 +312,14 @@ export function ShopView({ state, store, onNavigateToBreedingZone }: ShopViewPro
           role="tab"
           aria-selected={subTab === 'bag'}
           onClick={() => setSubTab('bag')}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition sm:flex-none ${
+          className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-1.5 px-3.5 text-xs font-bold sm:flex-none ${
             subTab === 'bag'
-              ? 'bg-emerald-500 text-slate-950 shadow-sm'
-              : 'text-slate-300 hover:bg-slate-800'
+              ? 'hgss-tab-active'
+              : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
           }`}
         >
-          <span aria-hidden="true">🎒</span>
           <span>Mochila</span>
-          <span
-            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-              subTab === 'bag'
-                ? 'bg-slate-950 text-emerald-300'
-                : 'bg-slate-800 text-emerald-300'
-            }`}
-          >
+          <span className="font-mono text-[11px] font-bold text-amber-300">
             {totalOwnedUnits}
           </span>
         </button>
