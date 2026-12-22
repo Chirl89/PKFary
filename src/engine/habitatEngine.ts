@@ -494,6 +494,8 @@ function detachPokemonFromContainers(
             return {
               ...z,
               groupId: shouldResetZone ? null : z.groupId,
+              equippedEvolutionItemId: shouldResetZone ? null : z.equippedEvolutionItemId,
+              equippedSpecialItemId: shouldResetZone ? null : z.equippedSpecialItemId,
               equippedItemId: shouldResetZone ? null : z.equippedItemId,
               breederUids: nextBreederUids,
               queueUids: nextQueueUids,

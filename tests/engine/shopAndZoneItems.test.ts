@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BREEDING_ITEM_MAP, BREEDING_SHOP_ITEMS } from '../../src/data/items';
+import { areSpeciesCrossBreedable } from '../../src/data/speciesCatalog';
 import {
   assignPokemonToBreedingZone,
   buyHabitatBreedingZone,
@@ -14,6 +15,9 @@ import {
   getOwnedItemCount,
   getSpeciesEvolutionGuide,
   getUnlockedItems,
+  getZoneEquippedEvolutionItemId,
+  getZoneEquippedSpecialItemId,
+  getZoneMissingEvolutionItemWarning,
   INCUBATION_SECONDS,
   isItemUnlocked,
   movePokemonToPc,
@@ -128,8 +132,8 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
 
     expect(getEquippedItemCount(state, 'roca_del_rey')).toBe(1);
     expect(getAvailableItemCount(state, 'roca_del_rey')).toBe(0);
-    expect(getHabitatBreedingZones(state.habitats.agua)[0].equippedItemId).toBe('roca_del_rey');
-    expect(getHabitatBreedingZones(state.habitats.agua)[1].equippedItemId).toBeNull();
+    expect(getZoneEquippedEvolutionItemId(getHabitatBreedingZones(state.habitats.agua)[0])).toBe('roca_del_rey');
+    expect(getZoneEquippedEvolutionItemId(getHabitatBreedingZones(state.habitats.agua)[1])).toBeNull();
 
     // Con solo 1 unidad comprada, intentar equiparla también en zone2 debe fallar
     expect(setBreedingZoneEquippedItem(state, 'agua', zone2.id, 'roca_del_rey').ok).toBe(false);
@@ -163,8 +167,8 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
 
     const afterEmpty = getHabitatBreedingZones(state.habitats.agua);
     expect(afterEmpty[0].groupId).toBeNull();
-    expect(afterEmpty[0].equippedItemId).toBeNull();
-    expect(afterEmpty[1].equippedItemId).toBe('roca_del_rey');
+    expect(getZoneEquippedEvolutionItemId(afterEmpty[0])).toBeNull();
+    expect(getZoneEquippedEvolutionItemId(afterEmpty[1])).toBe('roca_del_rey');
     expect(getOwnedItemCount(state, 'roca_del_rey')).toBe(2);
     expect(getEquippedItemCount(state, 'roca_del_rey')).toBe(1);
     expect(getAvailableItemCount(state, 'roca_del_rey')).toBe(1);
@@ -217,7 +221,7 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
       133: { roca_del_rey: { targetSpeciesId: 135 } },
     };
 
-    expect(getItemEvolutionTarget(133, 'roca_del_rey', 'M', customItemRules)).toBe(135);
+    expect(getItemEvolutionTarget(133, 'roca_del_rey', 'M', 'agua', customItemRules)).toBe(135);
 
     const evoTick = processLevelingAndEvolutionTick(state, 1, rng, 12, customItemRules);
     const evolved1 = evoTick.state.pokemon.find((p) => p.uid === eevee1.uid);
@@ -337,5 +341,158 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
     expect(bulbaGuide[0].methodKind).toBe('level');
     expect(bulbaGuide[0].isRevealed).toBe(false);
     expect(bulbaGuide[0].methodLabel).toContain('Nivel');
+  });
+
+  it('soporta 2 slots simultáneos por Zona de Cría (Evolutivo + Especial) y aviso de piedra faltante (Paso 48)', () => {
+    const rng = createSeededRng(4801);
+    let state = createRichState();
+    const uFuego = unlockHabitat(state, 'fuego');
+    if (uFuego.ok) state = uFuego.state;
+
+    const b1 = buyShopItem(state, 'piedra_fuego');
+    const b2 = buyShopItem(b1.ok ? b1.state : state, 'lazo_destino');
+    expect(b2.ok).toBe(true);
+    if (!b2.ok) return;
+    state = b2.state;
+
+    const growlithe = createPokemonInstance({ speciesId: 58, level: 30, gender: 'M', location: 'pc' }, rng);
+    state = { ...state, pokemon: [...state.pokemon, growlithe] };
+
+    const zone = getHabitatBreedingZones(state.habitats.fuego)[0];
+    const assigned = assignPokemonToBreedingZone(state, 'fuego', zone.id, growlithe.uid, 'breeder');
+    expect(assigned.ok).toBe(true);
+    if (!assigned.ok) return;
+    state = assigned.state;
+
+    // Sin Piedra Fuego: no evoluciona y genera aviso para autoReleaseFinalStageOnly
+    const zoneBefore = getHabitatBreedingZones(state.habitats.fuego)[0];
+    const warning = getZoneMissingEvolutionItemWarning(zoneBefore, 'fuego');
+    expect(warning).not.toBeNull();
+    expect(warning?.requiredItemIds).toContain('piedra_fuego');
+
+    const tickNoStone = processLevelingAndEvolutionTick(state, 1, rng);
+    expect(tickNoStone.state.pokemon.find((p) => p.uid === growlithe.uid)?.speciesId).toBe(58);
+
+    // Equipamos Piedra Fuego + Lazo Destino a la vez en los 2 slots independientes
+    const eqEvo = setBreedingZoneEquippedItem(state, 'fuego', zone.id, 'piedra_fuego', 'evolution');
+    expect(eqEvo.ok).toBe(true);
+    if (!eqEvo.ok) return;
+    state = eqEvo.state;
+
+    const eqSpec = setBreedingZoneEquippedItem(state, 'fuego', zone.id, 'lazo_destino', 'special');
+    expect(eqSpec.ok).toBe(true);
+    if (!eqSpec.ok) return;
+    state = eqSpec.state;
+
+    const zoneDual = getHabitatBreedingZones(state.habitats.fuego)[0];
+    expect(getZoneEquippedEvolutionItemId(zoneDual)).toBe('piedra_fuego');
+    expect(getZoneEquippedSpecialItemId(zoneDual)).toBe('lazo_destino');
+    expect(getZoneMissingEvolutionItemWarning(zoneDual, 'fuego')).toBeNull();
+
+    // Al tickear ahora sí evoluciona a Arcanine (#59)
+    const tickWithStone = processLevelingAndEvolutionTick(state, 1, rng);
+    expect(tickWithStone.state.pokemon.find((p) => p.uid === growlithe.uid)?.speciesId).toBe(59);
+
+    // Retirar solo el slot especial mantiene Piedra Fuego intacta
+    const clearSpec = setBreedingZoneEquippedItem(state, 'fuego', zone.id, null, 'special');
+    expect(clearSpec.ok).toBe(true);
+    if (!clearSpec.ok) return;
+    const zoneAfterClear = getHabitatBreedingZones(clearSpec.state.habitats.fuego)[0];
+    expect(getZoneEquippedEvolutionItemId(zoneAfterClear)).toBe('piedra_fuego');
+    expect(getZoneEquippedSpecialItemId(zoneAfterClear)).toBeNull();
+  });
+
+  it('resuelve ramas por objeto + hábitat (Pikachu/Raichu Alola, Slowpoke/Slowking) y Variante A (Gardevoir/Gallade, Glalie/Froslass, Clamperl, Burmy)', () => {
+    const rng = createSeededRng(4802);
+    let state = createRichState();
+    for (const h of ['electrico', 'psiquico', 'hielo', 'fantasma', 'veneno'] as const) {
+      const u = unlockHabitat(state, h);
+      if (u.ok) state = u.state;
+    }
+    const bzAgua = buyHabitatBreedingZone(state, 'agua');
+    if (bzAgua.ok) state = bzAgua.state;
+    const bzPsi = buyHabitatBreedingZone(state, 'psiquico');
+    if (bzPsi.ok) state = bzPsi.state;
+
+    for (const item of ['piedra_trueno', 'piedra_trueno', 'roca_del_rey', 'piedra_alba', 'piedra_alba'] as const) {
+      const b = buyShopItem(state, item);
+      expect(b.ok).toBe(true);
+      if (b.ok) state = b.state;
+    }
+
+    // 1. Pikachu + Piedratrueno: en Eléctrico -> Raichu (#26), en Psíquico -> Raichu de Alola (#10000)
+    const pikaElec = createPokemonInstance({ speciesId: 25, level: 30, gender: 'M', location: 'pc' }, rng);
+    const pikaPsi = createPokemonInstance({ speciesId: 25, level: 30, gender: 'F', location: 'pc' }, rng);
+    // 2. Slowpoke Nv. 36: sin Roca del Rey espera hasta Nv. 37 (Slowbro); con Roca del Rey -> Slowking (#199)
+    const slowA = createPokemonInstance({ speciesId: 79, level: 36, gender: 'M', location: 'pc' }, rng);
+    const slowB = createPokemonInstance({ speciesId: 79, level: 36, gender: 'F', location: 'pc' }, rng);
+    // 3. Kirlia ♂ sin Piedra Alba espera; con Piedra Alba -> Gallade (#475); Kirlia ♀ -> Gardevoir (#282)
+    const kirliaM = createPokemonInstance({ speciesId: 281, level: 30, gender: 'M', location: 'pc' }, rng);
+    const kirliaF = createPokemonInstance({ speciesId: 281, level: 30, gender: 'F', location: 'pc' }, rng);
+    // 4. Clamperl ♂/♀ -> Huntail (#367) / Gorebyss (#368)
+    const clamM = createPokemonInstance({ speciesId: 366, level: 36, gender: 'M', location: 'habitat', habitatId: 'agua' }, rng);
+    const clamF = createPokemonInstance({ speciesId: 366, level: 36, gender: 'F', location: 'habitat', habitatId: 'agua' }, rng);
+    // 5. Nincada en Fantasma -> Shedinja (#292) y Wurmple en Veneno -> Cascoon (#268)
+    const nincada = createPokemonInstance({ speciesId: 290, level: 20, gender: 'M', location: 'habitat', habitatId: 'fantasma' }, rng);
+    const wurmple = createPokemonInstance({ speciesId: 265, level: 7, gender: 'F', location: 'habitat', habitatId: 'veneno' }, rng);
+
+    state = {
+      ...state,
+      pokemon: [...state.pokemon, pikaElec, pikaPsi, slowA, slowB, kirliaM, kirliaF, clamM, clamF, nincada, wurmple],
+    };
+
+    const zElec = getHabitatBreedingZones(state.habitats.electrico)[0];
+    const [zPsi1, zPsi2] = getHabitatBreedingZones(state.habitats.psiquico);
+    const [zAgua1, zAgua2] = getHabitatBreedingZones(state.habitats.agua);
+
+    state = (assignPokemonToBreedingZone(state, 'electrico', zElec.id, pikaElec.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (setBreedingZoneEquippedItem(state, 'electrico', zElec.id, 'piedra_trueno', 'evolution') as { ok: true; state: SaveState }).state;
+
+    state = (assignPokemonToBreedingZone(state, 'psiquico', zPsi1.id, pikaPsi.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (setBreedingZoneEquippedItem(state, 'psiquico', zPsi1.id, 'piedra_trueno', 'evolution') as { ok: true; state: SaveState }).state;
+
+    state = (assignPokemonToBreedingZone(state, 'agua', zAgua1.id, slowA.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (setBreedingZoneEquippedItem(state, 'agua', zAgua1.id, 'roca_del_rey', 'evolution') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'agua', zAgua2.id, slowB.uid, 'breeder') as { ok: true; state: SaveState }).state;
+
+    state = (assignPokemonToBreedingZone(state, 'psiquico', zPsi2.id, kirliaM.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'psiquico', zPsi2.id, kirliaF.uid, 'breeder') as { ok: true; state: SaveState }).state;
+
+    const tick1 = processLevelingAndEvolutionTick(state, 1, rng);
+    expect(tick1.state.pokemon.find((p) => p.uid === pikaElec.uid)?.speciesId).toBe(26);
+    expect(tick1.state.pokemon.find((p) => p.uid === pikaPsi.uid)?.speciesId).toBe(10000);
+    expect(getHabitatBreedingZones(tick1.state.habitats.psiquico)[0].groupId).toBe(10000);
+    expect(tick1.state.pokemon.find((p) => p.uid === slowA.uid)?.speciesId).toBe(199); // Slowking
+    expect(tick1.state.pokemon.find((p) => p.uid === slowB.uid)?.speciesId).toBe(79); // Espera Nv. 37 para Slowbro
+    expect(tick1.state.pokemon.find((p) => p.uid === kirliaF.uid)?.speciesId).toBe(282); // Gardevoir ♀
+    expect(tick1.state.pokemon.find((p) => p.uid === kirliaM.uid)?.speciesId).toBe(281); // Kirlia ♂ espera Piedra Alba
+    expect(tick1.state.pokemon.find((p) => p.uid === clamM.uid)?.speciesId).toBe(367); // Huntail ♂
+    expect(tick1.state.pokemon.find((p) => p.uid === clamF.uid)?.speciesId).toBe(368); // Gorebyss ♀
+    expect(tick1.state.pokemon.find((p) => p.uid === nincada.uid)?.speciesId).toBe(292); // Shedinja
+    expect(tick1.state.pokemon.find((p) => p.uid === wurmple.uid)?.speciesId).toBe(268); // Cascoon
+
+    // Al equipar Piedra Alba en la zona de Kirlia ♂, evoluciona a Gallade (#475)
+    const eqAlba = setBreedingZoneEquippedItem(tick1.state, 'psiquico', zPsi2.id, 'piedra_alba', 'evolution');
+    expect(eqAlba.ok).toBe(true);
+    if (!eqAlba.ok) return;
+    const tick2 = processLevelingAndEvolutionTick(eqAlba.state, 1, rng);
+    expect(tick2.state.pokemon.find((p) => p.uid === kirliaM.uid)?.speciesId).toBe(475);
+
+    // Parejas cruzadas Variante A activas
+    expect(areSpeciesCrossBreedable(475, 282)).toBe(true); // Gallade ↔ Gardevoir
+    expect(areSpeciesCrossBreedable(362, 478)).toBe(true); // Glalie ↔ Froslass
+    expect(areSpeciesCrossBreedable(367, 368)).toBe(true); // Huntail ↔ Gorebyss
+    expect(areSpeciesCrossBreedable(414, 413)).toBe(true); // Mothim ↔ Wormadam
+    expect(areSpeciesCrossBreedable(10023, 680)).toBe(true); // Braviary de Hisui ↔ Mandibuzz
+
+    // Guía SafariDex de Pikachu: muestra Piedratrueno + Piedratrueno en Hábitat Psíquico sin spoilers
+    const pikaGuide = getSpeciesEvolutionGuide(25, [25, 26], []);
+    const raichuEntry = pikaGuide.find((g) => g.targetSpeciesId === 26);
+    const raichuAlolaEntry = pikaGuide.find((g) => g.targetSpeciesId === 10000);
+    expect(raichuEntry?.isRevealed).toBe(true);
+    expect(raichuEntry?.methodLabel).toContain('Piedratrueno');
+    expect(raichuAlolaEntry?.isRevealed).toBe(false);
+    expect(raichuAlolaEntry?.methodLabel).toContain('Piedratrueno');
+    expect(raichuAlolaEntry?.methodLabel).toContain('Psíquico');
   });
 });

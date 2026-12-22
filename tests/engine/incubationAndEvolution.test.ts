@@ -76,27 +76,32 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(evoTick.state.discoveredSpeciesIds).toContain(12);
   });
 
-  it('en evolución ramificada auto-evoluciona si hay inheritedBranchId (Eevee -> Umbreon y Pikachu -> Raichu lineal)', () => {
+  it('en evolución ramificada evoluciona por hábitat (Eevee -> Umbreon) y espera piedra en Pikachu sin Piedratrueno', () => {
     const rng = createSeededRng(404);
-    const eevee = createPokemonInstance(
-      {
-        speciesId: 133,
-        level: 30,
-        uid: 'eevee_inherited',
-        inheritedBranchId: 197,
-        location: 'breeding',
-      },
-      rng,
-    );
-    const pikachu = createPokemonInstance(
-      {
-        speciesId: 25,
-        level: 40,
-        uid: 'pika_kanto',
-        location: 'breeding',
-      },
-      rng,
-    );
+    const eevee = {
+      ...createPokemonInstance(
+        {
+          speciesId: 133,
+          level: 30,
+          uid: 'eevee_siniestro',
+          location: 'breeding',
+        },
+        rng,
+      ),
+      habitatId: 'siniestro' as const,
+    };
+    const pikachu = {
+      ...createPokemonInstance(
+        {
+          speciesId: 25,
+          level: 40,
+          uid: 'pika_kanto',
+          location: 'breeding',
+        },
+        rng,
+      ),
+      habitatId: 'electrico' as const,
+    };
 
     const state = {
       ...createInitialSaveState(),
@@ -104,8 +109,10 @@ describe('IncubationEngine y EvolutionEngine', () => {
     };
 
     const res = processLevelingAndEvolutionTick(state, 1, rng);
-    expect(res.state.pokemon.find((p) => p.uid === 'eevee_inherited')?.speciesId).toBe(197);
-    expect(res.state.pokemon.find((p) => p.uid === 'pika_kanto')?.speciesId).toBe(26);
+    expect(res.state.pokemon.find((p) => p.uid === 'eevee_siniestro')?.speciesId).toBe(197);
+    // Sin Piedratrueno equipada, Pikachu espera sin marcarse como evolución manual
+    expect(res.state.pokemon.find((p) => p.uid === 'pika_kanto')?.speciesId).toBe(25);
+    expect(res.state.pokemon.find((p) => p.uid === 'pika_kanto')?.pendingEvolution).toBeFalsy();
   });
 
   it('marca pendingEvolution si no hay rama heredada y saca del hábitat si la rama elegida cambia de tipo', () => {

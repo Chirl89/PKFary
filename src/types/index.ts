@@ -167,7 +167,11 @@ export interface BreedingZoneState {
   autoRelease: boolean;
   autoReleaseShinies: boolean;
   autoReleaseFinalStageOnly: boolean;
-  /** Objeto permanente equipado en esta Zona de Cría (afecta a pareja y cola), o `null`. */
+  /** Objeto evolutivo permanente equipado en esta Zona de Cría (piedras, manzanas, armaduras...), o `null`. */
+  equippedEvolutionItemId?: EvolutionShopItemId | null;
+  /** Objeto especial permanente equipado en esta Zona de Cría (Lazo Destino, Huevo Suerte...), o `null`. */
+  equippedSpecialItemId?: SpecialBreedingItemId | null;
+  /** Campo legacy de v0.48.0 (1 slot único); mantenido para retrocompatibilidad de lectura. */
   equippedItemId?: BreedingZoneItemId | null;
 }
 
@@ -272,12 +276,24 @@ export type CraftableItemId =
   | 'safari_candy';
 
 export type EvolutionShopItemId =
+  | 'piedra_fuego'
+  | 'piedra_agua'
+  | 'piedra_hoja'
+  | 'piedra_trueno'
+  | 'piedra_lunar'
   | 'piedra_solar'
-  | 'roca_del_rey'
+  | 'piedra_dia'
+  | 'piedra_noche'
+  | 'piedra_hielo'
   | 'piedra_alba'
+  | 'cordon_union'
+  | 'roca_del_rey'
+  | 'revestimiento_metalico'
   | 'mineral_negro'
+  | 'manzana_acida'
   | 'manzana_dulce'
   | 'manzana_melosa'
+  | 'armadura_auspiciosa'
   | 'armadura_maldita';
 
 export type SpecialBreedingItemId =

@@ -1,8 +1,14 @@
 import { BREEDING_SHOP_ITEMS, getBreedingItemById } from '../data/items';
 import { HABITAT_MAP } from '../data/habitats';
 import type { BreedingZoneItemId, HabitatId, SaveState } from '../types';
-import { getHabitatBreedingZones } from './breedingZoneEngine';
+import {
+  getHabitatBreedingZones,
+  getZoneEquippedEvolutionItemId,
+  getZoneEquippedSpecialItemId,
+} from './breedingZoneEngine';
 import type { ActionResult } from './constants';
+
+export type BreedingZoneItemSlot = 'evolution' | 'special';
 
 /**
  * Devuelve cuántas unidades permanentes de `itemId` posee el jugador en total.
@@ -29,7 +35,10 @@ export function getEquippedItemCount(state: SaveState, itemId: BreedingZoneItemI
     const habitat = state.habitats[hId];
     if (!habitat) continue;
     for (const zone of getHabitatBreedingZones(habitat)) {
-      if (zone.equippedItemId === itemId) {
+      if (getZoneEquippedEvolutionItemId(zone) === itemId) {
+        count += 1;
+      }
+      if (getZoneEquippedSpecialItemId(zone) === itemId) {
         count += 1;
       }
     }
@@ -132,6 +141,7 @@ export function setBreedingZoneEquippedItem(
   habitatId: HabitatId,
   zoneId: string,
   itemId: BreedingZoneItemId | null,
+  slot?: BreedingZoneItemSlot,
 ): ActionResult<SaveState> {
   const habitat = state.habitats[habitatId];
   const config = HABITAT_MAP[habitatId];
@@ -148,33 +158,84 @@ export function setBreedingZoneEquippedItem(
     return { ok: false, error: `Zona de Cría no encontrada: ${zoneId}.` };
   }
 
-  if ((targetZone.equippedItemId ?? null) === itemId) {
+  const currentEvo = getZoneEquippedEvolutionItemId(targetZone);
+  const currentSpecial = getZoneEquippedSpecialItemId(targetZone);
+
+  if (itemId === null) {
+    const nextEvo = slot === 'special' ? currentEvo : null;
+    const nextSpecial = slot === 'evolution' ? currentSpecial : null;
+    if (nextEvo === currentEvo && nextSpecial === currentSpecial && targetZone.equippedItemId == null) {
+      return { ok: true, state };
+    }
+    const nextZones = zones.map((z) =>
+      z.id === zoneId
+        ? {
+            ...z,
+            equippedEvolutionItemId: nextEvo,
+            equippedSpecialItemId: nextSpecial,
+            equippedItemId: null,
+          }
+        : z,
+    );
+    return {
+      ok: true,
+      state: {
+        ...state,
+        habitats: {
+          ...state.habitats,
+          [habitatId]: {
+            ...habitat,
+            breedingZones: nextZones,
+          },
+        },
+      },
+    };
+  }
+
+  const item = getBreedingItemById(itemId);
+  if (!item) {
+    return { ok: false, error: `Objeto desconocido: ${itemId}.` };
+  }
+  const targetSlot: BreedingZoneItemSlot = slot ?? item.category;
+  if (targetSlot !== item.category) {
+    return {
+      ok: false,
+      error: `${item.name} no corresponde al slot ${targetSlot === 'evolution' ? 'Evolutivo' : 'Especial'}.`,
+    };
+  }
+
+  const currentInSlot = targetSlot === 'evolution' ? currentEvo : currentSpecial;
+  if (currentInSlot === itemId) {
     return { ok: true, state };
   }
 
-  if (itemId !== null) {
-    const item = getBreedingItemById(itemId);
-    if (!item) {
-      return { ok: false, error: `Objeto desconocido: ${itemId}.` };
-    }
-    const owned = getOwnedItemCount(state, itemId);
-    if (owned <= 0) {
-      return {
-        ok: false,
-        error: `Debes comprar primero ${item.name} en la Tienda.`,
-      };
-    }
-    const available = getAvailableItemCount(state, itemId);
-    if (available <= 0) {
-      return {
-        ok: false,
-        error: `Todas tus unidades de ${item.name} están en uso (${owned}/${owned}). Compra otra en la Tienda o retírala de otra Zona de Cría.`,
-      };
-    }
+  const owned = getOwnedItemCount(state, itemId);
+  if (owned <= 0) {
+    return {
+      ok: false,
+      error: `Debes comprar primero ${item.name} en la Tienda.`,
+    };
+  }
+  const available = getAvailableItemCount(state, itemId);
+  if (available <= 0) {
+    return {
+      ok: false,
+      error: `Todas tus unidades de ${item.name} están en uso (${owned}/${owned}). Compra otra en la Tienda o retírala de otra Zona de Cría.`,
+    };
   }
 
+  const nextEvo = targetSlot === 'evolution' ? (itemId as typeof currentEvo) : currentEvo;
+  const nextSpecial = targetSlot === 'special' ? (itemId as typeof currentSpecial) : currentSpecial;
+
   const nextZones = zones.map((z) =>
-    z.id === zoneId ? { ...z, equippedItemId: itemId } : z,
+    z.id === zoneId
+      ? {
+          ...z,
+          equippedEvolutionItemId: nextEvo,
+          equippedSpecialItemId: nextSpecial,
+          equippedItemId: null,
+        }
+      : z,
   );
 
   return {
