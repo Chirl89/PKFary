@@ -1072,3 +1072,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 42 queda cerrado y fusionado en `main` en `v0.43.0` (`eslint` 0/0, `vitest` 100/100 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+---
+
+## [v0.44.0] - Paso 43.0: Popups de Progreso Offline (`≥ 1 h`) y Expediciones con Modal
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Eliminado el banner superior intrusivo de progreso offline (`dt ≥ 60 s`) y sustituido por un **modal dedicado (`OfflineSummaryModal`)** que solo aparece tras ausencias de **`≥ 1 hora` (`3600 s`)**, mostrando desglose completo de ingresos (entradas vs. capturas), `PE`, visitantes, capturas, huevos, eclosiones, evoluciones y destacados de Shinies/Perfectos.
+- Rediseñada la vista de **Expediciones (`ExpeditionView`)** a tarjetas ultra-compactas de 2 líneas optimizadas para iOS (sin barra de progreso, sin tipos ni niveles para mantener la sorpresa) y añadido un **modal de detalle (`ExpeditionDetailModal`)** montado en la raíz de `App.tsx` con fauna agrupada por rareza real (cero spoilers con `? Desconocido`), etiqueta `✓ Capturado (único)` para Ditto, modo solo lectura en regiones bloqueadas (`🔒`), Radar Legendario (`10 PE`) y botones `🎟️ Pase gratis` / `Pagar X ₽`.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Store (`src/store/gameStore.ts`):** Exportada constante `OFFLINE_SUMMARY_MIN_SECONDS = 3600` aplicada en `constructor`, `tickLive`, `handleVisibilityResume` y `replaceStateFromCloud`, y ampliado `OfflineSummary` con `capturesMoneyEarned`, `hatchedShiniesCount` y `hatchedPerfectsCount` calculados mediante `isPerfectPokemon()`.
+- **Modales y Navegación (`src/components/OfflineSummaryModal.tsx`, `src/components/ExpeditionDetailModal.tsx`, `src/views/ExpeditionView.tsx`, `src/App.tsx`):**
+  - Ambos modales montados en el nivel raíz de `App.tsx` (fuera de `<main>` y `space-y-4`) con `data-focus-scope="modal"`, `shrink-0` / `min-h-0` y cierre/bloqueo integrado con `Gamepad API` (`B`, `LB/RB`, `X`).
+  - Eliminados `TypeIcon` y rangos de nivel tanto de las tarjetas compactas como de la cabecera de `ExpeditionDetailModal`.
+  - Mantenido `💞 Buscar pareja` directo en 1 clic desde `SpeciesDetailSheet` sin duplicar controles en el modal de expediciones.
+- **Tests (`tests/store/gameStore.test.ts`):** Ampliada la suite a **101/101 tests Vitest** verificando que `< 3600 s` simula progreso sin abrir modal y `≥ 3600 s` genera `OfflineSummary` completo tanto en local como tras `replaceStateFromCloud`.
+
+### 3. Resultado Operativo
+- El Paso 43 queda cerrado y fusionado en `main` en `v0.44.0` (`eslint` 0/0, `vitest` 101/101 y `tsc -b && vite build` PWA 53 entradas en verde).

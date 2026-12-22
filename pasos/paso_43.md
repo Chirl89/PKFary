@@ -1,6 +1,6 @@
 # Paso 43.0 — Popups de Progreso Offline (`≥ 1 h`) y Expediciones con Modal
 
-* **Estado:** Pendiente (listo para revisión con `siguiente paso` y ejecución tras `"procede"`)
+* **Estado:** Implementado y congelado en `main` (`v0.44.0`, `eslint` 0/0, `vitest` 101/101, `tsc -b && vite build` PWA en verde)
 * **Rama prevista:** `paso-43` (desde `main` `v0.43.0`)
 * **Nivel de Complejidad:** Media
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (desarrollo UI responsive/modales multiplataforma iOS Safari + ROG Ally X + PC y conexión limpia con `GameStore`).
@@ -36,3 +36,10 @@ Implementar dos mejoras clave de UX móvil/PC enfocadas en reducir ruido visual 
 - No romper `saveVersion: 1` ni las pruebas existentes.
 - Añadir/actualizar tests Vitest en `tests/store/gameStore.test.ts` verificando que `offlineSummary` **no** se genera con `< 3600 s` y **sí** se genera completo con `≥ 3600 s`.
 - Sanity check obligatorio: `npm.cmd run lint`, `npm.cmd run test` y `npm.cmd run build` (`tsc -b && vite build`).
+
+---
+
+## Notas de Cierre (`v0.44.0`)
+- `OfflineSummaryModal` montado en raíz de `App.tsx` con umbral `OFFLINE_SUMMARY_MIN_SECONDS = 3600` (desglose entradas/capturas, visitantes, huevos, eclosiones, evoluciones y destacados de Shinies/Perfectos).
+- `ExpeditionView` rediseñado a tarjetas ultra-compactas de 2 líneas para iOS (sin barra de progreso, sin tipos ni niveles para mantener la sorpresa); `ExpeditionDetailModal` montado en raíz de `App.tsx` con soporte completo de `Gamepad API`, pool por rareza real con cero spoilers (`? Desconocido`), etiqueta `✓ Capturado (único)` para Ditto y modo solo lectura en regiones bloqueadas (`🔒`).
+- `💞 Buscar pareja` se mantiene directo en 1 clic desde `SpeciesDetailSheet` sin duplicar controles en `ExpeditionDetailModal`.

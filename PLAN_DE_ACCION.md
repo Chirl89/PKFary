@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.43.0`
+* **Versión Activa:** `0.44.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-22`
@@ -54,7 +54,7 @@
 | 40.0 | Nueva Partida (Inicial de Kanto + Ditto), IVs ~100 y Rebalanceo de Costes de Hábitats | Selector visual de inicial de Kanto (`Bulbasaur`/`Charmander`/`Squirtle` Nv. 5 + `Ditto` Nv. 5 protegidos en PC) con desbloqueo exclusivo del hábitat de su tipo (`Planta`/`Fuego`/`Agua`), generador `rollReasonableStarterIvs` (stats `4..30`, suma `88..112`, media `~100`) y rebalanceo de costes (`500→15.500 ₽` en desbloqueos vs. `18.000→400.000 ₽` en mejoras Nv. 1→10) | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 41.0 | Orden Personalizable de Hábitats, Desplegable Móvil y Etapa Más Alta en Zona de Cría | Persistencia `habitatOrder?` en orden de compra con reordenación multiplataforma (`↑`/`↓` y `◀`/`▶`), sustitución del scroll horizontal por desplegable vertical en móvil (`< lg`), y visualización completa en Zona de Cría/Ficha de la etapa evolutiva más alta poseída en Cría/Reserva manteniendo búsqueda por toda la línea evolutiva | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 42.0 | Catálogo Limpio, Tiempos/Rarezas por Etapa Final, Monogénero, Ditto Único y Fixes Rápidos | Corrección de `growthTier` en cría/incubación y rarezas de expedición usando la etapa final (ej. Weedle común vs. Bulbasaur/Dratini raro), desactivación temporal de 27 formas regionales y ramas secundarias (manteniendo lineales cross-gen y Eevee), géneros exclusivos en especies monogénero con parejas cruzadas (incl. Ditto), blindaje de Ditto único, eliminación de naturalezas en SafariDex y conteo de pendientes reales en hábitats bloqueados | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
-| 43.0 | Popups de Progreso Offline (`≥ 1 h`) y Expediciones con Modal | Eliminación del banner superior offline sustituyéndolo por un modal resumen completo (visitantes, capturas, `₽`, crías, huevos, evoluciones) activado únicamente con `dt ≥ 3600 s`, y rediseño de `ExpeditionView` abriendo un modal al pulsar cada expedición con pool agrupado por rareza real, pase gratis vs. pago en `₽`, Radar Legendario (`10 PE`) y Cebo de Pareja | Claude Sonnet 5.5 | pendiente |
+| 43.0 | Popups de Progreso Offline (`≥ 1 h`) y Expediciones con Modal | Eliminación del banner superior offline sustituyéndolo por un modal resumen completo (visitantes, capturas, `₽`, crías, huevos, evoluciones y destacados Shiny/Perfectos) activado únicamente con `dt ≥ 3600 s`, y rediseño ultra-compacto de `ExpeditionView` (sin tipos ni niveles sorpresa) con modal de detalle por rareza real, pase gratis vs. pago en `₽` y Radar Legendario (`10 PE`) | Claude Sonnet 5.5 | implementado |
 | 44.0 | Zona de Cría e Incubadoras por Hábitat, Afinidad, Eevee por Entorno y Rediseño UX (`saveVersion: 2`) | Plazas de cría e incubadoras separadas y ampliables por hábitat según nivel (`Nv. 1→10`, ej. `1→2` cría y `2→4` incubadoras en Nv. 1), fase de Afinidad en 3 etapas (`60 %` afinidad / `40 %` cría; parejas naturales establecidas se la saltan, Ditto nunca), espera de evolución en doble tipo, evolución de Eevee según la zona de cría del hábitat, slots fijos `♂` izda / `♀` dcha con sombra y `💞 Buscar pareja` arriba, autosuelta en desplegable/popup, marca de Ditto único + aviso de pareja natural disponible y arranque limpio de partida (`saveVersion: 2`) | Claude Opus 5.5 / Claude Sonnet 5.5 | pendiente |
 | 45.0 | 6 Hábitats Artísticos Faltantes (SoulSilver) | Creación de mapas pixel-art SoulSilver propios (`768×384` WebP) y máscaras de colisión exactas (`24×12`) para los 6 tipos actualmente espejados/recoloreados (`hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`), completando `18/18` biomas únicos | Claude Sonnet 5.5 | pendiente |
 | 46.0 | Progresión Visual de Hábitats `Nv. 1→10` y Escalado Denso de Visibles (iOS) | Evolución visual progresiva por nivel en Canvas 2D (recinto más pequeño y austero en Nv. 1 expandiéndose con decoraciones temáticas por nivel hasta Nv. 10) + escalado denso de Pokémon visibles según nivel (`6 → 36–40`) con caché LRU en `spriteImageCache` para estabilidad en iOS Safari PWA | Claude Sonnet 5.5 / Claude Opus 5.5 | pendiente |
@@ -63,6 +63,6 @@
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.43.0`)
-* **Estado:** Los 43 hitos (`Paso 0.0` → `Paso 42.0`) están implementados y fusionados en `main` (`eslint` 0/0, `vitest` 100/100, `tsc -b && vite build` PWA en verde).
-* **Próximo paso planificado:** **Paso 43.0** (*Popups de Progreso Offline `≥ 1 h` y Expediciones con Modal*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_43.md` y abrir `paso-43`.
+### Estado Actual (`v0.44.0`)
+* **Estado:** Los 44 hitos (`Paso 0.0` → `Paso 43.0`) están implementados y fusionados en `main` (`eslint` 0/0, `vitest` 101/101, `tsc -b && vite build` PWA en verde).
+* **Próximo paso planificado:** **Paso 44.0** (*Zona de Cría e Incubadoras por Hábitat, Afinidad, Eevee por Entorno y Rediseño UX (`saveVersion: 2`)*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_44.md` y abrir `paso-44`.
