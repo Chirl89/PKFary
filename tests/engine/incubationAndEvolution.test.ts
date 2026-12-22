@@ -88,6 +88,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
         },
         rng,
       ),
+      xpProgress: 0.999,
       habitatId: 'siniestro' as const,
     };
     const pikachu = {
@@ -100,6 +101,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
         },
         rng,
       ),
+      xpProgress: 0.999,
       habitatId: 'electrico' as const,
     };
 
@@ -108,7 +110,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
       pokemon: [eevee, pikachu],
     };
 
-    const res = processLevelingAndEvolutionTick(state, 1, rng);
+    const res = processLevelingAndEvolutionTick(state, 10, rng);
     expect(res.state.pokemon.find((p) => p.uid === 'eevee_siniestro')?.speciesId).toBe(197);
     // Sin Piedratrueno equipada, Pikachu espera sin marcarse como evolución manual
     expect(res.state.pokemon.find((p) => p.uid === 'pika_kanto')?.speciesId).toBe(25);
@@ -295,13 +297,16 @@ describe('IncubationEngine y EvolutionEngine', () => {
 
     for (let i = 0; i < 400; i += 1) {
       const gender = i % 2 === 0 ? 'M' : 'F';
-      const tyrogue = createPokemonInstance(
-        { speciesId: 236, level: 20, gender, uid: `ty_${i}`, location: 'pc' },
-        rng,
-      );
+      const tyrogue = {
+        ...createPokemonInstance(
+          { speciesId: 236, level: 19, gender, uid: `ty_${i}`, location: 'evaluation' },
+          rng,
+        ),
+        xpProgress: 0.999,
+      };
       const res = processLevelingAndEvolutionTick(
         { ...createInitialSaveState(), pokemon: [tyrogue] },
-        1,
+        10,
         rng,
       );
       const evo = res.state.pokemon[0];
@@ -322,24 +327,30 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(hitmontopMCount).toBeGreaterThan(20);
     expect(hitmontopFCount).toBeGreaterThan(20);
 
-    // Cosmoem de día (14:00) -> Solgaleo ♂; de noche (23:00) -> Lunala ♀
-    const cosmoemDay = createPokemonInstance(
-      { speciesId: 840, level: 53, uid: 'cosmo_day', location: 'pc' },
-      rng,
-    );
-    const cosmoemNight = createPokemonInstance(
-      { speciesId: 840, level: 53, uid: 'cosmo_night', location: 'pc' },
-      rng,
-    );
+    // Cosmoem de día (14:00) -> Solgaleo ♂; de noche (23:00) -> Lunala ♀ (al subir a Nv. 53)
+    const cosmoemDay = {
+      ...createPokemonInstance(
+        { speciesId: 840, level: 52, uid: 'cosmo_day', location: 'evaluation' },
+        rng,
+      ),
+      xpProgress: 0.999,
+    };
+    const cosmoemNight = {
+      ...createPokemonInstance(
+        { speciesId: 840, level: 52, uid: 'cosmo_night', location: 'evaluation' },
+        rng,
+      ),
+      xpProgress: 0.999,
+    };
     const resDay = processLevelingAndEvolutionTick(
       { ...createInitialSaveState(), pokemon: [cosmoemDay] },
-      1,
+      20,
       rng,
       14,
     );
     const resNight = processLevelingAndEvolutionTick(
       { ...createInitialSaveState(), pokemon: [cosmoemNight] },
-      1,
+      20,
       rng,
       23,
     );
@@ -347,5 +358,125 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(resDay.state.pokemon[0].gender).toBe('M');
     expect(resNight.state.pokemon[0].speciesId).toBe(842);
     expect(resNight.state.pokemon[0].gender).toBe('F');
+  });
+
+  it('congela completamente el PC: ni gana XP ni evoluciona aunque entre con nivel suficiente (Weedle Nv. 8)', () => {
+    const rng = createSeededRng(5501);
+    const weedleLv8InPc = createPokemonInstance(
+      { speciesId: 13, level: 8, uid: 'weedle_pc_8', location: 'pc' },
+      rng,
+    );
+    const weedleLv10InPc = createPokemonInstance(
+      { speciesId: 13, level: 10, uid: 'weedle_pc_10', location: 'pc' },
+      rng,
+    );
+
+    const state = {
+      ...createInitialSaveState(),
+      pokemon: [weedleLv8InPc, weedleLv10InPc],
+    };
+
+    // Tras 1 hora en PC siguen siendo Weedle en su nivel exacto y con xpProgress = 0
+    const afterPc = processLevelingAndEvolutionTick(state, 3600, rng);
+    const w8 = afterPc.state.pokemon.find((p) => p.uid === 'weedle_pc_8');
+    const w10 = afterPc.state.pokemon.find((p) => p.uid === 'weedle_pc_10');
+    expect(w8?.speciesId).toBe(13);
+    expect(w8?.level).toBe(8);
+    expect(w8?.xpProgress ?? 0).toBe(0);
+    expect(w10?.speciesId).toBe(13);
+    expect(w10?.level).toBe(10);
+    expect(afterPc.evolved).toHaveLength(0);
+
+    // Al soltar a hábitat sigue siendo Weedle Nv. 8 hasta subir de nivel
+    const assigned = assignPokemonToHabitat(afterPc.state, 'weedle_pc_8', 'bicho');
+    expect(assigned.ok).toBe(true);
+    if (!assigned.ok) return;
+    const afterHabitat1s = processLevelingAndEvolutionTick(assigned.state, 1, rng);
+    expect(afterHabitat1s.state.pokemon.find((p) => p.uid === 'weedle_pc_8')?.speciesId).toBe(13);
+
+    // Al ganar 1 nivel (Nv. 8 -> 9, ~64 s en fast) evoluciona a Kakuna (#14)
+    const afterLevelUp = processLevelingAndEvolutionTick(afterHabitat1s.state, 80, rng);
+    expect(afterLevelUp.state.pokemon.find((p) => p.uid === 'weedle_pc_8')?.speciesId).toBe(14);
+  });
+
+  it('evoluciona por nivel exactamente 1 etapa por subida (Weedle Nv. 70 -> 71 Kakuna -> 72 Beedrill; Nv. 100 no evoluciona)', () => {
+    const rng = createSeededRng(5503);
+    const weedle70 = {
+      ...createPokemonInstance(
+        { speciesId: 13, level: 70, uid: 'weedle_70', location: 'habitat', habitatId: 'bicho' },
+        rng,
+      ),
+      xpProgress: 0.999,
+    };
+    const weedle100 = createPokemonInstance(
+      { speciesId: 13, level: 100, uid: 'weedle_100', location: 'habitat', habitatId: 'bicho' },
+      rng,
+    );
+    const base = createInitialSaveState();
+    let state = {
+      ...base,
+      pokemon: [weedle70, weedle100],
+      habitats: {
+        ...base.habitats,
+        bicho: {
+          ...base.habitats.bicho,
+          pokemonUids: ['weedle_70', 'weedle_100'],
+        },
+      },
+    };
+
+    // Sin subir de nivel (dt pequeño que no completa Nv. 70->71): sigue Weedle Nv. 70
+    const beforeUp = processLevelingAndEvolutionTick(state, 0.5, rng);
+    expect(beforeUp.state.pokemon.find((p) => p.uid === 'weedle_70')?.speciesId).toBe(13);
+    expect(beforeUp.state.pokemon.find((p) => p.uid === 'weedle_70')?.level).toBe(70);
+
+    // Al subir a Nv. 71 evoluciona SOLO a Kakuna (#14), no encadena a Beedrill
+    const up71 = processLevelingAndEvolutionTick(beforeUp.state, 10, rng);
+    const mon71 = up71.state.pokemon.find((p) => p.uid === 'weedle_70')!;
+    expect(mon71.level).toBe(71);
+    expect(mon71.speciesId).toBe(14);
+
+    // Al subir a Nv. 72 evoluciona a Beedrill (#15)
+    state = {
+      ...up71.state,
+      pokemon: up71.state.pokemon.map((p) =>
+        p.uid === 'weedle_70' ? { ...p, xpProgress: 0.999 } : p,
+      ),
+    };
+    const up72 = processLevelingAndEvolutionTick(state, 10, rng);
+    const mon72 = up72.state.pokemon.find((p) => p.uid === 'weedle_70')!;
+    expect(mon72.level).toBe(72);
+    expect(mon72.speciesId).toBe(15);
+
+    // Weedle Nv. 100 nunca sube de nivel, así que no evoluciona
+    const mon100 = up72.state.pokemon.find((p) => p.uid === 'weedle_100')!;
+    expect(mon100.speciesId).toBe(13);
+    expect(mon100.level).toBe(100);
+  });
+
+  it('usa el growthTier de la línea evolutiva (getLineGrowthTier) en la ganancia de XP', () => {
+    const rng = createSeededRng(5502);
+    // Weedle (#13, línea fast) vs Bulbasaur (#1, etapa base fast pero línea slow por Venusaur)
+    const weedle = createPokemonInstance(
+      { speciesId: 13, level: 1, uid: 'weedle_xp', location: 'evaluation' },
+      rng,
+    );
+    const bulbasaur = createPokemonInstance(
+      { speciesId: 1, level: 1, uid: 'bulba_xp', location: 'evaluation' },
+      rng,
+    );
+
+    const state = {
+      ...createInitialSaveState(),
+      pokemon: [weedle, bulbasaur],
+    };
+
+    const res = processLevelingAndEvolutionTick(state, 300, rng);
+    const weedleAfter = res.state.pokemon.find((p) => p.uid === 'weedle_xp')!;
+    const bulbaAfter = res.state.pokemon.find((p) => p.uid === 'bulba_xp')!;
+
+    const weedleScore = weedleAfter.level + (weedleAfter.xpProgress ?? 0);
+    const bulbaScore = bulbaAfter.level + (bulbaAfter.xpProgress ?? 0);
+    expect(weedleScore).toBeGreaterThan(bulbaScore + 1);
   });
 });

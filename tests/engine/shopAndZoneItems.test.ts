@@ -226,11 +226,23 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
 
     expect(getItemEvolutionTarget(133, 'roca_del_rey', 'M', 'agua', customItemRules)).toBe(135);
 
+    // Objeto evolutivo (Piedra/Roca del Rey) evoluciona al instante sin esperar subida de nivel;
+    // la evolución por hábitat (Vaporeon) espera a subir 1 nivel.
     const evoTick = processLevelingAndEvolutionTick(state, 1, rng, 12, customItemRules);
     const evolved1 = evoTick.state.pokemon.find((p) => p.uid === eevee1.uid);
-    const evolved2 = evoTick.state.pokemon.find((p) => p.uid === eevee2.uid);
-    expect(evolved1?.speciesId).toBe(135); // Jolteon por objeto (gana al hábitat Agua)
-    expect(evolved2?.speciesId).toBe(134); // Vaporeon por hábitat Agua
+    const eevee2BeforeLevelUp = evoTick.state.pokemon.find((p) => p.uid === eevee2.uid);
+    expect(evolved1?.speciesId).toBe(135); // Jolteon por objeto (inmediato, gana al hábitat Agua)
+    expect(eevee2BeforeLevelUp?.speciesId).toBe(133); // Aún Eevee antes de subir de nivel
+
+    const eevee2ReadyState: SaveState = {
+      ...evoTick.state,
+      pokemon: evoTick.state.pokemon.map((p) =>
+        p.uid === eevee2.uid ? { ...p, xpProgress: 0.999 } : p,
+      ),
+    };
+    const evoTick2 = processLevelingAndEvolutionTick(eevee2ReadyState, 10, rng, 12, customItemRules);
+    const evolved2 = evoTick2.state.pokemon.find((p) => p.uid === eevee2.uid);
+    expect(evolved2?.speciesId).toBe(134); // Vaporeon por hábitat Agua al subir de nivel
 
     // Huevo Suerte: 2× XP en la zona equipada frente a 1× en la otra zona
     const monLucky = createPokemonInstance({ speciesId: 7, level: 5, gender: 'M', location: 'pc' }, rng);
@@ -423,21 +435,39 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
       if (b.ok) state = b.state;
     }
 
-    // 1. Pikachu + Piedratrueno: en Eléctrico -> Raichu (#26), en Psíquico -> Raichu de Alola (#10000)
-    const pikaElec = createPokemonInstance({ speciesId: 25, level: 30, gender: 'M', location: 'pc' }, rng);
+    // 1. Pikachu + Piedratrueno: en Eléctrico -> Raichu (#26), en Psíquico -> Raichu de Alola (#10000), incluso a Nv. 100
+    const pikaElec = createPokemonInstance({ speciesId: 25, level: 100, gender: 'M', location: 'pc' }, rng);
     const pikaPsi = createPokemonInstance({ speciesId: 25, level: 30, gender: 'F', location: 'pc' }, rng);
     // 2. Slowpoke Nv. 36: sin Roca del Rey espera hasta Nv. 37 (Slowbro); con Roca del Rey -> Slowking (#199)
     const slowA = createPokemonInstance({ speciesId: 79, level: 36, gender: 'M', location: 'pc' }, rng);
     const slowB = createPokemonInstance({ speciesId: 79, level: 36, gender: 'F', location: 'pc' }, rng);
-    // 3. Kirlia ♂ sin Piedra Alba espera; con Piedra Alba -> Gallade (#475); Kirlia ♀ -> Gardevoir (#282)
-    const kirliaM = createPokemonInstance({ speciesId: 281, level: 30, gender: 'M', location: 'pc' }, rng);
-    const kirliaF = createPokemonInstance({ speciesId: 281, level: 30, gender: 'F', location: 'pc' }, rng);
-    // 4. Clamperl ♂/♀ -> Huntail (#367) / Gorebyss (#368)
-    const clamM = createPokemonInstance({ speciesId: 366, level: 36, gender: 'M', location: 'habitat', habitatId: 'agua' }, rng);
-    const clamF = createPokemonInstance({ speciesId: 366, level: 36, gender: 'F', location: 'habitat', habitatId: 'agua' }, rng);
-    // 5. Nincada en Fantasma -> Shedinja (#292) y Wurmple en Veneno -> Cascoon (#268)
-    const nincada = createPokemonInstance({ speciesId: 290, level: 20, gender: 'M', location: 'habitat', habitatId: 'fantasma' }, rng);
-    const wurmple = createPokemonInstance({ speciesId: 265, level: 7, gender: 'F', location: 'habitat', habitatId: 'veneno' }, rng);
+    // 3. Kirlia ♂ sin Piedra Alba espera; con Piedra Alba -> Gallade (#475); Kirlia ♀ -> Gardevoir (#282) al subir de nivel
+    const kirliaM = {
+      ...createPokemonInstance({ speciesId: 281, level: 30, gender: 'M', location: 'pc' }, rng),
+      xpProgress: 0.999,
+    };
+    const kirliaF = {
+      ...createPokemonInstance({ speciesId: 281, level: 29, gender: 'F', location: 'pc' }, rng),
+      xpProgress: 0.999,
+    };
+    // 4. Clamperl ♂/♀ -> Huntail (#367) / Gorebyss (#368) al subir de nivel
+    const clamM = {
+      ...createPokemonInstance({ speciesId: 366, level: 35, gender: 'M', location: 'habitat', habitatId: 'agua' }, rng),
+      xpProgress: 0.999,
+    };
+    const clamF = {
+      ...createPokemonInstance({ speciesId: 366, level: 35, gender: 'F', location: 'habitat', habitatId: 'agua' }, rng),
+      xpProgress: 0.999,
+    };
+    // 5. Nincada en Fantasma -> Shedinja (#292) y Wurmple en Veneno -> Cascoon (#268) al subir de nivel
+    const nincada = {
+      ...createPokemonInstance({ speciesId: 290, level: 19, gender: 'M', location: 'habitat', habitatId: 'fantasma' }, rng),
+      xpProgress: 0.999,
+    };
+    const wurmple = {
+      ...createPokemonInstance({ speciesId: 265, level: 6, gender: 'F', location: 'habitat', habitatId: 'veneno' }, rng),
+      xpProgress: 0.999,
+    };
 
     state = {
       ...state,
@@ -461,7 +491,7 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
     state = (assignPokemonToBreedingZone(state, 'psiquico', zPsi2.id, kirliaM.uid, 'breeder') as { ok: true; state: SaveState }).state;
     state = (assignPokemonToBreedingZone(state, 'psiquico', zPsi2.id, kirliaF.uid, 'breeder') as { ok: true; state: SaveState }).state;
 
-    const tick1 = processLevelingAndEvolutionTick(state, 1, rng);
+    const tick1 = processLevelingAndEvolutionTick(state, 10, rng);
     expect(tick1.state.pokemon.find((p) => p.uid === pikaElec.uid)?.speciesId).toBe(26);
     expect(tick1.state.pokemon.find((p) => p.uid === pikaPsi.uid)?.speciesId).toBe(10000);
     expect(getHabitatBreedingZones(tick1.state.habitats.psiquico)[0].groupId).toBe(10000);
