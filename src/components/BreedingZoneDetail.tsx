@@ -594,7 +594,9 @@ export function BreedingZoneDetail({
             onClick={() => setOptionsOpen(true)}
             className="min-h-10 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-200 hover:border-emerald-400/60"
           >
-            ⚙️ Opciones{zone.autoRelease ? ' · Auto ✓' : ''}
+            ⚙️ Opciones
+            {zone.autoRelease ? ' · Auto ✓' : ''}
+            {zone.autoReplaceBreeders ? ' · 🔄' : ''}
           </button>
         </div>
       </div>
@@ -947,13 +949,13 @@ export function BreedingZoneDetail({
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="max-h-[65dvh] space-y-3 overflow-y-auto pr-1 text-xs">
               <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
                 <div>
                   <div className="font-bold text-white">Suelta automática al hábitat</div>
                   <div className="text-[11px] text-slate-400">
                     Envía automáticamente los excedentes de la cola a {habitatConfig.name} (o a su
-                    2.º tipo si está lleno), conservando siempre mejoras de padres e intocables.
+                    2.º tipo si está lleno), protegiendo siempre los Shinies intocables.
                   </div>
                 </div>
                 <input
@@ -964,9 +966,67 @@ export function BreedingZoneDetail({
                       autoRelease: e.target.checked,
                     })
                   }
-                  className="mt-1 h-5 w-5 accent-emerald-500"
+                  className="mt-1 h-5 w-5 shrink-0 accent-emerald-500"
                 />
               </label>
+
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div>
+                  <div className="font-bold text-white">Guardar mejores en cola</div>
+                  <div className="text-[11px] text-slate-400">
+                    Conserva en la cola las crías que superen a los padres actuales. Si lo
+                    desactivas, todas las crías salen al hábitat sin acumular candidatos.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={zone.autoReleaseKeepUpgrades !== false}
+                  disabled={!zone.autoRelease}
+                  onChange={(e) =>
+                    store.updateBreedingZoneOptions(habitatId, zone.id, {
+                      autoReleaseKeepUpgrades: e.target.checked,
+                    })
+                  }
+                  className="mt-1 h-5 w-5 shrink-0 accent-emerald-500 disabled:opacity-40"
+                />
+              </label>
+
+              <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <label className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-bold text-white">Autosustituir padres por mejores 🔄</div>
+                    <div className="text-[11px] text-slate-400">
+                      Sustituye automáticamente al padre actual cuando una cría en etapa final lo
+                      supera (o por pareja natural frente a Ditto), enviando al padre anterior al
+                      hábitat (Ditto y Shinies protegidos vuelven al PC). Solo conserva en cola el
+                      mejor candidato pendiente de cada género.{' '}
+                      <span className="font-semibold text-amber-300">
+                        Penalización: reinicia la afinidad al cambiar un padre.
+                      </span>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(zone.autoReplaceBreeders)}
+                    onChange={(e) =>
+                      store.updateBreedingZoneOptions(habitatId, zone.id, {
+                        autoReplaceBreeders: e.target.checked,
+                      })
+                    }
+                    className="mt-1 h-5 w-5 shrink-0 accent-amber-400"
+                  />
+                </label>
+                {zone.autoReplaceBreeders &&
+                  zone.autoRelease &&
+                  zone.autoReleaseKeepUpgrades === false &&
+                  !zone.autoReleaseFinalStageOnly && (
+                    <p className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                      ℹ️ Con «Guardar mejores en cola» y «Esperar última etapa» desactivados, las
+                      crías pre-evolucionadas saldrán al hábitat antes de evolucionar y no llegarán
+                      a sustituir a los padres.
+                    </p>
+                  )}
+              </div>
 
               <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
                 <label className="flex items-start justify-between gap-3">
@@ -986,7 +1046,7 @@ export function BreedingZoneDetail({
                         autoReleaseFinalStageOnly: e.target.checked,
                       })
                     }
-                    className="mt-1 h-5 w-5 accent-emerald-500 disabled:opacity-40"
+                    className="mt-1 h-5 w-5 shrink-0 accent-emerald-500 disabled:opacity-40"
                   />
                 </label>
                 {missingEvoItemWarning && (
@@ -1012,7 +1072,7 @@ export function BreedingZoneDetail({
                       autoReleaseShinies: e.target.checked,
                     })
                   }
-                  className="mt-1 h-5 w-5 accent-amber-400 disabled:opacity-40"
+                  className="mt-1 h-5 w-5 shrink-0 accent-amber-400 disabled:opacity-40"
                 />
               </label>
             </div>

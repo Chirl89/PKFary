@@ -40,6 +40,7 @@ import {
   type ItemEvolutionRuleEntry,
 } from './constants';
 import {
+  applyAutoReplaceBreedersForZone,
   enforceAutoReleaseForBreedingZone,
   findBreedingZone,
   getHabitatBreedingZones,
@@ -786,7 +787,7 @@ export function processLevelingAndEvolutionTick(
           afterCheck.breedingZoneId
         ) {
           const zone = findBreedingZone(nextState, afterCheck.habitatId, afterCheck.breedingZoneId);
-          if (zone?.autoRelease) {
+          if (zone?.autoRelease || zone?.autoReplaceBreeders) {
             zonesToSweep.set(`${afterCheck.habitatId}:${afterCheck.breedingZoneId}`, {
               habitatId: afterCheck.habitatId,
               zoneId: afterCheck.breedingZoneId,
@@ -806,7 +807,14 @@ export function processLevelingAndEvolutionTick(
   }
 
   for (const { habitatId, zoneId } of zonesToSweep.values()) {
-    nextState = enforceAutoReleaseForBreedingZone(nextState, habitatId, zoneId).state;
+    const zBefore = findBreedingZone(nextState, habitatId, zoneId);
+    if (zBefore?.autoReplaceBreeders) {
+      nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
+    }
+    const zAfter = findBreedingZone(nextState, habitatId, zoneId);
+    if (zAfter?.autoRelease) {
+      nextState = enforceAutoReleaseForBreedingZone(nextState, habitatId, zoneId).state;
+    }
   }
 
   for (const groupId of groupsToSweep) {

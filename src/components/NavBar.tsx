@@ -4,7 +4,7 @@ import { ActionPrompt } from './ActionPrompt';
 interface NavBarProps {
   activeTab: MainTab;
   onSelectTab: (tab: MainTab) => void;
-  evaluationBadge: number;
+  habitatsAttentionCount: number;
   hasActiveExpedition: boolean;
 }
 
@@ -13,18 +13,24 @@ interface NavItem {
   label: string;
   shortLabel: string;
   icon: string;
-  badge?: number;
+  attentionCount?: number;
   activeDot?: boolean;
 }
 
 export function NavBar({
   activeTab,
   onSelectTab,
-  evaluationBadge,
+  habitatsAttentionCount,
   hasActiveExpedition,
 }: NavBarProps) {
   const navItems: NavItem[] = [
-    { id: 'habitats', label: 'Hábitats', shortLabel: 'Hábitats', icon: '🌿' },
+    {
+      id: 'habitats',
+      label: 'Hábitats',
+      shortLabel: 'Hábitats',
+      icon: '🌿',
+      attentionCount: habitatsAttentionCount,
+    },
     {
       id: 'expeditions',
       label: 'Expediciones',
@@ -37,7 +43,6 @@ export function NavBar({
       label: 'PC',
       shortLabel: 'PC',
       icon: '📦',
-      badge: evaluationBadge,
     },
     { id: 'shop', label: 'Tienda', shortLabel: 'Tienda', icon: '🏪' },
   ];
@@ -67,15 +72,13 @@ export function NavBar({
                 >
                   <span aria-hidden="true">{item.icon}</span>
                   <span>{item.label}</span>
-                  {item.badge !== undefined && item.badge > 0 && (
+                  {item.attentionCount !== undefined && item.attentionCount > 0 && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                        active
-                          ? 'bg-slate-950 text-emerald-300'
-                          : 'bg-amber-400 text-slate-950'
-                      }`}
+                      className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+                      title={`${item.attentionCount} zona(s) de cría requieren atención`}
+                      aria-label={`${item.attentionCount} zona(s) de cría requieren atención`}
                     >
-                      {item.badge}
+                      ⚠️ {item.attentionCount}
                     </span>
                   )}
                   {item.activeDot && (
@@ -115,9 +118,13 @@ export function NavBar({
                   {item.icon}
                 </span>
                 <span className="mt-1 truncate">{item.shortLabel}</span>
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span className="absolute top-1 right-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] leading-none font-bold text-slate-950">
-                    {item.badge}
+                {item.attentionCount !== undefined && item.attentionCount > 0 && (
+                  <span
+                    className="absolute top-1 right-1 rounded-full border border-amber-400/70 bg-slate-950 px-1 py-0.5 text-[9px] leading-none font-bold text-amber-300"
+                    title={`${item.attentionCount} zona(s) de cría requieren atención`}
+                    aria-label={`${item.attentionCount} zona(s) de cría requieren atención`}
+                  >
+                    ⚠️{item.attentionCount > 1 ? item.attentionCount : ''}
                   </span>
                 )}
                 {item.activeDot && (

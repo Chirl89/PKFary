@@ -1,5 +1,6 @@
 import type { Egg, PokemonInstance, SaveState } from '../types';
 import {
+  applyAutoReplaceBreedersForZone,
   enforceAutoReleaseForBreedingZone,
   findBreedingZone,
   getHabitatBreedingZones,
@@ -137,7 +138,19 @@ export function processIncubationTick(
           },
         };
         let outcome: NewPokemonRouteOutcome = 'evaluation';
-        if (targetZone.autoRelease) {
+        if (targetZone.autoReplaceBreeders) {
+          stateWithQueued = applyAutoReplaceBreedersForZone(
+            stateWithQueued,
+            egg.habitatId,
+            egg.breedingZoneId,
+          ).state;
+        }
+        const zoneAfterReplace = findBreedingZone(
+          stateWithQueued,
+          egg.habitatId,
+          egg.breedingZoneId,
+        );
+        if (zoneAfterReplace?.autoRelease) {
           const swept = enforceAutoReleaseForBreedingZone(
             stateWithQueued,
             egg.habitatId,

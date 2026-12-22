@@ -16,6 +16,7 @@ import {
   getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
   getZoneEvolutionPreview,
+  getZoneMissingEvolutionItemWarning,
   isSpeciesCompatibleWithHabitatBreeding,
   MAX_BACKLOG_PER_GROUP,
   type StartExpeditionOptions,
@@ -239,6 +240,10 @@ export function HabitatBreedingPanel({
             const equippedSpecialItemId = getZoneEquippedSpecialItemId(zone);
             const equippedEvoItem = getBreedingItemById(equippedEvoItemId);
             const equippedSpecialItem = getBreedingItemById(equippedSpecialItemId);
+            const missingEvoWarning =
+              zone.autoRelease && zone.autoReleaseFinalStageOnly
+                ? getZoneMissingEvolutionItemWarning(zone, habitatId)
+                : null;
             const evoPreview = sp
               ? getZoneEvolutionPreview(
                   sp.id,
@@ -265,6 +270,15 @@ export function HabitatBreedingPanel({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-white">
                         <span className="truncate">{sp?.name ?? `#${zone.groupId}`}</span>
+                        {st.needsAttention && (
+                          <span
+                            className="rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-amber-300"
+                            title="Requiere atención"
+                            aria-label="Requiere atención"
+                          >
+                            ⚠️
+                          </span>
+                        )}
                         {st.hasDitto && (
                           <span className="rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[9px] text-fuchsia-200">
                             🟣 Ditto
@@ -273,6 +287,11 @@ export function HabitatBreedingPanel({
                         {zone.autoRelease && (
                           <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] text-emerald-300">
                             Auto
+                          </span>
+                        )}
+                        {zone.autoReplaceBreeders && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-200">
+                            🔄 Auto-padres
                           </span>
                         )}
                         {equippedEvoItem && (
@@ -314,6 +333,11 @@ export function HabitatBreedingPanel({
 
                 {/* Avisos relevantes */}
                 <div className="flex flex-wrap gap-1 text-[10px]">
+                  {missingEvoWarning && (
+                    <span className="rounded-md bg-amber-500/25 px-1.5 py-0.5 font-semibold text-amber-200">
+                      ⚠️ Falta objeto evolutivo
+                    </span>
+                  )}
                   {st.hasNaturalMateAvailable && (
                     <span className="rounded-md bg-fuchsia-500/20 px-1.5 py-0.5 font-semibold text-fuchsia-200">
                       💡 Pareja natural lista
