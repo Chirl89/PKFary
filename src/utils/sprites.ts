@@ -20,8 +20,10 @@ export function getFollowerSpriteUrl(speciesId: number, isShiny = false): string
     : `${normalizedBase}followers/${speciesId}.png`;
 }
 
+export const HABITAT_BACKDROP_VERSION = 2;
+
 export function getHabitatBackdropUrl(habitatId: string): string {
   const base = import.meta.env.BASE_URL || '/';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-  return `${normalizedBase}habitats/${habitatId}.webp`;
+  return `${normalizedBase}habitats/${habitatId}.webp?v=${HABITAT_BACKDROP_VERSION}`;
 }
