@@ -524,3 +524,12 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Intentar generar un lote de 6 mapas `Nv. 1–3` en la misma ventana tras haber generado 2 mapas de Fuego disparó `HTTP 429` en el 4.º mapa (`agua_t1`).
   - *Causa técnica:* Acoplamiento implícito de URLs/regex a nombres solo alfabéticos y cuota por ventana corta en el servicio de generación de imágenes.
   - *Solución Definitiva Comprobada:* Mantener `resolveHabitatVisualTier(habitatId, level)` devolviendo `null` cuando no se pasa `level` (así `BreedingZoneScene` siempre usa el mapa completo), actualizar Workbox a `[a-z0-9_-]+` (`pkfary-habitats-hgss-v3`, `maxEntries: 80`), permitir `>= 60` casillas caminables en `Tier 1` (suficiente para `6–20` Pokémon en `Nv. 1–3`), y planificar la generación del resto de biomas en micro-lotes secuenciales de `3–4` imágenes por ventana de cuota (`Paso 54.0`).
+
+
+
+
+* **Evoluciones fantasma en PC, evolución 1:1 al subir de nivel y `getLineGrowthTier` en XP (Paso 55):**
+  - *Problema:* (1) Aunque `PC_XP_RATE_FACTOR = 0` impedía ganar XP en el PC, el bloque evolutivo de `processLevelingAndEvolutionTick()` no excluía `location === 'pc'`, haciendo evolucionar al instante a salvajes capturados por encima de su nivel de evolución (ej. Weedle `Nv. 7–10` → Kakuna/Beedrill en la caja); (2) comprobar evoluciones en cada tick encadenaba múltiples etapas sin subir de nivel; y (3) leer `species.growthTier` en vez de `getLineGrowthTier(species.id)` hacía que iniciales y pseudo-legendarios subiesen a ritmo `fast` (`0,8×`) en etapa 1.
+  - *Intento preliminar / fallo:* En el Paso 42 se aplicó `getLineGrowthTier` a cría/incubación y expediciones, pero quedó pendiente en `evolutionEngine.ts`.
+  - *Causa técnica:* Separar el guard de XP (`xpRateFactor > 0`) del bloque evolutivo sin comprobar `location !== 'pc'`, evaluar evoluciones tras el bucle de XP en lugar de por cada `level += 1`, y consultar `species.growthTier` instantáneo.
+  - *Solución Definitiva Comprobada:* Ejecutar `trySingleLevelUpEvolution()` dentro del bucle `while` una única vez por cada `level += 1` (invariante a saltos offline `dt`, 1 evolución por nivel ganado, con soporte `forcedLevelUpUids` para subidas externas), mantener `trySingleItemEvolution()` fuera del bucle para que las piedras/objetos sean inmediatos al cumplir nivel mínimo (incluido `Nv. 100`), bloquear toda evolución en `location === 'pc'` y usar siempre `getLineGrowthTier(species.id)` en `getSecondsForNextLevel()`.

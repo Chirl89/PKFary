@@ -1438,3 +1438,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 52 queda cerrado y fusionado en `main` en `v0.54.0` (`eslint` 0/0, `vitest` 132/132 y `tsc -b && vite build` PWA 77 entradas en verde). Los 16 biomas restantes de `Nv. 1–3` pasan al **Paso 54.0** (`pasos/paso_54.md`).
+
+
+
+
+---
+
+## [v0.55.0] - Paso 55.0: Congelación Total del PC, Evolución al Subir de Nivel y Rebalanceo de Curva XP
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado (el **Paso 54.0** de mapas progresivos `Nv. 1–3` permanece pendiente como siguiente hito)
+
+### 1. Qué se ha hecho
+- Corregido el bug por el que Pokémon capturados a nivel igual o superior a su nivel de evolución (p. ej. Weedle `Nv. 7–10` en Kanto) evolucionaban automáticamente dentro del PC en el siguiente tick pese a estar a `0×` XP.
+- Refactorizada la lógica evolutiva al estándar clásico de Pokémon: las evoluciones por nivel, hábitat, hora o género se comprueban **únicamente al subir de nivel** (máximo `1` evolución por nivel ganado, incluso en ticks offline largos), mientras que las **piedras y objetos evolutivos** evolucionan de forma **inmediata** al cumplir el nivel mínimo del objeto (incluido `Nv. 100`, Opción A).
+- Corregido el cálculo de XP para usar el `growthTier` real de la línea evolutiva (`getLineGrowthTier`) en lugar del de la etapa base, y recalibrada la curva de experiencia (`×2` más pausada en `Nv. 1–55` y tramo `56–100` endurecido a `38–104,5 h`).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor de evolución y XP (`src/engine/evolutionEngine.ts`, `src/engine/gardenEngine.ts`):**
+  - Dividido el bloque evolutivo de `processLevelingAndEvolutionTick()` en `trySingleLevelUpEvolution()` (invocado 1 vez por cada `level += 1` dentro del bucle `while`, y mediante `forcedLevelUpUids` para subidas externas como Caramelo Safari) y `trySingleItemEvolution()` (evaluado en cada tick cuando `location !== 'pc'` y `equippedEvolutionItemId !== null`).
+  - Excluido estrictamente `location === 'pc'` de cualquier comprobación evolutiva.
+  - Reemplazado `species.growthTier` por `getLineGrowthTier(species.id)` en el bucle de XP y recalibrado `getSecondsForNextLevel()` (`base 40 s`, `highLevelExtra = (nivel - 55)^1.9 * 0.14`).
+- **Tests (`tests/engine/incubationAndEvolution.test.ts`, `tests/engine/rebalanceAndEggShop.test.ts`, `tests/engine/shopAndZoneItems.test.ts`):**
+  - Añadidos tests para congelación total del PC (`Weedle Nv. 8/10`), evolución 1:1 por nivel (`Weedle 70 → 71 Kakuna → 72 Beedrill`, `Nv. 100` sin evo), piedras inmediatas en `Nv. 100` (`Pikachu + Piedratrueno`), `getLineGrowthTier` en XP (`Weedle` vs. `Bulbasaur`) y nueva curva XP (**135/135** en Vitest).
+
+### 3. Resultado Operativo
+- El Paso 55 queda cerrado y fusionado en `main` en `v0.55.0` (`eslint` 0/0, `vitest` 135/135 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito pendiente en el plan sigue siendo el **Paso 54.0** (`pasos/paso_54.md`).
