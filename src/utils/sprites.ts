@@ -21,13 +21,20 @@ export function getFollowerSpriteUrl(speciesId: number, isShiny = false): string
 }
 
 export const HABITAT_BACKDROP_VERSION = 3;
+export const BREEDING_BACKDROP_VERSION = 2;
 
 export function getHabitatBackdropUrl(
   habitatId: string,
-  tier?: 1 | 2 | 3 | null,
+  variantSuffix?: string | null,
 ): string {
   const base = import.meta.env.BASE_URL || '/';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-  const suffix = tier === 1 || tier === 2 ? `_t${tier}` : '';
+  const suffix = variantSuffix ? `_${variantSuffix}` : '';
   return `${normalizedBase}habitats/${habitatId}${suffix}.webp?v=${HABITAT_BACKDROP_VERSION}`;
+}
+
+export function getBreedingBackdropUrl(habitatId: string): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}breeding/${habitatId}.webp?v=${BREEDING_BACKDROP_VERSION}`;
 }

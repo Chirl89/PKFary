@@ -280,13 +280,82 @@ const ILLUSTRATED_MASKS: Readonly<Record<HabitatId, readonly string[]>> = {
   ],
 };
 
-export type HabitatVisualTier = 1 | 2 | 3;
+export const HABITAT_DEFAULT_CANVAS_WIDTH = 640;
+export const HABITAT_DEFAULT_CANVAS_HEIGHT = 320;
 
-export function getHabitatVisualTier(level: number): HabitatVisualTier {
-  if (level <= 3) return 1;
-  if (level <= 7) return 2;
-  return 3;
+export interface HabitatVisualVariant {
+  /** Sufijo del archivo WebP (`public/habitats/${habitatId}_${fileSuffix}.webp`) */
+  fileSuffix: string;
+  /** Nivel mínimo (1..10) cubierto por esta variante */
+  minLevel: number;
+  /** Nivel máximo (1..10) cubierto por esta variante */
+  maxLevel: number;
+  /** Resolución lógica del canvas 2:1 (por defecto 640×320; menor = zoom más cercano) */
+  canvasWidth?: number;
+  canvasHeight?: number;
+  /** Máscara de colisión exacta 24×12 */
+  mask: readonly string[];
 }
+
+const FUEGO_LV1_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000111111000000000',
+  '000000001111111100000000',
+  '000000011111111110000000',
+  '000000011111111110000000',
+  '000000001111111100000000',
+  '000000000111111000000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const FUEGO_LV2_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000001111100000000000',
+  '000000001111111100000000',
+  '000001111111111111100000',
+  '000011111111111111110000',
+  '000011111111111111110000',
+  '000001111111111111100000',
+  '000000111111111111000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const FUEGO_LV3_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000001111111100000000',
+  '000000111111111111000000',
+  '000001111111111111100000',
+  '000011111111111111110000',
+  '000011111111111111110000',
+  '000011111111111111110000',
+  '000001111111111111100000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const FUEGO_LV5_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000011111100000000',
+  '000000000011111111000000',
+  '000000000011111111100000',
+  '000000000111111111111000',
+  '000000011111111111111100',
+  '000111111111111111111100',
+  '000111111111111111111100',
+  '000011111111111111111000',
+  '000011111111111111110000',
+  '000000000011110000000000',
+  '000000000000000000000000',
+];
 
 const FUEGO_T1_MASK: readonly string[] = [
   '000000000000000000000000',
@@ -333,16 +402,67 @@ const PLANTA_T1_MASK: readonly string[] = [
   '000000000000000000000000',
 ];
 
-const ILLUSTRATED_TIER_MASKS: Partial<
-  Record<HabitatId, Partial<Record<HabitatVisualTier, readonly string[]>>>
-> = {
-  fuego: {
-    1: FUEGO_T1_MASK,
-    2: FUEGO_T2_MASK,
-  },
-  planta: {
-    1: PLANTA_T1_MASK,
-  },
+const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisualVariant[]>> = {
+  fuego: [
+    {
+      fileSuffix: 'lv1',
+      minLevel: 1,
+      maxLevel: 1,
+      canvasWidth: 384,
+      canvasHeight: 192,
+      mask: FUEGO_LV1_MASK,
+    },
+    {
+      fileSuffix: 'lv2',
+      minLevel: 2,
+      maxLevel: 2,
+      canvasWidth: 416,
+      canvasHeight: 208,
+      mask: FUEGO_LV2_MASK,
+    },
+    {
+      fileSuffix: 'lv3',
+      minLevel: 3,
+      maxLevel: 3,
+      canvasWidth: 448,
+      canvasHeight: 224,
+      mask: FUEGO_LV3_MASK,
+    },
+    {
+      fileSuffix: 't1',
+      minLevel: 4,
+      maxLevel: 4,
+      canvasWidth: 512,
+      canvasHeight: 256,
+      mask: FUEGO_T1_MASK,
+    },
+    {
+      fileSuffix: 'lv5',
+      minLevel: 5,
+      maxLevel: 5,
+      canvasWidth: 544,
+      canvasHeight: 272,
+      mask: FUEGO_LV5_MASK,
+    },
+    {
+      fileSuffix: 't2',
+      minLevel: 6,
+      maxLevel: 6,
+      canvasWidth: 576,
+      canvasHeight: 288,
+      mask: FUEGO_T2_MASK,
+    },
+  ],
+  planta: [
+    {
+      fileSuffix: 't1',
+      minLevel: 1,
+      maxLevel: 3,
+      canvasWidth: 640,
+      canvasHeight: 320,
+      mask: PLANTA_T1_MASK,
+    },
+  ],
 };
 
 const parsedMaskCache = new Map<string, CollisionMask>();
@@ -351,39 +471,50 @@ export function hasIllustratedHabitatMap(habitatId: HabitatId): boolean {
   return Boolean(ILLUSTRATED_MASKS[habitatId]);
 }
 
-export function getAvailableHabitatVisualTiers(habitatId: HabitatId): HabitatVisualTier[] {
-  const variants = ILLUSTRATED_TIER_MASKS[habitatId];
-  if (!variants) return [];
-  return ([1, 2, 3] as HabitatVisualTier[]).filter((tier) => Boolean(variants[tier]));
+export function getAvailableHabitatVisualVariants(
+  habitatId: HabitatId,
+): readonly HabitatVisualVariant[] {
+  return ILLUSTRATED_LEVEL_VARIANTS[habitatId] ?? [];
 }
 
 /**
- * Devuelve el tramo visual específico (1 o 2) si existe arte dedicado para ese hábitat y nivel,
- * o `null` para usar el mapa base/completo (`<habitatId>.webp`, Nv. 8–10 o fallback).
+ * Resuelve la variante visual específica de un hábitat para un nivel `1..10`,
+ * o devuelve `null` para usar el mapa base/completo (`<habitatId>.webp`).
+ * Cuando `level === undefined` (p. ej. recorte de fallback en BreedingZoneScene), devuelve siempre `null`.
  */
-export function resolveHabitatVisualTier(
+export function resolveHabitatVisualVariant(
   habitatId: HabitatId,
   level?: number,
-): HabitatVisualTier | null {
+): HabitatVisualVariant | null {
   if (level === undefined) return null;
-  const tier = getHabitatVisualTier(level);
-  if (tier === 3) return null;
-  return ILLUSTRATED_TIER_MASKS[habitatId]?.[tier] ? tier : null;
+  const variants = ILLUSTRATED_LEVEL_VARIANTS[habitatId];
+  if (!variants) return null;
+  return variants.find((v) => level >= v.minLevel && level <= v.maxLevel) ?? null;
+}
+
+export function getHabitatCanvasDimensions(
+  habitatId: HabitatId,
+  level?: number,
+): { width: number; height: number } {
+  const variant = resolveHabitatVisualVariant(habitatId, level);
+  return {
+    width: variant?.canvasWidth ?? HABITAT_DEFAULT_CANVAS_WIDTH,
+    height: variant?.canvasHeight ?? HABITAT_DEFAULT_CANVAS_HEIGHT,
+  };
 }
 
 export function getIllustratedCollisionMask(
   habitatId: HabitatId,
-  tier?: HabitatVisualTier | null,
+  variantSuffix?: string | null,
 ): CollisionMask | null {
-  const effectiveTier =
-    tier && ILLUSTRATED_TIER_MASKS[habitatId]?.[tier] ? tier : null;
-  const cacheKey = effectiveTier ? `${habitatId}:t${effectiveTier}` : habitatId;
+  const variant = variantSuffix
+    ? ILLUSTRATED_LEVEL_VARIANTS[habitatId]?.find((v) => v.fileSuffix === variantSuffix)
+    : undefined;
+  const cacheKey = variant ? `${habitatId}:${variant.fileSuffix}` : habitatId;
   const cached = parsedMaskCache.get(cacheKey);
   if (cached) return cached;
 
-  const rows = effectiveTier
-    ? ILLUSTRATED_TIER_MASKS[habitatId]?.[effectiveTier]
-    : ILLUSTRATED_MASKS[habitatId];
+  const rows = variant ? variant.mask : ILLUSTRATED_MASKS[habitatId];
   if (!rows) return null;
 
   const grid: boolean[][] = Array.from({ length: COLLISION_ROWS }, (_, r) =>

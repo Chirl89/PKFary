@@ -3,9 +3,10 @@ import followerMeta from '../data/followerMeta.json';
 import {
   COLLISION_COLS,
   COLLISION_ROWS,
+  getHabitatCanvasDimensions,
   getIllustratedCollisionMask,
   hasIllustratedHabitatMap,
-  resolveHabitatVisualTier,
+  resolveHabitatVisualVariant,
 } from '../data/habitatCollisions';
 import { getSpeciesById } from '../data/speciesCatalog';
 import { calculateVisitorCaptureReward } from '../engine';
@@ -24,15 +25,10 @@ import { getRenderedHabitatMap, type RenderedHabitatMap } from './habitatTilemap
 import { TypeIcon } from './TypeIcon';
 
 /**
- * Resolución lógica 640×320 (exacta 2:1):
- * - Los sprites acompañantes de ChirlGold (32×32 y 64×64) se dibujan a escala
- *   entera 1:1 exacta (cero deformación de píxeles) con proporción auténtica
- *   de Pokémon SoulSilver (10 % de la altura del mapa, bajo la copa de los árboles).
+ * Resolución lógica 2:1 adaptable por nivel (`384×192` en Nv. 1 minúsculo → `640×320` en niveles altos):
+ * - Los sprites acompañantes de ChirlGold (32×32 y 64×64) se dibujan siempre a escala
+ *   entera 1:1 exacta (cero deformación de píxeles) con proporción auténtica SoulSilver.
  */
-const CANVAS_WIDTH = 640;
-const CANVAS_HEIGHT = 320;
-const CELL_W = CANVAS_WIDTH / COLLISION_COLS;
-const CELL_H = CANVAS_HEIGHT / COLLISION_ROWS;
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -95,12 +91,12 @@ function nextRand(entity: WalkerEntity): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-function cellFootX(col: number): number {
-  return (col + 0.5) * CELL_W;
+function cellFootX(col: number, cellW: number): number {
+  return (col + 0.5) * cellW;
 }
 
-function cellFootY(row: number): number {
-  return (row + 0.85) * CELL_H;
+function cellFootY(row: number, cellH: number): number {
+  return (row + 0.85) * cellH;
 }
 
 interface HabitatSceneProps {
@@ -129,7 +125,14 @@ export function HabitatScene({
   }, [onSelectPokemon]);
 
   const maxVisible = getMaxVisibleHabitatPokemon(level, capacity);
-  const visualTier = resolveHabitatVisualTier(habitat.id, level);
+  const visualVariant = resolveHabitatVisualVariant(habitat.id, level);
+  const variantSuffix = visualVariant?.fileSuffix ?? null;
+  const { width: canvasWidth, height: canvasHeight } = getHabitatCanvasDimensions(
+    habitat.id,
+    level,
+  );
+  const cellW = canvasWidth / COLLISION_COLS;
+  const cellH = canvasHeight / COLLISION_ROWS;
 
   const showcase = useMemo(
     () => selectHabitatShowcasePokemon(pokemonList, pageOffset, maxVisible),
@@ -156,10 +159,10 @@ export function HabitatScene({
     }
   }, [visiblePokemon]);
 
-  // Sincronizar entidades caminantes usando la máscara de colisión exacta del bioma y su tramo visual
+  // Sincronizar entidades caminantes usando la máscara de colisión exacta del bioma y su variante de nivel
   useEffect(() => {
     const currentList = visiblePokemonRef.current;
-    const collisionMask = getIllustratedCollisionMask(habitat.id, visualTier);
+    const collisionMask = getIllustratedCollisionMask(habitat.id, variantSuffix);
     const fallbackMap: RenderedHabitatMap | null = collisionMask
       ? null
       : getRenderedHabitatMap(habitat.id);
@@ -188,11 +191,24 @@ export function HabitatScene({
       const prev = prevByUid.get(mon.uid);
       if (prev && isCellWalkable(prev.col, prev.row)) {
         occupied.add(`${prev.col},${prev.row}`);
+        const sx = cellFootX(prev.col, cellW);
+        const sy = cellFootY(prev.row, cellH);
         prev.pokemon = mon;
         prev.speciesName = species.name;
         prev.speciesSlug = species.slug;
         prev.isLegendary = species.isLegendary;
         prev.isLarge = LARGE_SPECIES_SET.has(species.id);
+        // Si el nivel cambió la escala lógica del canvas, recolocamos suavemente en su celda
+        if (Math.abs(prev.toX - sx) > cellW || Math.abs(prev.toY - sy) > cellH) {
+          prev.fromX = sx;
+          prev.fromY = sy;
+          prev.toX = sx;
+          prev.toY = sy;
+          prev.x = sx;
+          prev.y = sy;
+          prev.state = 'idle';
+          prev.timer = 0;
+        }
         nextWalkers.push(prev);
       } else {
         toSpawn.push({
@@ -213,8 +229,8 @@ export function HabitatScene({
       toSpawn.forEach((item, idx) => {
         const seed = hashSeed(`${habitat.id}:${item.mon.uid}`);
         const startTile = spacedTiles[idx] ?? walkableList[0] ?? { col: 11, row: 5 };
-        const sx = cellFootX(startTile.col);
-        const sy = cellFootY(startTile.row);
+        const sx = cellFootX(startTile.col, cellW);
+        const sy = cellFootY(startTile.row, cellH);
 
         nextWalkers.push({
           uid: item.mon.uid,
@@ -242,7 +258,7 @@ export function HabitatScene({
     }
 
     walkersRef.current = nextWalkers;
-  }, [habitat.id, visualTier, visibleSignature]);
+  }, [habitat.id, variantSuffix, cellW, cellH, visibleSignature]);
 
   // Bucle de renderizado Canvas 2D pixel-art (pausa automáticamente si la pestaña está oculta)
   useEffect(() => {
@@ -251,9 +267,9 @@ export function HabitatScene({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const collisionMask = getIllustratedCollisionMask(habitat.id, visualTier);
+    const collisionMask = getIllustratedCollisionMask(habitat.id, variantSuffix);
     const hasIllustrated = hasIllustratedHabitatMap(habitat.id);
-    const backdrop = hasIllustrated ? getOrLoadHabitatBackdrop(habitat.id, visualTier) : null;
+    const backdrop = hasIllustrated ? getOrLoadHabitatBackdrop(habitat.id, variantSuffix) : null;
     const fallbackMap = getRenderedHabitatMap(habitat.id);
 
     const canWalkAt = (c: number, r: number) =>
@@ -311,8 +327,8 @@ export function HabitatScene({
                   w.dir = pick.dir;
                   w.fromX = w.x;
                   w.fromY = w.y;
-                  w.toX = cellFootX(w.col);
-                  w.toY = cellFootY(w.row);
+                  w.toX = cellFootX(w.col, cellW);
+                  w.toY = cellFootY(w.row, cellH);
                   w.duration = 0.45 + nextRand(w) * 0.16;
                   continue;
                 }
@@ -341,8 +357,8 @@ export function HabitatScene({
                   w.dir = pick.dir;
                   w.fromX = w.x;
                   w.fromY = w.y;
-                  w.toX = cellFootX(w.col);
-                  w.toY = cellFootY(w.row);
+                  w.toX = cellFootX(w.col, cellW);
+                  w.toY = cellFootY(w.row, cellH);
                   w.state = 'walk';
                   w.duration = 0.45 + nextRand(w) * 0.16;
                   continue;
@@ -360,10 +376,10 @@ export function HabitatScene({
       // 2. Dibujar fondo de ruta HGSS
       if (backdrop && backdrop.status === 'ready') {
         ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(backdrop.img, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        ctx.drawImage(backdrop.img, 0, 0, canvasWidth, canvasHeight);
       } else {
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(fallbackMap.canvas, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        ctx.drawImage(fallbackMap.canvas, 0, 0, canvasWidth, canvasHeight);
       }
 
       // 3. Y-sorting y renderizado 1:1 exacto (32×32 / 64×64) de los acompañantes
@@ -460,7 +476,7 @@ export function HabitatScene({
       cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [habitat.id, visualTier]);
+  }, [habitat.id, variantSuffix, canvasWidth, canvasHeight, cellW, cellH]);
 
   const findWalkerAtClientPoint = (clientX: number, clientY: number): WalkerEntity | null => {
     const canvas = canvasRef.current;
@@ -468,8 +484,8 @@ export function HabitatScene({
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
 
-    const px = ((clientX - rect.left) / rect.width) * CANVAS_WIDTH;
-    const py = ((clientY - rect.top) / rect.height) * CANVAS_HEIGHT;
+    const px = ((clientX - rect.left) / rect.width) * canvasWidth;
+    const py = ((clientY - rect.top) / rect.height) * canvasHeight;
 
     let best: WalkerEntity | null = null;
     let bestDistSq = 24 * 24;
@@ -513,8 +529,8 @@ export function HabitatScene({
     <div className="relative aspect-[2/1] w-full overflow-hidden rounded-2xl border-2 border-slate-800 bg-slate-950 shadow-inner">
       <canvas
         ref={canvasRef}
-        width={CANVAS_WIDTH}
-        height={CANVAS_HEIGHT}
+        width={canvasWidth}
+        height={canvasHeight}
         onClick={handleCanvasClick}
         onMouseMove={handleCanvasMove}
         onMouseLeave={() => setHoveredInfo(null)}

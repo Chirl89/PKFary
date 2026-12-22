@@ -4,6 +4,7 @@ import { hasIllustratedHabitatMap } from '../data/habitatCollisions';
 import { getSpeciesById } from '../data/speciesCatalog';
 import type { HabitatConfig, PokemonInstance } from '../types';
 import {
+  getOrLoadBreedingBackdrop,
   getOrLoadFollowerSprite,
   getOrLoadHabitatBackdrop,
 } from '../utils/canvasAssetCache';
@@ -11,7 +12,9 @@ import {
   BREEDING_BIOME_THEMES,
   BREEDING_CANVAS_HEIGHT,
   BREEDING_CANVAS_WIDTH,
-  BREEDING_FENCE_X,
+  getBreedingNestCenterX,
+  getBreedingPenBounds,
+  hasDedicatedBreedingBackdrop,
   renderBreedingZoneStaticBackdrop,
 } from './breedingZoneBackdrop';
 
@@ -71,31 +74,14 @@ function nextRand(w: PenWalker): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-function getPenBounds(pen: 'breeder' | 'queue'): {
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-} {
-  if (pen === 'breeder') {
-    return {
-      minX: 28,
-      maxX: BREEDING_FENCE_X - 24,
-      minY: 50,
-      maxY: BREEDING_CANVAS_HEIGHT - 22,
-    };
-  }
-  return {
-    minX: BREEDING_FENCE_X + 34,
-    maxX: BREEDING_CANVAS_WIDTH - 28,
-    minY: 50,
-    maxY: BREEDING_CANVAS_HEIGHT - 22,
-  };
-}
-
-function createWalker(mon: PokemonInstance, pen: 'breeder' | 'queue', index: number): PenWalker {
+function createWalker(
+  habitatId: HabitatConfig['id'],
+  mon: PokemonInstance,
+  pen: 'breeder' | 'queue',
+  index: number,
+): PenWalker {
   const sp = getSpeciesById(mon.speciesId);
-  const bounds = getPenBounds(pen);
+  const bounds = getBreedingPenBounds(habitatId, pen);
   const seed = hashSeed(`${mon.uid}:${pen}:${index}`);
   const rng = { rngState: seed } as PenWalker;
   const x = bounds.minX + nextRand(rng) * Math.max(8, bounds.maxX - bounds.minX);
@@ -160,6 +146,7 @@ function drawBreedingParticles(
   phase: BreedingVisualPhase,
   affinityColor: string,
   breedingColor: string,
+  nestCenterX: number,
 ) {
   if (phase !== 'affinity' && phase !== 'breeding') return;
 
@@ -180,7 +167,7 @@ function drawBreedingParticles(
           : 1;
     ctx.globalAlpha = Math.max(0, Math.min(0.9, alpha * (isBreeding ? 0.9 : 0.78)));
 
-    const x = 62 + slot.xOffset + Math.sin(progress * Math.PI * 2) * slot.sway;
+    const x = nestCenterX + slot.xOffset + Math.sin(progress * Math.PI * 2) * slot.sway;
     const y = 76 - progress * 44;
 
     if (isBreeding && i % 2 === 1) {
@@ -228,10 +215,10 @@ export function BreedingZoneScene({
       if (existing && existing.speciesId === mon.speciesId && existing.isShiny === mon.isShiny) {
         return existing;
       }
-      return createWalker(mon, pen, idx);
+      return createWalker(habitat.id, mon, pen, idx);
     });
     walkersRef.current = next;
-  }, [visibleEntries]);
+  }, [habitat.id, visibleEntries]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -240,8 +227,14 @@ export function BreedingZoneScene({
     if (!ctx) return;
 
     const theme = BREEDING_BIOME_THEMES[habitat.id];
+    const hasDedicated = hasDedicatedBreedingBackdrop(habitat.id);
     const hasIllustrated = hasIllustratedHabitatMap(habitat.id);
-    const backdropEntry = hasIllustrated ? getOrLoadHabitatBackdrop(habitat.id) : null;
+    const backdropEntry = hasDedicated
+      ? getOrLoadBreedingBackdrop(habitat.id)
+      : hasIllustrated
+        ? getOrLoadHabitatBackdrop(habitat.id)
+        : null;
+    const nestCenterX = getBreedingNestCenterX(habitat.id);
 
     // Canvas auxiliar HTML (100 % compatible con iOS Safari/WebKit) para pre-renderizar el fondo estático
     const staticCanvas = document.createElement('canvas');
@@ -260,6 +253,7 @@ export function BreedingZoneScene({
         staticCtx,
         habitat.id,
         nextStatus === 'ready' && backdropEntry ? backdropEntry.img : null,
+        hasDedicated && nextStatus === 'ready',
       );
     };
 
@@ -282,7 +276,7 @@ export function BreedingZoneScene({
         w.timer += dt;
         if (w.state === 'idle') {
           if (w.timer >= w.duration) {
-            const bounds = getPenBounds(w.pen);
+            const bounds = getBreedingPenBounds(habitat.id, w.pen);
             const targetX =
               bounds.minX + nextRand(w) * Math.max(8, bounds.maxX - bounds.minX);
             const targetY =
@@ -384,6 +378,7 @@ export function BreedingZoneScene({
         effectivePhase,
         theme.affinityParticle,
         theme.breedingParticle,
+        nestCenterX,
       );
 
       rafId = window.requestAnimationFrame(frame);

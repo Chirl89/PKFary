@@ -1,5 +1,10 @@
 import { LruCache } from './lruCache';
-import { getFollowerSpriteUrl, getHabitatBackdropUrl, getSpriteUrl } from './sprites';
+import {
+  getBreedingBackdropUrl,
+  getFollowerSpriteUrl,
+  getHabitatBackdropUrl,
+  getSpriteUrl,
+} from './sprites';
 
 const MAX_CACHED_BACKDROPS = 6;
 const MAX_CACHED_SPRITES = 140;
@@ -35,13 +40,13 @@ const spriteImageCache = new LruCache<string, CachedSpriteEntry>(
 
 /**
  * Carga y cachea con política LRU (máx. 6 mapas en memoria para iOS Safari)
- * los mapas SoulSilver ilustrados (`public/habitats/<type>.webp`).
+ * los mapas SoulSilver ilustrados (`public/habitats/<type>[_<variant>].webp`).
  */
 export function getOrLoadHabitatBackdrop(
   habitatId: string,
-  tier?: 1 | 2 | 3 | null,
+  variantSuffix?: string | null,
 ): CachedBackdropEntry {
-  const cacheKey = tier === 1 || tier === 2 ? `${habitatId}:t${tier}` : habitatId;
+  const cacheKey = variantSuffix ? `${habitatId}:${variantSuffix}` : habitatId;
   const existing = backdropImageCache.get(cacheKey);
   if (existing) return existing;
 
@@ -55,7 +60,30 @@ export function getOrLoadHabitatBackdrop(
   img.onerror = () => {
     entry.status = 'error';
   };
-  img.src = getHabitatBackdropUrl(habitatId, tier);
+  img.src = getHabitatBackdropUrl(habitatId, variantSuffix);
+  return entry;
+}
+
+/**
+ * Carga y cachea con política LRU los fondos dedicados de Zona de Cría
+ * (`public/breeding/<type>.webp`, 480×160 SoulSilver).
+ */
+export function getOrLoadBreedingBackdrop(habitatId: string): CachedBackdropEntry {
+  const cacheKey = `breeding:${habitatId}`;
+  const existing = backdropImageCache.get(cacheKey);
+  if (existing) return existing;
+
+  const img = new Image();
+  const entry: CachedBackdropEntry = { img, status: 'loading' };
+  backdropImageCache.set(cacheKey, entry);
+
+  img.onload = () => {
+    entry.status = 'ready';
+  };
+  img.onerror = () => {
+    entry.status = 'error';
+  };
+  img.src = getBreedingBackdropUrl(habitatId);
   return entry;
 }
 
