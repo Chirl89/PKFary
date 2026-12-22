@@ -1142,3 +1142,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 45 queda cerrado y fusionado en `main` en `v0.46.0` (`eslint` 0/0, `vitest` 110/110 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+---
+
+## [v0.47.0] - Paso 46.0: Escalado Denso de Visibles `6→40` (iOS), Caché LRU, Limpieza del Visor PC y Auto-liberación de Zonas de Cría
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Implementado el **escalado denso de Pokémon visibles por nivel de hábitat (`6 → 40`)** con distribución inicial espaciada sin apilamientos y **caché LRU (`LruCache`)** en `spriteImageCache` (`140` hojas) y `backdropImageCache` (`6` mapas) para estabilidad de memoria en iOS Safari PWA.
+- Descartadas las capas procedurales de valla/sombreado y el zoom progresivo sobre los mapas SoulSilver por resultar artificiales, posponiendo las áreas visuales por nivel como *Nice to Have* (**Paso 50.0**) al final del plan.
+- Corregido el bug heredado del **PC (`SpeciesDetailSheet` y `PcHubView`)**, eliminando toda la UI de cría global legacy (`speciesConfigs`, `assignToBreeding`, `replaceBreeder`) para dejar el PC como **visor puro** con selectores **`🧬 Enviar a Cría`** (hábitats y Zonas de Cría compatibles indicando slots libres de Pareja/Cola y soporte especial para Ditto), **`🌿 Soltar en hábitat`** (hábitats compatibles con plazas libres + aviso de último ejemplar/género) y rescate directo **`A PC`** / reubicación de ejemplares alojados en Zonas de Cría.
+- Corregido el bloqueo de Zonas de Cría vacías: al retirar o mover el último Pokémon de una Zona de Cría (`0/2` pareja y `0/5` cola, sin huevos activos de esa zona), su `groupId` se resetea automáticamente a `null` quedando libre de inmediato.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Caché LRU y Escalado `6 → 40` (`src/utils/lruCache.ts`, `src/utils/habitatShowcase.ts`, `src/components/HabitatScene.tsx`, `src/views/HabitatsView.tsx`):**
+  - `LruCache<K, V>` en `O(1)` con callback `onEvict` que limpia `onload`/`onerror`/`src` al desalojar texturas antiguas.
+  - `getMaxVisibleHabitatPokemon(level, capacity)` (`[6, 10, 14, 18, 22, 26, 30, 34, 37, 40]`) y `pickSpacedSpawnTiles()` (muestreo determinista *farthest-point*) para repartir hasta `40` Pokémon uniformemente en `640×320` a escala `1:1`.
+- **Motor de Destinos PC y Auto-liberación de Zonas (`src/engine/breedingZoneEngine.ts`, `src/engine/habitatEngine.ts`):**
+  - Añadidos `getBreedingTargetsForPokemon()` y `getGroupActiveBreedingZones()` (cubriendo especies normales, pre-evoluciones, evolución por entorno y Ditto en zonas ocupadas).
+  - Actualizados `detachPokemonFromContainers()` y `detachPokemonFromAllZonesAndHabitats()` para resetear `groupId: null` cuando la zona queda vacía (`0/2` y `0/5`) sin huevos propios en incubación.
+- **Limpieza de PC (`src/components/SpeciesDetailSheet.tsx`, `src/views/PcHubView.tsx`):**
+  - Eliminada toda referencia a la cría global legacy; añadidas secciones `En PC`, `🧬 En Zonas de Cría` (con rescate `A PC` y reubicación) y acordeón colapsado `En hábitats`.
+- **Tests (`tests/utils/habitatShowcase.test.ts`, `tests/utils/habitatProgressionAndLru.test.ts`):**
+  - Suite ampliada a **114/114 tests Vitest** en verde (`17/17` archivos).
+
+### 3. Resultado Operativo
+- El Paso 46 queda cerrado y fusionado en `main` en `v0.47.0` (`eslint` 0/0, `vitest` 114/114 y `tsc -b && vite build` PWA 53 entradas en verde).
