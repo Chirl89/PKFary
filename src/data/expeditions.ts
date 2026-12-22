@@ -118,7 +118,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     description:
       'De Pueblo Lavanda a la Mansión de Isla Canela: pasillos silenciosos y estancias en ruinas.',
     costMultiplier: 1.25,
-    speciesIds: [92, 104, 63, 96, 52, 37, 58, 77, 88, 109, 122, 132, 151],
+    speciesIds: [92, 104, 63, 96, 52, 37, 58, 77, 88, 109, 122, 151],
   },
   {
     id: 'kanto-islas-espuma',
@@ -164,7 +164,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
       'Laberinto profundo reservado a los exploradores más experimentados de Kanto.',
     costMultiplier: 1.62,
     rarityWeights: ENDGAME_WEIGHTS,
-    speciesIds: [132, 113, 108, 111, 79, 63, 54, 143, 150],
+    speciesIds: [113, 108, 111, 79, 63, 54, 143, 150],
   },
 
   // =========================================================================

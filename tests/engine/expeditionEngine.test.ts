@@ -17,6 +17,7 @@ import {
   canStartExpedition,
   createPokemonInstance,
   createSeededRng,
+  DITTO_SPECIES_ID,
   EXPEDITION_ENCOUNTERS_PER_RUN,
   EXPEDITION_SAFARI_BALLS,
   findMateSearchInfoForGroup,
@@ -58,8 +59,9 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     );
     expect(totalInRegions).toBe(SPECIES_LIST.length);
 
-    // Simular progresión región por región: las capturables de la región + evoluciones alcanzables
-    const obtainableIds = new Set<number>();
+    // Simular progresión región por región: Ditto (#132) se entrega al iniciar partida,
+    // y el resto se obtiene mediante expediciones + evoluciones alcanzables.
+    const obtainableIds = new Set<number>([DITTO_SPECIES_ID]);
 
     for (const region of REGIONS) {
       const zones = getExpeditionZonesByRegion(region.id);
@@ -621,10 +623,12 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     }
     expect(weedleCount).toBeGreaterThan(bulbaCount * 2);
 
-    // Ditto único: si ya fue descubierto (#132), se excluye del pool salvaje y no se puede alojar ni soltar
-    const dittoZone = EXPEDITION_ZONES.find((z) => z.speciesIds.includes(132))!;
-    expect(getZoneEncounterPool(dittoZone, []).all.some((sp) => sp.id === 132)).toBe(true);
-    expect(getZoneEncounterPool(dittoZone, [132]).all.some((sp) => sp.id === 132)).toBe(false);
+    // Ditto único: no aparece en expediciones, no cuenta para hábitat Normal bloqueado y no se puede alojar ni soltar
+    expect(EXPEDITION_ZONES.some((z) => z.speciesIds.includes(132))).toBe(false);
+    expect(
+      EXPEDITION_ZONES.some((z) => getZoneEncounterPool(z).all.some((sp) => sp.id === 132)),
+    ).toBe(false);
+    expect(isWildEligibleInOwnRegion(getSpeciesById(132)!)).toBe(false);
 
     const ditto = createPokemonInstance({ speciesId: 132, uid: 'unique_ditto', location: 'pc' }, rng);
     let state: SaveState = {
@@ -632,6 +636,7 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
       money: 5000,
       pokemon: [ditto],
     };
+    expect(getLockedHabitatCompatibleStats(state, 'normal').compatibleSpeciesIds).not.toContain(132);
     const unlockedNormal = unlockHabitat(state, 'normal');
     expect(unlockedNormal.ok).toBe(true);
     if (!unlockedNormal.ok) return;

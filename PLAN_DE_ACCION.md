@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.51.0`
+* **Versión Activa:** `0.51.1`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-22`
@@ -69,6 +69,6 @@
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.51.0`)
-* **Estado:** Los 51 hitos (`Paso 0.0` → `Paso 50.0`) están implementados y fusionados en `main` (`eslint` 0/0, `vitest` 126/126, `tsc -b && vite build` PWA 77 entradas en verde).
+### Estado Actual (`v0.51.1`)
+* **Estado:** Los 51 hitos (`Paso 0.0` → `Paso 50.0`) + ajuste `v0.51.1` (exclusión de Ditto único en Hábitat Normal, ficha PC y expediciones) están implementados en `main` (`eslint` 0/0, `vitest` 126/126, `tsc -b && vite build` PWA 77 entradas en verde).
 * **Próximo paso planificado:** **Paso 51.0** (*Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos)*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_51.md` y abrir `paso-51`.

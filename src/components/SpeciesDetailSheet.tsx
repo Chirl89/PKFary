@@ -338,7 +338,7 @@ export function SpeciesDetailSheet({
             </button>
           )}
 
-          {!isInHabitat && (
+          {!isInHabitat && !sp.isDitto && (
             <button
               type="button"
               onClick={() => {
@@ -373,39 +373,40 @@ export function SpeciesDetailSheet({
             </button>
           )}
 
-          {confirmReleaseUid === mon.uid ? (
-            <div className="ml-auto flex items-center gap-1.5">
+          {!sp.isDitto &&
+            (confirmReleaseUid === mon.uid ? (
+              <div className="ml-auto flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    store.releasePokemon(mon.uid);
+                    setConfirmReleaseUid(null);
+                  }}
+                  className="min-h-11 rounded-xl bg-rose-500 px-3 text-xs font-bold text-white hover:bg-rose-400"
+                >
+                  Confirmar liberar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReleaseUid(null)}
+                  className="min-h-11 rounded-xl bg-slate-800 px-2.5 text-xs font-semibold text-slate-300"
+                >
+                  Cancelar
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
-                  store.releasePokemon(mon.uid);
-                  setConfirmReleaseUid(null);
+                  setActivePicker(null);
+                  setConfirmHabitatMove(null);
+                  setConfirmReleaseUid(mon.uid);
                 }}
-                className="min-h-11 rounded-xl bg-rose-500 px-3 text-xs font-bold text-white hover:bg-rose-400"
+                className="ml-auto min-h-11 rounded-xl bg-rose-500/15 px-3 text-xs font-semibold text-rose-200 ring-1 ring-rose-400/35 hover:bg-rose-500/25"
               >
-                Confirmar liberar
+                Liberar
               </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReleaseUid(null)}
-                className="min-h-11 rounded-xl bg-slate-800 px-2.5 text-xs font-semibold text-slate-300"
-              >
-                Cancelar
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setActivePicker(null);
-                setConfirmHabitatMove(null);
-                setConfirmReleaseUid(mon.uid);
-              }}
-              className="ml-auto min-h-11 rounded-xl bg-rose-500/15 px-3 text-xs font-semibold text-rose-200 ring-1 ring-rose-400/35 hover:bg-rose-500/25"
-            >
-              Liberar
-            </button>
-          )}
+            ))}
         </div>
 
         {/* Selector desplegable de hábitats y Zonas de Cría compatibles (indicando slots libres) */}

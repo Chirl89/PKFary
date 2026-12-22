@@ -29,7 +29,6 @@ import {
   BASE_CATCH_BY_TIER,
   BASE_FLEE_BY_RARITY,
   BASE_SHINY_CHANCE,
-  DITTO_SPECIES_ID,
   LEGENDARY_RADAR_PE_COST,
   LEGENDARY_RADAR_WEIGHT_MULTIPLIER,
   MATE_SEARCH_GENDER_CHANCE,
@@ -182,7 +181,10 @@ const DIRECT_PRE_EVOS: ReadonlyMap<number, number[]> = (() => {
  *   al exigir el 100 % de la Pokédex de cada región antes de abrir la siguiente.
  */
 export function isWildEligibleInOwnRegion(species: Species): boolean {
-  if (species.isLegendary || species.isDitto) {
+  if (species.isDitto) {
+    return false;
+  }
+  if (species.isLegendary) {
     return true;
   }
   if (species.id === species.baseStageId) {
@@ -218,15 +220,10 @@ function getStaticBaseZonePool(zone: ExpeditionZone): ZoneEncounterPool {
     seenIds.add(speciesId);
 
     const species = getSpeciesById(speciesId);
-    if (!species) continue;
+    if (!species || species.isDitto) continue;
 
     if (species.isLegendary) {
       legendaries.push(species);
-      continue;
-    }
-
-    if (species.isDitto) {
-      special.push(species);
       continue;
     }
 
@@ -276,10 +273,6 @@ export function getZoneEncounterPool(
   }
 
   const discoveredSet = new Set(discoveredSpeciesIds);
-  // Ditto es único por partida: si ya se ha descubierto/poseído, deja de aparecer salvaje.
-  const filteredSpecial = discoveredSet.has(DITTO_SPECIES_ID)
-    ? base.special.filter((sp) => !sp.isDitto)
-    : base.special;
 
   let filteredLegendaries = base.legendaries;
   if (base.legendaries.length > 0) {
@@ -298,10 +291,7 @@ export function getZoneEncounterPool(
     }
   }
 
-  if (
-    filteredSpecial === base.special &&
-    filteredLegendaries === base.legendaries
-  ) {
+  if (filteredLegendaries === base.legendaries) {
     return base;
   }
 
@@ -309,13 +299,13 @@ export function getZoneEncounterPool(
     common: base.common,
     uncommon: base.uncommon,
     rare: base.rare,
-    special: filteredSpecial,
+    special: base.special,
     legendaries: filteredLegendaries,
     all: [
       ...base.common,
       ...base.uncommon,
       ...base.rare,
-      ...filteredSpecial,
+      ...base.special,
       ...filteredLegendaries,
     ],
   };

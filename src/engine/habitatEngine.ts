@@ -2462,11 +2462,11 @@ export function getLockedHabitatCompatibleStats(
 
   for (const mon of state.pokemon) {
     if (compatibleSet.has(mon.speciesId)) continue;
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp || sp.isDitto) continue;
     if (!isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId)) continue;
 
     compatibleSet.add(mon.speciesId);
-    const sp = getSpeciesById(mon.speciesId);
-    if (!sp) continue;
     const hasAnyUnlockedHabitat = getCompatibleHabitatIds(sp).some(
       (hId) => state.habitats[hId]?.unlocked,
     );

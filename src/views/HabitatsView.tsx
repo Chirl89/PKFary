@@ -144,6 +144,7 @@ export function HabitatsView({
     return state.pokemon.filter((p) => {
       if (p.location === 'breeding') return false;
       if (p.location === 'habitat' && p.habitatId === selectedHabitatId) return false;
+      if (getSpeciesById(p.speciesId)?.isDitto) return false;
       return isSpeciesCompatibleWithHabitat(p.speciesId, selectedHabitatId);
     });
   }, [state.pokemon, selectedHabitatId, selectedState.unlocked]);

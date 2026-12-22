@@ -1291,3 +1291,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 50 queda cerrado y fusionado en `main` en `v0.51.0` (`eslint` 0/0, `vitest` 126/126 y `tsc -b && vite build` PWA 77 entradas en verde).
+
+
+---
+
+## [v0.51.1] - Ajuste de Ditto Único: Exclusión en Hábitat Normal, Ficha PC y Expediciones
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado (iteración sobre `v0.51.0`)
+
+### 1. Qué se ha hecho
+- Retirado **Ditto (`#132`)** de la lista *Disponibles compatibles* del Hábitat Normal, del conteo de especies compatibles/urgentes de hábitats bloqueados y de los botones no aplicables (`🌿 Soltar en hábitat` y `Liberar`) en su ficha de PC.
+- Eliminado **Ditto (`#132`)** definitivamente de los pools de expediciones (*Torre Pokémon y Mansión* y *Cueva Celeste*) y marcado como no capturable en estado salvaje, al entregarse siempre al iniciar nueva partida.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Hábitats y PC (`src/views/HabitatsView.tsx`, `src/engine/habitatEngine.ts`, `src/components/SpeciesDetailSheet.tsx`):**
+  - Filtrado `!getSpeciesById(p.speciesId)?.isDitto` en `compatibleAvailable` y en `getLockedHabitatCompatibleStats()` (sin alterar `isSpeciesCompatibleWithHabitat()`, usada también por Zonas de Cría).
+  - Ocultados los botones `🌿 Soltar en hábitat` y `Liberar` cuando `sp.isDitto` es `true`, manteniendo `🧬 Enviar a Cría` y `A PC`.
+- **Expediciones y Tests (`src/data/expeditions.ts`, `src/engine/expeditionEngine.ts`, `tests/engine/expeditionEngine.test.ts`):**
+  - Eliminado `132` de `kanto-torre-mansion` y `kanto-cueva-celeste`, `isWildEligibleInOwnRegion()` devuelve `false` para Ditto y `getStaticBaseZonePool()` lo excluye defensivamente.
+  - Actualizado el test de cierre de 1.052 especies (sembrando `DITTO_SPECIES_ID` como especie inicial regalada) y la batería de Ditto único (**126/126 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- Ajuste cerrado en `main` en `v0.51.1` (`eslint` 0/0, `vitest` 126/126 y `tsc -b && vite build` PWA 77 entradas en verde).
