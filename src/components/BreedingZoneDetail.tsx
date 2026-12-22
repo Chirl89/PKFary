@@ -8,6 +8,8 @@ import {
   evaluateBreedingZoneStatus,
   findMateSearchInfoForGroup,
   getAvailableItemCount,
+  getBreedingTargetsForPokemon,
+  getCompatibleHabitatIds,
   getOwnedItemCount,
   getPokemonExposureWarning,
   getPokemonGroupId,
@@ -39,6 +41,7 @@ import { BreedingZoneScene } from './BreedingZoneScene';
 import { ItemIcon } from './ItemIcon';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
+import { TypeIcon } from './TypeIcon';
 
 interface BreedingZoneDetailProps {
   habitatId: HabitatId;
@@ -231,9 +234,11 @@ export function BreedingZoneDetail({
 }: BreedingZoneDetailProps) {
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [slotPickerTarget, setSlotPickerTarget] = useState<'M' | 'F' | 'any' | 'queue' | null>(null);
+  const [moveZonePokemonUid, setMoveZonePokemonUid] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
     uid: string;
     action: 'habitat' | 'release';
+    targetHabitatId?: HabitatId;
     warning: PokemonExposureWarning;
   } | null>(null);
 
@@ -382,18 +387,47 @@ export function BreedingZoneDetail({
     };
   }, [missingGenderForSearch, state, zone.groupId]);
 
-  const handleRequestHouseOrRelease = (uid: string, action: 'habitat' | 'release') => {
+  const resolveTargetHabitatForPokemon = (mon: PokemonInstance): HabitatId | null => {
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp || sp.isDitto) return null;
+    if (
+      state.habitats[habitatId]?.unlocked &&
+      isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId)
+    ) {
+      return habitatId;
+    }
+    return getCompatibleHabitatIds(sp).find((hId) => state.habitats[hId]?.unlocked) ?? null;
+  };
+
+  const handleRequestHouseOrRelease = (
+    uid: string,
+    action: 'habitat' | 'release',
+    targetHabitatId?: HabitatId,
+  ) => {
+    const destHabitatId = targetHabitatId ?? habitatId;
     const warning = getPokemonExposureWarning(state, uid, action);
     if (warning) {
-      setConfirmAction({ uid, action, warning });
+      setConfirmAction({ uid, action, targetHabitatId: destHabitatId, warning });
       return;
     }
     if (action === 'habitat') {
-      store.assignToHabitat(uid, habitatId);
+      store.assignToHabitat(uid, destHabitatId);
     } else {
       store.releasePokemon(uid);
     }
   };
+
+  const moveZonePokemon = useMemo(
+    () => (moveZonePokemonUid ? state.pokemon.find((p) => p.uid === moveZonePokemonUid) ?? null : null),
+    [moveZonePokemonUid, state.pokemon],
+  );
+  const moveZoneTargets = useMemo(
+    () =>
+      moveZonePokemon
+        ? getBreedingTargetsForPokemon(state, moveZonePokemon, { excludeZoneId: zone.id })
+        : [],
+    [state, moveZonePokemon, zone.id],
+  );
 
   const renderBreederSlot = (
     side: 'M' | 'F',
@@ -436,6 +470,8 @@ export function BreedingZoneDetail({
     const sp = getSpeciesById(mon.speciesId);
     if (!sp) return null;
     const isGrowing = !sp.isFinalStage && !sp.isDitto;
+    const targetHabitatId = resolveTargetHabitatForPokemon(mon);
+    const queueIsFull = status.queue.length >= MAX_BACKLOG_PER_GROUP;
 
     return (
       <div
@@ -490,14 +526,6 @@ export function BreedingZoneDetail({
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => store.moveToPc(mon.uid)}
-            className="min-h-8 shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2 text-[10px] font-semibold text-slate-300 hover:border-slate-500 hover:text-white"
-            title="Retirar al PC"
-          >
-            Al PC
-          </button>
         </div>
 
         <IvGrid ivs={mon.ivs} />
@@ -519,6 +547,54 @@ export function BreedingZoneDetail({
             🔄 {slotUpgrade.label}
           </button>
         )}
+
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          {!sp.isDitto && (
+            <button
+              type="button"
+              disabled={queueIsFull}
+              title={
+                queueIsFull
+                  ? `Cola llena (${MAX_BACKLOG_PER_GROUP}/${MAX_BACKLOG_PER_GROUP})`
+                  : 'Mover a la cola de evaluación (1× XP)'
+              }
+              onClick={() =>
+                store.assignPokemonToBreedingZone(habitatId, zone.id, mon.uid, 'queue')
+              }
+              className="min-h-9 rounded-lg border border-indigo-500/35 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              ↓ A cola
+            </button>
+          )}
+          {targetHabitatId && (
+            <button
+              type="button"
+              onClick={() => handleRequestHouseOrRelease(mon.uid, 'habitat', targetHabitatId)}
+              className="min-h-9 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20"
+              title={`Enviar al hábitat ${HABITAT_MAP[targetHabitatId].name} para captura`}
+            >
+              {targetHabitatId === habitatId
+                ? '🌿 Al hábitat'
+                : `🌿 A ${HABITAT_MAP[targetHabitatId].type}`}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setMoveZonePokemonUid(mon.uid)}
+            className="min-h-9 rounded-lg border border-sky-500/35 bg-sky-500/15 px-2.5 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25"
+            title="Mover directamente a otra Zona de Cría sin pasar por el PC"
+          >
+            🧬 Otra zona
+          </button>
+          <button
+            type="button"
+            onClick={() => store.moveToPc(mon.uid)}
+            className="min-h-9 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-[11px] font-semibold text-slate-300 hover:border-slate-500 hover:text-white"
+            title="Retirar al PC"
+          >
+            Al PC
+          </button>
+        </div>
       </div>
     );
   };
@@ -804,6 +880,7 @@ export function BreedingZoneDetail({
               const sp = getSpeciesById(mon.speciesId);
               if (!sp) return null;
               const canEnterHabitat = isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId);
+              const targetHabitatId = resolveTargetHabitatForPokemon(mon);
               const upgrade = status.candidateUpgrades[mon.uid];
               const exposureWarning = getPokemonExposureWarning(state, mon.uid, 'habitat');
               return (
@@ -895,15 +972,28 @@ export function BreedingZoneDetail({
                           ↑ A pareja
                         </button>
                       ) : null}
-                      {canEnterHabitat && (
+                      {targetHabitatId && (
                         <button
                           type="button"
-                          onClick={() => handleRequestHouseOrRelease(mon.uid, 'habitat')}
+                          onClick={() =>
+                            handleRequestHouseOrRelease(mon.uid, 'habitat', targetHabitatId)
+                          }
                           className="min-h-9 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                          title={`Enviar al hábitat ${HABITAT_MAP[targetHabitatId].name} para captura`}
                         >
-                          Al hábitat
+                          {targetHabitatId === habitatId
+                            ? 'Al hábitat'
+                            : `A ${HABITAT_MAP[targetHabitatId].type}`}
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setMoveZonePokemonUid(mon.uid)}
+                        className="min-h-9 rounded-lg border border-sky-500/35 bg-sky-500/15 px-2.5 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25"
+                        title="Mover directamente a otra Zona de Cría sin pasar por el PC"
+                      >
+                        🧬 Otra zona
+                      </button>
                       <button
                         type="button"
                         onClick={() => store.moveToPc(mon.uid)}
@@ -1188,6 +1278,166 @@ export function BreedingZoneDetail({
         </div>
       )}
 
+      {/* Modal para mover un Pokémon directamente a otra Zona de Cría sin pasar por el PC */}
+      {moveZonePokemon && (() => {
+        const moveSp = getSpeciesById(moveZonePokemon.speciesId);
+        if (!moveSp) return null;
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+            data-focus-scope="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mover a otra Zona de Cría"
+          >
+            <div className="flex max-h-[82dvh] w-full max-w-md flex-col rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
+              <div className="mb-3 flex shrink-0 items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <PokemonSprite
+                    slug={moveSp.slug}
+                    name={moveSp.name}
+                    isShiny={moveZonePokemon.isShiny}
+                    size={36}
+                  />
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-bold text-white">
+                      Mover {moveSp.name} a otra Zona de Cría
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Nv.{moveZonePokemon.level}
+                      {moveZonePokemon.gender
+                        ? ` · ${moveZonePokemon.gender === 'M' ? '♂' : '♀'}`
+                        : ''}
+                      {' · '}Sin pasar por el PC
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMoveZonePokemonUid(null)}
+                  className="min-h-9 rounded-lg px-2.5 text-slate-300 hover:bg-slate-800"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
+                {moveZoneTargets.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-slate-400">
+                    {moveSp.isDitto
+                      ? 'No hay otras Zonas de Cría ocupadas por otra especie en tus hábitats desbloqueados.'
+                      : 'No hay otras Zonas de Cría compatibles disponibles en tus hábitats desbloqueados.'}
+                  </p>
+                ) : (
+                  moveZoneTargets.map((target) => {
+                    const hCfg = HABITAT_MAP[target.habitatId];
+                    return (
+                      <div
+                        key={target.habitatId}
+                        className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/80 p-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
+                            <TypeIcon type={hCfg.type} size={15} />
+                            <span>{hCfg.name}</span>
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            {target.freeZonesCount}/{target.totalZones} zonas vacías
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {target.zones.map((targetZone) => (
+                            <div
+                              key={targetZone.zoneId}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/90 bg-slate-900/70 px-2.5 py-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-slate-100">
+                                  Zona #{targetZone.zoneIndex} ·{' '}
+                                  {targetZone.isEmptyZone ? (
+                                    <span className="text-emerald-300">Libre</span>
+                                  ) : (
+                                    <span className="text-indigo-200">
+                                      {targetZone.zoneGroupName}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-slate-400">
+                                  Pareja {targetZone.breederCount}/2 ({targetZone.breederFreeSlots}{' '}
+                                  {targetZone.breederFreeSlots === 1 ? 'libre' : 'libres'})
+                                  {!moveSp.isDitto && (
+                                    <>
+                                      {' '}
+                                      · Cola {targetZone.queueCount}/{MAX_BACKLOG_PER_GROUP} (
+                                      {targetZone.queueFreeSlots}{' '}
+                                      {targetZone.queueFreeSlots === 1 ? 'libre' : 'libres'})
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={!targetZone.canAssignAsBreeder}
+                                  title={targetZone.breederDisabledReason ?? undefined}
+                                  onClick={() => {
+                                    const ok = store.assignPokemonToBreedingZone(
+                                      target.habitatId,
+                                      targetZone.zoneId,
+                                      moveZonePokemon.uid,
+                                      'breeder',
+                                    );
+                                    if (ok) setMoveZonePokemonUid(null);
+                                  }}
+                                  className={`min-h-9 rounded-lg px-2.5 text-[11px] font-bold transition ${
+                                    targetZone.canAssignAsBreeder
+                                      ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                                      : 'cursor-not-allowed bg-slate-800 text-slate-500'
+                                  }`}
+                                >
+                                  {targetZone.canAssignAsBreeder
+                                    ? 'A Pareja'
+                                    : (targetZone.breederDisabledReason ?? 'Pareja llena')}
+                                </button>
+
+                                {!moveSp.isDitto && (
+                                  <button
+                                    type="button"
+                                    disabled={!targetZone.canAssignAsQueue}
+                                    onClick={() => {
+                                      const ok = store.assignPokemonToBreedingZone(
+                                        target.habitatId,
+                                        targetZone.zoneId,
+                                        moveZonePokemon.uid,
+                                        'queue',
+                                      );
+                                      if (ok) setMoveZonePokemonUid(null);
+                                    }}
+                                    className={`min-h-9 rounded-lg px-2.5 text-[11px] font-bold transition ${
+                                      targetZone.canAssignAsQueue
+                                        ? 'bg-indigo-500/25 text-indigo-100 ring-1 ring-indigo-400/45 hover:bg-indigo-500/35'
+                                        : 'cursor-not-allowed bg-slate-800 text-slate-500'
+                                    }`}
+                                  >
+                                    A Cola (1× XP)
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Confirmación de seguridad (último ejemplar / último de su género) */}
       {confirmAction && (
         <div
@@ -1211,7 +1461,10 @@ export function BreedingZoneDetail({
                 type="button"
                 onClick={() => {
                   if (confirmAction.action === 'habitat') {
-                    store.assignToHabitat(confirmAction.uid, habitatId);
+                    store.assignToHabitat(
+                      confirmAction.uid,
+                      confirmAction.targetHabitatId ?? habitatId,
+                    );
                   } else {
                     store.releasePokemon(confirmAction.uid);
                   }

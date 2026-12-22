@@ -1313,3 +1313,26 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - Ajuste cerrado en `main` en `v0.51.1` (`eslint` 0/0, `vitest` 126/126 y `tsc -b && vite build` PWA 77 entradas en verde).
+
+
+---
+
+## [v0.51.2] - Ajuste de Zona de Cría: Movimientos Directos a Cola, Hábitat y Otra Zona sin PC
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado (iteración sobre `v0.51.1`)
+
+### 1. Qué se ha hecho
+- Añadidos controles directos en las tarjetas de **Pareja de Cría** para mover cualquier reproductor a la **Cola (`↓ A cola`)**, enviarlo al **Hábitat para captura (`🌿 Al hábitat` / `🌿 A <Tipo>`)** con aviso de seguridad de último ejemplar/género, o trasladarlo directamente a **otra Zona de Cría (`🧬 Otra zona`)** sin pasar por el PC (incluyendo la rotación directa de **Ditto único** entre zonas ocupadas).
+- Añadido también **`🧬 Otra zona`** y envío a hábitat compatible alternativo en cada tarjeta de la **Cola / Evaluación**.
+- Garantizado que mover el único Pokémon entre Pareja y Cola de la **misma zona** conserva los objetos equipados, mientras que mover el último Pokémon **fuera** de la zona la vacía limpiamente y devuelve sus objetos equipados a la **🎒 Mochila**.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor (`src/engine/breedingZoneEngine.ts`):**
+  - En `assignPokemonToBreedingZone()`, preservados `equippedEvolutionItemId`, `equippedSpecialItemId` y `equippedItemId` cuando `isSameZone === true`, manteniendo el reseteo y devolución a Mochila cuando se mueve el último miembro fuera de la zona.
+  - Extendido `getBreedingTargetsForPokemon()` con `{ excludeZoneId?: string }` y ordenación mediante `getOrderedUnlockedHabitatIds(state)`.
+- **UI y Tests (`src/components/BreedingZoneDetail.tsx`, `tests/engine/breedingZonesV2.test.ts`):**
+  - Añadida barra inferior de acciones en `renderBreederSlot`, botón `🧬 Otra zona` en Cola y modal reutilizable *Mover a otra Zona de Cría* con selección directa `A Pareja` / `A Cola (1× XP)`.
+  - Añadidos 2 tests unitarios deterministas en Vitest (**128/128 tests** en verde).
+
+### 3. Resultado Operativo
+- Ajuste cerrado en `main` en `v0.51.2` (`eslint` 0/0, `vitest` 128/128 y `tsc -b && vite build` PWA 77 entradas en verde).

@@ -485,3 +485,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Confiar únicamente en validaciones de rechazo en mutaciones y filtrado dinámico por `discoveredSpeciesIds` en Paso 42.
   - *Causa técnica:* Separación entre la vista estática (`fullPool` / `compatibleAvailable`) y los guardas de acción del motor, más la reutilización de `isSpeciesCompatibleWithHabitat()` por parte de `isSpeciesCompatibleWithHabitatBreeding()`.
   - *Solución Definitiva Comprobada:* Retirar `132` directamente de `EXPEDITION_ZONES` y marcar `isWildEligibleInOwnRegion(ditto) = false` (sembrando `DITTO_SPECIES_ID` en el test de cierre de 1.052 especies al entregarse al inicio de partida), y excluir `sp.isDitto` específicamente en `compatibleAvailable`, `getLockedHabitatCompatibleStats()` y botones de exhibición/liberación de `SpeciesDetailSheet` sin alterar `isSpeciesCompatibleWithHabitat()`.
+
+
+* **Preservación de objetos equipados al mover entre Pareja y Cola dentro de la misma Zona de Cría (`v0.51.2`):**
+  - *Problema:* Al mover al único Pokémon de una Zona de Cría desde la Pareja hacia la Cola de la misma zona, `assignPokemonToBreedingZone()` invocaba primero `detachPokemonFromAllZonesAndHabitats()`, que interpretaba la zona como vacía y limpiaba `equippedEvolutionItemId` y `equippedSpecialItemId` antes de reinsertar el Pokémon en `queueUids`.
+  - *Intento preliminar / fallo:* Evitado preventivamente durante el análisis técnico previo al `"procede"`.
+  - *Causa técnica:* `detachPokemonFromAllZonesAndHabitats()` no distingue si el Pokémon abandona la zona definitivamente o solo cambia de rol (`breeder ↔ queue`) en la misma zona.
+  - *Solución Definitiva Comprobada:* Detectar `isSameZone` antes del *detach* en `assignPokemonToBreedingZone()` para restaurar los slots de objetos cuando el destino es la misma zona, manteniendo la devolución automática a la Mochila (`null`) cuando el último Pokémon sale hacia otra Zona de Cría, Hábitat o PC.

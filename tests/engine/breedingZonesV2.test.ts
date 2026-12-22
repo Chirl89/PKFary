@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assignPokemonToBreedingZone,
+  assignPokemonToHabitat,
   BREEDING_AFFINITY_RATIO,
   BREEDING_CYCLE_SECONDS,
   BREEDING_PRODUCTION_RATIO,
@@ -9,8 +10,11 @@ import {
   clearBreedingZone,
   createPokemonInstance,
   createSeededRng,
+  DITTO_SPECIES_ID,
   evaluateBreedingZoneStatus,
   findBreedingZone,
+  getAvailableItemCount,
+  getBreedingTargetsForPokemon,
   getHabitatBreedingAttentionCount,
   getHabitatBreedingEggs,
   getHabitatBreedingZones,
@@ -18,11 +22,14 @@ import {
   getHabitatIncubatorCount,
   getPokemonExposureWarning,
   getTotalBreedingAttentionCount,
+  getZoneEquippedEvolutionItemId,
+  getZoneEquippedSpecialItemId,
   INCUBATION_SECONDS,
   processBreedingTick,
   processIncubationTick,
   processLevelingAndEvolutionTick,
   replaceBreederInBreedingZone,
+  setBreedingZoneEquippedItem,
   updateBreedingZoneOptions,
 } from '../../src/engine';
 import { compareLocalAndRemoteSave } from '../../src/persistence/cloudSaveRepository';
@@ -637,5 +644,115 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
 
     expect(getHabitatBreedingAttentionCount(state, 'fuego')).toBe(1);
     expect(getTotalBreedingAttentionCount(state)).toBe(1);
+  });
+
+  it('permite mover un reproductor a la cola de la misma zona conservando los objetos equipados', () => {
+    const rng = createSeededRng(5121);
+    const growlithe = createPokemonInstance(
+      { speciesId: 58, level: 20, gender: 'M', location: 'pc', habitatId: null },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState('fuego'),
+      pokemon: [growlithe],
+      ownedZoneItems: { piedra_fuego: 1, lazo_destino: 1 },
+    };
+    const zoneId = getHabitatBreedingZones(state.habitats.fuego)[0].id;
+    state = (assignPokemonToBreedingZone(state, 'fuego', zoneId, growlithe.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (setBreedingZoneEquippedItem(state, 'fuego', zoneId, 'piedra_fuego', 'evolution') as { ok: true; state: SaveState }).state;
+    state = (setBreedingZoneEquippedItem(state, 'fuego', zoneId, 'lazo_destino', 'special') as { ok: true; state: SaveState }).state;
+
+    const toQueue = assignPokemonToBreedingZone(state, 'fuego', zoneId, growlithe.uid, 'queue');
+    expect(toQueue.ok).toBe(true);
+    if (!toQueue.ok) return;
+    state = toQueue.state;
+
+    const zoneAfter = findBreedingZone(state, 'fuego', zoneId)!;
+    expect(zoneAfter.groupId).not.toBeNull();
+    expect(zoneAfter.breederUids).toEqual([]);
+    expect(zoneAfter.queueUids).toEqual([growlithe.uid]);
+    expect(getZoneEquippedEvolutionItemId(zoneAfter)).toBe('piedra_fuego');
+    expect(getZoneEquippedSpecialItemId(zoneAfter)).toBe('lazo_destino');
+    expect(state.pokemon.find((p) => p.uid === growlithe.uid)?.location).toBe('evaluation');
+  });
+
+  it('permite mover directamente a otra Zona de Cría (sin PC) devolviendo objetos a la mochila si se vacía la anterior, y directo al hábitat', () => {
+    const rng = createSeededRng(5122);
+    const charizard = createPokemonInstance(
+      { speciesId: 6, level: 40, gender: 'M', location: 'pc', habitatId: null },
+      rng,
+    );
+    const ditto = createPokemonInstance(
+      { speciesId: DITTO_SPECIES_ID, level: 10, gender: null, location: 'pc', habitatId: null },
+      rng,
+    );
+    const bulbasaur = createPokemonInstance(
+      { speciesId: 1, level: 10, gender: 'F', location: 'pc', habitatId: null },
+      rng,
+    );
+
+    const base = createInitialSaveState('fuego');
+    let state: SaveState = {
+      ...base,
+      money: 50_000,
+      pokemon: [charizard, ditto, bulbasaur],
+      ownedZoneItems: { lazo_destino: 1 },
+      habitats: {
+        ...base.habitats,
+        volador: { ...base.habitats.volador, unlocked: true },
+        planta: { ...base.habitats.planta, unlocked: true },
+      },
+    };
+
+    const fuegoZoneId = getHabitatBreedingZones(state.habitats.fuego)[0].id;
+    const voladorZoneId = getHabitatBreedingZones(state.habitats.volador)[0].id;
+    const plantaZoneId = getHabitatBreedingZones(state.habitats.planta)[0].id;
+
+    state = (assignPokemonToBreedingZone(state, 'fuego', fuegoZoneId, charizard.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (setBreedingZoneEquippedItem(state, 'fuego', fuegoZoneId, 'lazo_destino', 'special') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'planta', plantaZoneId, bulbasaur.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'planta', plantaZoneId, ditto.uid, 'breeder') as { ok: true; state: SaveState }).state;
+
+    // 1) getBreedingTargetsForPokemon excluye la zona actual cuando se pasa excludeZoneId
+    const charizardTargets = getBreedingTargetsForPokemon(
+      state,
+      state.pokemon.find((p) => p.uid === charizard.uid)!,
+      { excludeZoneId: fuegoZoneId },
+    );
+    expect(charizardTargets.some((t) => t.habitatId === 'fuego')).toBe(false);
+    expect(charizardTargets.some((t) => t.habitatId === 'volador')).toBe(true);
+
+    const dittoTargets = getBreedingTargetsForPokemon(
+      state,
+      state.pokemon.find((p) => p.uid === ditto.uid)!,
+      { excludeZoneId: plantaZoneId },
+    );
+    expect(dittoTargets.some((t) => t.habitatId === 'planta')).toBe(false);
+    expect(dittoTargets.some((t) => t.habitatId === 'fuego')).toBe(true);
+
+    // 2) Mover Charizard (único en Fuego) directo a Volador: Fuego se vacía y Lazo Destino vuelve a la mochila
+    const movedZone = assignPokemonToBreedingZone(state, 'volador', voladorZoneId, charizard.uid, 'breeder');
+    expect(movedZone.ok).toBe(true);
+    if (!movedZone.ok) return;
+    state = movedZone.state;
+
+    const fuegoAfter = findBreedingZone(state, 'fuego', fuegoZoneId)!;
+    const voladorAfter = findBreedingZone(state, 'volador', voladorZoneId)!;
+    expect(fuegoAfter.groupId).toBeNull();
+    expect(getZoneEquippedSpecialItemId(fuegoAfter)).toBeNull();
+    expect(getZoneEquippedSpecialItemId(voladorAfter)).toBeNull();
+    expect(getAvailableItemCount(state, 'lazo_destino')).toBe(1);
+    expect(voladorAfter.breederUids).toEqual([charizard.uid]);
+
+    // 3) Mover Charizard desde pareja de Volador directamente al hábitat Volador para captura
+    const toHabitat = assignPokemonToHabitat(state, charizard.uid, 'volador');
+    expect(toHabitat.ok).toBe(true);
+    if (!toHabitat.ok) return;
+    state = toHabitat.state;
+
+    expect(findBreedingZone(state, 'volador', voladorZoneId)!.groupId).toBeNull();
+    expect(state.habitats.volador.pokemonUids).toContain(charizard.uid);
+    expect(state.pokemon.find((p) => p.uid === charizard.uid)?.location).toBe('habitat');
   });
 });

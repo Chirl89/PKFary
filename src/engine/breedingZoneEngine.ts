@@ -47,6 +47,7 @@ import { calculateVisitorCaptureReward } from './economyEngine';
 import {
   areBreedersCompatible,
   getCompatibleHabitatIds,
+  getOrderedUnlockedHabitatIds,
   getPokemonGroupId,
   isSpeciesCompatibleWithHabitat,
   type BreederUpgradeInfo,
@@ -821,6 +822,14 @@ export function assignPokemonToBreedingZone(
     }
   }
 
+  // Si se mueve dentro de la MISMA Zona de Cría (pareja <-> cola), conservamos sus objetos equipados
+  // incluso si era el último Pokémon de la zona (la zona no queda vacía).
+  const isSameZone =
+    initialZone.breederUids.includes(pokemonUid) || initialZone.queueUids.includes(pokemonUid);
+  const preservedEvolutionItemId = isSameZone ? initialZone.equippedEvolutionItemId : undefined;
+  const preservedSpecialItemId = isSameZone ? initialZone.equippedSpecialItemId : undefined;
+  const preservedLegacyItemId = isSameZone ? initialZone.equippedItemId : undefined;
+
   // Limpiamos de cualquier contenedor previo
   const detachedState = detachPokemonFromAllZonesAndHabitats(state, pokemonUid);
   const currentZone = findBreedingZone(detachedState, habitatId, zoneId);
@@ -872,6 +881,13 @@ export function assignPokemonToBreedingZone(
     (z) => ({
       ...z,
       groupId: targetGroupId,
+      ...(isSameZone
+        ? {
+            equippedEvolutionItemId: preservedEvolutionItemId,
+            equippedSpecialItemId: preservedSpecialItemId,
+            equippedItemId: preservedLegacyItemId,
+          }
+        : {}),
       breederUids: role === 'breeder' ? [...z.breederUids, pokemonUid] : z.breederUids,
       queueUids: role === 'queue' ? [...z.queueUids, pokemonUid] : z.queueUids,
       breedingProgress: role === 'breeder' ? 0 : z.breedingProgress,
@@ -1990,20 +2006,22 @@ export interface HabitatBreedingTargets {
 export function getBreedingTargetsForPokemon(
   state: SaveState,
   pokemon: PokemonInstance,
+  options?: { excludeZoneId?: string },
 ): HabitatBreedingTargets[] {
   const sp = getSpeciesById(pokemon.speciesId);
   if (!sp || sp.isLegendary) return [];
 
   const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
   const result: HabitatBreedingTargets[] = [];
+  const orderedUnlockedIds = getOrderedUnlockedHabitatIds(state);
 
-  for (const habitat of HABITATS) {
-    const hState = state.habitats[habitat.id];
+  for (const hId of orderedUnlockedIds) {
+    const hState = state.habitats[hId];
     if (!hState || !hState.unlocked) continue;
 
     const allZones = getHabitatBreedingZones(hState);
 
-    if (!sp.isDitto && !isSpeciesCompatibleWithHabitatBreeding(sp.id, habitat.id)) {
+    if (!sp.isDitto && !isSpeciesCompatibleWithHabitatBreeding(sp.id, hId)) {
       continue;
     }
 
@@ -2014,6 +2032,10 @@ export function getBreedingTargetsForPokemon(
       const isEmptyZone = zone.groupId === null;
       if (isEmptyZone) {
         freeZonesCount += 1;
+      }
+
+      if (options?.excludeZoneId && zone.id === options.excludeZoneId) {
+        return;
       }
 
       if (sp.isDitto) {
@@ -2046,7 +2068,7 @@ export function getBreedingTargetsForPokemon(
       const zoneGroupSp = zone.groupId !== null ? getSpeciesById(zone.groupId) : undefined;
 
       matchingZones.push({
-        habitatId: habitat.id,
+        habitatId: hId,
         zoneId: zone.id,
         zoneIndex: idx + 1,
         zoneGroupId: zone.groupId,
@@ -2062,12 +2084,12 @@ export function getBreedingTargetsForPokemon(
       });
     });
 
-    if (sp.isDitto && matchingZones.length === 0) {
+    if ((sp.isDitto || options?.excludeZoneId) && matchingZones.length === 0) {
       continue;
     }
 
     result.push({
-      habitatId: habitat.id,
+      habitatId: hId,
       totalZones: allZones.length,
       freeZonesCount,
       zones: matchingZones,
