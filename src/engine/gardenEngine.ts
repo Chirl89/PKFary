@@ -571,11 +571,13 @@ export function applySafariCandyOnHabitat(
     return { ok: false, error: 'No tienes Caramelos Safari. Fabrícalos en el Huerto.' };
   }
 
+  const leveledUpUids = new Set<string>();
   const leveledState: SaveState = {
     ...consumed.state,
     pokemon: consumed.state.pokemon.map((p) => {
       if (!housedUids.has(p.uid) || p.level >= MAX_LEVEL) return p;
       const nextLevel = Math.min(MAX_LEVEL, p.level + SAFARI_CANDY_LEVELS);
+      leveledUpUids.add(p.uid);
       return {
         ...p,
         level: nextLevel,
@@ -585,7 +587,14 @@ export function applySafariCandyOnHabitat(
   };
 
   // Dispara comprobación de evoluciones y compatibilidad de hábitat
-  const evoResult = processLevelingAndEvolutionTick(leveledState, 0.0001);
+  const evoResult = processLevelingAndEvolutionTick(
+    leveledState,
+    0.0001,
+    undefined,
+    undefined,
+    undefined,
+    leveledUpUids,
+  );
 
   return {
     ok: true,

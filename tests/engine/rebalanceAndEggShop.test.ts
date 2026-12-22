@@ -80,15 +80,15 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(createEggFromParents(shinyM, shinyF, rngBetweenOneAndTwo).isShiny).toBe(true);
   });
 
-  it('curva de XP progresiva en 2 tramos: ágil hasta Nv. 55 y dura hacia Nv. 100', () => {
+  it('curva de XP progresiva en 2 tramos: equilibrada hasta Nv. 55 y dura hacia Nv. 100', () => {
     const lv1Sec = getSecondsForNextLevel(1, 'fast');
     const lv50Sec = getSecondsForNextLevel(50, 'fast');
     const lv99Sec = getSecondsForNextLevel(99, 'fast');
 
-    expect(lv1Sec).toBeGreaterThan(10);
-    expect(lv1Sec).toBeLessThan(30);
+    expect(lv1Sec).toBeGreaterThan(25);
+    expect(lv1Sec).toBeLessThan(50);
     expect(lv50Sec).toBeGreaterThan(lv1Sec * 8);
-    expect(lv99Sec).toBeGreaterThan(lv50Sec * 4);
+    expect(lv99Sec).toBeGreaterThan(lv50Sec * 12);
   });
 
   it('visitantes capturan Pokémon sueltos en hábitat pagando más por shiny/calidad y protegen PC y Cría', () => {

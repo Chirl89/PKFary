@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.54.0`
+* **Versión Activa:** `0.55.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-22`
@@ -66,11 +66,12 @@
 | 52.0 | *(Nice to Have)* Mapas / Áreas Visuales Progresivas por Nivel (`Nv. 1→10`) — Infraestructura y Piloto Fuego + Planta | Arquitectura progresiva por tramo (`Nv. 1–3`, `Nv. 4–7`, `Nv. 8–10`) con fallback limpio y `BreedingZoneScene` desacoplado, mapas SoulSilver `768×384` WebP + máscaras conexas `24×12` para **Fuego** (`fuego_t1.webp`, `fuego_t2.webp`) y **Planta** (`planta_t1.webp`), caché LRU por `(habitatId, tier)` y caché Workbox `v3` | Claude Sonnet 5.5 / Image Generator | implementado |
 | 53.0 | Rediseño Visual Global estilo Pokémon HeartGold/SoulSilver (HGSS) | Reemplazo de la estética genérica Tailwind por lenguaje Nintendo DS HGSS: paleta carbón/acero-azul y esquinas nítidas en `@theme`, marcos de diálogo con filete dorado `#d4a64a` + bisel grafito (`.hgss-window`), placas de combate (`.hgss-plate`), tira HUD unificada (`₽ \| PE \| ♥`), subpestañas planas sin cajas envolventes y `14` iconos SVG pixel-art `16×16` propios (`PixelIcons.tsx`) | Claude Sonnet 5.5 | implementado |
 | 54.0 | Completar Mapas Progresivos `Nv. 1–3` (16 Biomas Restantes) | Generación secuencial en micro-lotes (3–4 por ventana de cuota), conversión `768×384` WebP y calibración de máscaras `24×12` para el tramo inicial (`_t1.webp`) de los 16 hábitats pendientes (`agua`, `bicho`, `normal`, `volador`, `electrico`, `tierra`, `roca`, `veneno`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`) | Claude Sonnet 5.5 / Image Generator | pendiente |
+| 55.0 | Congelación Total del PC, Evolución al Subir de Nivel y Rebalanceo de Curva XP | Bloqueo estricto de evoluciones en `location === 'pc'`, comprobación evolutiva 1:1 al subir de nivel (`Weedle 70 → 71 Kakuna → 72 Beedrill`, `Nv. 100` sin evo por nivel) manteniendo piedras/objetos evolutivos inmediatos al cumplir nivel mínimo (Opción A), uso de `getLineGrowthTier(species.id)` en XP y recalibrado de `getSecondsForNextLevel()` (`×2` en `Nv. 1–55` y tramo `56–100` endurecido a `38–104,5 h`) | Gemini 4 Carbon / Hydrogen | implementado |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.54.0`)
-* **Estado:** Los 54 hitos (`Paso 0.0` → `Paso 53.0`) están implementados e integrados en `main` (`eslint` 0/0, `vitest` 132/132, `tsc -b && vite build` PWA 77 entradas en verde).
+### Estado Actual (`v0.55.0`)
+* **Estado:** `55` hitos (`Paso 0.0` → `Paso 53.0` + `Paso 55.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 135/135, `tsc -b && vite build` PWA 77 entradas en verde).
 * **Próximo paso planificado:** **Paso 54.0** (*Completar Mapas Progresivos `Nv. 1–3` para los 16 Biomas Restantes*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_54.md` y abrir `paso-54` (o proponer otro hito prioritario).
