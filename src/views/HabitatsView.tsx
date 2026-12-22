@@ -323,17 +323,14 @@ export function HabitatsView({
                               </span>
                               {(() => {
                                 const stats = lockedHabitatStatsById[habitat.id];
-                                const compatCount = stats?.compatibleSpeciesIds.length ?? 0;
                                 const urgentCount = stats?.urgentSpeciesIds.length ?? 0;
-                                if (compatCount === 0) return null;
+                                if (urgentCount === 0) return null;
                                 return (
                                   <span
-                                    className={`font-semibold ${
-                                      urgentCount > 0 ? 'text-amber-300' : 'text-sky-300'
-                                    }`}
-                                    title={`${compatCount} especie(s) tuyas compatibles (${urgentCount} sin ningún hábitat abierto)`}
+                                    className="font-semibold text-amber-300"
+                                    title={`${urgentCount} especie(s) sin ningún hábitat abierto aún`}
                                   >
-                                    · {compatCount} esp.
+                                    · {urgentCount} pend.
                                   </span>
                                 );
                               })()}
@@ -482,20 +479,17 @@ export function HabitatsView({
                         </span>
                         {(() => {
                           const stats = lockedHabitatStatsById[habitat.id];
-                          const compatCount = stats?.compatibleSpeciesIds.length ?? 0;
                           const urgentCount = stats?.urgentSpeciesIds.length ?? 0;
                           return (
                             <span
                               className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-bold ${
                                 urgentCount > 0
                                   ? 'bg-amber-500/20 text-amber-300'
-                                  : compatCount > 0
-                                    ? 'bg-sky-500/15 text-sky-300'
-                                    : 'text-slate-500'
+                                  : 'text-slate-500'
                               }`}
-                              title={`${compatCount} especie(s) tuyas compatibles (${urgentCount} sin ningún hábitat abierto)`}
+                              title={`${urgentCount} especie(s) sin ningún hábitat abierto aún`}
                             >
-                              {compatCount} esp.
+                              {urgentCount} pend.
                             </span>
                           );
                         })()}
@@ -979,43 +973,29 @@ export function HabitatsView({
             <div className="mt-4 space-y-2.5 rounded-xl border border-slate-800/90 bg-slate-950/60 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-white">
-                  Especies compatibles en tu Safari:{' '}
+                  Especies pendientes de hábitat:{' '}
                   <span
                     className={
-                      selectedLockedStats.compatibleSpeciesIds.length > 0
-                        ? 'text-emerald-300'
+                      selectedLockedStats.urgentSpeciesIds.length > 0
+                        ? 'text-amber-300'
                         : 'text-slate-400'
                     }
                   >
-                    {selectedLockedStats.compatibleSpeciesIds.length}
+                    {selectedLockedStats.urgentSpeciesIds.length}
                   </span>
                 </span>
-                {selectedLockedStats.urgentSpeciesIds.length > 0 && (
-                  <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200">
-                    {selectedLockedStats.urgentSpeciesIds.length} sin ningún hábitat abierto aún
-                  </span>
-                )}
               </div>
 
-              {selectedLockedStats.compatibleSpeciesIds.length > 0 ? (
+              {selectedLockedStats.urgentSpeciesIds.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {selectedLockedStats.compatibleSpeciesIds.map((spId) => {
+                  {selectedLockedStats.urgentSpeciesIds.map((spId) => {
                     const sp = getSpeciesById(spId);
                     if (!sp) return null;
-                    const isUrgent = selectedLockedStats.urgentSpeciesIds.includes(spId);
                     return (
                       <div
                         key={spId}
-                        title={
-                          isUrgent
-                            ? `${sp.name} (Sin ningún hábitat desbloqueado aún)`
-                            : `${sp.name} (Compatible con ${selectedConfig.type})`
-                        }
-                        className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
-                          isUrgent
-                            ? 'border-amber-500/45 bg-amber-500/10 text-amber-100'
-                            : 'border-slate-800 bg-slate-900/80 text-slate-200'
-                        }`}
+                        title={`${sp.name} (Sin ningún hábitat desbloqueado aún)`}
+                        className="flex items-center gap-1 rounded-lg border border-amber-500/45 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-100"
                       >
                         <PokemonSprite slug={sp.slug} name={sp.name} size={28} />
                         <span>{sp.name}</span>
@@ -1025,7 +1005,7 @@ export function HabitatsView({
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-400">
-                  Todavía no tienes Pokémon compatibles con tipo {selectedConfig.type} en tu Safari.
+                  No tienes Pokémon de tipo {selectedConfig.type} sin un hábitat ya desbloqueado.
                 </p>
               )}
             </div>

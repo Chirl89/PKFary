@@ -1,5 +1,6 @@
 import { HABITATS, HABITAT_BY_TYPE, HABITAT_MAP } from '../data/habitats';
 import {
+  areSpeciesCrossBreedable,
   getEvolutionStageIndex,
   getSpeciesById,
   getSpeciesGroupId,
@@ -718,6 +719,14 @@ export function assignPokemonToHabitat(
     return { ok: false, error: `El hábitat ${habitatConfig.name} está bloqueado.` };
   }
 
+  const pokemonSpecies = getSpeciesById(pokemon.speciesId);
+  if (pokemonSpecies?.isDitto) {
+    return {
+      ok: false,
+      error: 'Tu Ditto único está protegido y no puede exponerse en hábitats Safari.',
+    };
+  }
+
   if (!isSpeciesCompatibleWithHabitat(pokemon.speciesId, habitatId)) {
     return {
       ok: false,
@@ -859,11 +868,18 @@ export function assignPokemonToBreeding(
       };
     }
     groupId = species.id;
-    if (targetFamilyId !== undefined && getSpeciesGroupId(targetFamilyId) !== groupId) {
-      return {
-        ok: false,
-        error: `El ejemplar #${species.id} solo puede asignarse a su propia etapa final (#${groupId}).`,
-      };
+    if (targetFamilyId !== undefined) {
+      const targetGroupId = getSpeciesGroupId(targetFamilyId);
+      if (targetGroupId !== groupId) {
+        if (areSpeciesCrossBreedable(species.id, targetGroupId)) {
+          groupId = targetGroupId;
+        } else {
+          return {
+            ok: false,
+            error: `El ejemplar #${species.id} solo puede asignarse a su propia etapa final (#${groupId}).`,
+          };
+        }
+      }
     }
   }
 
@@ -1048,6 +1064,13 @@ export function releasePokemon(
     return {
       ok: false,
       error: 'No se puede soltar un reproductor activo. Retíralo primero de la Zona de Cría.',
+    };
+  }
+
+  if (getSpeciesById(pokemon.speciesId)?.isDitto) {
+    return {
+      ok: false,
+      error: 'Tu Ditto único está protegido y no puede soltarse.',
     };
   }
 

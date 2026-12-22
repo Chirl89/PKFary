@@ -31,6 +31,7 @@ import {
   MATE_SEARCH_PE_COST,
   performSafariAction,
   processEconomyTick,
+  releasePokemon,
   startExpedition,
   unlockHabitat,
   upgradeHabitat,
@@ -599,5 +600,44 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     const fuegoStats = getLockedHabitatCompatibleStats(state, 'fuego');
     expect(fuegoStats.compatibleSpeciesIds).toEqual([]);
     expect(fuegoStats.urgentSpeciesIds).toEqual([]);
+  });
+
+  it('clasifica rarezas de expedición por etapa final (Weedle común vs Bulbasaur raro) y blinda Ditto único', () => {
+    const bosqueVerde = EXPEDITION_ZONES.find((z) => z.id === 'kanto-bosque-verde')!;
+    const pool = getZoneEncounterPool(bosqueVerde);
+
+    expect(pool.common.some((sp) => sp.id === 13)).toBe(true); // Weedle común
+    expect(pool.common.some((sp) => sp.id === 1)).toBe(false); // Bulbasaur ya no es común
+    expect(pool.rare.some((sp) => sp.id === 1)).toBe(true); // Bulbasaur raro (Venusaur slow)
+
+    // Verificar frecuencia real: Weedle aparece claramente más que Bulbasaur
+    const rng = createSeededRng(4201);
+    let weedleCount = 0;
+    let bulbaCount = 0;
+    for (let i = 0; i < 600; i += 1) {
+      const enc = generateWildEncounter(bosqueVerde, rng);
+      if (enc.speciesId === 13) weedleCount += 1;
+      if (enc.speciesId === 1) bulbaCount += 1;
+    }
+    expect(weedleCount).toBeGreaterThan(bulbaCount * 2);
+
+    // Ditto único: si ya fue descubierto (#132), se excluye del pool salvaje y no se puede alojar ni soltar
+    const dittoZone = EXPEDITION_ZONES.find((z) => z.speciesIds.includes(132))!;
+    expect(getZoneEncounterPool(dittoZone, []).all.some((sp) => sp.id === 132)).toBe(true);
+    expect(getZoneEncounterPool(dittoZone, [132]).all.some((sp) => sp.id === 132)).toBe(false);
+
+    const ditto = createPokemonInstance({ speciesId: 132, uid: 'unique_ditto', location: 'pc' }, rng);
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 5000,
+      pokemon: [ditto],
+    };
+    const unlockedNormal = unlockHabitat(state, 'normal');
+    expect(unlockedNormal.ok).toBe(true);
+    if (!unlockedNormal.ok) return;
+    state = unlockedNormal.state;
+
+    expect(assignPokemonToHabitat(state, 'unique_ditto', 'normal').ok).toBe(false);
+    expect(releasePokemon(state, 'unique_ditto').ok).toBe(false);
   });
 });

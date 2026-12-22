@@ -260,11 +260,6 @@ export function SafariDexView({
                     </span>
                   )}
                 </div>
-
-                <div className="border-t border-slate-800/90 pt-2 text-xs text-slate-300">
-                  <span className="text-amber-300">★ Naturalezas:</span>{' '}
-                  {species.bestNatures.join(', ')}
-                </div>
               </article>
             );
           })}

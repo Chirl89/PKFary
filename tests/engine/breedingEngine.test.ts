@@ -137,12 +137,12 @@ describe('BreedingEngine: genética 2+2+2, Ditto, ramas heredables y ciclos', ()
     expect(canPairBreed(ditto1, ditto2)).toBe(false); // Nunca Ditto + Ditto
   });
 
-  it('hereda rama evolutiva en Eevee y Raichu de Alola cuando corresponde', () => {
+  it('hereda rama evolutiva en Eevee cuando corresponde y usa growthTier de la etapa final', () => {
     const rng = createSeededRng(77);
     const umbreonM = createPokemonInstance({ speciesId: 197, gender: 'M' }, rng);
     const umbreonF = createPokemonInstance({ speciesId: 197, gender: 'F' }, rng);
     const espeonF = createPokemonInstance({ speciesId: 196, gender: 'F' }, rng);
-    const raichuAlola = createPokemonInstance({ speciesId: 10000, gender: 'F' }, rng);
+    const flareonF = createPokemonInstance({ speciesId: 136, gender: 'F' }, rng);
     const ditto = createPokemonInstance({ speciesId: 132 }, rng);
 
     // 2 Umbreon -> hereda Umbreon (197)
@@ -155,10 +155,67 @@ describe('BreedingEngine: genética 2+2+2, Ditto, ramas heredables y ciclos', ()
     expect(canPairBreed(umbreonM, espeonF)).toBe(false);
     expect(resolveInheritedBranchId(umbreonM, espeonF)).toBeUndefined();
 
-    // Raichu de Alola + Ditto -> hereda rama 10000
-    expect(resolveInheritedBranchId(raichuAlola, ditto)).toBe(10000);
-    const eggAlola = createEggFromParents(raichuAlola, ditto, rng);
-    expect(eggAlola.inheritedBranchId).toBe(10000);
+    // Flareon + Ditto -> hereda rama 136
+    expect(resolveInheritedBranchId(flareonF, ditto)).toBe(136);
+    const eggFlareon = createEggFromParents(flareonF, ditto, rng);
+    expect(eggFlareon.inheritedBranchId).toBe(136);
+
+    // Tiempos de incubación según growthTier de la etapa final (Venusaur = slow, Butterfree = fast)
+    const venusaurM = createPokemonInstance({ speciesId: 3, gender: 'M' }, rng);
+    const venusaurF = createPokemonInstance({ speciesId: 3, gender: 'F' }, rng);
+    const bfM = createPokemonInstance({ speciesId: 12, gender: 'M' }, rng);
+    const bfF = createPokemonInstance({ speciesId: 12, gender: 'F' }, rng);
+    const eggBulba = createEggFromParents(venusaurM, venusaurF, rng);
+    const eggCat = createEggFromParents(bfM, bfF, rng);
+    expect(eggBulba.totalTicks).toBeGreaterThan(eggCat.totalTicks);
+  });
+
+  it('soporta parejas cruzadas monogénero (Nidoking/Nidoqueen, Tauros/Miltank, familia Tyrogue, Solgaleo/Lunala) e incluso con Ditto', () => {
+    const rng = createSeededRng(4242);
+    const nidoking = createPokemonInstance({ speciesId: 34 }, rng);
+    const nidoqueen = createPokemonInstance({ speciesId: 31 }, rng);
+    const tauros = createPokemonInstance({ speciesId: 128 }, rng);
+    const miltank = createPokemonInstance({ speciesId: 241 }, rng);
+    const hitmonchan = createPokemonInstance({ speciesId: 107 }, rng);
+    const hitmonlee = createPokemonInstance({ speciesId: 106 }, rng);
+    const hitmontopM = createPokemonInstance({ speciesId: 237, gender: 'M' }, rng);
+    const hitmontopF = createPokemonInstance({ speciesId: 237, gender: 'F' }, rng);
+    const solgaleo = createPokemonInstance({ speciesId: 841 }, rng);
+    const lunala = createPokemonInstance({ speciesId: 842 }, rng);
+    const ditto = createPokemonInstance({ speciesId: 132 }, rng);
+
+    expect(nidoking.gender).toBe('M');
+    expect(nidoqueen.gender).toBe('F');
+    expect(hitmonchan.gender).toBe('M');
+    expect(hitmonlee.gender).toBe('F');
+    expect(solgaleo.gender).toBe('M');
+    expect(lunala.gender).toBe('F');
+
+    expect(canPairBreed(nidoking, nidoqueen)).toBe(true);
+    expect(canPairBreed(tauros, miltank)).toBe(true);
+    expect(canPairBreed(hitmonchan, hitmonlee)).toBe(true);
+    expect(canPairBreed(hitmonchan, hitmontopF)).toBe(true);
+    expect(canPairBreed(hitmontopM, hitmonlee)).toBe(true);
+    expect(canPairBreed(solgaleo, lunala)).toBe(true);
+
+    // Tauros + Ditto produce tanto Tauros (♂) como Miltank (♀)
+    const taurosDittoOffspring = new Set<number>();
+    for (let i = 0; i < 40; i += 1) {
+      const egg = createEggFromParents(tauros, ditto, rng);
+      taurosDittoOffspring.add(egg.speciesId);
+    }
+    expect(taurosDittoOffspring.has(128)).toBe(true);
+    expect(taurosDittoOffspring.has(241)).toBe(true);
+
+    // Hitmonchan + Hitmonlee -> Tyrogue sin inheritedBranchId
+    const eggTyrogue = createEggFromParents(hitmonchan, hitmonlee, rng);
+    expect(eggTyrogue.speciesId).toBe(236);
+    expect(eggTyrogue.inheritedBranchId).toBeUndefined();
+
+    // Solgaleo + Lunala -> Cosmog sin inheritedBranchId
+    const eggCosmog = createEggFromParents(solgaleo, lunala, rng);
+    expect(eggCosmog.speciesId).toBe(839);
+    expect(eggCosmog.inheritedBranchId).toBeUndefined();
   });
 
   it('genera 1 huevo por ciclo de growthTier y pausa la cría al 0 % mientras incuba', () => {

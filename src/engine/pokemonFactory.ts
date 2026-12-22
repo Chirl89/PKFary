@@ -1,6 +1,7 @@
 import {
   getEvolutionStageIndex,
   getSpeciesById,
+  getSpeciesGenderMode,
   getSpeciesGroupId,
   isUnbranchedPreEvoGroup,
 } from '../data/speciesCatalog';
@@ -314,9 +315,10 @@ export function calculateGeneticScore(
 }
 
 export function rollGender(species: Species, rng: Rng = defaultRng): PokemonGender {
-  if (!species.hasGender || species.isDitto) {
-    return null;
-  }
+  const mode = getSpeciesGenderMode(species);
+  if (mode === 'genderless') return null;
+  if (mode === 'male_only') return 'M';
+  if (mode === 'female_only') return 'F';
   return rng.next() < 0.5 ? 'M' : 'F';
 }
 
@@ -339,12 +341,17 @@ export function createPokemonInstance(
     spe: clampIv(options.ivs?.spe ?? rolledIvs.spe),
   };
 
+  const genderMode = getSpeciesGenderMode(species);
   const gender: PokemonGender =
-    !species.hasGender || species.isDitto
+    genderMode === 'genderless'
       ? null
-      : options.gender !== undefined
-        ? options.gender
-        : rollGender(species, rng);
+      : genderMode === 'male_only'
+        ? 'M'
+        : genderMode === 'female_only'
+          ? 'F'
+          : options.gender !== undefined
+            ? options.gender
+            : rollGender(species, rng);
 
   const nature = options.nature ?? pickRandom(rng, NATURES);
   const ability =

@@ -1,7 +1,156 @@
 import rawSpecies from './species.json';
-import type { Species } from '../types';
+import type { GrowthTier, Species, SpeciesGenderMode } from '../types';
 
-export const SPECIES_LIST: readonly Species[] = rawSpecies as Species[];
+/**
+ * Ramas evolutivas secundarias desactivadas temporalmente (Paso 42).
+ * Se conservan en `species.json` para poder reactivarlas en futuros hitos.
+ * Mantienen intactas las evoluciones lineales cross-gen (ej. Scyther -> Scizor),
+ * así como Eevee, Tyrogue (Hitmonchan/Hitmonlee/Hitmontop) y Cosmoem (Solgaleo/Lunala).
+ */
+export const DISABLED_SECONDARY_BRANCH_IDS: ReadonlySet<number> = new Set([
+  182, // Bellossom (Gloom -> Vileplume)
+  186, // Politoed (Poliwhirl -> Poliwrath)
+  199, // Slowking (Slowpoke -> Slowbro)
+  268, // Cascoon (Wurmple -> Silcoon -> Beautifly)
+  269, // Dustox
+  292, // Shedinja (Nincada -> Ninjask)
+  368, // Gorebyss (Clamperl -> Huntail)
+  414, // Mothim (Burmy -> Wormadam)
+  475, // Gallade (Kirlia -> Gardevoir)
+  478, // Froslass (Snorunt -> Glalie)
+  892, // Appletun (Applin -> Flapple)
+  950, // Kleavor (Scyther -> Scizor)
+  954, // Overqwil (evolución exclusiva de Qwilfish de Hisui)
+  987, // Ceruledge (Charcadet -> Armarouge)
+  1061, // Dipplin
+  1069, // Hydrapple
+]);
+
+/** Especies con género exclusivamente macho (solo aquellas que forman pareja cruzada). */
+const MALE_ONLY_SPECIES_IDS: ReadonlySet<number> = new Set([
+  32, // Nidoran♂
+  33, // Nidorino
+  34, // Nidoking
+  107, // Hitmonchan
+  128, // Tauros
+  313, // Volbeat
+  677, // Rufflet
+  678, // Braviary
+  841, // Solgaleo
+  909, // Impidimp
+  910, // Morgrem
+  911, // Grimmsnarl
+]);
+
+/** Especies con género exclusivamente hembra (solo aquellas que forman pareja cruzada). */
+const FEMALE_ONLY_SPECIES_IDS: ReadonlySet<number> = new Set([
+  29, // Nidoran♀
+  30, // Nidorina
+  31, // Nidoqueen
+  106, // Hitmonlee
+  241, // Miltank
+  314, // Illumise
+  679, // Vullaby
+  680, // Mandibuzz
+  842, // Lunala
+  906, // Hatenna
+  907, // Hattrem
+  908, // Hatterene
+]);
+
+export interface CrossSpeciesBreedingPair {
+  maleFinalId: number;
+  femaleFinalId: number;
+  maleBaseId: number;
+  femaleBaseId: number;
+}
+
+/** Parejas de cría cruzada 1:1 (♂ ↔ ♀), también válidas con Ditto (50 % ♂ / 50 % ♀). */
+export const CROSS_SPECIES_BREEDING_PAIRS: readonly CrossSpeciesBreedingPair[] = [
+  { maleFinalId: 34, femaleFinalId: 31, maleBaseId: 32, femaleBaseId: 29 }, // Nidoking ↔ Nidoqueen
+  { maleFinalId: 128, femaleFinalId: 241, maleBaseId: 128, femaleBaseId: 241 }, // Tauros ↔ Miltank
+  { maleFinalId: 313, femaleFinalId: 314, maleBaseId: 313, femaleBaseId: 314 }, // Volbeat ↔ Illumise
+  { maleFinalId: 678, femaleFinalId: 680, maleBaseId: 677, femaleBaseId: 679 }, // Braviary ↔ Mandibuzz
+  { maleFinalId: 911, femaleFinalId: 908, maleBaseId: 909, femaleBaseId: 906 }, // Grimmsnarl ↔ Hatterene
+  { maleFinalId: 841, femaleFinalId: 842, maleBaseId: 839, femaleBaseId: 839 }, // Solgaleo ↔ Lunala -> Cosmog
+] as const;
+
+export const TYROGUE_SPECIES_ID = 236;
+export const HITMONLEE_SPECIES_ID = 106;
+export const HITMONCHAN_SPECIES_ID = 107;
+export const HITMONTOP_SPECIES_ID = 237;
+export const TYROGUE_FINAL_IDS: ReadonlySet<number> = new Set([
+  HITMONLEE_SPECIES_ID,
+  HITMONCHAN_SPECIES_ID,
+  HITMONTOP_SPECIES_ID,
+]);
+
+export const COSMOEM_SPECIES_ID = 840;
+export const SOLGALEO_SPECIES_ID = 841;
+export const LUNALA_SPECIES_ID = 842;
+
+function resolveGenderMode(species: Species): SpeciesGenderMode {
+  if (!species.hasGender || species.isDitto) return 'genderless';
+  if (MALE_ONLY_SPECIES_IDS.has(species.id)) return 'male_only';
+  if (FEMALE_ONLY_SPECIES_IDS.has(species.id)) return 'female_only';
+  return 'both';
+}
+
+export function isSpeciesDisabled(species: Pick<Species, 'id' | 'isRegionalForm'>): boolean {
+  return species.isRegionalForm || DISABLED_SECONDARY_BRANCH_IDS.has(species.id);
+}
+
+const RAW_SPECIES_LIST = rawSpecies as Species[];
+const DISABLED_IDS_SET: ReadonlySet<number> = new Set(
+  RAW_SPECIES_LIST.filter(isSpeciesDisabled).map((s) => s.id),
+);
+
+/**
+ * Catálogo activo de especies:
+ * - Excluye las 27 formas regionales y las ramas secundarias desactivadas temporalmente.
+ * - Limpia los enlaces `evolvesTo` hacia especies desactivadas y corrige el enlace erróneo
+ *   `Tranquill (#570) -> Zoroark (#621)`.
+ * - Recalcula `isBranchedEvolution` e `isFinalStage` sobre las evoluciones activas.
+ * - Asigna `genderMode` para las especies monogénero con pareja cruzada.
+ */
+export const SPECIES_LIST: readonly Species[] = RAW_SPECIES_LIST
+  .filter((species) => !DISABLED_IDS_SET.has(species.id))
+  .map((species) => {
+    let cleanedEvolvesTo = species.evolvesTo.filter((evo) => {
+      if (DISABLED_IDS_SET.has(evo.id)) return false;
+      // Corrige enlace anómalo heredado de ChirlGold: Tranquill (#570) -> Zoroark (#621)
+      if (species.id === 570 && evo.id === 621) return false;
+      return true;
+    });
+
+    // Restaura evolución legítima Zorua (#620) -> Zoroark (#621) ausente en data.js de ChirlGold
+    if (species.id === 620 && !cleanedEvolvesTo.some((e) => e.id === 621)) {
+      cleanedEvolvesTo = [
+        ...cleanedEvolvesTo,
+        { id: 621, level: 30, originalCondition: 'Nivel 30' },
+      ];
+    }
+
+    const fixedBaseStageId =
+      species.id === 621
+        ? 620
+        : DISABLED_IDS_SET.has(species.baseStageId)
+          ? species.id
+          : species.baseStageId;
+
+    const isFinalStage = cleanedEvolvesTo.length === 0;
+    const isBranchedEvolution = cleanedEvolvesTo.length > 1;
+    const genderMode = resolveGenderMode(species);
+
+    return {
+      ...species,
+      baseStageId: fixedBaseStageId,
+      evolvesTo: cleanedEvolvesTo,
+      isFinalStage,
+      isBranchedEvolution,
+      genderMode,
+    };
+  });
 
 export const SPECIES_BY_ID: ReadonlyMap<number, Species> = new Map(
   SPECIES_LIST.map((species) => [species.id, species]),
@@ -9,6 +158,35 @@ export const SPECIES_BY_ID: ReadonlyMap<number, Species> = new Map(
 
 export function getSpeciesById(id: number): Species | undefined {
   return SPECIES_BY_ID.get(id);
+}
+
+export function getSpeciesGenderMode(species: Pick<Species, 'hasGender' | 'isDitto' | 'genderMode'>): SpeciesGenderMode {
+  if (species.genderMode) return species.genderMode;
+  if (!species.hasGender || species.isDitto) return 'genderless';
+  return 'both';
+}
+
+/** Busca la definición de pareja cruzada 1:1 para una etapa final (`maleFinalId` o `femaleFinalId`). */
+export function getCrossSpeciesBreedingPair(
+  speciesId: number,
+): CrossSpeciesBreedingPair | undefined {
+  return CROSS_SPECIES_BREEDING_PAIRS.find(
+    (pair) => pair.maleFinalId === speciesId || pair.femaleFinalId === speciesId,
+  );
+}
+
+/**
+ * Comprueba si dos especies en etapa final pueden formar pareja cruzada entre sí
+ * (misma familia Tyrogue o pareja cruzada 1:1 como Nidoking/Nidoqueen, Tauros/Miltank, etc.).
+ */
+export function areSpeciesCrossBreedable(speciesIdA: number, speciesIdB: number): boolean {
+  if (speciesIdA === speciesIdB) return true;
+  if (TYROGUE_FINAL_IDS.has(speciesIdA) && TYROGUE_FINAL_IDS.has(speciesIdB)) {
+    return true;
+  }
+  const pair = getCrossSpeciesBreedingPair(speciesIdA);
+  if (!pair) return false;
+  return pair.maleFinalId === speciesIdB || pair.femaleFinalId === speciesIdB;
 }
 
 /**
@@ -37,6 +215,62 @@ function computeReachableFinalStageIds(
   return Array.from(finals);
 }
 
+const GROWTH_TIER_RANK: Readonly<Record<GrowthTier, number>> = {
+  fast: 0,
+  normal: 1,
+  slow: 2,
+  special: 3,
+  legendary: 4,
+};
+
+const LINE_GROWTH_TIER_MAP: ReadonlyMap<number, GrowthTier> = new Map(
+  SPECIES_LIST.map((species) => {
+    if (species.isLegendary) return [species.id, 'legendary' as GrowthTier];
+    if (species.isDitto) return [species.id, 'special' as GrowthTier];
+    const finals = computeReachableFinalStageIds(species.id);
+    let bestTier: GrowthTier = species.growthTier;
+    for (const finalId of finals) {
+      const finalSp = SPECIES_BY_ID.get(finalId);
+      if (finalSp && GROWTH_TIER_RANK[finalSp.growthTier] > GROWTH_TIER_RANK[bestTier]) {
+        bestTier = finalSp.growthTier;
+      }
+    }
+    return [species.id, bestTier];
+  }),
+);
+
+const LINE_MAX_FINAL_BST_MAP: ReadonlyMap<number, number> = new Map(
+  SPECIES_LIST.map((species) => {
+    const finals = computeReachableFinalStageIds(species.id);
+    let maxBst = species.stats.total;
+    for (const finalId of finals) {
+      const finalSp = SPECIES_BY_ID.get(finalId);
+      if (finalSp && finalSp.stats.total > maxBst) {
+        maxBst = finalSp.stats.total;
+      }
+    }
+    return [species.id, maxBst];
+  }),
+);
+
+/**
+ * Devuelve el `growthTier` efectivo de la línea evolutiva de `speciesId`
+ * (evaluado sobre su etapa final más alta para que cría/incubación y rarezas
+ * reflejen la potencia real de la línea y no el BST bajo de la etapa base).
+ */
+export function getLineGrowthTier(speciesId: number): GrowthTier {
+  const cached = LINE_GROWTH_TIER_MAP.get(speciesId);
+  if (cached) return cached;
+  return SPECIES_BY_ID.get(speciesId)?.growthTier ?? 'normal';
+}
+
+/** Devuelve el BST máximo de las etapas finales alcanzables desde `speciesId`. */
+export function getLineMaxFinalBst(speciesId: number): number {
+  const cached = LINE_MAX_FINAL_BST_MAP.get(speciesId);
+  if (cached !== undefined) return cached;
+  return SPECIES_BY_ID.get(speciesId)?.stats.total ?? 300;
+}
+
 const SINGLE_FINAL_STAGE_MAP: ReadonlyMap<number, number | null> = new Map(
   SPECIES_LIST.map((species) => {
     const finals = computeReachableFinalStageIds(species.id);
@@ -46,7 +280,7 @@ const SINGLE_FINAL_STAGE_MAP: ReadonlyMap<number, number | null> = new Map(
 
 /**
  * Devuelve el ID de etapa final única de `speciesId`, o `null` si es una
- * pre-evolución con múltiples ramas finales posibles (ej. Eevee, Pikachu, Ralts).
+ * pre-evolución con múltiples ramas finales posibles (ej. Eevee, Tyrogue, Cosmoem).
  */
 export function resolveSingleFinalStageId(speciesId: number): number | null {
   return SINGLE_FINAL_STAGE_MAP.get(speciesId) ?? null;

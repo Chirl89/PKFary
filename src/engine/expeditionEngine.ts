@@ -12,7 +12,12 @@ import {
   isRegionUnlocked,
   type RegionId,
 } from '../data/regions';
-import { getSpeciesById, SPECIES_LIST } from '../data/speciesCatalog';
+import {
+  getLineGrowthTier,
+  getLineMaxFinalBst,
+  getSpeciesById,
+  SPECIES_LIST,
+} from '../data/speciesCatalog';
 import type {
   Ivs,
   NatureId,
@@ -24,6 +29,7 @@ import {
   BASE_CATCH_BY_TIER,
   BASE_FLEE_BY_RARITY,
   BASE_SHINY_CHANCE,
+  DITTO_SPECIES_ID,
   LEGENDARY_RADAR_PE_COST,
   LEGENDARY_RADAR_WEIGHT_MULTIPLIER,
   MATE_SEARCH_GENDER_CHANCE,
@@ -224,11 +230,14 @@ function getStaticBaseZonePool(zone: ExpeditionZone): ZoneEncounterPool {
       continue;
     }
 
+    const lineTier = getLineGrowthTier(species.id);
+    const maxFinalBst = getLineMaxFinalBst(species.id);
+
     if (species.isRegionalForm) {
       special.push(species);
-    } else if (species.growthTier === 'special' || species.stats.total >= 420) {
+    } else if (lineTier === 'special' || lineTier === 'slow' || maxFinalBst >= 520) {
       rare.push(species);
-    } else if (species.growthTier === 'slow' || species.stats.total >= 330) {
+    } else if (lineTier === 'normal' || maxFinalBst >= 435) {
       uncommon.push(species);
     } else {
       common.push(species);
@@ -262,30 +271,36 @@ export function getZoneEncounterPool(
   discoveredSpeciesIds?: readonly number[],
 ): ZoneEncounterPool {
   const base = getStaticBaseZonePool(zone);
-  if (!discoveredSpeciesIds || base.legendaries.length === 0) {
+  if (!discoveredSpeciesIds) {
     return base;
   }
 
-  if (!areRegionLegendariesUnlocked(zone.regionId, discoveredSpeciesIds)) {
-    return {
-      common: base.common,
-      uncommon: base.uncommon,
-      rare: base.rare,
-      special: base.special,
-      legendaries: [],
-      all: [...base.common, ...base.uncommon, ...base.rare, ...base.special],
-    };
+  const discoveredSet = new Set(discoveredSpeciesIds);
+  // Ditto es único por partida: si ya se ha descubierto/poseído, deja de aparecer salvaje.
+  const filteredSpecial = discoveredSet.has(DITTO_SPECIES_ID)
+    ? base.special.filter((sp) => !sp.isDitto)
+    : base.special;
+
+  let filteredLegendaries = base.legendaries;
+  if (base.legendaries.length > 0) {
+    if (!areRegionLegendariesUnlocked(zone.regionId, discoveredSpeciesIds)) {
+      filteredLegendaries = [];
+    } else {
+      const undiscoveredLegendaries = base.legendaries.filter(
+        (sp) => !discoveredSet.has(sp.id),
+      );
+      if (
+        undiscoveredLegendaries.length > 0 &&
+        undiscoveredLegendaries.length < base.legendaries.length
+      ) {
+        filteredLegendaries = undiscoveredLegendaries;
+      }
+    }
   }
 
-  const discoveredSet = new Set(discoveredSpeciesIds);
-  const undiscoveredLegendaries = base.legendaries.filter(
-    (sp) => !discoveredSet.has(sp.id),
-  );
-
-  // Si ya no queda ningún Legendario nuevo en la zona, vuelven a salir todos los de la zona
   if (
-    undiscoveredLegendaries.length === 0 ||
-    undiscoveredLegendaries.length === base.legendaries.length
+    filteredSpecial === base.special &&
+    filteredLegendaries === base.legendaries
   ) {
     return base;
   }
@@ -294,14 +309,14 @@ export function getZoneEncounterPool(
     common: base.common,
     uncommon: base.uncommon,
     rare: base.rare,
-    special: base.special,
-    legendaries: undiscoveredLegendaries,
+    special: filteredSpecial,
+    legendaries: filteredLegendaries,
     all: [
       ...base.common,
       ...base.uncommon,
       ...base.rare,
-      ...base.special,
-      ...undiscoveredLegendaries,
+      ...filteredSpecial,
+      ...filteredLegendaries,
     ],
   };
 }
@@ -493,18 +508,34 @@ function pickEncounterRarityAndSpecies(
   const nonLegendarySpecial = pool.special;
   const availableLegendaries = pool.legendaries;
 
+  // Ponderación por especie (peso de rareza × número de especies en la cubeta):
+  // evita que un único raro en la zona (ej. Bulbasaur en Bosque Verde) acapare todo
+  // el peso de la cubeta rara y salga casi igual que cada especie común (ej. Weedle).
   const rawBuckets: { rarity: EncounterRarity; weight: number; list: Species[] }[] = [
-    { rarity: 'common', weight: zone.rarityWeights.common, list: pool.common },
-    { rarity: 'uncommon', weight: zone.rarityWeights.uncommon, list: pool.uncommon },
-    { rarity: 'rare', weight: zone.rarityWeights.rare, list: pool.rare },
+    {
+      rarity: 'common',
+      weight: zone.rarityWeights.common * pool.common.length,
+      list: pool.common,
+    },
+    {
+      rarity: 'uncommon',
+      weight: zone.rarityWeights.uncommon * pool.uncommon.length,
+      list: pool.uncommon,
+    },
+    {
+      rarity: 'rare',
+      weight: zone.rarityWeights.rare * pool.rare.length,
+      list: pool.rare,
+    },
   ];
 
   if (nonLegendarySpecial.length > 0 && availableLegendaries.length > 0) {
     const baseSpecialWeight = zone.rarityWeights.special;
-    const legendaryWeight = legendaryRadarActive
-      ? baseSpecialWeight * LEGENDARY_RADAR_WEIGHT_MULTIPLIER
-      : Math.max(2, Math.round(baseSpecialWeight * 0.5));
-    const otherSpecialWeight = Math.max(2, Math.round(baseSpecialWeight * 0.5));
+    const legendaryWeight =
+      (legendaryRadarActive
+        ? baseSpecialWeight * LEGENDARY_RADAR_WEIGHT_MULTIPLIER
+        : baseSpecialWeight) * availableLegendaries.length;
+    const otherSpecialWeight = baseSpecialWeight * nonLegendarySpecial.length;
     rawBuckets.push({
       rarity: 'special',
       weight: otherSpecialWeight,
@@ -516,9 +547,10 @@ function pickEncounterRarityAndSpecies(
       list: availableLegendaries,
     });
   } else if (availableLegendaries.length > 0) {
-    const legendaryWeight = legendaryRadarActive
-      ? zone.rarityWeights.special * LEGENDARY_RADAR_WEIGHT_MULTIPLIER
-      : zone.rarityWeights.special;
+    const legendaryWeight =
+      (legendaryRadarActive
+        ? zone.rarityWeights.special * LEGENDARY_RADAR_WEIGHT_MULTIPLIER
+        : zone.rarityWeights.special) * availableLegendaries.length;
     rawBuckets.push({
       rarity: 'special',
       weight: legendaryWeight,
@@ -527,7 +559,7 @@ function pickEncounterRarityAndSpecies(
   } else if (nonLegendarySpecial.length > 0) {
     rawBuckets.push({
       rarity: 'special',
-      weight: zone.rarityWeights.special,
+      weight: zone.rarityWeights.special * nonLegendarySpecial.length,
       list: nonLegendarySpecial,
     });
   }

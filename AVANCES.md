@@ -1044,3 +1044,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 41 queda cerrado y fusionado en `main` en `v0.42.0` (`eslint` 0/0, `vitest` 97/97 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+---
+
+## [v0.43.0] - Paso 42.0: Catálogo Limpio, Tiempos/Rarezas por Etapa Final, Monogénero, Ditto Único y Fixes Rápidos
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Corregida la inconsistencia raíz de `growthTier` y rarezas por etapa base: tanto los ciclos de cría/incubación como las rarezas de aparición en las 72 expediciones evalúan ahora la **etapa final de la línea evolutiva** con ponderación por especie (`Weedle` común ~4,5× más probable que `Bulbasaur` raro en *Bosque Verde*).
+- Desactivadas temporalmente las **27 formas regionales** y las **ramas secundarias** manteniendo intactas las evoluciones lineales cross-gen (`Scyther → Scizor`), corrigiendo `Tranquill → Zoroark` y restaurando `Zorua → Zoroark` (`0` soft-locks en las 9 regiones).
+- Implementados géneros exclusivos únicamente en especies monogénero con pareja cruzada (`Nidoking/Nidoqueen`, `Tauros/Miltank`, `Volbeat/Illumise`, `Braviary/Mandibuzz`, `Grimmsnarl/Hatterene`, `Solgaleo/Lunala` y familia `Tyrogue`), evolución automática de `Tyrogue` (`40/40/10/10`) y `Cosmoem` por hora local (`08:00–19:59 Solgaleo ♂` / `20:00–07:59 Lunala ♀`), y blindaje de **Ditto único**.
+- Limpieza de UI: eliminadas `★ Naturalezas` en `SafariDexView` y ajustados los hábitats bloqueados en `HabitatsView` para contar únicamente especies pendientes sin ningún hábitat desbloqueado compatible (`urgentSpeciesIds`).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo (`src/data/speciesCatalog.ts`, `src/types/index.ts`):**
+  - Añadido `SpeciesGenderMode`, `DISABLED_SECONDARY_BRANCH_IDS`, `CROSS_SPECIES_BREEDING_PAIRS`, `getLineGrowthTier()`, `getLineMaxFinalBst()` y `areSpeciesCrossBreedable()`, filtrando formas regionales y ramas secundarias sin borrar el extractor.
+- **Motor (`src/engine/pokemonFactory.ts`, `src/engine/breedingEngine.ts`, `src/engine/evolutionEngine.ts`, `src/engine/habitatEngine.ts`, `src/engine/expeditionEngine.ts`, `src/engine/simulationEngine.ts`):**
+  - `rollGender()` y `createPokemonInstance()` respetan `genderMode`; `canPairBreed()`, `createEggFromParents()` y `assignPokemonToBreeding()` soportan parejas cruzadas (incluyendo nacimiento `50/50` de contraparte con Ditto).
+  - `processLevelingAndEvolutionTick()` incorpora evolución automática de `Tyrogue` y `Cosmoem` con `rng` y `currentHour` inyectables.
+  - `getZoneEncounterPool()` excluye a `Ditto` si `#132` ya está descubierto y `assignPokemonToHabitat()`/`releasePokemon()` protegen al Ditto único.
+  - `pickEncounterRarityAndSpecies()` pondera cada cubeta por `rarityWeight × list.length` para evitar que un único raro acapare la cubeta entera.
+- **UI y Tests (`src/views/SafariDexView.tsx`, `src/views/HabitatsView.tsx`, `tests/`):**
+  - Eliminado pie de naturalezas en `SafariDexView`; `HabitatsView` muestra `X pend.` usando `urgentSpeciesIds`.
+  - Suite Vitest ampliada a **100/100 tests** en verde (`14/14` archivos).
+
+### 3. Resultado Operativo
+- El Paso 42 queda cerrado y fusionado en `main` en `v0.43.0` (`eslint` 0/0, `vitest` 100/100 y `tsc -b && vite build` PWA 53 entradas en verde).

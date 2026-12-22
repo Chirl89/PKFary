@@ -1,4 +1,15 @@
-import { getSpeciesById } from '../data/speciesCatalog';
+import {
+  COSMOEM_SPECIES_ID,
+  getSpeciesById,
+  getSpeciesGenderMode,
+  HITMONCHAN_SPECIES_ID,
+  HITMONLEE_SPECIES_ID,
+  HITMONTOP_SPECIES_ID,
+  LUNALA_SPECIES_ID,
+  SOLGALEO_SPECIES_ID,
+  TYROGUE_SPECIES_ID,
+} from '../data/speciesCatalog';
+import { defaultRng, type Rng } from './rng';
 import type {
   EvolutionOption,
   PokemonInstance,
@@ -83,9 +94,19 @@ export function applyEvolutionToInstance(
   }
 
   const nextAbility = remapAbilityForEvolution(pokemon.ability, oldSpecies, newSpecies);
+  const newGenderMode = getSpeciesGenderMode(newSpecies);
+  const nextGender =
+    newGenderMode === 'male_only'
+      ? 'M'
+      : newGenderMode === 'female_only'
+        ? 'F'
+        : newGenderMode === 'genderless'
+          ? null
+          : pokemon.gender;
   const nextInstance: PokemonInstance = {
     ...pokemon,
     speciesId: newSpecies.id,
+    gender: nextGender,
     ability: nextAbility,
     pendingEvolution: false,
   };
@@ -205,6 +226,8 @@ export interface LevelingEvolutionTickResult {
 export function processLevelingAndEvolutionTick(
   state: SaveState,
   dtSeconds: number,
+  rng: Rng = defaultRng,
+  currentHour: number = new Date().getHours(),
 ): LevelingEvolutionTickResult {
   if (dtSeconds <= 0 || state.pokemon.length === 0) {
     return { state, evolved: [], pendingEvolutionUids: [] };
@@ -283,6 +306,51 @@ export function processLevelingAndEvolutionTick(
         discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, targetId);
         anyChanged = true;
         continue;
+      }
+
+      // Evolución especial automática de Tyrogue:
+      // ♂ -> 80 % Hitmonchan ♂ / 20 % Hitmontop ♂ (40 % / 10 % global)
+      // ♀ -> 80 % Hitmonlee ♀ / 20 % Hitmontop ♀ (40 % / 10 % global)
+      if (currSpecies.id === TYROGUE_SPECIES_ID) {
+        const targetId =
+          current.gender === 'M'
+            ? rng.next() < 0.8
+              ? HITMONCHAN_SPECIES_ID
+              : HITMONTOP_SPECIES_ID
+            : rng.next() < 0.8
+              ? HITMONLEE_SPECIES_ID
+              : HITMONTOP_SPECIES_ID;
+        if (available.some((evo) => evo.id === targetId)) {
+          const fromId = current.speciesId;
+          current = applyEvolutionToInstance(current, targetId);
+          evolvedRecords.push({
+            uid: current.uid,
+            fromSpeciesId: fromId,
+            toSpeciesId: targetId,
+          });
+          discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, targetId);
+          anyChanged = true;
+          continue;
+        }
+      }
+
+      // Evolución especial automática de Cosmoem según hora local:
+      // 08:00–19:59 -> Solgaleo (♂) | 20:00–07:59 -> Lunala (♀)
+      if (currSpecies.id === COSMOEM_SPECIES_ID) {
+        const isDaytime = currentHour >= 8 && currentHour < 20;
+        const targetId = isDaytime ? SOLGALEO_SPECIES_ID : LUNALA_SPECIES_ID;
+        if (available.some((evo) => evo.id === targetId)) {
+          const fromId = current.speciesId;
+          current = applyEvolutionToInstance(current, targetId);
+          evolvedRecords.push({
+            uid: current.uid,
+            fromSpeciesId: fromId,
+            toSpeciesId: targetId,
+          });
+          discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, targetId);
+          anyChanged = true;
+          continue;
+        }
       }
 
       // Evolución ramificada
