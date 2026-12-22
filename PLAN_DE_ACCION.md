@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.56.0`
+* **Versión Activa:** `0.57.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-22`
@@ -67,12 +67,13 @@
 | 53.0 | Rediseño Visual Global estilo Pokémon HeartGold/SoulSilver (HGSS) | Reemplazo de la estética genérica Tailwind por lenguaje Nintendo DS HGSS: paleta carbón/acero-azul y esquinas nítidas en `@theme`, marcos de diálogo con filete dorado `#d4a64a` + bisel grafito (`.hgss-window`), placas de combate (`.hgss-plate`), tira HUD unificada (`₽ \| PE \| ♥`), subpestañas planas sin cajas envolventes y `14` iconos SVG pixel-art `16×16` propios (`PixelIcons.tsx`) | Claude Sonnet 5.5 | implementado |
 | 54.0 | Escalera Visual `Nv. 1–10` (Piloto Fuego `Nv. 1, 2, 3, 5`) y Zona de Cría SoulSilver | Infraestructura nativa de variantes por nivel `1..10` con resolución lógica progresiva de canvas (`384×192 → 640×320`), 4 nuevos mapas SoulSilver para **Fuego** (`fuego_lv1` minúsculo `52` casillas, `fuego_lv2` *Claro de brasas* `89`, `fuego_lv3` *Terraza volcánica* `100`, `fuego_lv5` *Paso de adoquín* `125`) y arte dedicado `480×160` para la **Zona de Cría de Fuego** (`public/breeding/fuego.webp`) con márgenes laterales de lava/braseros sin overlays procedurales + caché Workbox `pkfary-breeding-hgss-v1` | Claude Sonnet 5.5 / Image Generator | implementado |
 | 55.0 | Congelación Total del PC, Evolución al Subir de Nivel y Rebalanceo de Curva XP | Bloqueo estricto de evoluciones en `location === 'pc'`, comprobación evolutiva 1:1 al subir de nivel (`Weedle 70 → 71 Kakuna → 72 Beedrill`, `Nv. 100` sin evo por nivel) manteniendo piedras/objetos evolutivos inmediatos al cumplir nivel mínimo (Opción A), uso de `getLineGrowthTier(species.id)` en XP y recalibrado de `getSecondsForNextLevel()` (`×2` en `Nv. 1–55` y tramo `56–100` endurecido a `38–104,5 h`) | Gemini 4 Carbon / Hydrogen | implementado |
-| 56.0 | Completar Escalera Visual `Nv. 1–10` de Fuego (`Nv. 6, 8, 9, 10`) y Resto de Biomas + Zonas de Cría SoulSilver | Completar los 4 niveles faltantes de **Fuego** (`fuego_lv6` *Plaza volcánica*, `fuego_lv8` *Cruce de magma*, `fuego_lv9` *Puentes del cráter*, `fuego_lv10` *Santuario del Volcán* a `768×384`) y extender de forma progresiva por micro-lotes tanto la escalera `Nv. 1–10` como las **17 Zonas de Cría SoulSilver (`public/breeding/<type>.webp`, `480×160`)** con márgenes laterales temáticos al resto de tipos | Claude Sonnet 5.5 / Image Generator | pendiente |
+| 56.0 | Sprites de Combate ChirlGold y Escena de Captura Safari HeartGold | Extracción de los `1.052/1.052` sprites frontales de combate (`160×80`, 2 frames, normal + shiny) y Safari Ball (`24×24`) desde `Pokemon ChirlGold.nds` (`a/0/0/4` y `a/0/1/8`), `BattlePokemonSprite` a escala `2×` (`160×160`) con caché PWA `CacheFirst`, rediseño completo de `CaptureScene` estilo pantalla doble Nintendo DS HeartGold (placa de combate, `.hgss-window` y 4 botones táctiles NDS con iconos pixel-art propios) y secuencia completa de Safari Ball (arco, apertura en 2 mitades con haz rojo/blanco, entrada/salida del Pokémon, 3 botes, 1–3 sacudidas y estrellitas de captura) | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
+| 57.0 | Completar Escalera Visual `Nv. 1–10` de Fuego (`Nv. 6, 8, 9, 10`) y Resto de Biomas + Zonas de Cría SoulSilver | Completar los 4 niveles faltantes de **Fuego** (`fuego_lv6` *Plaza volcánica*, `fuego_lv8` *Cruce de magma*, `fuego_lv9` *Puentes del cráter*, `fuego_lv10` *Santuario del Volcán* a `768×384`) y extender de forma progresiva por micro-lotes tanto la escalera `Nv. 1–10` como las **17 Zonas de Cría SoulSilver (`public/breeding/<type>.webp`, `480×160`)** con márgenes laterales temáticos al resto de tipos | Claude Sonnet 5.5 / Image Generator | pendiente |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.56.0`)
-* **Estado:** `56` hitos (`Paso 0.0` → `Paso 55.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 136/136, `tsc -b && vite build` PWA 77 entradas en verde).
-* **Próximo paso planificado:** **Paso 56.0** (*Completar Escalera Visual `Nv. 1–10` de Fuego (`Nv. 6, 8, 9, 10`) y Resto de Biomas + Zonas de Cría SoulSilver*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_56.md` y abrir `paso-56`.
+### Estado Actual (`v0.57.0`)
+* **Estado:** `57` hitos (`Paso 0.0` → `Paso 56.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 139/139, `tsc -b && vite build` PWA 77 entradas en verde).
+* **Próximo paso planificado:** **Paso 57.0** (*Completar Escalera Visual `Nv. 1–10` de Fuego (`Nv. 6, 8, 9, 10`) y Resto de Biomas + Zonas de Cría SoulSilver*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_57.md` y abrir `paso-57`.
