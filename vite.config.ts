@@ -51,7 +51,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
-        globIgnores: ['**/followers/**', '**/habitats/**', '**/breeding/**'],
+        globIgnores: ['**/followers/**', '**/habitats/**', '**/breeding/**', '**/battle/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
@@ -75,6 +75,20 @@ export default defineConfig({
               cacheName: 'pkfary-breeding-hgss-v1',
               expiration: {
                 maxEntries: 40,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /\/battle\/(?:shiny\/)?(?:\d+|safari_ball)\.png$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pkfary-battle-hgss-v1',
+              expiration: {
+                maxEntries: 2500,
                 maxAgeSeconds: 60 * 60 * 24 * 90,
               },
               cacheableResponse: {

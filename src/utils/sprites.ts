@@ -38,3 +38,24 @@ export function getBreedingBackdropUrl(habitatId: string): string {
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
   return `${normalizedBase}breeding/${habitatId}.webp?v=${BREEDING_BACKDROP_VERSION}`;
 }
+
+/**
+ * URL local/PWA de la hoja de sprites frontales de combate de ChirlGold
+ * (160×80 PNG = 2 frames de 80×80 en tira horizontal).
+ */
+export function getBattleSpriteUrl(speciesId: number, isShiny = false): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return isShiny
+    ? `${normalizedBase}battle/shiny/${speciesId}.png`
+    : `${normalizedBase}battle/${speciesId}.png`;
+}
+
+/**
+ * URL local/PWA del icono pixel-art 24×24 de la Safari Ball extraído de ChirlGold.
+ */
+export function getSafariBallSpriteUrl(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}battle/safari_ball.png`;
+}
