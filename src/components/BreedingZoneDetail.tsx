@@ -719,10 +719,10 @@ export function BreedingZoneDetail({
             {status.phase === 'idle' && '⏸️ Completa la pareja para empezar'}
             {status.phase === 'paused' &&
               (status.pauseReason === 'incubators_full'
-                ? '🥚 Pausado: incubadoras del hábitat llenas'
+                ? `${status.affinityEstablished ? '❤️ Afinidad completada · ' : ''}🥚 Pausado: incubadoras del hábitat llenas`
                 : status.pauseReason === 'waiting_evolution'
-                  ? '⏳ Pausado: cola llena esperando evolución'
-                  : '⏸️ Pausado: cola de evaluación llena (5/5)')}
+                  ? `${status.affinityEstablished ? '❤️ Afinidad completada · ' : ''}⏳ Pausado: cola llena esperando evolución`
+                  : `${status.affinityEstablished ? '❤️ Afinidad completada · ' : ''}⏸️ Pausado: cola de evaluación llena (5/5)`)}
           </div>
           {status.secondsRemaining !== null && (
             <span className="font-mono text-xs font-bold text-emerald-300">
@@ -730,6 +730,15 @@ export function BreedingZoneDetail({
             </span>
           )}
         </div>
+        {status.phase === 'affinity' && status.pauseReason !== null && (
+          <div className="mt-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-medium text-amber-200">
+            {status.pauseReason === 'incubators_full'
+              ? '🥚 Incubadoras llenas: la puesta de huevo esperará, pero la afinidad sigue subiendo.'
+              : status.pauseReason === 'waiting_evolution'
+                ? '⏳ Cola llena esperando evolución: la puesta de huevo esperará, pero la afinidad sigue subiendo.'
+                : '⏸️ Cola llena (5/5): la puesta de huevo esperará, pero la afinidad sigue subiendo.'}
+          </div>
+        )}
         {(status.phase === 'affinity' || status.phase === 'breeding') && (
           <div className="mt-2 space-y-1">
             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">

@@ -1483,27 +1483,40 @@ export function evaluateBreedingZoneStatus(
 
   if (!hasValidPair) {
     phase = hasGrowingBreeder ? 'growing' : 'idle';
-  } else if (pauseReason !== null) {
-    phase = 'paused';
   } else if (affinityEstablished) {
-    phase = 'breeding';
-    const progress = Math.max(0, Math.min(breedingDuration, zone.breedingProgress));
-    phaseProgressPct = Math.round((progress / breedingDuration) * 100);
-    totalProgressPct = phaseProgressPct;
-    secondsRemaining = Math.max(0, (breedingDuration - progress) / speedMultiplier);
+    if (pauseReason !== null) {
+      phase = 'paused';
+    } else {
+      phase = 'breeding';
+      const progress = Math.max(0, Math.min(breedingDuration, zone.breedingProgress));
+      phaseProgressPct = Math.round((progress / breedingDuration) * 100);
+      totalProgressPct = phaseProgressPct;
+      secondsRemaining = Math.max(0, (breedingDuration - progress) / speedMultiplier);
+    }
   } else {
     const progress = Math.max(0, Math.min(fullCycleSeconds, zone.breedingProgress));
-    totalProgressPct = Math.round((progress / fullCycleSeconds) * 100);
-    secondsRemaining = Math.max(0, (fullCycleSeconds - progress) / speedMultiplier);
     if (progress < affinityDuration) {
+      // La afinidad sigue avanzando aunque la puesta de huevo esté pausada (incubadoras o cola llena)
       phase = 'affinity';
       const ratio = progress / affinityDuration;
       affinityStage = ratio < 1 / 3 ? 1 : ratio < 2 / 3 ? 2 : 3;
       phaseProgressPct = Math.round(ratio * 100);
+      if (pauseReason !== null) {
+        totalProgressPct = phaseProgressPct;
+        secondsRemaining = Math.max(0, (affinityDuration - progress) / speedMultiplier);
+      } else {
+        totalProgressPct = Math.round((progress / fullCycleSeconds) * 100);
+        secondsRemaining = Math.max(0, (fullCycleSeconds - progress) / speedMultiplier);
+      }
+    } else if (pauseReason !== null) {
+      phase = 'paused';
+      affinityStage = 3;
     } else {
       phase = 'breeding';
       affinityStage = 3;
       phaseProgressPct = Math.round(((progress - affinityDuration) / breedingDuration) * 100);
+      totalProgressPct = Math.round((progress / fullCycleSeconds) * 100);
+      secondsRemaining = Math.max(0, (fullCycleSeconds - progress) / speedMultiplier);
     }
   }
 

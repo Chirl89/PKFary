@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assignPokemonToBreedingZone,
+  BREEDING_AFFINITY_RATIO,
   BREEDING_CYCLE_SECONDS,
   BREEDING_PRODUCTION_RATIO,
   buyHabitatBreedingZone,
@@ -361,5 +362,110 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     // - El macho de Zona 1 NO dispara aviso porque existen otros machos en Zona 1/Zona 2
     expect(getPokemonExposureWarning(state, onlyFemaleInZ1.uid, 'habitat')?.kind).toBe('last_of_gender');
     expect(getPokemonExposureWarning(state, z1BetterMaleInQueue.uid, 'habitat')).toBeNull();
+  });
+
+  it('sube la afinidad aunque las incubadoras del hábitat estén llenas y solo pausa la puesta de huevo', () => {
+    const rng = createSeededRng(4406);
+    const male = createPokemonInstance(
+      { speciesId: 12, level: 20, gender: 'M', location: 'pc', habitatId: null },
+      rng,
+    );
+    const female = createPokemonInstance(
+      { speciesId: 12, level: 20, gender: 'F', location: 'pc', habitatId: null },
+      rng,
+    );
+    const ditto = createPokemonInstance(
+      { speciesId: 132, level: 20, gender: null, location: 'pc', habitatId: null },
+      rng,
+    );
+
+    // Llenamos las 2 incubadoras iniciales del hábitat Bicho
+    let state: SaveState = {
+      ...createInitialSaveState('bicho'),
+      pokemon: [male, female, ditto],
+      eggs: [
+        {
+          uid: 'egg-full-1',
+          speciesId: 10,
+          ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
+          nature: 'Seria',
+          ability: 'Polvo Escudo',
+          gender: 'M',
+          isShiny: false,
+          ticksRemaining: 300,
+          totalTicks: 300,
+          source: 'breeding',
+          isLegendary: false,
+          habitatId: 'bicho',
+          breedingZoneId: 'other-zone',
+        },
+        {
+          uid: 'egg-full-2',
+          speciesId: 10,
+          ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
+          nature: 'Seria',
+          ability: 'Polvo Escudo',
+          gender: 'F',
+          isShiny: false,
+          ticksRemaining: 300,
+          totalTicks: 300,
+          source: 'breeding',
+          isLegendary: false,
+          habitatId: 'bicho',
+          breedingZoneId: 'other-zone',
+        },
+      ],
+    };
+
+    const zoneId = getHabitatBreedingZones(state.habitats.bicho)[0].id;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, male.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, female.uid, 'breeder') as { ok: true; state: SaveState }).state;
+
+    const affinityDuration = BREEDING_CYCLE_SECONDS.fast * BREEDING_AFFINITY_RATIO; // 225 s
+    const breedingDuration = BREEDING_CYCLE_SECONDS.fast * BREEDING_PRODUCTION_RATIO; // 150 s
+
+    // 1) A los 100 s con incubadoras llenas: NO pone huevo, pero la afinidad avanza (phase === 'affinity')
+    const t1 = processBreedingTick(state, 100, rng);
+    expect(t1.eggsCreated).toHaveLength(0);
+    const z1 = findBreedingZone(t1.state, 'bicho', zoneId)!;
+    expect(z1.breedingProgress).toBe(100);
+    expect(z1.affinityEstablished).toBe(false);
+    const st1 = evaluateBreedingZoneStatus(t1.state, 'bicho', z1);
+    expect(st1.phase).toBe('affinity');
+    expect(st1.pauseReason).toBe('incubators_full');
+    expect(st1.secondsRemaining).toBe(affinityDuration - 100);
+
+    // 2) Al pasar 200 s más (total 300 s > 225 s): consolida afinidad (true), NO pone huevo y pausa puesta en 0
+    const t2 = processBreedingTick(t1.state, 200, rng);
+    expect(t2.eggsCreated).toHaveLength(0);
+    const z2 = findBreedingZone(t2.state, 'bicho', zoneId)!;
+    expect(z2.affinityEstablished).toBe(true);
+    expect(z2.breedingProgress).toBe(0);
+    const st2 = evaluateBreedingZoneStatus(t2.state, 'bicho', z2);
+    expect(st2.phase).toBe('paused');
+    expect(st2.pauseReason).toBe('incubators_full');
+
+    // 3) Al liberarse las incubadoras, solo necesita el 40 % (150 s) para poner el primer huevo
+    const freedState: SaveState = { ...t2.state, eggs: [] };
+    const t3 = processBreedingTick(freedState, breedingDuration, rng);
+    expect(t3.eggsCreated).toHaveLength(1);
+
+    // 4) Con Ditto e incubadoras llenas: avanza hasta affinityDuration (225 s) sin consolidar afinidad ni poner huevo
+    const swapped = replaceBreederInBreedingZone(t2.state, 'bicho', zoneId, ditto.uid, female.uid);
+    expect(swapped.ok).toBe(true);
+    if (!swapped.ok) return;
+    const dittoTick = processBreedingTick(swapped.state, 400, rng);
+    expect(dittoTick.eggsCreated).toHaveLength(0);
+    const zDitto = findBreedingZone(dittoTick.state, 'bicho', zoneId)!;
+    expect(zDitto.affinityEstablished).toBe(false);
+    expect(zDitto.breedingProgress).toBe(affinityDuration);
+    const stDitto = evaluateBreedingZoneStatus(dittoTick.state, 'bicho', zDitto);
+    expect(stDitto.phase).toBe('paused');
+    expect(stDitto.pauseReason).toBe('incubators_full');
+
+    // Al liberar incubadora, Ditto solo necesita el 40 % restante (150 s) para ese huevo
+    const dittoEgg = processBreedingTick({ ...dittoTick.state, eggs: [] }, breedingDuration, rng);
+    expect(dittoEgg.eggsCreated).toHaveLength(1);
+    expect(findBreedingZone(dittoEgg.state, 'bicho', zoneId)!.affinityEstablished).toBe(false);
   });
 });
