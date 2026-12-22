@@ -3,6 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  BREEDING_BIOME_THEMES,
+  BREEDING_CANVAS_HEIGHT,
+  BREEDING_CANVAS_WIDTH,
+  getOptimalBackdropCrop,
+  renderBreedingZoneStaticBackdrop,
+} from '../../src/components/breedingZoneBackdrop';
+import {
   COLLISION_COLS,
   COLLISION_ROWS,
   getIllustratedCollisionMask,
@@ -120,5 +127,50 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     const url = getHabitatBackdropUrl('dragon');
     expect(url).toContain(`/habitats/dragon.webp?v=${HABITAT_BACKDROP_VERSION}`);
     expect(/\/habitats\/[a-z]+\.(?:webp|png)(?:\?.*)?$/i.test(url)).toBe(true);
+  });
+});
+
+describe('Recorte SoulSilver 1:1 y temas diegéticos de Zona de Cría (18/18)', () => {
+  it('calcula recortes exactos 480×160 dentro de 768×384 con alta densidad despejada para los 18 hábitats', () => {
+    for (const habitat of HABITATS) {
+      expect(BREEDING_BIOME_THEMES[habitat.id], `Falta tema en ${habitat.id}`).toBeDefined();
+
+      const crop = getOptimalBackdropCrop(habitat.id);
+      expect(crop.sw).toBe(BREEDING_CANVAS_WIDTH);
+      expect(crop.sh).toBe(BREEDING_CANVAS_HEIGHT);
+      expect(crop.sx % 32).toBe(0);
+      expect(crop.sy % 32).toBe(0);
+      expect(crop.sx).toBeGreaterThanOrEqual(0);
+      expect(crop.sy).toBeGreaterThanOrEqual(0);
+      expect(crop.sx + crop.sw).toBeLessThanOrEqual(768);
+      expect(crop.sy + crop.sh).toBeLessThanOrEqual(384);
+      expect(crop.walkableCount, `${habitat.id} tiene recorte poco despejado`).toBeGreaterThanOrEqual(50);
+    }
+  });
+
+  it('pre-renderiza el fondo estático de los 18 biomas sin dibujar ningún texto en el canvas', () => {
+    let fillRectCalls = 0;
+    let textCalls = 0;
+    const mockCtx = {
+      imageSmoothingEnabled: true,
+      fillStyle: '',
+      fillRect: () => {
+        fillRectCalls += 1;
+      },
+      drawImage: () => undefined,
+      fillText: () => {
+        textCalls += 1;
+      },
+      strokeText: () => {
+        textCalls += 1;
+      },
+    } as unknown as CanvasRenderingContext2D;
+
+    for (const habitat of HABITATS) {
+      renderBreedingZoneStaticBackdrop(mockCtx, habitat.id, null);
+    }
+
+    expect(fillRectCalls).toBeGreaterThan(100);
+    expect(textCalls).toBe(0);
   });
 });
