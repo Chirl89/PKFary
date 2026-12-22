@@ -1,7 +1,7 @@
 # Paso 48.0 — Formas Regionales y Reactivación de Ramas Evolutivas (Hábitat + Objeto)
 
-* **Estado:** Pendiente (listo para revisión con `siguiente paso` y ejecución tras `"procede"`)
-* **Rama prevista:** `paso-48` (desde `main` `v0.48.0`)
+* **Estado:** Implementado y congelado en `main` (`v0.49.0` · `2026-12-22`)
+* **Rama:** `paso-48` (fusionada en `main` y eliminada)
 * **Nivel de Complejidad:** Media-Alta (revisión y reactivación controlada de las 27 formas regionales y 16 ramas secundarias actualmente desactivadas en `src/data/speciesCatalog.ts`, clasificación caso a caso entre evolución por **hábitat/entorno** vs. **objeto en Zona de Cría** vs. **género/pareja cruzada**, actualización de zonas de expedición y tests de alcanzabilidad 100 % sin soft-locks).
 * **Modelo de IA Sugerido:** **Gemini 4 Neon / Claude Sonnet 5.5** (`Gemini 4 Neon` para auditar el catálogo completo de 1.052 especies, `expeditions.ts` y `regions.ts` sin soft-locks; `Claude Sonnet 5.5` para ajustar motor, UI de vista previa/SafariDex y tests Vitest).
 

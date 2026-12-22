@@ -1197,3 +1197,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 47 queda cerrado y fusionado en `main` en `v0.48.0` (`eslint` 0/0, `vitest` 119/119 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+---
+
+## [v0.49.0] - Paso 48.0: Formas Regionales, Ramas Evolutivas, 2 Slots por Zona y Variante A
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Reactivadas las **27 formas regionales** y las **16 ramas secundarias** en el catálogo maestro (`1.052/1.052` especies activas y alcanzables región a región sin soft-locks), manteniendo paridad económica `×1` en formas regionales (`REGIONAL_FORM_VALUE_MULTIPLIER = 1.0`).
+- Ampliada la Tienda permanente a **19 objetos evolutivos** (las **10 piedras clásicas**, `Cordón Unión` y todas las ramas específicas incluyendo `Revest. Metálico`, `Manzana Ácida` y `Armadura Auspiciosa`) + los **5 objetos especiales**, y actualizadas todas las Zonas de Cría a **2 slots independientes (`Slot Evolutivo` + `Slot Especial`)** para evitar cualquier conflicto entre piedras evolutivas y objetos de cría (`Lazo Destino`, `Huevo Suerte`, `Campana Alivio`, etc.).
+- Añadido un **aviso inteligente** al configurar *«Esperar última etapa evolutiva»* (`autoReleaseFinalStageOnly`) cuando la línea requiere un objeto evolutivo que no está equipado en el Slot Evolutivo (p. ej. `Growlithe → Arcanine` sin `Piedra Fuego`).
+- Implantada la **Variante A de único género con parejas cruzadas** (`Gallade ♂ ↔ Gardevoir ♀`, `Glalie ♂ ↔ Froslass ♀`, `Huntail ♂ ↔ Gorebyss ♀`, `Mothim ♂ ↔ Wormadam ♀` y `Braviary de Hisui ♂ ↔ Mandibuzz ♀`), reglas combinadas **Objeto + Hábitat** (`Pikachu + Piedratrueno en Psíquico → Raichu de Alola`, `Exeggcute + Piedra Hoja en Dragón → Exeggutor de Alola`, `Petilil + Piedra Solar en Lucha → Lilligant de Hisui`) con guía sin spoilers en `SafariDex`, evoluciones regionales/ambientales por hábitat (`Cubone`, `Koffing`, `Quilava`, `Dewott`, `Rufflet`, `Goomy`, `Dartrix`, `Nincada → Shedinja`, `Wurmple → Cascoon`), botón dev `+⚡ Pikachu Nv. 30` y corrección de cuenta atrás `/ 1,5` para `Campana Alivio`.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo y Géneros (`src/data/speciesCatalog.ts`, `src/types/index.ts`, `src/data/items.ts`):**
+  - Vacío `DISABLED_SECONDARY_BRANCH_IDS` y eliminado el filtrado de `isRegionalForm`; actualizados `MALE_ONLY_SPECIES_IDS`, `FEMALE_ONLY_SPECIES_IDS`, `CROSS_SPECIES_BREEDING_PAIRS` y `areSpeciesCrossBreedable` (usando `.some()` para soportar `Braviary` y `Braviary de Hisui` con `Mandibuzz`).
+  - Añadidos `equippedEvolutionItemId?` y `equippedSpecialItemId?` en `BreedingZoneState` (con fallback retrocompatible a `equippedItemId` legacy) y helpers `isEvolutionShopItemId`/`isSpecialBreedingItemId`.
+- **Motor Evolutivo, 2 Slots y Aviso (`src/engine/constants.ts`, `src/engine/breedingZoneEngine.ts`, `src/engine/shopEngine.ts`, `src/engine/evolutionEngine.ts`, `src/engine/breedingEngine.ts`, `src/engine/habitatEngine.ts`):**
+  - `ItemEvolutionRule` soporta `requiredHabitatId?` y entradas múltiples por objeto (`ItemEvolutionRuleEntry`), resolviendo en `processLevelingAndEvolutionTick` por prioridad estricta: **Objeto (+ hábitat/género) > Especiales (`Tyrogue`/`Cosmoem`/`Clamperl`/`Burmy`) > Hábitat > Por defecto (no bloqueada por objeto/hábitat y compatible en género)**, evitando falsos `pendingEvolution` y colisiones de nivel (`Slowpoke` Nv. 36→37, `Poliwhirl` Nv. 30→36).
+  - Corregida la actualización de `zone.groupId` en cadenas de 3 etapas (`isUnbranchedPreEvoGroup(zone.groupId)` + `resolveSingleFinalStageId`), añadido `getZoneMissingEvolutionItemWarning()`, y dividido `secondsRemaining` entre `SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER` (`1,5`) en `evaluateBreedingZoneStatus()`.
+- **UI y Tests (`src/components/BreedingZoneDetail.tsx`, `src/components/HabitatBreedingPanel.tsx`, `src/views/ShopView.tsx`, `src/components/SettingsModal.tsx`, `src/store/gameStore.ts`, `tests/`):**
+  - Doble selector `Slot Evolutivo` + `Slot Especial` en `BreedingZoneDetail`, badges diferenciados en `HabitatBreedingPanel`, aviso ámbar en popup de opciones y detalle de zona, y suite Vitest ampliada a **121/121 tests** en verde (`18/18` archivos).
+
+### 3. Resultado Operativo
+- El Paso 48 queda cerrado y fusionado en `main` en `v0.49.0` (`eslint` 0/0, `vitest` 121/121 y `tsc -b && vite build` PWA 53 entradas en verde).
