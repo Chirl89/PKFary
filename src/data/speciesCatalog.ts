@@ -2,29 +2,10 @@ import rawSpecies from './species.json';
 import type { GrowthTier, Species, SpeciesGenderMode } from '../types';
 
 /**
- * Ramas evolutivas secundarias desactivadas temporalmente (Paso 42).
- * Se conservan en `species.json` para poder reactivarlas en futuros hitos.
- * Mantienen intactas las evoluciones lineales cross-gen (ej. Scyther -> Scizor),
- * así como Eevee, Tyrogue (Hitmonchan/Hitmonlee/Hitmontop) y Cosmoem (Solgaleo/Lunala).
+ * Ramas evolutivas secundarias desactivadas (Paso 48: reactivadas al 100 % junto con las 27 formas regionales).
+ * Se conserva la exportación vacía por compatibilidad con tests/módulos externos.
  */
-export const DISABLED_SECONDARY_BRANCH_IDS: ReadonlySet<number> = new Set([
-  182, // Bellossom (Gloom -> Vileplume)
-  186, // Politoed (Poliwhirl -> Poliwrath)
-  199, // Slowking (Slowpoke -> Slowbro)
-  268, // Cascoon (Wurmple -> Silcoon -> Beautifly)
-  269, // Dustox
-  292, // Shedinja (Nincada -> Ninjask)
-  368, // Gorebyss (Clamperl -> Huntail)
-  414, // Mothim (Burmy -> Wormadam)
-  475, // Gallade (Kirlia -> Gardevoir)
-  478, // Froslass (Snorunt -> Glalie)
-  892, // Appletun (Applin -> Flapple)
-  950, // Kleavor (Scyther -> Scizor)
-  954, // Overqwil (evolución exclusiva de Qwilfish de Hisui)
-  987, // Ceruledge (Charcadet -> Armarouge)
-  1061, // Dipplin
-  1069, // Hydrapple
-]);
+export const DISABLED_SECONDARY_BRANCH_IDS: ReadonlySet<number> = new Set();
 
 /** Especies con género exclusivamente macho (solo aquellas que forman pareja cruzada). */
 const MALE_ONLY_SPECIES_IDS: ReadonlySet<number> = new Set([
@@ -34,12 +15,17 @@ const MALE_ONLY_SPECIES_IDS: ReadonlySet<number> = new Set([
   107, // Hitmonchan
   128, // Tauros
   313, // Volbeat
+  362, // Glalie (pareja cruzada con Froslass ♀)
+  367, // Huntail (pareja cruzada con Gorebyss ♀)
+  414, // Mothim (pareja cruzada con Wormadam ♀)
+  475, // Gallade (pareja cruzada con Gardevoir ♀)
   677, // Rufflet
   678, // Braviary
   841, // Solgaleo
   909, // Impidimp
   910, // Morgrem
   911, // Grimmsnarl
+  10023, // Braviary de Hisui (pareja cruzada con Mandibuzz ♀)
 ]);
 
 /** Especies con género exclusivamente hembra (solo aquellas que forman pareja cruzada). */
@@ -49,7 +35,11 @@ const FEMALE_ONLY_SPECIES_IDS: ReadonlySet<number> = new Set([
   31, // Nidoqueen
   106, // Hitmonlee
   241, // Miltank
+  282, // Gardevoir (pareja cruzada con Gallade ♂)
   314, // Illumise
+  368, // Gorebyss (pareja cruzada con Huntail ♂)
+  413, // Wormadam (pareja cruzada con Mothim ♂)
+  478, // Froslass (pareja cruzada con Glalie ♂)
   679, // Vullaby
   680, // Mandibuzz
   842, // Lunala
@@ -70,7 +60,12 @@ export const CROSS_SPECIES_BREEDING_PAIRS: readonly CrossSpeciesBreedingPair[] =
   { maleFinalId: 34, femaleFinalId: 31, maleBaseId: 32, femaleBaseId: 29 }, // Nidoking ↔ Nidoqueen
   { maleFinalId: 128, femaleFinalId: 241, maleBaseId: 128, femaleBaseId: 241 }, // Tauros ↔ Miltank
   { maleFinalId: 313, femaleFinalId: 314, maleBaseId: 313, femaleBaseId: 314 }, // Volbeat ↔ Illumise
+  { maleFinalId: 475, femaleFinalId: 282, maleBaseId: 280, femaleBaseId: 280 }, // Gallade ↔ Gardevoir -> Ralts
+  { maleFinalId: 362, femaleFinalId: 478, maleBaseId: 361, femaleBaseId: 361 }, // Glalie ↔ Froslass -> Snorunt
+  { maleFinalId: 367, femaleFinalId: 368, maleBaseId: 366, femaleBaseId: 366 }, // Huntail ↔ Gorebyss -> Clamperl
+  { maleFinalId: 414, femaleFinalId: 413, maleBaseId: 412, femaleBaseId: 412 }, // Mothim ↔ Wormadam -> Burmy
   { maleFinalId: 678, femaleFinalId: 680, maleBaseId: 677, femaleBaseId: 679 }, // Braviary ↔ Mandibuzz
+  { maleFinalId: 10023, femaleFinalId: 680, maleBaseId: 677, femaleBaseId: 679 }, // Braviary de Hisui ↔ Mandibuzz
   { maleFinalId: 911, femaleFinalId: 908, maleBaseId: 909, femaleBaseId: 906 }, // Grimmsnarl ↔ Hatterene
   { maleFinalId: 841, femaleFinalId: 842, maleBaseId: 839, femaleBaseId: 839 }, // Solgaleo ↔ Lunala -> Cosmog
 ] as const;
@@ -89,6 +84,19 @@ export const COSMOEM_SPECIES_ID = 840;
 export const SOLGALEO_SPECIES_ID = 841;
 export const LUNALA_SPECIES_ID = 842;
 
+export const CLAMPERL_SPECIES_ID = 366;
+export const HUNTAIL_SPECIES_ID = 367;
+export const GOREBYSS_SPECIES_ID = 368;
+export const BURMY_SPECIES_ID = 412;
+export const WORMADAM_SPECIES_ID = 413;
+export const MOTHIM_SPECIES_ID = 414;
+export const KIRLIA_SPECIES_ID = 281;
+export const GARDEVOIR_SPECIES_ID = 282;
+export const GALLADE_SPECIES_ID = 475;
+export const SNORUNT_SPECIES_ID = 361;
+export const GLALIE_SPECIES_ID = 362;
+export const FROSLASS_SPECIES_ID = 478;
+
 function resolveGenderMode(species: Species): SpeciesGenderMode {
   if (!species.hasGender || species.isDitto) return 'genderless';
   if (MALE_ONLY_SPECIES_IDS.has(species.id)) return 'male_only';
@@ -97,7 +105,7 @@ function resolveGenderMode(species: Species): SpeciesGenderMode {
 }
 
 export function isSpeciesDisabled(species: Pick<Species, 'id' | 'isRegionalForm'>): boolean {
-  return species.isRegionalForm || DISABLED_SECONDARY_BRANCH_IDS.has(species.id);
+  return DISABLED_SECONDARY_BRANCH_IDS.has(species.id);
 }
 
 const RAW_SPECIES_LIST = rawSpecies as Species[];
@@ -184,9 +192,11 @@ export function areSpeciesCrossBreedable(speciesIdA: number, speciesIdB: number)
   if (TYROGUE_FINAL_IDS.has(speciesIdA) && TYROGUE_FINAL_IDS.has(speciesIdB)) {
     return true;
   }
-  const pair = getCrossSpeciesBreedingPair(speciesIdA);
-  if (!pair) return false;
-  return pair.maleFinalId === speciesIdB || pair.femaleFinalId === speciesIdB;
+  return CROSS_SPECIES_BREEDING_PAIRS.some(
+    (pair) =>
+      (pair.maleFinalId === speciesIdA && pair.femaleFinalId === speciesIdB) ||
+      (pair.femaleFinalId === speciesIdA && pair.maleFinalId === speciesIdB),
+  );
 }
 
 /**

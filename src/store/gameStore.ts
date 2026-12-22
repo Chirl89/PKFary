@@ -38,6 +38,7 @@ import {
   replaceBreederInGroup,
   rollReasonableStarterIvs,
   setBreedingZoneEquippedItem,
+  type BreedingZoneItemSlot,
   simulateTick,
   STARTER_INITIAL_LEVEL,
   startExpedition,
@@ -1133,10 +1134,11 @@ export class GameStore {
     habitatId: HabitatId,
     zoneId: string,
     itemId: BreedingZoneItemId | null,
+    slot?: BreedingZoneItemSlot,
   ): boolean => {
     const item = getBreedingItemById(itemId);
     return this.applyEngineResult(
-      setBreedingZoneEquippedItem(this.snapshot.state, habitatId, zoneId, itemId),
+      setBreedingZoneEquippedItem(this.snapshot.state, habitatId, zoneId, itemId, slot),
       item
         ? `${item.icon} ${item.name} equipado en esta Zona de Cría.`
         : 'Objeto retirado de esta Zona de Cría.',
@@ -1161,6 +1163,32 @@ export class GameStore {
         },
       },
       parts.length > 0 ? `🛠️ Dev: ${parts.join(' · ')} añadidos.` : undefined,
+    );
+  };
+
+  /** Herramienta exclusiva de desarrollo (`import.meta.env.DEV`): añade un Pokémon al PC para pruebas locales. */
+  devAddPokemon = (speciesId: number, level = 30): boolean => {
+    if (!import.meta.env.DEV) return false;
+    const sp = getSpeciesById(speciesId);
+    if (!sp) return false;
+    const mon = createPokemonInstance({
+      speciesId,
+      level,
+      location: 'pc',
+    });
+    const nextDiscovered = this.snapshot.state.discoveredSpeciesIds.includes(speciesId)
+      ? this.snapshot.state.discoveredSpeciesIds
+      : [...this.snapshot.state.discoveredSpeciesIds, speciesId];
+    return this.applyEngineResult(
+      {
+        ok: true,
+        state: {
+          ...this.snapshot.state,
+          pokemon: [...this.snapshot.state.pokemon, mon],
+          discoveredSpeciesIds: nextDiscovered,
+        },
+      },
+      `🛠️ Dev: ${sp.name} Nv. ${level} añadido al PC.`,
     );
   };
 

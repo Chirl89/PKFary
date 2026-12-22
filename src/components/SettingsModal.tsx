@@ -261,6 +261,13 @@ export function SettingsModal({
                 >
                   +100.000 ₽ y +100 PE
                 </button>
+                <button
+                  type="button"
+                  onClick={() => store.devAddPokemon(25, 30)}
+                  className="min-h-11 rounded-xl border border-yellow-400/50 bg-yellow-400/15 px-3.5 text-xs font-bold text-yellow-200 hover:bg-yellow-400/25"
+                >
+                  +⚡ Pikachu Nv. 30 (PC)
+                </button>
               </div>
             </section>
           )}

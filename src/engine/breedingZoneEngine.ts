@@ -1,5 +1,9 @@
 import { HABITATS, HABITAT_MAP } from '../data/habitats';
-import { getBreedingItemById } from '../data/items';
+import {
+  getBreedingItemById,
+  isEvolutionShopItemId,
+  isSpecialBreedingItemId,
+} from '../data/items';
 import {
   areSpeciesCrossBreedable,
   getEvolutionStageIndex,
@@ -11,11 +15,13 @@ import type {
   BreedingZoneItemId,
   BreedingZoneState,
   Egg,
+  EvolutionShopItemId,
   HabitatId,
   HabitatState,
   PokemonGender,
   PokemonInstance,
   SaveState,
+  SpecialBreedingItemId,
   Species,
 } from '../types';
 import {
@@ -32,8 +38,10 @@ import {
   MAX_BREEDERS_PER_SPECIES,
   MAX_BREEDING_ZONES_BY_LEVEL,
   MAX_INCUBATORS_BY_LEVEL,
+  SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER,
   type ActionResult,
   type ItemEvolutionRule,
+  type ItemEvolutionRuleEntry,
 } from './constants';
 import { calculateVisitorCaptureReward } from './economyEngine';
 import {
@@ -61,8 +69,32 @@ export function makeDefaultBreedingZone(habitatId: HabitatId, index: number): Br
     autoRelease: false,
     autoReleaseShinies: false,
     autoReleaseFinalStageOnly: false,
+    equippedEvolutionItemId: null,
+    equippedSpecialItemId: null,
     equippedItemId: null,
   };
+}
+
+/** Devuelve el objeto evolutivo equipado en la Zona de Cría (compatible con `equippedItemId` legacy). */
+export function getZoneEquippedEvolutionItemId(
+  zone: Pick<BreedingZoneState, 'equippedEvolutionItemId' | 'equippedItemId'> | null | undefined,
+): EvolutionShopItemId | null {
+  if (!zone) return null;
+  if (zone.equippedEvolutionItemId !== undefined) {
+    return zone.equippedEvolutionItemId ?? null;
+  }
+  return isEvolutionShopItemId(zone.equippedItemId) ? zone.equippedItemId : null;
+}
+
+/** Devuelve el objeto especial de cría equipado en la Zona de Cría (compatible con `equippedItemId` legacy). */
+export function getZoneEquippedSpecialItemId(
+  zone: Pick<BreedingZoneState, 'equippedSpecialItemId' | 'equippedItemId'> | null | undefined,
+): SpecialBreedingItemId | null {
+  if (!zone) return null;
+  if (zone.equippedSpecialItemId !== undefined) {
+    return zone.equippedSpecialItemId ?? null;
+  }
+  return isSpecialBreedingItemId(zone.equippedItemId) ? zone.equippedItemId : null;
 }
 
 export function getHabitatBreedingZones(habitat: HabitatState): BreedingZoneState[] {
@@ -135,31 +167,55 @@ export interface HabitatEvolutionPreview {
   itemName?: string;
 }
 
+export function normalizeItemEvolutionRules(
+  entry: ItemEvolutionRuleEntry | undefined,
+): readonly ItemEvolutionRule[] {
+  if (!entry) return [];
+  return Array.isArray(entry) ? entry : [entry as ItemEvolutionRule];
+}
+
 /**
  * Devuelve el ID de la evolución determinada por un objeto permanente equipado en la Zona de Cría,
- * o `null` si no aplica (por especie, género o si la especie destino no está activa en catálogo).
+ * o `null` si no aplica (por especie, género, hábitat o si la especie destino no está activa en catálogo).
  */
 export function getItemEvolutionTarget(
   speciesId: number,
   equippedItemId: BreedingZoneItemId | null | undefined,
   gender?: PokemonGender,
+  habitatId?: HabitatId | null,
   rulesTable: Readonly<
-    Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRule>>>>
+    Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRuleEntry>>>>
   > = ITEM_EVOLUTION_RULES,
 ): number | null {
   if (!equippedItemId) return null;
   const speciesRules = rulesTable[speciesId];
   if (!speciesRules) return null;
-  const rule = speciesRules[equippedItemId];
-  if (!rule) return null;
-  if (rule.requiredGender && gender !== rule.requiredGender) return null;
-  if (!getSpeciesById(rule.targetSpeciesId)) return null;
-  return rule.targetSpeciesId;
+  const rules = normalizeItemEvolutionRules(speciesRules[equippedItemId]);
+  if (rules.length === 0) return null;
+
+  // Primero evaluamos reglas con `requiredHabitatId` específico (ej. Pikachu + Piedratrueno en Psíquico -> Raichu Alola)
+  for (const rule of rules) {
+    if (!rule.requiredHabitatId) continue;
+    if (rule.requiredHabitatId !== habitatId) continue;
+    if (rule.requiredGender && gender !== rule.requiredGender) continue;
+    if (!getSpeciesById(rule.targetSpeciesId)) continue;
+    return rule.targetSpeciesId;
+  }
+
+  // Después reglas generales sin hábitat específico
+  for (const rule of rules) {
+    if (rule.requiredHabitatId) continue;
+    if (rule.requiredGender && gender !== rule.requiredGender) continue;
+    if (!getSpeciesById(rule.targetSpeciesId)) continue;
+    return rule.targetSpeciesId;
+  }
+
+  return null;
 }
 
 /**
  * Devuelve la vista previa sin spoilers de la evolución en una Zona de Cría,
- * respetando la prioridad explícita: objeto equipado > entorno del hábitat.
+ * respetando la prioridad explícita: objeto evolutivo equipado > entorno del hábitat.
  */
 export function getZoneEvolutionPreview(
   speciesId: number,
@@ -168,7 +224,7 @@ export function getZoneEvolutionPreview(
   discoveredSpeciesIds: readonly number[],
   gender?: PokemonGender,
 ): HabitatEvolutionPreview | null {
-  const itemTargetId = getItemEvolutionTarget(speciesId, equippedItemId, gender);
+  const itemTargetId = getItemEvolutionTarget(speciesId, equippedItemId, gender, habitatId);
   if (itemTargetId !== null) {
     const targetSpecies = getSpeciesById(itemTargetId);
     if (targetSpecies) {
@@ -191,6 +247,94 @@ export function getZoneEvolutionPreview(
   }
 
   return null;
+}
+
+export interface ZoneMissingEvolutionItemWarning {
+  requiredItemIds: EvolutionShopItemId[];
+  requiredItemNames: string[];
+  message: string;
+}
+
+/**
+ * Detecta si una Zona de Cría requiere un objeto evolutivo que NO está equipado para que sus
+ * crías alcancen la última etapa evolutiva (útil para avisar al activar `autoReleaseFinalStageOnly`,
+ * p. ej. Growlithe -> Arcanine sin Piedra Fuego).
+ */
+export function getZoneMissingEvolutionItemWarning(
+  zone: Pick<BreedingZoneState, 'groupId' | 'equippedEvolutionItemId' | 'equippedItemId'>,
+  habitatId: HabitatId,
+): ZoneMissingEvolutionItemWarning | null {
+  if (zone.groupId === null) return null;
+  const groupSpecies = getSpeciesById(zone.groupId);
+  if (!groupSpecies) return null;
+
+  const equippedEvo = getZoneEquippedEvolutionItemId(zone);
+  const startId = groupSpecies.baseStageId;
+  const visited = new Set<number>();
+  const queue: number[] = [startId];
+  const requiredForTarget = new Set<EvolutionShopItemId>();
+
+  const canReach = (fromId: number, targetId: number, seen: Set<number> = new Set()): boolean => {
+    if (fromId === targetId) return true;
+    if (seen.has(fromId)) return false;
+    seen.add(fromId);
+    const sp = getSpeciesById(fromId);
+    if (!sp) return false;
+    return sp.evolvesTo.some((e) => canReach(e.id, targetId, seen));
+  };
+
+  while (queue.length > 0) {
+    const currId = queue.shift()!;
+    if (visited.has(currId)) continue;
+    visited.add(currId);
+
+    const sp = getSpeciesById(currId);
+    if (!sp || sp.evolvesTo.length === 0) continue;
+
+    const itemRules = ITEM_EVOLUTION_RULES[sp.id];
+    if (itemRules) {
+      for (const evo of sp.evolvesTo) {
+        // Si el grupo es una etapa final concreta, comprobamos solo las ramas que llevan a ese grupo
+        if (groupSpecies.isFinalStage && !canReach(evo.id, groupSpecies.id)) {
+          continue;
+        }
+        for (const [itemId, entry] of Object.entries(itemRules) as Array<
+          [EvolutionShopItemId, ItemEvolutionRuleEntry]
+        >) {
+          const rules = normalizeItemEvolutionRules(entry);
+          for (const rule of rules) {
+            if (rule.targetSpeciesId !== evo.id) continue;
+            if (rule.requiredHabitatId && rule.requiredHabitatId !== habitatId) continue;
+            requiredForTarget.add(itemId);
+          }
+        }
+      }
+    }
+
+    for (const evo of sp.evolvesTo) {
+      if (!groupSpecies.isFinalStage || canReach(evo.id, groupSpecies.id)) {
+        queue.push(evo.id);
+      }
+    }
+  }
+
+  if (requiredForTarget.size === 0) return null;
+  if (equippedEvo && requiredForTarget.has(equippedEvo)) return null;
+
+  const requiredItemIds = Array.from(requiredForTarget);
+  const requiredItemNames = requiredItemIds.map(
+    (id) => getBreedingItemById(id)?.name ?? id,
+  );
+  const itemsText =
+    requiredItemNames.length === 1
+      ? requiredItemNames[0]
+      : `${requiredItemNames.slice(0, -1).join(', ')} o ${requiredItemNames[requiredItemNames.length - 1]}`;
+
+  return {
+    requiredItemIds,
+    requiredItemNames,
+    message: `Esta línea necesita ${itemsText} en el Slot Evolutivo para alcanzar su etapa final. Sin ese objeto equipado, las crías esperarán en la cola sin soltarse.`,
+  };
 }
 
 /**
@@ -366,6 +510,8 @@ export function detachPokemonFromAllZonesAndHabitats(
       return {
         ...zone,
         groupId: shouldResetZone ? null : zone.groupId,
+        equippedEvolutionItemId: shouldResetZone ? null : zone.equippedEvolutionItemId,
+        equippedSpecialItemId: shouldResetZone ? null : zone.equippedSpecialItemId,
         equippedItemId: shouldResetZone ? null : zone.equippedItemId,
         breederUids: nextBreederUids,
         queueUids: nextQueueUids,
@@ -570,6 +716,8 @@ export function clearBreedingZone(
     (z) => ({
       ...z,
       groupId: null,
+      equippedEvolutionItemId: null,
+      equippedSpecialItemId: null,
       equippedItemId: null,
       breederUids: [],
       queueUids: [],
@@ -1328,6 +1476,11 @@ export function evaluateBreedingZoneStatus(
   let totalProgressPct = 0;
   let secondsRemaining: number | null = null;
 
+  const speedMultiplier =
+    getZoneEquippedSpecialItemId(zone) === 'campana_alivio'
+      ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER
+      : 1;
+
   if (!hasValidPair) {
     phase = hasGrowingBreeder ? 'growing' : 'idle';
   } else if (pauseReason !== null) {
@@ -1337,11 +1490,11 @@ export function evaluateBreedingZoneStatus(
     const progress = Math.max(0, Math.min(breedingDuration, zone.breedingProgress));
     phaseProgressPct = Math.round((progress / breedingDuration) * 100);
     totalProgressPct = phaseProgressPct;
-    secondsRemaining = Math.max(0, breedingDuration - progress);
+    secondsRemaining = Math.max(0, (breedingDuration - progress) / speedMultiplier);
   } else {
     const progress = Math.max(0, Math.min(fullCycleSeconds, zone.breedingProgress));
     totalProgressPct = Math.round((progress / fullCycleSeconds) * 100);
-    secondsRemaining = Math.max(0, fullCycleSeconds - progress);
+    secondsRemaining = Math.max(0, (fullCycleSeconds - progress) / speedMultiplier);
     if (progress < affinityDuration) {
       phase = 'affinity';
       const ratio = progress / affinityDuration;

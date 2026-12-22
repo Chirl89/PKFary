@@ -1,4 +1,8 @@
-import type { BreedingZoneItemId } from '../types';
+import type {
+  BreedingZoneItemId,
+  EvolutionShopItemId,
+  SpecialBreedingItemId,
+} from '../types';
 
 export type ShopItemCategory = 'evolution' | 'special';
 
@@ -22,7 +26,62 @@ export interface BreedingShopItem {
  * - `special`: desbloqueo único en `₽ + PE` con efecto inmediato sobre pareja y cola de la zona.
  */
 export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
-  // --- Objetos Evolutivos (coste solo en ₽) ---
+  // --- Objetos Evolutivos: Piedras Clásicas y Cordón Unión (coste solo en ₽) ---
+  {
+    id: 'piedra_fuego',
+    name: 'Piedra Fuego',
+    icon: '🔥',
+    category: 'evolution',
+    priceMoney: 2500,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución ígnea en Zona de Cría',
+    description:
+      'Piedra incandescente que permite evolucionar especies de tipo Fuego (p. ej. Growlithe → Arcanine, Vulpix → Ninetales, Pansear, Capsakid).',
+  },
+  {
+    id: 'piedra_agua',
+    name: 'Piedra Agua',
+    icon: '💧',
+    category: 'evolution',
+    priceMoney: 2500,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución acuática en Zona de Cría',
+    description:
+      'Piedra azulada que permite evolucionar especies de tipo Agua (p. ej. Poliwhirl → Poliwrath, Shellder → Cloyster, Staryu → Starmie, Lombre).',
+  },
+  {
+    id: 'piedra_hoja',
+    name: 'Piedra Hoja',
+    icon: '🍃',
+    category: 'evolution',
+    priceMoney: 2500,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución botánica en Zona de Cría',
+    description:
+      'Piedra con vetas de hoja que hace evolucionar especies de tipo Planta (p. ej. Gloom → Vileplume, Weepinbell, Exeggcute, Voltorb de Hisui).',
+  },
+  {
+    id: 'piedra_trueno',
+    name: 'Piedratrueno',
+    icon: '⚡',
+    category: 'evolution',
+    priceMoney: 2500,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución eléctrica en Zona de Cría',
+    description:
+      'Piedra cargada de estática que evoluciona especies eléctricas (p. ej. Pikachu → Raichu o Raichu de Alola en Psíquico, Magneton, Eelektrik).',
+  },
+  {
+    id: 'piedra_lunar',
+    name: 'Piedra Lunar',
+    icon: '🌙',
+    category: 'evolution',
+    priceMoney: 3000,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución lunar en Zona de Cría',
+    description:
+      'Roca espacial que hace evolucionar a Nidorina, Nidorino, Clefairy, Jigglypuff, Skitty y Munna en la Zona de Cría equipada.',
+  },
   {
     id: 'piedra_solar',
     name: 'Piedra Solar',
@@ -32,18 +91,40 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     priceSpecialPoints: 0,
     shortEffect: 'Evolución solar en Zona de Cría',
     description:
-      'Piedra radiante que induce evoluciones solares dentro de la Zona de Cría equipada (p. ej. Gloom → Bellossom).',
+      'Piedra radiante que induce evoluciones solares (p. ej. Gloom → Bellossom, Sunkern, Cottonee, Petilil → Lilligant o Lilligant de Hisui en Lucha).',
   },
   {
-    id: 'roca_del_rey',
-    name: 'Roca del Rey',
-    icon: '👑',
+    id: 'piedra_dia',
+    name: 'Piedra Día',
+    icon: '✨',
     category: 'evolution',
-    priceMoney: 4500,
+    priceMoney: 3500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución real en Zona de Cría',
+    shortEffect: 'Evolución luminosa en Zona de Cría',
     description:
-      'Corona mística que desbloquea ramas evolutivas reales en la Zona de Cría equipada (p. ej. Slowpoke → Slowking, Poliwhirl → Politoed).',
+      'Piedra resplandeciente que permite evolucionar a Togetic, Roselia, Minccino y Floette en la Zona de Cría equipada.',
+  },
+  {
+    id: 'piedra_noche',
+    name: 'Piedra Noche',
+    icon: '🌑',
+    category: 'evolution',
+    priceMoney: 3500,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución nocturna en Zona de Cría',
+    description:
+      'Piedra sombría que permite evolucionar a Murkrow, Misdreavus, Lampent, Doublade y Bisharp en la Zona de Cría equipada.',
+  },
+  {
+    id: 'piedra_hielo',
+    name: 'Piedra Hielo',
+    icon: '❄️',
+    category: 'evolution',
+    priceMoney: 3500,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución glacial en Zona de Cría',
+    description:
+      'Cristal helado que hace evolucionar a Sandshrew de Alola, Vulpix de Alola y Cetoddle en la Zona de Cría equipada.',
   },
   {
     id: 'piedra_alba',
@@ -54,7 +135,42 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     priceSpecialPoints: 0,
     shortEffect: 'Evolución del alba según género',
     description:
-      'Gema luminosa que provoca evoluciones especiales según el género en la Zona de Cría equipada (p. ej. Kirlia ♂ → Gallade, Snorunt ♀ → Froslass).',
+      'Gema luminosa que provoca evoluciones exclusivas según el género en la Zona de Cría equipada (Kirlia ♂ → Gallade, Snorunt ♀ → Froslass).',
+  },
+  {
+    id: 'cordon_union',
+    name: 'Cordón Unión',
+    icon: '🔗',
+    category: 'evolution',
+    priceMoney: 4000,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evoluciones de intercambio en Zona de Cría',
+    description:
+      'Cable misterioso que sustituye el intercambio para evolucionar a Kadabra, Machoke, Graveler, Haunter, Boldore, Gurdurr, Phantump y Pumpkaboo.',
+  },
+
+  // --- Objetos Evolutivos de Ramas Específicas (coste solo en ₽) ---
+  {
+    id: 'roca_del_rey',
+    name: 'Roca del Rey',
+    icon: '👑',
+    category: 'evolution',
+    priceMoney: 4500,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución real en Zona de Cría',
+    description:
+      'Corona mística que desbloquea ramas evolutivas reales en la Zona de Cría equipada (Slowpoke → Slowking, Poliwhirl → Politoed).',
+  },
+  {
+    id: 'revestimiento_metalico',
+    name: 'Revest. Metálico',
+    icon: '⚙️',
+    category: 'evolution',
+    priceMoney: 5500,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución metálica en Zona de Cría',
+    description:
+      'Película metálica especial que permite evolucionar a Onix → Steelix y a Scyther → Scizor en la Zona de Cría equipada.',
   },
   {
     id: 'mineral_negro',
@@ -66,6 +182,17 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     shortEffect: 'Evolución ancestral de Hisui',
     description:
       'Fragmento de obsidiana ancestral que desvía la evolución de Scyther hacia Kleavor en la Zona de Cría equipada.',
+  },
+  {
+    id: 'manzana_acida',
+    name: 'Manzana Ácida',
+    icon: '🍏',
+    category: 'evolution',
+    priceMoney: 8000,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución ácida de Applin',
+    description:
+      'Manzana crujiente y ácida que guía la evolución de Applin hacia Flapple en la Zona de Cría equipada.',
   },
   {
     id: 'manzana_dulce',
@@ -88,6 +215,17 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     shortEffect: 'Evolución melosa de Applin',
     description:
       'Manzana bañada en néctar que guía la evolución de Applin hacia Dipplin (y posteriormente Hydrapple) en la Zona de Cría equipada.',
+  },
+  {
+    id: 'armadura_auspiciosa',
+    name: 'Armadura Auspiciosa',
+    icon: '⚔️',
+    category: 'evolution',
+    priceMoney: 8000,
+    priceSpecialPoints: 0,
+    shortEffect: 'Evolución áurea de Charcadet',
+    description:
+      'Armadura imbuida de buenos augurios que guía la evolución de Charcadet hacia Armarouge en la Zona de Cría equipada.',
   },
   {
     id: 'armadura_maldita',
@@ -169,4 +307,16 @@ export function getBreedingItemById(
 ): BreedingShopItem | undefined {
   if (!itemId) return undefined;
   return BREEDING_ITEM_MAP[itemId as BreedingZoneItemId];
+}
+
+export function isEvolutionShopItemId(
+  itemId: string | null | undefined,
+): itemId is EvolutionShopItemId {
+  return getBreedingItemById(itemId)?.category === 'evolution';
+}
+
+export function isSpecialBreedingItemId(
+  itemId: string | null | undefined,
+): itemId is SpecialBreedingItemId {
+  return getBreedingItemById(itemId)?.category === 'special';
 }

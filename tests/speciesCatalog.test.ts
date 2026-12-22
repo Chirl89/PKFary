@@ -18,19 +18,20 @@ describe('Catálogo ChirlGold (species.json) y 18 Hábitats', () => {
     }
   });
 
-  it('extrae las especies activas con IDs únicos desactivando temporalmente formas regionales y ramas secundarias', () => {
-    expect(SPECIES_LIST.length).toBeGreaterThanOrEqual(1000);
+  it('extrae las 1.052 especies activas con IDs únicos incluyendo las 27 formas regionales y todas las ramas', () => {
+    expect(SPECIES_LIST.length).toBe(1052);
 
     const ids = new Set(SPECIES_LIST.map((s) => s.id));
     expect(ids.size).toBe(SPECIES_LIST.length);
 
-    // Formas regionales y ramas secundarias desactivadas en Paso 42
+    // Formas regionales y ramas secundarias reactivadas en Paso 48
     const regionals = SPECIES_LIST.filter((s) => s.isRegionalForm);
-    expect(regionals.length).toBe(0);
-    expect(getSpeciesById(10000)).toBeUndefined(); // Raichu de Alola
-    expect(getSpeciesById(182)).toBeUndefined(); // Bellossom
-    expect(getSpeciesById(950)).toBeUndefined(); // Kleavor
-    expect(getSpeciesById(212)).toBeDefined(); // Scizor (cross-gen lineal activo)
+    expect(regionals.length).toBe(27);
+    expect(getSpeciesById(10000)).toBeDefined(); // Raichu de Alola
+    expect(getSpeciesById(182)).toBeDefined(); // Bellossom
+    expect(getSpeciesById(950)).toBeDefined(); // Kleavor
+    expect(getSpeciesById(954)).toBeDefined(); // Overqwil
+    expect(getSpeciesById(212)).toBeDefined(); // Scizor
     expect(getSpeciesById(620)?.evolvesTo.map((e) => e.id)).toEqual([621]); // Zorua -> Zoroark
   });
 
@@ -88,25 +89,33 @@ describe('Catálogo ChirlGold (species.json) y 18 Hábitats', () => {
     }
   });
 
-  it('mantiene lineales Pikachu->Raichu y Gloom->Vileplume, y conserva Eevee/Tyrogue/Cosmoem ramificados', () => {
+  it('reactiva ramas evolutivas (Pikachu, Gloom, Eevee, Tyrogue, Cosmoem) y géneros exclusivos Variante A', () => {
     const eevee = getSpeciesById(133);
     expect(eevee?.isBranchedEvolution).toBe(true);
     expect(eevee?.evolvesTo.length).toBeGreaterThanOrEqual(8);
 
-    // Pikachu -> Raichu (26) y Gloom -> Vileplume (45) pasan a ser lineales
     const pikachu = getSpeciesById(25);
-    expect(pikachu?.isBranchedEvolution).toBe(false);
-    expect(pikachu?.evolvesTo.map((e) => e.id)).toEqual([26]);
+    expect(pikachu?.isBranchedEvolution).toBe(true);
+    expect(pikachu?.evolvesTo.map((e) => e.id)).toEqual(expect.arrayContaining([26, 10000]));
 
     const gloom = getSpeciesById(44);
-    expect(gloom?.isBranchedEvolution).toBe(false);
-    expect(gloom?.evolvesTo.map((e) => e.id)).toEqual([45]);
+    expect(gloom?.isBranchedEvolution).toBe(true);
+    expect(gloom?.evolvesTo.map((e) => e.id)).toEqual(expect.arrayContaining([45, 182]));
 
-    // Géneros exclusivos solo en especies con pareja cruzada; el resto 50/50
+    // Géneros exclusivos en especies con pareja cruzada (incl. Variante A Paso 48)
     expect(getSpeciesById(34)?.genderMode).toBe('male_only'); // Nidoking
     expect(getSpeciesById(31)?.genderMode).toBe('female_only'); // Nidoqueen
     expect(getSpeciesById(107)?.genderMode).toBe('male_only'); // Hitmonchan
     expect(getSpeciesById(106)?.genderMode).toBe('female_only'); // Hitmonlee
+    expect(getSpeciesById(475)?.genderMode).toBe('male_only'); // Gallade
+    expect(getSpeciesById(282)?.genderMode).toBe('female_only'); // Gardevoir
+    expect(getSpeciesById(362)?.genderMode).toBe('male_only'); // Glalie
+    expect(getSpeciesById(478)?.genderMode).toBe('female_only'); // Froslass
+    expect(getSpeciesById(367)?.genderMode).toBe('male_only'); // Huntail
+    expect(getSpeciesById(368)?.genderMode).toBe('female_only'); // Gorebyss
+    expect(getSpeciesById(414)?.genderMode).toBe('male_only'); // Mothim
+    expect(getSpeciesById(413)?.genderMode).toBe('female_only'); // Wormadam
+    expect(getSpeciesById(10023)?.genderMode).toBe('male_only'); // Braviary de Hisui
     expect(getSpeciesById(237)?.genderMode).toBe('both'); // Hitmontop
     expect(getSpeciesById(113)?.genderMode).toBe('both'); // Chansey
     expect(getSpeciesById(416)?.genderMode).toBe('both'); // Vespiquen

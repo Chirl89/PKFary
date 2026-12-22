@@ -1,15 +1,23 @@
 import { HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById } from '../data/items';
 import {
+  BURMY_SPECIES_ID,
+  CLAMPERL_SPECIES_ID,
   COSMOEM_SPECIES_ID,
   getSpeciesById,
   getSpeciesGenderMode,
+  GOREBYSS_SPECIES_ID,
   HITMONCHAN_SPECIES_ID,
   HITMONLEE_SPECIES_ID,
   HITMONTOP_SPECIES_ID,
+  HUNTAIL_SPECIES_ID,
+  isUnbranchedPreEvoGroup,
   LUNALA_SPECIES_ID,
+  MOTHIM_SPECIES_ID,
+  resolveSingleFinalStageId,
   SOLGALEO_SPECIES_ID,
   TYROGUE_SPECIES_ID,
+  WORMADAM_SPECIES_ID,
 } from '../data/speciesCatalog';
 import { defaultRng, type Rng } from './rng';
 import type {
@@ -29,7 +37,7 @@ import {
   MAX_LEVEL,
   PC_XP_RATE_FACTOR,
   type ActionResult,
-  type ItemEvolutionRule,
+  type ItemEvolutionRuleEntry,
 } from './constants';
 import {
   enforceAutoReleaseForBreedingZone,
@@ -37,6 +45,9 @@ import {
   getHabitatBreedingZones,
   getHabitatEvolutionTarget,
   getItemEvolutionTarget,
+  getZoneEquippedEvolutionItemId,
+  getZoneEquippedSpecialItemId,
+  normalizeItemEvolutionRules,
 } from './breedingZoneEngine';
 import {
   enforceAutoReleaseForGroup,
@@ -281,23 +292,29 @@ export function getSpeciesEvolutionGuide(
     const targetName = targetSpecies?.name ?? `#${evo.id}`;
     const isRevealed = revealedSet.has(evo.id);
 
-    // 1. ¿Evolución por objeto equipado en Zona de Cría?
+    // 1. ¿Evolución por objeto equipado en Zona de Cría (opcionalmente + hábitat/género)?
     if (itemRules) {
-      for (const [itemId, rule] of Object.entries(itemRules) as Array<
-        [BreedingZoneItemId, ItemEvolutionRule]
+      for (const [itemId, entry] of Object.entries(itemRules) as Array<
+        [BreedingZoneItemId, ItemEvolutionRuleEntry]
       >) {
-        if (rule.targetSpeciesId === evo.id) {
-          const item = getBreedingItemById(itemId);
-          const genderSuffix =
-            rule.requiredGender === 'M' ? ' (♂)' : rule.requiredGender === 'F' ? ' (♀)' : '';
-          return {
-            targetSpeciesId: evo.id,
-            targetName,
-            isRevealed,
-            minLevel: evo.level,
-            methodKind: 'item',
-            methodLabel: `Objeto: ${item?.name ?? itemId}${genderSuffix} · Nv. ${evo.level}`,
-          };
+        const rules = normalizeItemEvolutionRules(entry);
+        for (const rule of rules) {
+          if (rule.targetSpeciesId === evo.id) {
+            const item = getBreedingItemById(itemId);
+            const genderSuffix =
+              rule.requiredGender === 'M' ? ' (♂)' : rule.requiredGender === 'F' ? ' (♀)' : '';
+            const habitatSuffix = rule.requiredHabitatId
+              ? ` en Hábitat ${HABITAT_MAP[rule.requiredHabitatId]?.type ?? rule.requiredHabitatId}`
+              : '';
+            return {
+              targetSpeciesId: evo.id,
+              targetName,
+              isRevealed,
+              minLevel: evo.level,
+              methodKind: 'item',
+              methodLabel: `Objeto: ${item?.name ?? itemId}${genderSuffix}${habitatSuffix} · Nv. ${evo.level}`,
+            };
+          }
         }
       }
     }
@@ -376,6 +393,27 @@ export function getSpeciesEvolutionGuide(
       }
     }
 
+    // 3b. Reglas exclusivas por género (Clamperl, Burmy, Gardevoir ♀, Glalie ♂)
+    if (targetSpecies) {
+      const targetGenderMode = getSpeciesGenderMode(targetSpecies);
+      if (
+        (speciesId === CLAMPERL_SPECIES_ID ||
+          speciesId === BURMY_SPECIES_ID ||
+          species.evolvesTo.length > 1) &&
+        (targetGenderMode === 'male_only' || targetGenderMode === 'female_only')
+      ) {
+        const genderGlyph = targetGenderMode === 'male_only' ? '♂' : '♀';
+        return {
+          targetSpeciesId: evo.id,
+          targetName,
+          isRevealed,
+          minLevel: evo.level,
+          methodKind: 'gender_random',
+          methodLabel: `${genderGlyph} · Nivel ${evo.level}`,
+        };
+      }
+    }
+
     // 4. Evolución estándar por nivel
     return {
       targetSpeciesId: evo.id,
@@ -394,7 +432,7 @@ export function processLevelingAndEvolutionTick(
   rng: Rng = defaultRng,
   currentHour: number = new Date().getHours(),
   itemEvolutionRules: Readonly<
-    Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRule>>>>
+    Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRuleEntry>>>>
   > = ITEM_EVOLUTION_RULES,
 ): LevelingEvolutionTickResult {
   if (dtSeconds <= 0 || state.pokemon.length === 0) {
@@ -422,7 +460,8 @@ export function processLevelingAndEvolutionTick(
       current.breedingZoneId
         ? findBreedingZone(state, current.habitatId, current.breedingZoneId)
         : undefined;
-    const equippedItemId = pokemonZone?.equippedItemId ?? null;
+    const equippedEvolutionItemId = getZoneEquippedEvolutionItemId(pokemonZone);
+    const equippedSpecialItemId = getZoneEquippedSpecialItemId(pokemonZone);
 
     const baseXpRateFactor =
       current.location === 'pc'
@@ -431,7 +470,7 @@ export function processLevelingAndEvolutionTick(
           ? BREEDING_XP_RATE_FACTOR
           : 1;
     const xpRateFactor =
-      equippedItemId === 'huevo_suerte' && baseXpRateFactor > 0
+      equippedSpecialItemId === 'huevo_suerte' && baseXpRateFactor > 0
         ? baseXpRateFactor * LUCKY_EGG_XP_MULTIPLIER
         : baseXpRateFactor;
     if (
@@ -481,11 +520,12 @@ export function processLevelingAndEvolutionTick(
       const available = getAvailableEvolutions(current);
       if (available.length === 0) break;
 
-      // Prioridad 1: Evolución determinada por objeto equipado en la Zona de Cría
+      // Prioridad 1: Evolución determinada por objeto evolutivo equipado en la Zona de Cría
       const itemEvoTarget = getItemEvolutionTarget(
         currSpecies.id,
-        equippedItemId,
+        equippedEvolutionItemId,
         current.gender,
+        current.habitatId,
         itemEvolutionRules,
       );
       if (itemEvoTarget !== null) {
@@ -501,25 +541,11 @@ export function processLevelingAndEvolutionTick(
           anyChanged = true;
           continue;
         }
+        // El objeto equipado marca una evolución concreta de mayor nivel (p. ej. Poliwhirl Nv.30 esperando Politoed Nv.36)
+        break;
       }
 
-      if (!currSpecies.isBranchedEvolution && available.length === 1) {
-        const targetId = available[0].id;
-        const fromId = current.speciesId;
-        current = applyEvolutionToInstance(current, targetId);
-        evolvedRecords.push({
-          uid: current.uid,
-          fromSpeciesId: fromId,
-          toSpeciesId: targetId,
-        });
-        discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, targetId);
-        anyChanged = true;
-        continue;
-      }
-
-      // Evolución especial automática de Tyrogue:
-      // ♂ -> 80 % Hitmonchan ♂ / 20 % Hitmontop ♂ (40 % / 10 % global)
-      // ♀ -> 80 % Hitmonlee ♀ / 20 % Hitmontop ♀ (40 % / 10 % global)
+      // Prioridad 2: Evoluciones especiales por género/aleatorio u hora (Tyrogue, Cosmoem, Clamperl, Burmy)
       if (currSpecies.id === TYROGUE_SPECIES_ID) {
         const targetId =
           current.gender === 'M'
@@ -541,10 +567,9 @@ export function processLevelingAndEvolutionTick(
           anyChanged = true;
           continue;
         }
+        break;
       }
 
-      // Evolución especial automática de Cosmoem según hora local:
-      // 08:00–19:59 -> Solgaleo (♂) | 20:00–07:59 -> Lunala (♀)
       if (currSpecies.id === COSMOEM_SPECIES_ID) {
         const isDaytime = currentHour >= 8 && currentHour < 20;
         const targetId = isDaytime ? SOLGALEO_SPECIES_ID : LUNALA_SPECIES_ID;
@@ -560,9 +585,44 @@ export function processLevelingAndEvolutionTick(
           anyChanged = true;
           continue;
         }
+        break;
       }
 
-      // Evolución determinada por el entorno del hábitat (tabla genérica: Eevee en Paso 44, regionales/duales en Paso 47)
+      if (currSpecies.id === CLAMPERL_SPECIES_ID) {
+        const targetId = current.gender === 'F' ? GOREBYSS_SPECIES_ID : HUNTAIL_SPECIES_ID;
+        if (available.some((evo) => evo.id === targetId)) {
+          const fromId = current.speciesId;
+          current = applyEvolutionToInstance(current, targetId);
+          evolvedRecords.push({
+            uid: current.uid,
+            fromSpeciesId: fromId,
+            toSpeciesId: targetId,
+          });
+          discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, targetId);
+          anyChanged = true;
+          continue;
+        }
+        break;
+      }
+
+      if (currSpecies.id === BURMY_SPECIES_ID) {
+        const targetId = current.gender === 'M' ? MOTHIM_SPECIES_ID : WORMADAM_SPECIES_ID;
+        if (available.some((evo) => evo.id === targetId)) {
+          const fromId = current.speciesId;
+          current = applyEvolutionToInstance(current, targetId);
+          evolvedRecords.push({
+            uid: current.uid,
+            fromSpeciesId: fromId,
+            toSpeciesId: targetId,
+          });
+          discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, targetId);
+          anyChanged = true;
+          continue;
+        }
+        break;
+      }
+
+      // Prioridad 3: Evolución determinada por el entorno del hábitat (Eevee, formas regionales, Nincada, Wurmple)
       const habitatEvoTarget = getHabitatEvolutionTarget(currSpecies.id, current.habitatId);
       if (habitatEvoTarget !== null) {
         if (available.some((evo) => evo.id === habitatEvoTarget)) {
@@ -577,12 +637,63 @@ export function processLevelingAndEvolutionTick(
           anyChanged = true;
           continue;
         }
+        break;
       } else if (currSpecies.id === 133 && current.habitatId === 'normal') {
         // Eevee en el hábitat Normal espera sin marcarse como evolución manual hasta moverse a un hábitat elemental
         break;
       }
 
-      // Evolución ramificada
+      // Prioridad 4: Evolución por defecto (no bloqueada por objeto ni por hábitat, y compatible con el género)
+      const itemGatedTargetIds = new Set<number>();
+      const currItemRules = itemEvolutionRules[currSpecies.id];
+      if (currItemRules) {
+        for (const entry of Object.values(currItemRules)) {
+          for (const rule of normalizeItemEvolutionRules(entry)) {
+            itemGatedTargetIds.add(rule.targetSpeciesId);
+          }
+        }
+      }
+      const habitatGatedTargetIds = new Set<number>(
+        Object.values(HABITAT_EVOLUTION_RULES[currSpecies.id] ?? {}).filter(
+          (id): id is number => typeof id === 'number',
+        ),
+      );
+
+      const defaultCandidates = currSpecies.evolvesTo.filter((evo) => {
+        if (itemGatedTargetIds.has(evo.id)) return false;
+        if (habitatGatedTargetIds.has(evo.id)) return false;
+        const targetSp = getSpeciesById(evo.id);
+        if (!targetSp) return false;
+        const targetGenderMode = getSpeciesGenderMode(targetSp);
+        if (targetGenderMode === 'male_only' && current.gender !== 'M') return false;
+        if (targetGenderMode === 'female_only' && current.gender !== 'F') return false;
+        return true;
+      });
+
+      if (defaultCandidates.length === 1) {
+        const targetId = defaultCandidates[0].id;
+        if (available.some((evo) => evo.id === targetId)) {
+          const fromId = current.speciesId;
+          current = applyEvolutionToInstance(current, targetId);
+          evolvedRecords.push({
+            uid: current.uid,
+            fromSpeciesId: fromId,
+            toSpeciesId: targetId,
+          });
+          discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, targetId);
+          anyChanged = true;
+          continue;
+        }
+        // Existe una única evolución por defecto pero aún no alcanza su nivel (ej. Slowpoke Nv.36 -> Slowbro Nv.37)
+        break;
+      }
+
+      if (defaultCandidates.length === 0) {
+        // Todas las evoluciones posibles requieren piedra/objeto o hábitat (ej. Growlithe sin Piedra Fuego, Kirlia ♂ sin Piedra Alba)
+        break;
+      }
+
+      // Evolución ramificada genérica restante
       const groupConfig = getSpeciesBreedingConfig(state, getPokemonGroupId(current));
       if (groupConfig.autoEvolveBranch && current.inheritedBranchId !== undefined) {
         const matchingOption = available.find((evo) =>
@@ -643,8 +754,13 @@ export function processLevelingAndEvolutionTick(
         (evolvedMon.location === 'breeding' || evolvedMon.location === 'evaluation')
       ) {
         const zone = findBreedingZone(nextState, evolvedMon.habitatId, evolvedMon.breedingZoneId);
-        const evolvedSpecies = getSpeciesById(evolvedMon.speciesId);
-        if (zone && evolvedSpecies?.isFinalStage && zone.groupId === record.fromSpeciesId) {
+        const nextSingleFinal = resolveSingleFinalStageId(evolvedMon.speciesId);
+        if (
+          zone &&
+          zone.groupId !== null &&
+          nextSingleFinal !== null &&
+          (zone.groupId === record.fromSpeciesId || isUnbranchedPreEvoGroup(zone.groupId))
+        ) {
           const hab = nextState.habitats[evolvedMon.habitatId];
           nextState = {
             ...nextState,
@@ -653,7 +769,7 @@ export function processLevelingAndEvolutionTick(
               [evolvedMon.habitatId]: {
                 ...hab,
                 breedingZones: getHabitatBreedingZones(hab).map((z) =>
-                  z.id === zone.id ? { ...z, groupId: evolvedSpecies.id } : z,
+                  z.id === zone.id ? { ...z, groupId: nextSingleFinal } : z,
                 ),
               },
             },

@@ -13,7 +13,10 @@ import {
   getPokemonGroupId,
   getStarterExpeditionPasses,
   getUnlockedItems,
+  getZoneEquippedEvolutionItemId,
+  getZoneEquippedSpecialItemId,
   getZoneEvolutionPreview,
+  getZoneMissingEvolutionItemWarning,
   isBestAbilityForEvaluation,
   isBestNatureForEvaluation,
   isPerfectPokemon,
@@ -114,14 +117,29 @@ export function BreedingZoneDetail({
   const displaySpecies = status.displaySpecies;
   const groupSpecies = zone.groupId !== null ? getSpeciesById(zone.groupId) : undefined;
 
-  const unlockedItems = useMemo(
+  const unlockedEvolutionItems = useMemo(
     () =>
       getUnlockedItems(state)
         .map((id) => getBreedingItemById(id))
-        .filter((item): item is NonNullable<typeof item> => Boolean(item)),
+        .filter((item): item is NonNullable<typeof item> => Boolean(item && item.category === 'evolution')),
     [state],
   );
-  const equippedItem = getBreedingItemById(zone.equippedItemId);
+  const unlockedSpecialItems = useMemo(
+    () =>
+      getUnlockedItems(state)
+        .map((id) => getBreedingItemById(id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item && item.category === 'special')),
+    [state],
+  );
+  const equippedEvolutionItemId = getZoneEquippedEvolutionItemId(zone);
+  const equippedSpecialItemId = getZoneEquippedSpecialItemId(zone);
+  const equippedEvolutionItem = getBreedingItemById(equippedEvolutionItemId);
+  const equippedSpecialItem = getBreedingItemById(equippedSpecialItemId);
+
+  const missingEvoItemWarning = useMemo(
+    () => getZoneMissingEvolutionItemWarning(zone, habitatId),
+    [zone, habitatId],
+  );
 
   // Vista previa sin spoilers de evolución por objeto o entorno (prioridad: objeto > hábitat)
   const evoPreview = useMemo(() => {
@@ -129,14 +147,14 @@ export function BreedingZoneDetail({
       const preview = getZoneEvolutionPreview(
         mon.speciesId,
         habitatId,
-        zone.equippedItemId,
+        equippedEvolutionItemId,
         state.discoveredSpeciesIds,
         mon.gender,
       );
       if (preview) return preview;
     }
     return null;
-  }, [status.breeders, status.queue, habitatId, zone.equippedItemId, state.discoveredSpeciesIds]);
+  }, [status.breeders, status.queue, habitatId, equippedEvolutionItemId, state.discoveredSpeciesIds]);
 
   // Organización de slots fijos: ♂ izquierda / ♀ derecha (Ditto ocupa el hueco contrario)
   const { leftBreeder, rightBreeder, dittoIsLeft, dittoIsRight } = useMemo(() => {
@@ -460,54 +478,113 @@ export function BreedingZoneDetail({
         isBreedingActive={status.phase === 'affinity' || status.phase === 'breeding'}
       />
 
-      {/* Slot de Objeto Permanente de esta Zona de Cría */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 px-3.5 py-2.5">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-            <span aria-hidden="true">{equippedItem ? equippedItem.icon : '🎒'}</span>
-            <span>Objeto de Zona de Cría</span>
+      {/* 2 Slots de Objetos Permanentes de esta Zona de Cría (1 Evolutivo + 1 Especial) */}
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        {/* Slot Evolutivo */}
+        <div className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 px-3.5 py-2.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+              <span aria-hidden="true">{equippedEvolutionItem ? equippedEvolutionItem.icon : '💎'}</span>
+              <span>Slot Evolutivo</span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              {equippedEvolutionItem
+                ? equippedEvolutionItem.shortEffect
+                : unlockedEvolutionItems.length > 0
+                  ? 'Sin piedra/objeto evolutivo equipado'
+                  : 'Compra piedras/objetos en 🏪 Tienda'}
+            </p>
           </div>
-          <p className="mt-0.5 text-[11px] text-slate-400">
-            {equippedItem
-              ? equippedItem.shortEffect
-              : unlockedItems.length > 0
-                ? 'Sin objeto equipado · Afecta a pareja y cola de esta zona'
-                : 'Compra objetos permanentes en 🏪 Tienda para equiparlos aquí'}
-          </p>
+          <label className="block">
+            <span className="sr-only">Seleccionar objeto evolutivo para esta Zona de Cría</span>
+            <select
+              aria-label="Objeto evolutivo equipado en esta Zona de Cría"
+              value={equippedEvolutionItemId ?? ''}
+              disabled={unlockedEvolutionItems.length === 0 && !equippedEvolutionItemId}
+              onChange={(e) => {
+                const raw = e.target.value;
+                store.setBreedingZoneEquippedItem(
+                  habitatId,
+                  zone.id,
+                  raw ? (raw as BreedingZoneItemId) : null,
+                  'evolution',
+                );
+              }}
+              className="min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-50"
+            >
+              <option value="">Ninguno</option>
+              {unlockedEvolutionItems.map((item) => {
+                const owned = getOwnedItemCount(state, item.id);
+                const available = getAvailableItemCount(state, item.id);
+                const isEquippedHere = equippedEvolutionItemId === item.id;
+                const disabled = !isEquippedHere && available <= 0;
+                return (
+                  <option key={item.id} value={item.id} disabled={disabled}>
+                    {item.icon} {item.name} ({available}/{owned} libre{available === 1 ? '' : 's'})
+                    {isEquippedHere ? ' · Equipado' : disabled ? ' · En uso' : ''}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
         </div>
 
-        <label className="flex items-center gap-2">
-          <span className="sr-only">Seleccionar objeto para esta Zona de Cría</span>
-          <select
-            aria-label="Objeto equipado en esta Zona de Cría"
-            value={zone.equippedItemId ?? ''}
-            disabled={unlockedItems.length === 0 && !zone.equippedItemId}
-            onChange={(e) => {
-              const raw = e.target.value;
-              store.setBreedingZoneEquippedItem(
-                habitatId,
-                zone.id,
-                raw ? (raw as BreedingZoneItemId) : null,
-              );
-            }}
-            className="min-h-11 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-50"
-          >
-            <option value="">Ninguno</option>
-            {unlockedItems.map((item) => {
-              const owned = getOwnedItemCount(state, item.id);
-              const available = getAvailableItemCount(state, item.id);
-              const isEquippedHere = zone.equippedItemId === item.id;
-              const disabled = !isEquippedHere && available <= 0;
-              return (
-                <option key={item.id} value={item.id} disabled={disabled}>
-                  {item.icon} {item.name} ({available}/{owned} libre{available === 1 ? '' : 's'})
-                  {isEquippedHere ? ' · Equipado' : disabled ? ' · En uso' : ''}
-                </option>
-              );
-            })}
-          </select>
-        </label>
+        {/* Slot Especial */}
+        <div className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 px-3.5 py-2.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+              <span aria-hidden="true">{equippedSpecialItem ? equippedSpecialItem.icon : '🎀'}</span>
+              <span>Slot Especial</span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              {equippedSpecialItem
+                ? equippedSpecialItem.shortEffect
+                : unlockedSpecialItems.length > 0
+                  ? 'Sin objeto especial de cría equipado'
+                  : 'Compra objetos de cría en 🏪 Tienda'}
+            </p>
+          </div>
+          <label className="block">
+            <span className="sr-only">Seleccionar objeto especial para esta Zona de Cría</span>
+            <select
+              aria-label="Objeto especial equipado en esta Zona de Cría"
+              value={equippedSpecialItemId ?? ''}
+              disabled={unlockedSpecialItems.length === 0 && !equippedSpecialItemId}
+              onChange={(e) => {
+                const raw = e.target.value;
+                store.setBreedingZoneEquippedItem(
+                  habitatId,
+                  zone.id,
+                  raw ? (raw as BreedingZoneItemId) : null,
+                  'special',
+                );
+              }}
+              className="min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-50"
+            >
+              <option value="">Ninguno</option>
+              {unlockedSpecialItems.map((item) => {
+                const owned = getOwnedItemCount(state, item.id);
+                const available = getAvailableItemCount(state, item.id);
+                const isEquippedHere = equippedSpecialItemId === item.id;
+                const disabled = !isEquippedHere && available <= 0;
+                return (
+                  <option key={item.id} value={item.id} disabled={disabled}>
+                    {item.icon} {item.name} ({available}/{owned} libre{available === 1 ? '' : 's'})
+                    {isEquippedHere ? ' · Equipado' : disabled ? ' · En uso' : ''}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+        </div>
       </div>
+
+      {/* Aviso si está activa la espera de última etapa evolutiva pero falta la piedra/objeto */}
+      {zone.autoRelease && zone.autoReleaseFinalStageOnly && missingEvoItemWarning && (
+        <div className="rounded-2xl border border-amber-400/45 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
+          ⚠️ <strong>Falta objeto evolutivo:</strong> {missingEvoItemWarning.message}
+        </div>
+      )}
 
       {/* Aviso de pareja natural disponible para sustituir a Ditto */}
       {status.hasNaturalMateAvailable && status.naturalMateCandidateUid && (
@@ -789,26 +866,33 @@ export function BreedingZoneDetail({
                 />
               </label>
 
-              <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                <div>
-                  <div className="font-bold text-white">Esperar última etapa evolutiva</div>
-                  <div className="text-[11px] text-slate-400">
-                    Retiene pre-evoluciones en la cola hasta evolucionar antes de soltarlas al
-                    hábitat.
+              <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <label className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-bold text-white">Esperar última etapa evolutiva</div>
+                    <div className="text-[11px] text-slate-400">
+                      Retiene pre-evoluciones en la cola hasta evolucionar antes de soltarlas al
+                      hábitat.
+                    </div>
                   </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={zone.autoReleaseFinalStageOnly}
-                  disabled={!zone.autoRelease}
-                  onChange={(e) =>
-                    store.updateBreedingZoneOptions(habitatId, zone.id, {
-                      autoReleaseFinalStageOnly: e.target.checked,
-                    })
-                  }
-                  className="mt-1 h-5 w-5 accent-emerald-500 disabled:opacity-40"
-                />
-              </label>
+                  <input
+                    type="checkbox"
+                    checked={zone.autoReleaseFinalStageOnly}
+                    disabled={!zone.autoRelease}
+                    onChange={(e) =>
+                      store.updateBreedingZoneOptions(habitatId, zone.id, {
+                        autoReleaseFinalStageOnly: e.target.checked,
+                      })
+                    }
+                    className="mt-1 h-5 w-5 accent-emerald-500 disabled:opacity-40"
+                  />
+                </label>
+                {missingEvoItemWarning && (
+                  <p className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                    ⚠️ {missingEvoItemWarning.message}
+                  </p>
+                )}
+              </div>
 
               <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
                 <div>

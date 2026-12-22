@@ -13,6 +13,8 @@ import {
   getNextBreedingZoneCost,
   getNextIncubatorCost,
   getPokemonGroupId,
+  getZoneEquippedEvolutionItemId,
+  getZoneEquippedSpecialItemId,
   getZoneEvolutionPreview,
   isSpeciesCompatibleWithHabitatBreeding,
   MAX_BACKLOG_PER_GROUP,
@@ -230,12 +232,15 @@ export function HabitatBreedingPanel({
             }
 
             const sp = st.displaySpecies;
-            const equippedItem = getBreedingItemById(zone.equippedItemId);
+            const equippedEvoItemId = getZoneEquippedEvolutionItemId(zone);
+            const equippedSpecialItemId = getZoneEquippedSpecialItemId(zone);
+            const equippedEvoItem = getBreedingItemById(equippedEvoItemId);
+            const equippedSpecialItem = getBreedingItemById(equippedSpecialItemId);
             const evoPreview = sp
               ? getZoneEvolutionPreview(
                   sp.id,
                   habitatId,
-                  zone.equippedItemId,
+                  equippedEvoItemId,
                   state.discoveredSpeciesIds,
                 )
               : null;
@@ -267,12 +272,20 @@ export function HabitatBreedingPanel({
                             Auto
                           </span>
                         )}
-                        {equippedItem && (
+                        {equippedEvoItem && (
                           <span
                             className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-200"
-                            title={`${equippedItem.name}: ${equippedItem.shortEffect}`}
+                            title={`${equippedEvoItem.name}: ${equippedEvoItem.shortEffect}`}
                           >
-                            {equippedItem.icon} {equippedItem.name}
+                            {equippedEvoItem.icon} {equippedEvoItem.name}
+                          </span>
+                        )}
+                        {equippedSpecialItem && (
+                          <span
+                            className="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[9px] text-indigo-200"
+                            title={`${equippedSpecialItem.name}: ${equippedSpecialItem.shortEffect}`}
+                          >
+                            {equippedSpecialItem.icon} {equippedSpecialItem.name}
                           </span>
                         )}
                       </div>

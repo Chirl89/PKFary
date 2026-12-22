@@ -41,6 +41,7 @@ import {
   getHabitatBreedingEggs,
   getHabitatBreedingZones,
   getHabitatIncubatorCount,
+  getZoneEquippedSpecialItemId,
 } from './breedingZoneEngine';
 import { getGroupBacklogStats } from './habitatEngine';
 import {
@@ -506,12 +507,13 @@ export function processBreedingTick(
         ? fullCycleSeconds * BREEDING_PRODUCTION_RATIO
         : fullCycleSeconds;
 
+      const equippedSpecialItemId = getZoneEquippedSpecialItemId(zone);
       const speedMultiplier =
-        zone.equippedItemId === 'campana_alivio' ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER : 1;
+        equippedSpecialItemId === 'campana_alivio' ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER : 1;
       const nextProgress = (zone.breedingProgress ?? 0) + dtSeconds * speedMultiplier;
 
       if (nextProgress >= requiredSeconds) {
-        const egg = createEggFromParents(parentA, parentB, rng, zone.equippedItemId);
+        const egg = createEggFromParents(parentA, parentB, rng, equippedSpecialItemId);
         egg.habitatId = habitatId;
         egg.breedingZoneId = zone.id;
         nextEggs.push(egg);

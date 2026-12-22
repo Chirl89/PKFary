@@ -111,9 +111,8 @@ export function ShopView({ state, store }: ShopViewProps) {
             <h2 className="text-base font-bold text-white">🏪 Tienda del Safari</h2>
             <p className="mt-0.5 text-xs text-slate-400">
               Todos los objetos son <strong className="text-slate-200">permanentes (no consumibles)</strong>.
-              Cada unidad comprada puede equiparse en <strong className="text-slate-200">1 Zona de Cría</strong> a
-              la vez (si quieres usarlo en varias zonas simultáneamente, compra más unidades; al
-              retirarlo vuelve a estar libre).
+              Cada Zona de Cría dispone de <strong className="text-slate-200">2 slots independientes</strong>{' '}
+              (1 Evolutivo + 1 Especial) y cada unidad comprada se equipa en 1 zona a la vez.
             </p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs font-semibold text-slate-300">

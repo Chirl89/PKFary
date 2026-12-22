@@ -98,8 +98,8 @@ export const INCUBATOR_UNLOCK_COSTS: readonly number[] = [
 ] as const;
 
 /**
- * Tabla genérica de evoluciones determinadas por el hábitat de entorno.
- * Estrenada en Paso 44 con Eevee (#133); lista para ampliar en Paso 47 con formas regionales/duales.
+ * Tabla genérica de evoluciones determinadas por el entorno del hábitat
+ * (Eevee, formas regionales de evolución por nivel y ramas ambientales Nincada/Wurmple).
  */
 export const HABITAT_EVOLUTION_RULES: Readonly<
   Record<number, Readonly<Partial<Record<HabitatId, number>>>>
@@ -115,41 +115,168 @@ export const HABITAT_EVOLUTION_RULES: Readonly<
     hielo: 471, // Glaceon
     hada: 750, // Sylveon
   },
+  // Formas regionales de evolución por nivel + entorno
+  104: { fantasma: 10014 }, // Cubone -> Marowak de Alola (en Fantasma; resto -> Marowak)
+  109: { hada: 10015 }, // Koffing -> Weezing de Galar (en Hada; resto -> Weezing)
+  156: { fantasma: 10016 }, // Quilava -> Typhlosion de Hisui (en Fantasma; resto -> Typhlosion)
+  552: { siniestro: 10018 }, // Dewott -> Samurott de Hisui (en Siniestro; resto -> Samurott)
+  677: { psiquico: 10023 }, // Rufflet -> Braviary de Hisui (en Psíquico; resto -> Braviary)
+  754: { acero: 10024 }, // Goomy -> Sliggoo de Hisui (en Acero; resto -> Sliggoo)
+  773: { lucha: 10026 }, // Dartrix -> Decidueye de Hisui (en Lucha; resto -> Decidueye)
+  // Ramas ambientales
+  265: { veneno: 268 }, // Wurmple -> Cascoon (en Veneno; resto -> Silcoon)
+  290: { fantasma: 292 }, // Nincada -> Shedinja (en Fantasma; resto -> Ninjask)
 } as const;
 
 /**
- * Regla genérica de evolución por objeto permanente equipado en una Zona de Cría.
- * Prioridad en `evolutionEngine.ts`: objeto equipado > hábitat/entorno > evolución lineal.
- * Las especies secundarias de Paso 48 (Slowking, Politoed, Bellossom, etc.) quedarán
- * activas automáticamente en cuanto se retiren de `DISABLED_SECONDARY_BRANCH_IDS`.
+ * Regla genérica de evolución por objeto permanente equipado en el Slot Evolutivo de una Zona de Cría.
+ * Prioridad en `evolutionEngine.ts`: objeto equipado (+ hábitat si aplica) > hábitat/entorno > evolución lineal/por defecto.
  */
 export interface ItemEvolutionRule {
   targetSpeciesId: number;
   requiredGender?: Exclude<PokemonGender, null>;
+  /** Si se indica, exige además estar en este hábitat (ej. Pikachu + Piedratrueno en Psíquico -> Raichu de Alola). */
+  requiredHabitatId?: HabitatId;
 }
 
+export type ItemEvolutionRuleEntry = ItemEvolutionRule | readonly ItemEvolutionRule[];
+
 export const ITEM_EVOLUTION_RULES: Readonly<
-  Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRule>>>>
+  Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRuleEntry>>>>
 > = {
-  // Gloom (#44) + Piedra Solar -> Bellossom (#182)
-  44: { piedra_solar: { targetSpeciesId: 182 } },
-  // Poliwhirl (#61) + Roca del Rey -> Politoed (#186)
-  61: { roca_del_rey: { targetSpeciesId: 186 } },
-  // Slowpoke (#79) + Roca del Rey -> Slowking (#199)
+  // --- Piedras Clásicas (incluyendo regionales con piedra + hábitat) ---
+  // Pikachu (#25) + Piedratrueno -> Raichu de Alola (en Psíquico) | Raichu (resto)
+  25: {
+    piedra_trueno: [
+      { targetSpeciesId: 10000, requiredHabitatId: 'psiquico' },
+      { targetSpeciesId: 26 },
+    ],
+  },
+  // Nidorina (#30) / Nidorino (#33) / Clefairy (#35) / Jigglypuff (#39) + Piedra Lunar
+  30: { piedra_lunar: { targetSpeciesId: 31 } },
+  33: { piedra_lunar: { targetSpeciesId: 34 } },
+  35: { piedra_lunar: { targetSpeciesId: 36 } },
+  39: { piedra_lunar: { targetSpeciesId: 40 } },
+  // Vulpix (#37) / Growlithe (#58) + Piedra Fuego
+  37: { piedra_fuego: { targetSpeciesId: 38 } },
+  58: { piedra_fuego: { targetSpeciesId: 59 } },
+  // Gloom (#44) + Piedra Hoja -> Vileplume | + Piedra Solar -> Bellossom
+  44: {
+    piedra_hoja: { targetSpeciesId: 45 },
+    piedra_solar: { targetSpeciesId: 182 },
+  },
+  // Poliwhirl (#61) + Piedra Agua -> Poliwrath | + Roca del Rey -> Politoed
+  61: {
+    piedra_agua: { targetSpeciesId: 62 },
+    roca_del_rey: { targetSpeciesId: 186 },
+  },
+  // Kadabra (#64) / Machoke (#67) / Graveler (#75) / Haunter (#93) + Cordón Unión
+  64: { cordon_union: { targetSpeciesId: 65 } },
+  67: { cordon_union: { targetSpeciesId: 68 } },
+  75: { cordon_union: { targetSpeciesId: 76 } },
+  93: { cordon_union: { targetSpeciesId: 94 } },
+  // Weepinbell (#70) + Piedra Hoja -> Victreebel
+  70: { piedra_hoja: { targetSpeciesId: 71 } },
+  // Slowpoke (#79) + Roca del Rey -> Slowking (sin objeto -> Slowbro en Nv. 37)
   79: { roca_del_rey: { targetSpeciesId: 199 } },
-  // Scyther (#123) + Mineral Negro -> Kleavor (#950)
-  123: { mineral_negro: { targetSpeciesId: 950 } },
-  // Kirlia (#281) + Piedra Alba (♂) -> Gallade (#475)
+  // Magneton (#82) + Piedratrueno -> Magnezone
+  82: { piedra_trueno: { targetSpeciesId: 462 } },
+  // Shellder (#90) / Staryu (#120) + Piedra Agua
+  90: { piedra_agua: { targetSpeciesId: 91 } },
+  120: { piedra_agua: { targetSpeciesId: 121 } },
+  // Onix (#95) + Revestimiento Metálico -> Steelix
+  95: { revestimiento_metalico: { targetSpeciesId: 208 } },
+  // Exeggcute (#102) + Piedra Hoja -> Exeggutor de Alola (en Dragón) | Exeggutor (resto)
+  102: {
+    piedra_hoja: [
+      { targetSpeciesId: 10013, requiredHabitatId: 'dragon' },
+      { targetSpeciesId: 103 },
+    ],
+  },
+  // Scyther (#123) + Revestimiento Metálico -> Scizor | + Mineral Negro -> Kleavor
+  123: {
+    revestimiento_metalico: { targetSpeciesId: 212 },
+    mineral_negro: { targetSpeciesId: 950 },
+  },
+  // Togetic (#176) + Piedra Día -> Togekiss
+  176: { piedra_dia: { targetSpeciesId: 468 } },
+  // Sunkern (#191) + Piedra Solar -> Sunflora
+  191: { piedra_solar: { targetSpeciesId: 192 } },
+  // Murkrow (#198) / Misdreavus (#200) + Piedra Noche
+  198: { piedra_noche: { targetSpeciesId: 430 } },
+  200: { piedra_noche: { targetSpeciesId: 429 } },
+  // Lombre (#271) + Piedra Agua -> Ludicolo
+  271: { piedra_agua: { targetSpeciesId: 272 } },
+  // Nuzleaf (#274) + Piedra Hoja -> Shiftry
+  274: { piedra_hoja: { targetSpeciesId: 275 } },
+  // Kirlia (#281) + Piedra Alba (♂) -> Gallade (♀ -> Gardevoir por nivel)
   281: { piedra_alba: { targetSpeciesId: 475, requiredGender: 'M' } },
-  // Snorunt (#361) + Piedra Alba (♀) -> Froslass (#478)
+  // Nosepass (#299) + Piedratrueno -> Probopass
+  299: { piedra_trueno: { targetSpeciesId: 476 } },
+  // Skitty (#300) + Piedra Lunar -> Delcatty
+  300: { piedra_lunar: { targetSpeciesId: 301 } },
+  // Roselia (#315) + Piedra Día -> Roserade
+  315: { piedra_dia: { targetSpeciesId: 407 } },
+  // Snorunt (#361) + Piedra Alba (♀) -> Froslass (♂ -> Glalie por nivel)
   361: { piedra_alba: { targetSpeciesId: 478, requiredGender: 'F' } },
-  // Applin (#890) + Manzana Dulce -> Appletun (#892) | + Manzana Melosa -> Dipplin (#1061)
+  // Pansage (#561) / Pansear (#563) / Panpour (#565)
+  561: { piedra_hoja: { targetSpeciesId: 562 } },
+  563: { piedra_fuego: { targetSpeciesId: 564 } },
+  565: { piedra_agua: { targetSpeciesId: 566 } },
+  // Munna (#567) + Piedra Lunar -> Musharna
+  567: { piedra_lunar: { targetSpeciesId: 568 } },
+  // Boldore (#575) / Gurdurr (#583) + Cordón Unión
+  575: { cordon_union: { targetSpeciesId: 576 } },
+  583: { cordon_union: { targetSpeciesId: 584 } },
+  // Cottonee (#596) + Piedra Solar -> Whimsicott
+  596: { piedra_solar: { targetSpeciesId: 597 } },
+  // Petilil (#598) + Piedra Solar -> Lilligant de Hisui (en Lucha) | Lilligant (resto)
+  598: {
+    piedra_solar: [
+      { targetSpeciesId: 10019, requiredHabitatId: 'lucha' },
+      { targetSpeciesId: 599 },
+    ],
+  },
+  // Minccino (#622) + Piedra Día -> Cinccino
+  622: { piedra_dia: { targetSpeciesId: 623 } },
+  // Eelektrik (#653) + Piedratrueno -> Eelektross
+  653: { piedra_trueno: { targetSpeciesId: 654 } },
+  // Lampent (#658) / Bisharp (#675) / Doublade (#730) + Piedra Noche
+  658: { piedra_noche: { targetSpeciesId: 659 } },
+  675: { piedra_noche: { targetSpeciesId: 1033 } },
+  730: { piedra_noche: { targetSpeciesId: 731 } },
+  // Floette (#720) + Piedra Día -> Florges
+  720: { piedra_dia: { targetSpeciesId: 721 } },
+  // Helioptile (#744) + Piedra Solar -> Heliolisk
+  744: { piedra_solar: { targetSpeciesId: 745 } },
+  // Phantump (#758) / Pumpkaboo (#760) + Cordón Unión
+  758: { cordon_union: { targetSpeciesId: 759 } },
+  760: { cordon_union: { targetSpeciesId: 761 } },
+  // Charjabug (#787) + Piedratrueno -> Vikavolt
+  787: { piedra_trueno: { targetSpeciesId: 788 } },
+  // Applin (#890) + Manzana Ácida -> Flapple | + Dulce -> Appletun | + Melosa -> Dipplin
   890: {
+    manzana_acida: { targetSpeciesId: 891 },
     manzana_dulce: { targetSpeciesId: 892 },
     manzana_melosa: { targetSpeciesId: 1061 },
   },
-  // Charcadet (#985) + Armadura Maldita -> Ceruledge (#987)
-  985: { armadura_maldita: { targetSpeciesId: 987 } },
+  // Charcadet (#985) + Armadura Auspiciosa -> Armarouge | + Armadura Maldita -> Ceruledge
+  985: {
+    armadura_auspiciosa: { targetSpeciesId: 986 },
+    armadura_maldita: { targetSpeciesId: 987 },
+  },
+  // Tadbulb (#988) + Piedratrueno -> Bellibolt
+  988: { piedra_trueno: { targetSpeciesId: 989 } },
+  // Capsakid (#1001) + Piedra Fuego -> Scovillain
+  1001: { piedra_fuego: { targetSpeciesId: 1002 } },
+  // Cetoddle (#1024) + Piedra Hielo -> Cetitan
+  1024: { piedra_hielo: { targetSpeciesId: 1025 } },
+  // Formas regionales base con piedra / Cordón Unión
+  10001: { piedra_hielo: { targetSpeciesId: 10002 } }, // Sandshrew de Alola -> Sandslash de Alola
+  10003: { piedra_hielo: { targetSpeciesId: 10004 } }, // Vulpix de Alola -> Ninetales de Alola
+  10005: { piedra_fuego: { targetSpeciesId: 10006 } }, // Growlithe de Hisui -> Arcanine de Hisui
+  10008: { cordon_union: { targetSpeciesId: 10009 } }, // Graveler de Alola -> Golem de Alola
+  10011: { piedra_hoja: { targetSpeciesId: 10012 } }, // Voltorb de Hisui -> Electrode de Hisui
 } as const;
 
 /** Multiplicadores de los objetos especiales permanentes equipables en Zonas de Cría. */
