@@ -482,13 +482,22 @@ function detachPokemonFromContainers(
             const inB = z.breederUids.includes(pokemonUid);
             const inQ = z.queueUids.includes(pokemonUid);
             if (!inB && !inQ) return z;
+            const nextBreederUids = inB
+              ? z.breederUids.filter((u) => u !== pokemonUid)
+              : z.breederUids;
+            const nextQueueUids = inQ
+              ? z.queueUids.filter((u) => u !== pokemonUid)
+              : z.queueUids;
+            const isNowEmpty = nextBreederUids.length === 0 && nextQueueUids.length === 0;
+            const hasZoneEgg = state.eggs.some((egg) => egg.breedingZoneId === z.id);
             return {
               ...z,
-              breederUids: inB ? z.breederUids.filter((u) => u !== pokemonUid) : z.breederUids,
-              queueUids: inQ ? z.queueUids.filter((u) => u !== pokemonUid) : z.queueUids,
-              breedingProgress: inB ? 0 : z.breedingProgress,
-              affinityEstablished: inB ? false : z.affinityEstablished,
-              affinityPairKey: inB ? undefined : z.affinityPairKey,
+              groupId: isNowEmpty && !hasZoneEgg ? null : z.groupId,
+              breederUids: nextBreederUids,
+              queueUids: nextQueueUids,
+              breedingProgress: inB || isNowEmpty ? 0 : z.breedingProgress,
+              affinityEstablished: inB || isNowEmpty ? false : z.affinityEstablished,
+              affinityPairKey: inB || isNowEmpty ? undefined : z.affinityPairKey,
             };
           })
         : habitat.breedingZones;

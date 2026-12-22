@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { createPokemonInstance, createSeededRng } from '../../src/engine';
-import { selectHabitatShowcasePokemon } from '../../src/utils/habitatShowcase';
+import {
+  createPokemonInstance,
+  createSeededRng,
+  HABITAT_CAPACITY_BY_LEVEL,
+} from '../../src/engine';
+import {
+  getMaxVisibleHabitatPokemon,
+  selectHabitatShowcasePokemon,
+  VISIBLE_HABITAT_POKEMON_BY_LEVEL,
+} from '../../src/utils/habitatShowcase';
 
 function makeMon(
   speciesId: number,
@@ -88,5 +96,27 @@ describe('selectHabitatShowcasePokemon', () => {
     expect(result.visible).toHaveLength(3);
     expect(result.uniqueSpeciesCount).toBe(2);
     expect(result.totalPages).toBe(1);
+  });
+
+  it('escala el tope de Pokémon visibles de Nv. 1 (6) a Nv. 10 (40) sin superar la capacidad del hábitat', () => {
+    expect(VISIBLE_HABITAT_POKEMON_BY_LEVEL).toHaveLength(10);
+    expect(getMaxVisibleHabitatPokemon(1)).toBe(6);
+    expect(getMaxVisibleHabitatPokemon(10)).toBe(40);
+    expect(getMaxVisibleHabitatPokemon(0)).toBe(6);
+    expect(getMaxVisibleHabitatPokemon(99)).toBe(40);
+
+    for (let lvl = 1; lvl <= 10; lvl += 1) {
+      const cap = HABITAT_CAPACITY_BY_LEVEL[lvl - 1];
+      const maxVis = getMaxVisibleHabitatPokemon(lvl, cap);
+      expect(maxVis).toBeLessThanOrEqual(cap);
+      if (lvl > 1) {
+        expect(getMaxVisibleHabitatPokemon(lvl)).toBeGreaterThan(
+          getMaxVisibleHabitatPokemon(lvl - 1),
+        );
+      }
+    }
+
+    // Respeta un tope de capacidad explícito menor
+    expect(getMaxVisibleHabitatPokemon(10, 12)).toBe(12);
   });
 });

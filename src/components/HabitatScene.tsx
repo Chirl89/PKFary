@@ -11,9 +11,11 @@ import { calculateVisitorCaptureReward } from '../engine';
 import type { HabitatConfig, PokemonInstance } from '../types';
 import { formatMoney } from '../utils/formatters';
 import {
-  MAX_VISIBLE_HABITAT_POKEMON,
+  getMaxVisibleHabitatPokemon,
+  pickSpacedSpawnTiles,
   selectHabitatShowcasePokemon,
 } from '../utils/habitatShowcase';
+import { LruCache } from '../utils/lruCache';
 import {
   getFollowerSpriteUrl,
   getHabitatBackdropUrl,
@@ -55,12 +57,22 @@ const DIR_DELTAS: ReadonlyArray<{ dir: Direction; dc: number; dr: number }> = [
 
 const LARGE_SPECIES_SET = new Set<number>(followerMeta.largeIds);
 
+const MAX_CACHED_BACKDROPS = 6;
+const MAX_CACHED_SPRITES = 140;
+
 interface CachedBackdropEntry {
   img: HTMLImageElement;
   status: 'loading' | 'ready' | 'error';
 }
 
-const backdropImageCache = new Map<string, CachedBackdropEntry>();
+const backdropImageCache = new LruCache<string, CachedBackdropEntry>(
+  MAX_CACHED_BACKDROPS,
+  (_key, evicted) => {
+    evicted.img.onload = null;
+    evicted.img.onerror = null;
+    evicted.img.src = '';
+  },
+);
 
 function getOrLoadHabitatBackdrop(habitatId: string): CachedBackdropEntry {
   const existing = backdropImageCache.get(habitatId);
@@ -86,7 +98,14 @@ interface CachedSpriteEntry {
   isFollowerSheet: boolean;
 }
 
-const spriteImageCache = new Map<string, CachedSpriteEntry>();
+const spriteImageCache = new LruCache<string, CachedSpriteEntry>(
+  MAX_CACHED_SPRITES,
+  (_key, evicted) => {
+    evicted.img.onload = null;
+    evicted.img.onerror = null;
+    evicted.img.src = '';
+  },
+);
 
 function getOrLoadSprite(
   speciesId: number,
@@ -169,12 +188,16 @@ function cellFootY(row: number): number {
 
 interface HabitatSceneProps {
   habitat: HabitatConfig;
+  level?: number;
+  capacity?: number;
   pokemonList: PokemonInstance[];
   onSelectPokemon: (pokemon: PokemonInstance) => void;
 }
 
 export function HabitatScene({
   habitat,
+  level = 1,
+  capacity,
   pokemonList,
   onSelectPokemon,
 }: HabitatSceneProps) {
@@ -188,9 +211,11 @@ export function HabitatScene({
     onSelectRef.current = onSelectPokemon;
   }, [onSelectPokemon]);
 
+  const maxVisible = getMaxVisibleHabitatPokemon(level, capacity);
+
   const showcase = useMemo(
-    () => selectHabitatShowcasePokemon(pokemonList, pageOffset, MAX_VISIBLE_HABITAT_POKEMON),
-    [pokemonList, pageOffset],
+    () => selectHabitatShowcasePokemon(pokemonList, pageOffset, maxVisible),
+    [pokemonList, pageOffset, maxVisible],
   );
 
   const { visible: visiblePokemon, uniqueSpeciesCount, totalPages } = showcase;
@@ -230,74 +255,73 @@ export function HabitatScene({
     const prevByUid = new Map(walkersRef.current.map((w) => [w.uid, w]));
     const occupied = new Set<string>();
     const nextWalkers: WalkerEntity[] = [];
+    const toSpawn: Array<{
+      mon: PokemonInstance;
+      speciesName: string;
+      speciesSlug: string;
+      isLegendary: boolean;
+      isLarge: boolean;
+    }> = [];
 
     for (const mon of currentList) {
+      const species = getSpeciesById(mon.speciesId);
+      if (!species) continue;
+
       const prev = prevByUid.get(mon.uid);
       if (prev && isCellWalkable(prev.col, prev.row)) {
         occupied.add(`${prev.col},${prev.row}`);
-      }
-    }
-
-    const totalWalkable = walkableList.length;
-
-    currentList.forEach((mon, idx) => {
-      const species = getSpeciesById(mon.speciesId);
-      if (!species) return;
-
-      const prev = prevByUid.get(mon.uid);
-      if (prev && isCellWalkable(prev.col, prev.row)) {
         prev.pokemon = mon;
         prev.speciesName = species.name;
         prev.speciesSlug = species.slug;
         prev.isLegendary = species.isLegendary;
         prev.isLarge = LARGE_SPECIES_SET.has(species.id);
         nextWalkers.push(prev);
-        return;
+      } else {
+        toSpawn.push({
+          mon,
+          speciesName: species.name,
+          speciesSlug: species.slug,
+          isLegendary: species.isLegendary,
+          isLarge: LARGE_SPECIES_SET.has(species.id),
+        });
       }
+    }
 
-      const seed = hashSeed(`${habitat.id}:${mon.uid}`);
-      let startTile = walkableList[0] ?? { col: 11, row: 5 };
-      if (totalWalkable > 0) {
-        const stride = Math.max(1, Math.floor(totalWalkable / Math.max(1, currentList.length)));
-        const baseIdx = (idx * stride + (seed % stride)) % totalWalkable;
-        for (let attempt = 0; attempt < totalWalkable; attempt += 1) {
-          const candidate = walkableList[(baseIdx + attempt) % totalWalkable];
-          const cellKey = `${candidate.col},${candidate.row}`;
-          if (!occupied.has(cellKey)) {
-            startTile = candidate;
-            occupied.add(cellKey);
-            break;
-          }
-        }
-      }
-
+    if (toSpawn.length > 0) {
+      const spawnSeed = hashSeed(`${habitat.id}:${toSpawn[0].mon.uid}`);
+      const spacedTiles = pickSpacedSpawnTiles(walkableList, occupied, toSpawn.length, spawnSeed);
       const dirs: Direction[] = ['down', 'left', 'right', 'up'];
-      const sx = cellFootX(startTile.col);
-      const sy = cellFootY(startTile.row);
 
-      nextWalkers.push({
-        uid: mon.uid,
-        pokemon: mon,
-        speciesName: species.name,
-        speciesSlug: species.slug,
-        isLegendary: species.isLegendary,
-        isLarge: LARGE_SPECIES_SET.has(species.id),
-        col: startTile.col,
-        row: startTile.row,
-        fromX: sx,
-        fromY: sy,
-        toX: sx,
-        toY: sy,
-        x: sx,
-        y: sy,
-        dir: dirs[seed % dirs.length],
-        state: 'idle',
-        timer: 0,
-        duration: 0.15 + ((seed >> 4) % 8) * 0.08,
-        stepPhase: 0,
-        rngState: seed || 1,
+      toSpawn.forEach((item, idx) => {
+        const seed = hashSeed(`${habitat.id}:${item.mon.uid}`);
+        const startTile = spacedTiles[idx] ?? walkableList[0] ?? { col: 11, row: 5 };
+        const sx = cellFootX(startTile.col);
+        const sy = cellFootY(startTile.row);
+
+        nextWalkers.push({
+          uid: item.mon.uid,
+          pokemon: item.mon,
+          speciesName: item.speciesName,
+          speciesSlug: item.speciesSlug,
+          isLegendary: item.isLegendary,
+          isLarge: item.isLarge,
+          col: startTile.col,
+          row: startTile.row,
+          fromX: sx,
+          fromY: sy,
+          toX: sx,
+          toY: sy,
+          x: sx,
+          y: sy,
+          dir: dirs[seed % dirs.length],
+          state: 'idle',
+          timer: 0,
+          duration: 0.15 + ((seed >> 4) % 8) * 0.08,
+          stepPhase: 0,
+          rngState: seed || 1,
+        });
       });
-    });
+    }
 
     walkersRef.current = nextWalkers;
   }, [habitat.id, visibleSignature]);
@@ -597,16 +621,19 @@ export function HabitatScene({
         <span className="text-[11px] font-extrabold tracking-wide text-[#fff8e7] drop-shadow-[0_1px_0_#4a280e] sm:text-xs">
           {habitat.name}
         </span>
+        <span className="rounded bg-[#4e2d12]/70 px-1 py-0.5 text-[10px] font-bold text-[#fde68a]">
+          Nv.{level}
+        </span>
         <span className="h-1.5 w-1.5 rounded-full bg-[#5a3518] shadow-[inset_0_1px_0_rgba(255,220,170,0.45)]" />
       </div>
 
-      {/* Control de rotación si hay más de 10 especies únicas */}
+      {/* Control de rotación si hay más de `maxVisible` especies únicas */}
       {totalPages > 1 && (
         <button
           type="button"
           onClick={() => setPageOffset((p) => (p + 1) % totalPages)}
           className="absolute top-2.5 right-2.5 z-10 flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-[#4e2d12] bg-[#8f5b28]/95 px-2.5 py-1 text-[11px] font-bold text-[#fff8e7] shadow-[0_2px_0_rgba(32,16,4,0.7)] transition hover:bg-[#a66c32]"
-          title="Rotar los 10 Pokémon visibles en la ruta"
+          title={`Rotar los ${maxVisible} Pokémon visibles en la ruta`}
         >
           <span>
             {visiblePokemon.length}/{uniqueSpeciesCount} esp.
