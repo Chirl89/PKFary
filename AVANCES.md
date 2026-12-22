@@ -1412,3 +1412,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 53 queda cerrado y fusionado en `main` en `v0.53.0` (`eslint` 0/0, `vitest` 131/131 y `tsc -b && vite build` PWA 77 entradas en verde). La rama paralela `paso-52` queda intacta para continuar los mapas progresivos por nivel.
+
+
+
+
+---
+
+## [v0.54.0] - Paso 52.0: Infraestructura de Mapas Progresivos por Nivel y Piloto Fuego + Planta
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado (el resto de los 16 biomas `Nv. 1–3` queda planificado en el Paso 54.0)
+
+### 1. Qué se ha hecho
+- Implementada la infraestructura completa de **mapas visuales progresivos por tramos de nivel (`Nv. 1–3`, `Nv. 4–7`, `Nv. 8–10`)** con fallback automático al mapa completo para los biomas sin variante aún generada y manteniendo `BreedingZoneScene` siempre sobre el mapa completo.
+- Generados, convertidos a `768×384` WebP y calibrados con máscaras conexas `24×12` los primeros **3 mapas progresivos SoulSilver**:
+  - **Fuego (progresión completa en 3 etapas):** `public/habitats/fuego_t1.webp` (`56,3 KB`, `Nv. 1–3`, `106` casillas), `public/habitats/fuego_t2.webp` (`59,8 KB`, `Nv. 4–7`, `131` casillas) → `fuego.webp` (`Nv. 8–10`, `142` casillas).
+  - **Planta (2 etapas):** `public/habitats/planta_t1.webp` (`90,3 KB`, `Nv. 1–3`, `72` casillas) → `planta.webp` (`Nv. 4–10`, `141` casillas).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Resolución de tramos y máscaras (`src/data/habitatCollisions.ts`):**
+  - Añadidos `HabitatVisualTier` (`1 | 2 | 3`), `getHabitatVisualTier(level)`, `resolveHabitatVisualTier(habitatId, level)`, `getAvailableHabitatVisualTiers()` e `ILLUSTRATED_TIER_MASKS` con `FUEGO_T1_MASK`, `FUEGO_T2_MASK` y `PLANTA_T1_MASK`.
+- **URLs, caché LRU y escena (`src/utils/sprites.ts`, `src/utils/canvasAssetCache.ts`, `src/components/HabitatScene.tsx`, `vite.config.ts`):**
+  - Versionado `HABITAT_BACKDROP_VERSION = 3` (`?v=3`), caché LRU indexada por `(habitatId, tier)` (`máx. 6`), reactividad inmediata al subir de nivel en `HabitatScene.tsx` y regla Workbox actualizada (`pkfary-habitats-hgss-v3`, regex `/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i`, `maxEntries: 80`).
+- **Tests (`tests/data/habitatAssets.test.ts`):**
+  - Añadido test automático que valida todas las variantes registradas en `ILLUSTRATED_TIER_MASKS` (existencia, SHA-256 único, `768×384` WebP, peso `10–180 KB`, BFS conexo `24×12`, mínimo `60` casillas en Tier 1 / `90` en Tier 2 y progresión estricta `T1 < T2 < T3`).
+
+### 3. Resultado Operativo
+- El Paso 52 queda cerrado y fusionado en `main` en `v0.54.0` (`eslint` 0/0, `vitest` 132/132 y `tsc -b && vite build` PWA 77 entradas en verde). Los 16 biomas restantes de `Nv. 1–3` pasan al **Paso 54.0** (`pasos/paso_54.md`).

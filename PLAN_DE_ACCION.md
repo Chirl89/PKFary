@@ -1,7 +1,7 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.53.0`
-* **Rama de Trabajo:** `main` (rama paralela activa: `paso-52`)
+* **Versión Activa:** `0.54.0`
+* **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-22`
 
@@ -63,13 +63,14 @@
 | 49.0 | Tienda con Subpestañas, Sprites ChirlGold, Cero Spoilers y Mochila Interactiva | Extracción de los `24/24` sprites pixel-art `24×24` de objetos desde `Pokemon ChirlGold.nds` (`a/0/1/8`, `11,6 KB` precacheados PWA) con `ItemIcon` en Tienda y Zonas de Cría, 3 subpestañas en Tienda (`Evolutivos` abierta por defecto, `Especiales` y `Mochila`), eliminación total de spoilers en los 19 objetos evolutivos y Mochila con desplegable de zonas equipadas y salto directo a `BreedingZoneDetail` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 50.0 | Autosustitución de Padres, Control de Mejores en Cola y Alertas `⚠️` en Cascada | Toggles en `⚙️ Opciones de Zona de Cría` para `Autosustituir padres por mejores` (con penalización de afinidad, envío del padre anterior al hábitat protegiendo Ditto/Shinies al PC y conservación en cola solo del mejor candidato pendiente por género) y `Guardar mejores en cola`, cascada de símbolos `⚠️` (pestaña `🌿 Hábitats`, listado `2×9`/móvil, botón `🧬 Zonas de Cría` y tarjeta de zona), limpieza del badge legacy en `📦 PC` y botón dev `⏩ +2 horas` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 51.0 | Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos) | Sustitución del canvas plano y los textos pixelados (`PAREJA` / `COLA / EVALUACIÓN (1× XP)`) en `BreedingZoneScene.tsx` por un recinto diegético coherente con SoulSilver: base reutilizando terreno despejado del hábitat (`public/habitats/<type>.webp`), nido pixel-art temático por tipo en el área de pareja (`1/4`) con partículas de cría/afinidad, separador temático por bioma, props de crianza/comedero en la zona de cola (`3/4`) y pre-renderizado del fondo estático en canvas auxiliar para mantener fluidez en iOS Safari | Claude Sonnet 5.5 | implementado |
-| 52.0 | *(Nice to Have)* Mapas / Áreas Visuales Progresivas por Nivel (`Nv. 1→10`) | Diseño artístico dedicado de mapas/áreas diferenciadas por tramos de nivel de hábitat (`fuego_t1`/`t2` y `planta_t1` ya integrados en rama paralela `paso-52`) | Claude Sonnet 5.5 / Image Generator | en curso |
+| 52.0 | *(Nice to Have)* Mapas / Áreas Visuales Progresivas por Nivel (`Nv. 1→10`) — Infraestructura y Piloto Fuego + Planta | Arquitectura progresiva por tramo (`Nv. 1–3`, `Nv. 4–7`, `Nv. 8–10`) con fallback limpio y `BreedingZoneScene` desacoplado, mapas SoulSilver `768×384` WebP + máscaras conexas `24×12` para **Fuego** (`fuego_t1.webp`, `fuego_t2.webp`) y **Planta** (`planta_t1.webp`), caché LRU por `(habitatId, tier)` y caché Workbox `v3` | Claude Sonnet 5.5 / Image Generator | implementado |
 | 53.0 | Rediseño Visual Global estilo Pokémon HeartGold/SoulSilver (HGSS) | Reemplazo de la estética genérica Tailwind por lenguaje Nintendo DS HGSS: paleta carbón/acero-azul y esquinas nítidas en `@theme`, marcos de diálogo con filete dorado `#d4a64a` + bisel grafito (`.hgss-window`), placas de combate (`.hgss-plate`), tira HUD unificada (`₽ \| PE \| ♥`), subpestañas planas sin cajas envolventes y `14` iconos SVG pixel-art `16×16` propios (`PixelIcons.tsx`) | Claude Sonnet 5.5 | implementado |
+| 54.0 | Completar Mapas Progresivos `Nv. 1–3` (16 Biomas Restantes) | Generación secuencial en micro-lotes (3–4 por ventana de cuota), conversión `768×384` WebP y calibración de máscaras `24×12` para el tramo inicial (`_t1.webp`) de los 16 hábitats pendientes (`agua`, `bicho`, `normal`, `volador`, `electrico`, `tierra`, `roca`, `veneno`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`) | Claude Sonnet 5.5 / Image Generator | pendiente |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.53.0`)
-* **Estado:** **Paso 53.0** cerrado e integrado en `main` (`eslint` 0/0, `vitest` 131/131, `tsc -b && vite build` PWA 77 entradas en verde).
-* **Paso paralelo activo:** **Paso 52.0** en rama `paso-52` (Fuego `T1/T2` y Planta `T1` listos; pendientes los siguientes biomas `Nv. 1–3` tras el reinicio de cuota de `image-generator`). Ejecutar `/clear` y `cambiar a paso 52` cuando desees continuar.
+### Estado Actual (`v0.54.0`)
+* **Estado:** Los 54 hitos (`Paso 0.0` → `Paso 53.0`) están implementados e integrados en `main` (`eslint` 0/0, `vitest` 132/132, `tsc -b && vite build` PWA 77 entradas en verde).
+* **Próximo paso planificado:** **Paso 54.0** (*Completar Mapas Progresivos `Nv. 1–3` para los 16 Biomas Restantes*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_54.md` y abrir `paso-54` (o proponer otro hito prioritario).
