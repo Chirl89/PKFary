@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { HABITATS, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
@@ -38,6 +38,8 @@ interface HabitatsViewProps {
   economy: SafariEconomySnapshot;
   store: GameStore;
   hasActiveExpedition: boolean;
+  initialBreedingTarget?: { habitatId: HabitatId; zoneId: string } | null;
+  onConsumeBreedingTarget?: () => void;
   onStartMateSearch: (zoneId: string, options: StartExpeditionOptions) => boolean;
   onGoToActiveExpedition: () => void;
   onInspectFamily: (familyId: number) => void;
@@ -48,6 +50,8 @@ export function HabitatsView({
   economy,
   store,
   hasActiveExpedition,
+  initialBreedingTarget = null,
+  onConsumeBreedingTarget,
   onStartMateSearch,
   onGoToActiveExpedition,
   onInspectFamily,
@@ -56,10 +60,24 @@ export function HabitatsView({
   const unlockedOrderIds = useMemo(() => getOrderedUnlockedHabitatIds(state), [state]);
 
   const [selectedHabitatId, setSelectedHabitatId] = useState<HabitatId>(
-    () => getOrderedUnlockedHabitatIds(state)[0] ?? HABITATS[0].id,
+    () =>
+      initialBreedingTarget?.habitatId ??
+      getOrderedUnlockedHabitatIds(state)[0] ??
+      HABITATS[0].id,
   );
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
-  const [habitatSubView, setHabitatSubView] = useState<'safari' | 'breeding'>('safari');
+  const [habitatSubView, setHabitatSubView] = useState<'safari' | 'breeding'>(() =>
+    initialBreedingTarget ? 'breeding' : 'safari',
+  );
+  const [pendingZoneTarget, setPendingZoneTarget] = useState<{
+    habitatId: HabitatId;
+    zoneId: string;
+  } | null>(() => initialBreedingTarget);
+
+  useEffect(() => {
+    if (!initialBreedingTarget) return;
+    onConsumeBreedingTarget?.();
+  }, [initialBreedingTarget, onConsumeBreedingTarget]);
   const [isMobileDropdownOpen, setIsMobileDropdownOpen] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
   const [confirmHouse, setConfirmHouse] = useState<{
@@ -549,7 +567,10 @@ export function HabitatsView({
               {habitatSubView === 'breeding' ? (
                 <button
                   type="button"
-                  onClick={() => setHabitatSubView('safari')}
+                  onClick={() => {
+                    setPendingZoneTarget(null);
+                    setHabitatSubView('safari');
+                  }}
                   className="min-h-10 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-200 transition hover:border-emerald-400/60 hover:text-white"
                 >
                   ← Volver al hábitat
@@ -581,6 +602,11 @@ export function HabitatsView({
               state={state}
               store={store}
               hasActiveExpedition={hasActiveExpedition}
+              initialZoneId={
+                pendingZoneTarget?.habitatId === selectedHabitatId
+                  ? pendingZoneTarget.zoneId
+                  : null
+              }
               onStartMateSearch={onStartMateSearch}
               onGoToActiveExpedition={onGoToActiveExpedition}
             />

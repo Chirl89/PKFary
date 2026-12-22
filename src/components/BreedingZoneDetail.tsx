@@ -36,6 +36,7 @@ import type {
 } from '../types';
 import { formatDuration } from '../utils/formatters';
 import { BreedingZoneScene } from './BreedingZoneScene';
+import { ItemIcon } from './ItemIcon';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
 
@@ -142,8 +143,15 @@ function ZoneItemDropdown({
         onClick={() => setOpen((prev) => !prev)}
         className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 text-left text-xs font-semibold text-white transition hover:border-slate-500 focus:border-emerald-400 focus:outline-none disabled:opacity-50"
       >
-        <span className="truncate">
-          {equippedItem ? `${equippedItem.icon} ${equippedItem.name}` : 'Ninguno'}
+        <span className="flex min-w-0 items-center gap-2 truncate">
+          {equippedItem ? (
+            <>
+              <ItemIcon itemId={equippedItem.id} size={20} />
+              <span className="truncate">{equippedItem.name}</span>
+            </>
+          ) : (
+            <span>Ninguno</span>
+          )}
         </span>
         <span className="shrink-0 text-[10px] text-slate-400" aria-hidden="true">
           {open ? '▲' : '▼'}
@@ -194,8 +202,9 @@ function ZoneItemDropdown({
                     : 'text-white hover:bg-slate-800/80'
                 }`}
               >
-                <span className="truncate">
-                  {item.icon} {item.name}
+                <span className="flex min-w-0 items-center gap-2 truncate">
+                  <ItemIcon itemId={item.id} size={20} />
+                  <span className="truncate">{item.name}</span>
                 </span>
                 <span className="shrink-0 text-[10px] font-semibold text-slate-400">
                   {available}/{owned} libre{available === 1 ? '' : 's'}
@@ -604,7 +613,11 @@ export function BreedingZoneDetail({
         <div className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 px-3.5 py-2.5">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-              <span aria-hidden="true">{equippedEvolutionItem ? equippedEvolutionItem.icon : '💎'}</span>
+              {equippedEvolutionItem ? (
+                <ItemIcon itemId={equippedEvolutionItem.id} size={18} />
+              ) : (
+                <span aria-hidden="true">💎</span>
+              )}
               <span>Slot Evolutivo</span>
             </div>
             <p className="mt-0.5 text-[11px] text-slate-400">
@@ -631,7 +644,11 @@ export function BreedingZoneDetail({
         <div className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 px-3.5 py-2.5">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-              <span aria-hidden="true">{equippedSpecialItem ? equippedSpecialItem.icon : '🎀'}</span>
+              {equippedSpecialItem ? (
+                <ItemIcon itemId={equippedSpecialItem.id} size={18} />
+              ) : (
+                <span aria-hidden="true">🎀</span>
+              )}
               <span>Slot Especial</span>
             </div>
             <p className="mt-0.5 text-[11px] text-slate-400">

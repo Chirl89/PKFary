@@ -7,8 +7,18 @@ import {
   getZoneEquippedSpecialItemId,
 } from './breedingZoneEngine';
 import type { ActionResult } from './constants';
+import { getOrderedHabitatIds } from './habitatEngine';
 
 export type BreedingZoneItemSlot = 'evolution' | 'special';
+
+export interface EquippedItemLocation {
+  habitatId: HabitatId;
+  zoneId: string;
+  /** Índice 1-based de la Zona de Cría dentro del hábitat (Zona #1, #2...) */
+  zoneIndex: number;
+  slot: BreedingZoneItemSlot;
+  groupId: number | null;
+}
 
 /**
  * Devuelve cuántas unidades permanentes de `itemId` posee el jugador en total.
@@ -44,6 +54,44 @@ export function getEquippedItemCount(state: SaveState, itemId: BreedingZoneItemI
     }
   }
   return count;
+}
+
+/**
+ * Devuelve las ubicaciones exactas (hábitat + Zona de Cría + slot) donde está equipado `itemId`,
+ * siguiendo el orden de hábitats del jugador.
+ */
+export function getItemEquippedLocations(
+  state: SaveState,
+  itemId: BreedingZoneItemId,
+): EquippedItemLocation[] {
+  const locations: EquippedItemLocation[] = [];
+  for (const habitatId of getOrderedHabitatIds(state)) {
+    const habitat = state.habitats[habitatId];
+    if (!habitat) continue;
+    const zones = getHabitatBreedingZones(habitat);
+    for (let idx = 0; idx < zones.length; idx += 1) {
+      const zone = zones[idx];
+      if (getZoneEquippedEvolutionItemId(zone) === itemId) {
+        locations.push({
+          habitatId,
+          zoneId: zone.id,
+          zoneIndex: idx + 1,
+          slot: 'evolution',
+          groupId: zone.groupId,
+        });
+      }
+      if (getZoneEquippedSpecialItemId(zone) === itemId) {
+        locations.push({
+          habitatId,
+          zoneId: zone.id,
+          zoneIndex: idx + 1,
+          slot: 'special',
+          groupId: zone.groupId,
+        });
+      }
+    }
+  }
+  return locations;
 }
 
 /**

@@ -1,6 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BREEDING_ITEM_MAP, BREEDING_SHOP_ITEMS } from '../../src/data/items';
-import { areSpeciesCrossBreedable } from '../../src/data/speciesCatalog';
+import { areSpeciesCrossBreedable, SPECIES_LIST } from '../../src/data/speciesCatalog';
 import {
   assignPokemonToBreedingZone,
   buyHabitatBreedingZone,
@@ -11,6 +13,7 @@ import {
   getAvailableItemCount,
   getEquippedItemCount,
   getHabitatBreedingZones,
+  getItemEquippedLocations,
   getItemEvolutionTarget,
   getOwnedItemCount,
   getSpeciesEvolutionGuide,
@@ -494,5 +497,62 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
     expect(raichuAlolaEntry?.isRevealed).toBe(false);
     expect(raichuAlolaEntry?.methodLabel).toContain('Piedratrueno');
     expect(raichuAlolaEntry?.methodLabel).toContain('Psíquico');
+  });
+
+  it('devuelve ubicaciones equipadas exactas para la Mochila, textos evolutivos sin spoilers y 24 sprites PNG válidos', () => {
+    // 1. Ningún objeto evolutivo menciona especies ni flechas de evolución (cero spoilers)
+    const evolutionItems = BREEDING_SHOP_ITEMS.filter((item) => item.category === 'evolution');
+    expect(evolutionItems).toHaveLength(19);
+    for (const item of evolutionItems) {
+      const combined = `${item.shortEffect} ${item.description}`;
+      expect(combined).not.toContain('→');
+      for (const sp of SPECIES_LIST) {
+        if (sp.name.length < 4) continue;
+        const escaped = sp.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`\\b${escaped}\\b`, 'i');
+        expect(re.test(combined), `Spoiler de ${sp.name} detectado en ${item.id}`).toBe(false);
+      }
+    }
+
+    // 2. Todos los 24 objetos tienen sprite PNG 24×24 válido en public/items/<id>.png
+    for (const item of BREEDING_SHOP_ITEMS) {
+      const spritePath = path.resolve('public', 'items', `${item.id}.png`);
+      expect(fs.existsSync(spritePath), `Falta sprite ${spritePath}`).toBe(true);
+      const buf = fs.readFileSync(spritePath);
+      expect(buf.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBe(true);
+      expect(buf.readUInt32BE(16)).toBe(24);
+      expect(buf.readUInt32BE(20)).toBe(24);
+    }
+
+    // 3. getItemEquippedLocations devuelve hábitat, zona y slot exactos y se actualiza al desequipar
+    let state = createRichState();
+    const uFuego = unlockHabitat(state, 'fuego');
+    if (uFuego.ok) state = uFuego.state;
+    const b1 = buyShopItem(state, 'piedra_fuego');
+    const b2 = buyShopItem(b1.ok ? b1.state : state, 'piedra_fuego');
+    if (b2.ok) state = b2.state;
+
+    const aguaZone1 = getHabitatBreedingZones(state.habitats.agua)[0];
+    const fuegoZone1 = getHabitatBreedingZones(state.habitats.fuego)[0];
+
+    const eq1 = setBreedingZoneEquippedItem(state, 'agua', aguaZone1.id, 'piedra_fuego', 'evolution');
+    if (eq1.ok) state = eq1.state;
+    const eq2 = setBreedingZoneEquippedItem(state, 'fuego', fuegoZone1.id, 'piedra_fuego', 'evolution');
+    if (eq2.ok) state = eq2.state;
+
+    const locs = getItemEquippedLocations(state, 'piedra_fuego');
+    expect(locs).toHaveLength(2);
+    expect(locs.map((l) => `${l.habitatId}:${l.zoneId}:#${l.zoneIndex}:${l.slot}`).sort()).toEqual(
+      [
+        `agua:${aguaZone1.id}:#1:evolution`,
+        `fuego:${fuegoZone1.id}:#1:evolution`,
+      ].sort(),
+    );
+
+    const uneq = setBreedingZoneEquippedItem(state, 'agua', aguaZone1.id, null, 'evolution');
+    if (uneq.ok) state = uneq.state;
+    const locsAfter = getItemEquippedLocations(state, 'piedra_fuego');
+    expect(locsAfter).toHaveLength(1);
+    expect(locsAfter[0].habitatId).toBe('fuego');
   });
 });

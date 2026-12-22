@@ -14,6 +14,7 @@ import { useGameLoop } from './hooks/useGameLoop';
 import { useGamepadNav } from './hooks/useGamepadNav';
 import { useInputMode } from './hooks/useInputMode';
 import { useGameStore } from './store/gameStore';
+import type { HabitatId } from './types';
 import { MAIN_TAB_ORDER, type MainTab } from './input';
 import { ActionPrompt } from './components/ActionPrompt';
 import { ExpeditionDetailModal } from './components/ExpeditionDetailModal';
@@ -55,6 +56,10 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newGameModalOpen, setNewGameModalOpen] = useState(false);
   const [habitatViewResetKey, setHabitatViewResetKey] = useState(0);
+  const [pendingBreedingTarget, setPendingBreedingTarget] = useState<{
+    habitatId: HabitatId;
+    zoneId: string;
+  } | null>(null);
   const [visitorReportOpen, setVisitorReportOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
@@ -232,6 +237,16 @@ export function App() {
     setActiveTab('expeditions');
   }, []);
 
+  const handleNavigateToBreedingZone = useCallback((habitatId: HabitatId, zoneId: string) => {
+    setSelectedFamilyId(null);
+    setPendingBreedingTarget({ habitatId, zoneId });
+    setActiveTab('habitats');
+  }, []);
+
+  const handleConsumeBreedingTarget = useCallback(() => {
+    setPendingBreedingTarget(null);
+  }, []);
+
   useGamepadNav({
     onTabPrev: handleTabPrev,
     onTabNext: handleTabNext,
@@ -375,6 +390,8 @@ export function App() {
               economy={economy}
               store={store}
               hasActiveExpedition={activeExpedition !== null}
+              initialBreedingTarget={pendingBreedingTarget}
+              onConsumeBreedingTarget={handleConsumeBreedingTarget}
               onStartMateSearch={handleStartMateSearch}
               onGoToActiveExpedition={handleGoToActiveExpedition}
               onInspectFamily={(familyId) => setSelectedFamilyId(familyId)}
@@ -450,7 +467,13 @@ export function App() {
             </div>
           )}
 
-          {activeTab === 'shop' && <ShopView state={state} store={store} />}
+          {activeTab === 'shop' && (
+            <ShopView
+              state={state}
+              store={store}
+              onNavigateToBreedingZone={handleNavigateToBreedingZone}
+            />
+          )}
         </TabErrorBoundary>
       </main>
 

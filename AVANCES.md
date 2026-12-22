@@ -1223,3 +1223,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 48 queda cerrado y fusionado en `main` en `v0.49.0` (`eslint` 0/0, `vitest` 121/121 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+---
+
+## [v0.50.0] - Paso 49.0: Tienda con Subpestañas, Sprites ChirlGold, Cero Spoilers y Mochila Interactiva
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Extraídos los **24 sprites pixel-art `24×24`** oficiales de todos los objetos de la Tienda (19 evolutivos + 5 especiales) directamente desde `Pokemon ChirlGold.nds` (`a/0/1/8`, `11,6 KB` totales precacheados en la PWA), reemplazando los emojis por `ItemIcon` en Tienda, Mochila, selectores de slots y tarjetas de Zonas de Cría para mantener 100 % la estética sprite.
+- Reorganizada la **`🏪 Tienda`** en **3 subpestañas** (`💠 Evolutivos` abierta siempre por defecto, `✨ Especiales` y `🎒 Mochila`) y eliminados todos los spoilers de especies y combinaciones de hábitat en `shortEffect` y `description` de los 19 objetos evolutivos.
+- Implementada la **`🎒 Mochila`** con los objetos poseídos (`owned > 0`), mostrando `×total`, `libres` y `equipados`, un **desplegable por objeto equipado** listando exactamente en qué Hábitat, `Zona #X` y especie se encuentra, y **salto directo a esa Zona de Cría** al pulsar una fila para poder revisarla y retirar el objeto.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Sprites pixel-art ChirlGold (`scripts/extract-items.py`, `public/items/*.png`, `src/utils/itemAssets.ts`, `src/components/ItemIcon.tsx`):**
+  - Decodificación NCGR (`RAHC`, 4bpp `4×4` tiles recortados a `24×24`) + NCLR (`TTLP`, índice `0` transparente): los 15 objetos clásicos se resuelven por `sItemArchiveIDs` en `arm9` (`0x10019C`, 1-indexado) y los 9 añadidos de Gen 5–9 (`id ≥ 537`) mediante la fórmula secuencial exacta `icon = 807 + (id - 537) * 2`, `pal = icon + 1`.
+  - Componente `ItemIcon` con `image-rendering: pixelated` y fallback seguro al emoji, integrado en `ShopView`, `BreedingZoneDetail` y `HabitatBreedingPanel`.
+- **Cero spoilers y motor de Mochila (`src/data/items.ts`, `src/engine/shopEngine.ts`, `tests/engine/shopAndZoneItems.test.ts`):**
+  - Reescritura sin spoilers de los 19 objetos evolutivos y añadido `getItemEquippedLocations(state, itemId)` respetando `getOrderedHabitatIds(state)`.
+  - Test automático en Vitest que valida cero menciones a especies de `SPECIES_LIST` en objetos evolutivos, validez PNG `24×24` de los 24 ficheros en `public/items/` y exactitud de `getItemEquippedLocations`.
+- **Subpestañas y salto directo (`src/views/ShopView.tsx`, `src/App.tsx`, `src/views/HabitatsView.tsx`, `src/components/HabitatBreedingPanel.tsx`):**
+  - Estado `pendingBreedingTarget` en `App.tsx` consumido al montar `HabitatsView` para abrir directamente el hábitat, subvista `'breeding'` y `selectedZoneId` exactos (reseteando limpiamente al volver o cambiar de hábitat).
+
+### 3. Resultado Operativo
+- El Paso 49 queda cerrado y fusionado en `main` en `v0.50.0` (`eslint` 0/0, `vitest` 122/122 y `tsc -b && vite build` PWA 77 entradas en verde).

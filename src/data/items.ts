@@ -34,9 +34,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 2500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución ígnea en Zona de Cría',
+    shortEffect: 'Piedra evolutiva de tono ígneo',
     description:
-      'Piedra incandescente que permite evolucionar especies de tipo Fuego (p. ej. Growlithe → Arcanine, Vulpix → Ninetales, Pansear, Capsakid).',
+      'Piedra peculiar de color naranja intenso que irradia calor y puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'piedra_agua',
@@ -45,9 +45,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 2500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución acuática en Zona de Cría',
+    shortEffect: 'Piedra evolutiva de tono azulado',
     description:
-      'Piedra azulada que permite evolucionar especies de tipo Agua (p. ej. Poliwhirl → Poliwrath, Shellder → Cloyster, Staryu → Starmie, Lombre).',
+      'Piedra peculiar de color azul cristalino que brilla como el agua y puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'piedra_hoja',
@@ -56,9 +56,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 2500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución botánica en Zona de Cría',
+    shortEffect: 'Piedra evolutiva con vetas verdes',
     description:
-      'Piedra con vetas de hoja que hace evolucionar especies de tipo Planta (p. ej. Gloom → Vileplume, Weepinbell, Exeggcute, Voltorb de Hisui).',
+      'Piedra peculiar grabada con un delicado patrón de hoja que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'piedra_trueno',
@@ -67,9 +67,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 2500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución eléctrica en Zona de Cría',
+    shortEffect: 'Piedra evolutiva cargada de estática',
     description:
-      'Piedra cargada de estática que evoluciona especies eléctricas (p. ej. Pikachu → Raichu o Raichu de Alola en Psíquico, Magneton, Eelektrik).',
+      'Piedra peculiar con un destello en forma de rayo que chispea al tacto y puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'piedra_lunar',
@@ -78,9 +78,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 3000,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución lunar en Zona de Cría',
+    shortEffect: 'Roca espacial de brillo plateado',
     description:
-      'Roca espacial que hace evolucionar a Nidorina, Nidorino, Clefairy, Jigglypuff, Skitty y Munna en la Zona de Cría equipada.',
+      'Roca enigmática tan oscura como el cielo nocturno que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'piedra_solar',
@@ -89,9 +89,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 3500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución solar en Zona de Cría',
+    shortEffect: 'Piedra evolutiva de luz cálida',
     description:
-      'Piedra radiante que induce evoluciones solares (p. ej. Gloom → Bellossom, Sunkern, Cottonee, Petilil → Lilligant o Lilligant de Hisui en Lucha).',
+      'Piedra peculiar tan roja y brillante como el sol del atardecer que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'piedra_dia',
@@ -100,9 +100,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 3500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución luminosa en Zona de Cría',
+    shortEffect: 'Piedra evolutiva de brillo intenso',
     description:
-      'Piedra resplandeciente que permite evolucionar a Togetic, Roselia, Minccino y Floette en la Zona de Cría equipada.',
+      'Piedra peculiar que resplandece con una luz clara y pura, capaz de despertar la evolución de ciertas especies.',
   },
   {
     id: 'piedra_noche',
@@ -111,9 +111,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 3500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución nocturna en Zona de Cría',
+    shortEffect: 'Piedra evolutiva de tono sombrío',
     description:
-      'Piedra sombría que permite evolucionar a Murkrow, Misdreavus, Lampent, Doublade y Bisharp en la Zona de Cría equipada.',
+      'Piedra peculiar envuelta en penumbra y reflejos violáceos que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'piedra_hielo',
@@ -122,9 +122,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 3500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución glacial en Zona de Cría',
+    shortEffect: 'Cristal evolutivo de frío perenne',
     description:
-      'Cristal helado que hace evolucionar a Sandshrew de Alola, Vulpix de Alola y Cetoddle en la Zona de Cría equipada.',
+      'Piedra peculiar con un patrón de copo de nieve en su interior que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'piedra_alba',
@@ -133,9 +133,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 6000,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución del alba según género',
+    shortEffect: 'Gema evolutiva de destello celeste',
     description:
-      'Gema luminosa que provoca evoluciones exclusivas según el género en la Zona de Cría equipada (Kirlia ♂ → Gallade, Snorunt ♀ → Froslass).',
+      'Piedra peculiar que centellea como un ojo cristalino y puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'cordon_union',
@@ -144,9 +144,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 4000,
     priceSpecialPoints: 0,
-    shortEffect: 'Evoluciones de intercambio en Zona de Cría',
+    shortEffect: 'Cable misterioso de energía vinculante',
     description:
-      'Cable misterioso que sustituye el intercambio para evolucionar a Kadabra, Machoke, Graveler, Haunter, Boldore, Gurdurr, Phantump y Pumpkaboo.',
+      'Cordón antiguo que transmite una extraña sensación de conexión y puede despertar la evolución de ciertas especies.',
   },
 
   // --- Objetos Evolutivos de Ramas Específicas (coste solo en ₽) ---
@@ -157,9 +157,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 4500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución real en Zona de Cría',
+    shortEffect: 'Corona pétrea de aire regio',
     description:
-      'Corona mística que desbloquea ramas evolutivas reales en la Zona de Cría equipada (Slowpoke → Slowking, Poliwhirl → Politoed).',
+      'Piedra con forma de corona dorada muy apreciada en antiguos reinos, capaz de despertar la evolución de ciertas especies.',
   },
   {
     id: 'revestimiento_metalico',
@@ -168,9 +168,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 5500,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución metálica en Zona de Cría',
+    shortEffect: 'Película metálica especial',
     description:
-      'Película metálica especial que permite evolucionar a Onix → Steelix y a Scyther → Scizor en la Zona de Cría equipada.',
+      'Recubrimiento metálico de gran resistencia que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'mineral_negro',
@@ -179,9 +179,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 6000,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución ancestral de Hisui',
+    shortEffect: 'Fragmento de obsidiana ancestral',
     description:
-      'Fragmento de obsidiana ancestral que desvía la evolución de Scyther hacia Kleavor en la Zona de Cría equipada.',
+      'Roca oscura y afilada de brillo vítreo que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'manzana_acida',
@@ -190,9 +190,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 8000,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución ácida de Applin',
+    shortEffect: 'Fruto peculiar de sabor ácido',
     description:
-      'Manzana crujiente y ácida que guía la evolución de Applin hacia Flapple en la Zona de Cría equipada.',
+      'Manzana crujiente de intenso sabor ácido que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'manzana_dulce',
@@ -201,9 +201,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 8000,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución dulce de Applin',
+    shortEffect: 'Fruto peculiar de sabor dulce',
     description:
-      'Manzana aromática que guía la evolución de Applin hacia Appletun en la Zona de Cría equipada.',
+      'Manzana aromática de delicioso sabor dulce que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'manzana_melosa',
@@ -212,9 +212,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 8000,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución melosa de Applin',
+    shortEffect: 'Fruto peculiar bañado en néctar',
     description:
-      'Manzana bañada en néctar que guía la evolución de Applin hacia Dipplin (y posteriormente Hydrapple) en la Zona de Cría equipada.',
+      'Manzana recubierta de un almíbar brillante y aromático que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'armadura_auspiciosa',
@@ -223,9 +223,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 8000,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución áurea de Charcadet',
+    shortEffect: 'Armadura antigua de buenos augurios',
     description:
-      'Armadura imbuida de buenos augurios que guía la evolución de Charcadet hacia Armarouge en la Zona de Cría equipada.',
+      'Armadura ceremonial imbuida de nobles sentimientos que puede despertar la evolución de ciertas especies.',
   },
   {
     id: 'armadura_maldita',
@@ -234,9 +234,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'evolution',
     priceMoney: 8000,
     priceSpecialPoints: 0,
-    shortEffect: 'Evolución espectral de Charcadet',
+    shortEffect: 'Armadura antigua de aura sombría',
     description:
-      'Armadura imbuida de resentimiento que guía la evolución de Charcadet hacia Ceruledge en la Zona de Cría equipada.',
+      'Armadura ceremonial imbuida de un oscuro rencor que puede despertar la evolución de ciertas especies.',
   },
 
   // --- Objetos Especiales de Cría y Entrenamiento (coste en ₽ + PE) ---

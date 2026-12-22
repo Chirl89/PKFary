@@ -25,6 +25,7 @@ import type { HabitatId, SaveState } from '../types';
 import { formatDuration, formatMoney } from '../utils/formatters';
 import { BreedingZoneDetail } from './BreedingZoneDetail';
 import { EggGraphic } from './EggGraphic';
+import { ItemIcon } from './ItemIcon';
 import { PokemonSprite } from './PokemonSprite';
 
 interface HabitatBreedingPanelProps {
@@ -32,6 +33,7 @@ interface HabitatBreedingPanelProps {
   state: SaveState;
   store: GameStore;
   hasActiveExpedition: boolean;
+  initialZoneId?: string | null;
   onStartMateSearch: (zoneId: string, options: StartExpeditionOptions) => boolean;
   onGoToActiveExpedition: () => void;
 }
@@ -41,10 +43,11 @@ export function HabitatBreedingPanel({
   state,
   store,
   hasActiveExpedition,
+  initialZoneId = null,
   onStartMateSearch,
   onGoToActiveExpedition,
 }: HabitatBreedingPanelProps) {
-  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
+  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(() => initialZoneId);
   const [assigningZoneId, setAssigningZoneId] = useState<string | null>(null);
 
   const habitat = state.habitats[habitatId];
@@ -274,18 +277,20 @@ export function HabitatBreedingPanel({
                         )}
                         {equippedEvoItem && (
                           <span
-                            className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-200"
+                            className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-200"
                             title={`${equippedEvoItem.name}: ${equippedEvoItem.shortEffect}`}
                           >
-                            {equippedEvoItem.icon} {equippedEvoItem.name}
+                            <ItemIcon itemId={equippedEvoItem.id} size={14} />
+                            <span>{equippedEvoItem.name}</span>
                           </span>
                         )}
                         {equippedSpecialItem && (
                           <span
-                            className="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[9px] text-indigo-200"
+                            className="inline-flex items-center gap-1 rounded bg-indigo-500/15 px-1.5 py-0.5 text-[9px] text-indigo-200"
                             title={`${equippedSpecialItem.name}: ${equippedSpecialItem.shortEffect}`}
                           >
-                            {equippedSpecialItem.icon} {equippedSpecialItem.name}
+                            <ItemIcon itemId={equippedSpecialItem.id} size={14} />
+                            <span>{equippedSpecialItem.name}</span>
                           </span>
                         )}
                       </div>
