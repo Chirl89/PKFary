@@ -5,6 +5,7 @@ import {
   COLLISION_ROWS,
   getIllustratedCollisionMask,
   hasIllustratedHabitatMap,
+  resolveHabitatVisualTier,
 } from '../data/habitatCollisions';
 import { getSpeciesById } from '../data/speciesCatalog';
 import { calculateVisitorCaptureReward } from '../engine';
@@ -128,6 +129,7 @@ export function HabitatScene({
   }, [onSelectPokemon]);
 
   const maxVisible = getMaxVisibleHabitatPokemon(level, capacity);
+  const visualTier = resolveHabitatVisualTier(habitat.id, level);
 
   const showcase = useMemo(
     () => selectHabitatShowcasePokemon(pokemonList, pageOffset, maxVisible),
@@ -154,10 +156,10 @@ export function HabitatScene({
     }
   }, [visiblePokemon]);
 
-  // Sincronizar entidades caminantes usando la máscara de colisión exacta del bioma
+  // Sincronizar entidades caminantes usando la máscara de colisión exacta del bioma y su tramo visual
   useEffect(() => {
     const currentList = visiblePokemonRef.current;
-    const collisionMask = getIllustratedCollisionMask(habitat.id);
+    const collisionMask = getIllustratedCollisionMask(habitat.id, visualTier);
     const fallbackMap: RenderedHabitatMap | null = collisionMask
       ? null
       : getRenderedHabitatMap(habitat.id);
@@ -240,7 +242,7 @@ export function HabitatScene({
     }
 
     walkersRef.current = nextWalkers;
-  }, [habitat.id, visibleSignature]);
+  }, [habitat.id, visualTier, visibleSignature]);
 
   // Bucle de renderizado Canvas 2D pixel-art (pausa automáticamente si la pestaña está oculta)
   useEffect(() => {
@@ -249,9 +251,9 @@ export function HabitatScene({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const collisionMask = getIllustratedCollisionMask(habitat.id);
+    const collisionMask = getIllustratedCollisionMask(habitat.id, visualTier);
     const hasIllustrated = hasIllustratedHabitatMap(habitat.id);
-    const backdrop = hasIllustrated ? getOrLoadHabitatBackdrop(habitat.id) : null;
+    const backdrop = hasIllustrated ? getOrLoadHabitatBackdrop(habitat.id, visualTier) : null;
     const fallbackMap = getRenderedHabitatMap(habitat.id);
 
     const canWalkAt = (c: number, r: number) =>
@@ -458,7 +460,7 @@ export function HabitatScene({
       cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [habitat.id]);
+  }, [habitat.id, visualTier]);
 
   const findWalkerAtClientPoint = (clientX: number, clientY: number): WalkerEntity | null => {
     const canvas = canvasRef.current;
