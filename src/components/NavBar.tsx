@@ -34,9 +34,9 @@ export function NavBar({
     },
     {
       id: 'pc',
-      label: 'Zona de Cría',
-      shortLabel: 'Cría',
-      icon: '🧬',
+      label: 'PC',
+      shortLabel: 'PC',
+      icon: '📦',
       badge: evaluationBadge,
     },
     { id: 'dex', label: 'SafariDex', shortLabel: 'Dex', icon: '📖' },
@@ -51,7 +51,7 @@ export function NavBar({
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2">
           <div className="flex items-center gap-1.5">
-            <ActionPrompt gamepadLabel="LB" keyboardLabel="[" className="mr-1" />
+            <ActionPrompt gamepadLabel="LB" className="mr-1" />
             {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -87,7 +87,7 @@ export function NavBar({
                 </button>
               );
             })}
-            <ActionPrompt gamepadLabel="RB" keyboardLabel="]" className="ml-1" />
+            <ActionPrompt gamepadLabel="RB" className="ml-1" />
           </div>
         </div>
       </nav>

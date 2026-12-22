@@ -546,36 +546,31 @@ export function HabitatsView({
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setHabitatSubView('safari')}
-                className={`min-h-10 rounded-xl px-3 text-xs font-bold transition ${
-                  habitatSubView === 'safari'
-                    ? 'bg-emerald-500 text-slate-950'
-                    : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500 hover:text-white'
-                }`}
-              >
-                🌿 Safari
-              </button>
-              <button
-                type="button"
-                onClick={() => setHabitatSubView('breeding')}
-                className={`relative min-h-10 rounded-xl px-3 text-xs font-bold transition ${
-                  habitatSubView === 'breeding'
-                    ? 'bg-indigo-500 text-white'
-                    : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-indigo-400/60 hover:text-white'
-                }`}
-              >
-                🧬 Zonas de Cría ({selectedBreedingMeta?.occupied ?? 0}/
-                {selectedBreedingMeta?.zonesCount ?? 1}) · 🥚{selectedBreedingMeta?.eggsCount ?? 0}/
-                {selectedBreedingMeta?.incCap ?? 2}
-                {selectedBreedingMeta?.hasAttention && (
-                  <span
-                    className="ml-1.5 inline-block h-2 w-2 rounded-full bg-amber-400"
-                    aria-label="Requiere atención"
-                  />
-                )}
-              </button>
+              {habitatSubView === 'breeding' ? (
+                <button
+                  type="button"
+                  onClick={() => setHabitatSubView('safari')}
+                  className="min-h-10 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-200 transition hover:border-emerald-400/60 hover:text-white"
+                >
+                  ← Volver al hábitat
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setHabitatSubView('breeding')}
+                  className="relative min-h-10 rounded-xl border border-indigo-400/50 bg-indigo-500/15 px-3 text-xs font-bold text-indigo-200 transition hover:bg-indigo-500/25 hover:text-white"
+                >
+                  🧬 Zonas de Cría ({selectedBreedingMeta?.occupied ?? 0}/
+                  {selectedBreedingMeta?.zonesCount ?? 1}) · 🥚{selectedBreedingMeta?.eggsCount ?? 0}
+                  /{selectedBreedingMeta?.incCap ?? 2}
+                  {selectedBreedingMeta?.hasAttention && (
+                    <span
+                      className="ml-1.5 inline-block h-2 w-2 rounded-full bg-amber-400"
+                      aria-label="Requiere atención"
+                    />
+                  )}
+                </button>
+              )}
             </div>
           </div>
 
