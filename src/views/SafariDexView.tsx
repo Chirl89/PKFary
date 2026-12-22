@@ -6,6 +6,7 @@ import {
   type RegionId,
 } from '../data/regions';
 import { SPECIES_LIST } from '../data/speciesCatalog';
+import { getSpeciesEvolutionGuide } from '../engine';
 import { POKEMON_TYPES, type PokemonType } from '../types';
 import { formatSpeciesNumber } from '../utils/formatters';
 import { PokemonSprite } from '../components/PokemonSprite';
@@ -225,6 +226,11 @@ export function SafariDexView({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visibleSpecies.map((species) => {
             const isCaught = caughtSet.has(species.id);
+            const evoGuide = getSpeciesEvolutionGuide(
+              species.id,
+              discoveredSpeciesIds,
+              seenSpeciesIds,
+            );
             return (
               <article
                 key={species.id}
@@ -258,6 +264,51 @@ export function SafariDexView({
                     <span className="rounded-lg bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
                       👁️ Visto
                     </span>
+                  )}
+                </div>
+
+                {/* Guía evolutiva sin spoilers */}
+                <div className="border-t border-slate-800/80 pt-2 text-[11px]">
+                  {evoGuide.length === 0 ? (
+                    <span className="text-slate-500">Etapa evolutiva final</span>
+                  ) : (
+                    <div className="space-y-1">
+                      <span className="font-semibold text-slate-400">Evoluciona a:</span>
+                      <ul className="space-y-1">
+                        {evoGuide.map((entry) => {
+                          const badgeTone =
+                            entry.methodKind === 'item'
+                              ? 'border-amber-500/35 bg-amber-500/10 text-amber-200'
+                              : entry.methodKind === 'habitat'
+                                ? 'border-indigo-500/35 bg-indigo-500/10 text-indigo-200'
+                                : entry.methodKind === 'time' ||
+                                    entry.methodKind === 'gender_random'
+                                  ? 'border-fuchsia-500/35 bg-fuchsia-500/10 text-fuchsia-200'
+                                  : 'border-slate-700 bg-slate-950/80 text-slate-300';
+                          return (
+                            <li
+                              key={`${species.id}-${entry.targetSpeciesId}-${entry.methodLabel}`}
+                              className="flex flex-wrap items-center justify-between gap-1.5"
+                            >
+                              <span
+                                className={
+                                  entry.isRevealed
+                                    ? 'font-semibold text-slate-100'
+                                    : 'font-mono font-semibold text-slate-500'
+                                }
+                              >
+                                → {entry.isRevealed ? entry.targetName : '???'}
+                              </span>
+                              <span
+                                className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${badgeTone}`}
+                              >
+                                {entry.methodLabel}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
                   )}
                 </div>
               </article>

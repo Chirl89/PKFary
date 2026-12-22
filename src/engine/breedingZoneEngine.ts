@@ -1,4 +1,5 @@
 import { HABITATS, HABITAT_MAP } from '../data/habitats';
+import { getBreedingItemById } from '../data/items';
 import {
   areSpeciesCrossBreedable,
   getEvolutionStageIndex,
@@ -7,10 +8,12 @@ import {
   getSpeciesGroupId,
 } from '../data/speciesCatalog';
 import type {
+  BreedingZoneItemId,
   BreedingZoneState,
   Egg,
   HabitatId,
   HabitatState,
+  PokemonGender,
   PokemonInstance,
   SaveState,
   Species,
@@ -24,11 +27,13 @@ import {
   INCUBATOR_UNLOCK_COSTS,
   INITIAL_BREEDING_ZONES_PER_HABITAT,
   INITIAL_INCUBATORS_PER_HABITAT,
+  ITEM_EVOLUTION_RULES,
   MAX_BACKLOG_PER_GROUP,
   MAX_BREEDERS_PER_SPECIES,
   MAX_BREEDING_ZONES_BY_LEVEL,
   MAX_INCUBATORS_BY_LEVEL,
   type ActionResult,
+  type ItemEvolutionRule,
 } from './constants';
 import { calculateVisitorCaptureReward } from './economyEngine';
 import {
@@ -56,6 +61,7 @@ export function makeDefaultBreedingZone(habitatId: HabitatId, index: number): Br
     autoRelease: false,
     autoReleaseShinies: false,
     autoReleaseFinalStageOnly: false,
+    equippedItemId: null,
   };
 }
 
@@ -125,6 +131,66 @@ export interface HabitatEvolutionPreview {
   targetSpeciesId: number;
   targetName: string;
   isDiscovered: boolean;
+  source?: 'habitat' | 'item';
+  itemName?: string;
+}
+
+/**
+ * Devuelve el ID de la evolución determinada por un objeto permanente equipado en la Zona de Cría,
+ * o `null` si no aplica (por especie, género o si la especie destino no está activa en catálogo).
+ */
+export function getItemEvolutionTarget(
+  speciesId: number,
+  equippedItemId: BreedingZoneItemId | null | undefined,
+  gender?: PokemonGender,
+  rulesTable: Readonly<
+    Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRule>>>>
+  > = ITEM_EVOLUTION_RULES,
+): number | null {
+  if (!equippedItemId) return null;
+  const speciesRules = rulesTable[speciesId];
+  if (!speciesRules) return null;
+  const rule = speciesRules[equippedItemId];
+  if (!rule) return null;
+  if (rule.requiredGender && gender !== rule.requiredGender) return null;
+  if (!getSpeciesById(rule.targetSpeciesId)) return null;
+  return rule.targetSpeciesId;
+}
+
+/**
+ * Devuelve la vista previa sin spoilers de la evolución en una Zona de Cría,
+ * respetando la prioridad explícita: objeto equipado > entorno del hábitat.
+ */
+export function getZoneEvolutionPreview(
+  speciesId: number,
+  habitatId: HabitatId | null | undefined,
+  equippedItemId: BreedingZoneItemId | null | undefined,
+  discoveredSpeciesIds: readonly number[],
+  gender?: PokemonGender,
+): HabitatEvolutionPreview | null {
+  const itemTargetId = getItemEvolutionTarget(speciesId, equippedItemId, gender);
+  if (itemTargetId !== null) {
+    const targetSpecies = getSpeciesById(itemTargetId);
+    if (targetSpecies) {
+      return {
+        targetSpeciesId: itemTargetId,
+        targetName: targetSpecies.name,
+        isDiscovered: discoveredSpeciesIds.includes(itemTargetId),
+        source: 'item',
+        itemName: getBreedingItemById(equippedItemId)?.name,
+      };
+    }
+  }
+
+  const habitatPreview = getHabitatEvolutionPreview(speciesId, habitatId, discoveredSpeciesIds);
+  if (habitatPreview) {
+    return {
+      ...habitatPreview,
+      source: 'habitat',
+    };
+  }
+
+  return null;
 }
 
 /**
@@ -296,9 +362,11 @@ export function detachPokemonFromAllZonesAndHabitats(
         : zone.queueUids;
       const isNowEmpty = nextBreederUids.length === 0 && nextQueueUids.length === 0;
       const hasZoneEgg = state.eggs.some((egg) => egg.breedingZoneId === zone.id);
+      const shouldResetZone = isNowEmpty && !hasZoneEgg;
       return {
         ...zone,
-        groupId: isNowEmpty && !hasZoneEgg ? null : zone.groupId,
+        groupId: shouldResetZone ? null : zone.groupId,
+        equippedItemId: shouldResetZone ? null : zone.equippedItemId,
         breederUids: nextBreederUids,
         queueUids: nextQueueUids,
         breedingProgress: inBreeders || isNowEmpty ? 0 : zone.breedingProgress,
@@ -502,6 +570,7 @@ export function clearBreedingZone(
     (z) => ({
       ...z,
       groupId: null,
+      equippedItemId: null,
       breederUids: [],
       queueUids: [],
       breedingProgress: 0,

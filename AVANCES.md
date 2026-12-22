@@ -1170,3 +1170,30 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 46 queda cerrado y fusionado en `main` en `v0.47.0` (`eslint` 0/0, `vitest` 114/114 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+---
+
+## [v0.48.0] - Paso 47.0: Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex en PC
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Reubicado **`SafariDex`** como sub-pestaña dentro de **`PC`** (`📦 Almacén PC` / `📖 SafariDex`) incorporando una **guía evolutiva sin spoilers** por especie (nivel, hábitat/entorno, objeto, hora, género/aleatorio), liberando la 4.ª pestaña principal para la nueva **`🏪 Tienda`**.
+- Creada la **Tienda de Objetos Permanentes por Unidades (`1 unidad = 1 Zona de Cría` a la vez, no consumibles)** con **7 Objetos Evolutivos** (`₽`, todos disponibles y equipables listos para las ramas del Paso 48) y **5 Objetos Especiales de Cría/Entrenamiento** (`₽ + PE`, activos de inmediato: *Piedra Eterna*, *Huevo Suerte*, *Campana Alivio*, *Amuleto Oval* y *Lazo Destino*).
+- Añadido el **slot individual de objeto por Zona de Cría** (`BreedingZoneState.equippedItemId?`), motor genérico `ITEM_EVOLUTION_RULES` con prioridad explícita `objeto > hábitat > lineal`, devolución automática al inventario al retirar/cambiar objeto o vaciar la zona, y herramienta de pruebas locales (`+100.000 ₽` / `+100 PE`) en `SettingsModal.tsx` exclusivamente bajo `import.meta.env.DEV`.
+- Intercambiados en `PLAN_DE_ACCION.md` los antiguos Pasos 48 y 49 para priorizar la reactivación de formas regionales y ramas evolutivas en el nuevo **Paso 48.0**.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo y Esquema (`src/data/items.ts`, `src/types/index.ts`, `src/engine/constants.ts`):**
+  - Añadidos `BreedingZoneItemId`, `SaveState.ownedZoneItems?` (con fallback retrocompatible a `unlockedItems?`) y `BreedingZoneState.equippedItemId?` manteniendo `saveVersion: 2`.
+  - Definidos `BREEDING_SHOP_ITEMS`, `ITEM_EVOLUTION_RULES` y multiplicadores de objetos especiales (`LUCKY_EGG_XP_MULTIPLIER = 2`, `SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER = 1.5`, `OVAL_CHARM_INCUBATION_FACTOR = 0.75`, `DESTINY_KNOT_EXTRA_INHERITED_IVS = 1`).
+- **Motor Puro (`src/engine/shopEngine.ts`, `breedingEngine.ts`, `evolutionEngine.ts`, `breedingZoneEngine.ts`, `habitatEngine.ts`):**
+  - `shopEngine.ts`: compra por unidades a precio fijo (`buyShopItem`), cálculo derivado en vivo `getEquippedItemCount`/`getAvailableItemCount` (fuente única de verdad sin desincronizaciones) y `setBreedingZoneEquippedItem` validando stock libre.
+  - Limpieza automática de `equippedItemId: null` al vaciar una Zona de Cría en `detachPokemonFromAllZonesAndHabitats`, `clearBreedingZone` y `detachPokemonFromContainers`.
+  - Efectos de objetos especiales integrados en `processLevelingAndEvolutionTick` (`2× XP` con Huevo Suerte), `processBreedingTick` (`×1,5` con Campana Alivio) y `createEggFromParents` (Piedra Eterna `50/50`, Lazo Destino `5 IVs + 1 variable`, Amuleto Oval `-25 %` incubación), más `getSpeciesEvolutionGuide()` y `getZoneEvolutionPreview()`.
+- **UI y Tests (`src/input/types.ts`, `src/components/NavBar.tsx`, `src/App.tsx`, `src/views/ShopView.tsx`, `src/views/SafariDexView.tsx`, `src/components/BreedingZoneDetail.tsx`, `src/components/HabitatBreedingPanel.tsx`, `src/components/SettingsModal.tsx`, `src/store/gameStore.ts`, `tests/engine/shopAndZoneItems.test.ts`):**
+  - Suite Vitest ampliada a **119/119 tests** en verde (`18/18` archivos).
+
+### 3. Resultado Operativo
+- El Paso 47 queda cerrado y fusionado en `main` en `v0.48.0` (`eslint` 0/0, `vitest` 119/119 y `tsc -b && vite build` PWA 53 entradas en verde).

@@ -1,6 +1,11 @@
 # Paso 47.0 — Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex en PC
 
-* **Estado:** Pendiente (listo para revisión con `siguiente paso` y ejecución tras `"procede"`)
+* **Estado:** Implementado y congelado en `main` (`v0.48.0`, rama `paso-47` fusionada y eliminada)
+* **Decisiones finales consolidadas:**
+  - Intercambio en `PLAN_DE_ACCION.md` de los antiguos Pasos 48 y 49: el nuevo **Paso 48.0** reactiva Formas Regionales y Ramas Evolutivas, y el nuevo **Paso 49.0** aborda el Rediseño Visual de la Zona de Cría.
+  - Inventario por unidades permanentes (`SaveState.ownedZoneItems?`, 1 unidad = 1 Zona de Cría a la vez a precio fijo; al retirar o vaciar la zona, la unidad vuelve automáticamente al inventario).
+  - Objetos Evolutivos (`₽`) + Objetos Especiales de Cría (`₽ + PE`, activos de inmediato: `Piedra Eterna`, `Huevo Suerte`, `Campana Alivio`, `Amuleto Oval`, `Lazo Destino`).
+  - Herramienta de inyección de recursos (`+100.000 ₽` / `+100 PE`) en `SettingsModal.tsx` exclusivamente bajo `import.meta.env.DEV` (eliminada automáticamente en producción).
 * **Rama prevista:** `paso-47` (desde `main` `v0.47.0`)
 * **Nivel de Complejidad:** Media-Alta (reestructuración de navegación principal a 4 pestañas con `SafariDex` como sub-pestaña de `PC`, guía evolutiva sin spoilers, nueva pestaña `🏪 Tienda` de objetos evolutivos **no consumibles**, equipamiento individual por **Zona de Cría** en `BreedingZoneState` y motor genérico de evoluciones por objeto en `evolutionEngine.ts`).
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (equilibrio óptimo entre arquitectura React/UI limpia en `NavBar`, `PcHubView`, nueva `ShopView`, `BreedingZoneDetail` y lógica determinista en `evolutionEngine.ts` + Vitest).

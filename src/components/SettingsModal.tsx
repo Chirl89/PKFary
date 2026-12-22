@@ -229,6 +229,42 @@ export function SettingsModal({
             )}
           </section>
 
+          {import.meta.env.DEV && (
+            <section className="space-y-2 rounded-2xl border border-amber-500/35 bg-amber-950/20 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-amber-200">
+                  🛠️ Pruebas locales (Solo Dev)
+                </h3>
+                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                  Oculto en producción
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => store.devAddResources(100_000, 0)}
+                  className="min-h-11 rounded-xl bg-amber-400 px-3.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
+                >
+                  +100.000 ₽
+                </button>
+                <button
+                  type="button"
+                  onClick={() => store.devAddResources(0, 100)}
+                  className="min-h-11 rounded-xl bg-fuchsia-400 px-3.5 text-xs font-bold text-slate-950 hover:bg-fuchsia-300"
+                >
+                  +100 PE
+                </button>
+                <button
+                  type="button"
+                  onClick={() => store.devAddResources(100_000, 100)}
+                  className="min-h-11 rounded-xl border border-amber-400/50 bg-slate-900 px-3.5 text-xs font-bold text-amber-200 hover:bg-slate-800"
+                >
+                  +100.000 ₽ y +100 PE
+                </button>
+              </div>
+            </section>
+          )}
+
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

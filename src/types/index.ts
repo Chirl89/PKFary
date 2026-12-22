@@ -167,6 +167,8 @@ export interface BreedingZoneState {
   autoRelease: boolean;
   autoReleaseShinies: boolean;
   autoReleaseFinalStageOnly: boolean;
+  /** Objeto permanente equipado en esta Zona de Cría (afecta a pareja y cola), o `null`. */
+  equippedItemId?: BreedingZoneItemId | null;
 }
 
 export interface HabitatState {
@@ -269,6 +271,24 @@ export type CraftableItemId =
   | 'incubator_tonic'
   | 'safari_candy';
 
+export type EvolutionShopItemId =
+  | 'piedra_solar'
+  | 'roca_del_rey'
+  | 'piedra_alba'
+  | 'mineral_negro'
+  | 'manzana_dulce'
+  | 'manzana_melosa'
+  | 'armadura_maldita';
+
+export type SpecialBreedingItemId =
+  | 'piedra_eterna'
+  | 'huevo_suerte'
+  | 'campana_alivio'
+  | 'amuleto_oval'
+  | 'lazo_destino';
+
+export type BreedingZoneItemId = EvolutionShopItemId | SpecialBreedingItemId;
+
 export type ItemId = CropId | CraftableItemId;
 
 export interface GardenPlot {
@@ -320,6 +340,10 @@ export interface SaveState {
   gardenPlots?: GardenPlot[];
   inventory?: Partial<Record<ItemId, number>>;
   activeBuffs?: ActiveBuff[];
+  /** Objetos permanentes (no consumibles) desbloqueados en la Tienda (compatibilidad). */
+  unlockedItems?: BreedingZoneItemId[];
+  /** Cantidad de unidades permanentes compradas por objeto (1 unidad = 1 Zona de Cría a la vez). */
+  ownedZoneItems?: Partial<Record<BreedingZoneItemId, number>>;
 }
 
 export type ImportSaveResult =

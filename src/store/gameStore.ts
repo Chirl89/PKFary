@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { HABITAT_MAP } from '../data/habitats';
+import { getBreedingItemById } from '../data/items';
 import { CROP_MAP, RECIPE_MAP } from '../data/recipes';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
@@ -11,6 +12,7 @@ import {
   buyEggFromShop,
   buyHabitatBreedingZone,
   buyHabitatIncubator,
+  buyShopItem,
   chooseEvolutionBranch,
   clearBreedingZone,
   craftRecipe,
@@ -35,6 +37,7 @@ import {
   replaceBreederInBreedingZone,
   replaceBreederInGroup,
   rollReasonableStarterIvs,
+  setBreedingZoneEquippedItem,
   simulateTick,
   STARTER_INITIAL_LEVEL,
   startExpedition,
@@ -68,6 +71,7 @@ import {
   LocalSaveRepository,
 } from '../persistence/localSaveRepository';
 import type {
+  BreedingZoneItemId,
   BreedingZoneState,
   CraftableItemId,
   CropId,
@@ -1110,6 +1114,53 @@ export class GameStore {
     return this.applyEngineResult(
       buyEggFromShop(this.snapshot.state, offerId),
       '🥚 ¡Huevo comprado y colocado en la incubadora de tienda!',
+    );
+  };
+
+  buyShopItem = (itemId: BreedingZoneItemId): boolean => {
+    const item = getBreedingItemById(itemId);
+    const result = buyShopItem(this.snapshot.state, itemId);
+    const totalOwned = result.ok ? (result.state.ownedZoneItems?.[itemId] ?? 1) : 0;
+    return this.applyEngineResult(
+      result,
+      item
+        ? `${item.icon} ${item.name} comprado (Total: ${totalOwned}).`
+        : '¡Objeto comprado!',
+    );
+  };
+
+  setBreedingZoneEquippedItem = (
+    habitatId: HabitatId,
+    zoneId: string,
+    itemId: BreedingZoneItemId | null,
+  ): boolean => {
+    const item = getBreedingItemById(itemId);
+    return this.applyEngineResult(
+      setBreedingZoneEquippedItem(this.snapshot.state, habitatId, zoneId, itemId),
+      item
+        ? `${item.icon} ${item.name} equipado en esta Zona de Cría.`
+        : 'Objeto retirado de esta Zona de Cría.',
+    );
+  };
+
+  /** Herramienta exclusiva de desarrollo (`import.meta.env.DEV`): inyecta ₽ y/o PE para pruebas locales. */
+  devAddResources = (moneyDelta: number, specialPointsDelta: number): boolean => {
+    if (!import.meta.env.DEV) return false;
+    const nextMoney = Math.max(0, this.snapshot.state.money + moneyDelta);
+    const nextPe = Math.max(0, this.snapshot.state.specialPoints + specialPointsDelta);
+    const parts: string[] = [];
+    if (moneyDelta > 0) parts.push(`+${moneyDelta.toLocaleString('es-ES')} ₽`);
+    if (specialPointsDelta > 0) parts.push(`+${specialPointsDelta} PE`);
+    return this.applyEngineResult(
+      {
+        ok: true,
+        state: {
+          ...this.snapshot.state,
+          money: nextMoney,
+          specialPoints: nextPe,
+        },
+      },
+      parts.length > 0 ? `🛠️ Dev: ${parts.join(' · ')} añadidos.` : undefined,
     );
   };
 
