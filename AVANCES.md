@@ -1268,3 +1268,26 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - Ajuste fusionado en `main` en `v0.50.1` (`eslint` 0/0, `vitest` 123/123 y `tsc -b && vite build` PWA 77 entradas en verde).
+
+
+---
+
+## [v0.51.0] - Paso 50.0: Autosustitución de Padres, Control de Mejores en Cola y Alertas `⚠️` en Cascada
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Añadido el toggle **`Autosustituir padres por mejores 🔄`** (`autoReplaceBreeders`) dentro de `⚙️ Opciones de Zona de Cría`: cuando una cría en etapa final de la cola supera al progenitor actual del mismo género (o aparece pareja natural frente a Ditto), lo sustituye automáticamente (asumiendo el reinicio de afinidad) y envía al progenitor anterior al hábitat (protegiendo siempre a Ditto único y a Shinies intocables hacia el PC).
+- Implementada la regla de **mejor candidato pendiente por género** cuando `autoReplaceBreeders` y `autoRelease` están activos: la cola conserva únicamente el mejor pre-evolucionado de cada género (`1 ♂`, `1 ♀` o `1` sin género), liberando al hábitat cualquier candidato inferior del mismo género (ej. `+3` desplazado por `+4`).
+- Añadido el toggle **`Guardar mejores en cola`** (`autoReleaseKeepUpgrades`, por defecto `true`) para permitir zonas de producción pura donde todas las crías no-intocables salen al hábitat.
+- Implantada la **cascada visual de alertas `⚠️`** en los 3 niveles solicitados (`🌿 Hábitats` en `NavBar` → listado de hábitats en panel `2×9` PC y desplegable móvil → botón `🧬 Zonas de Cría` y tarjeta concreta de zona) con alto contraste (`bg-slate-950` + borde ámbar), retirado el contador legacy obsoleto de `📦 PC` y restaurado el botón `⏩ +2 horas` (`devFastForwardSeconds(7200)`) en el panel solo-dev de Ajustes.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Esquema y Motor (`src/types/index.ts`, `src/engine/breedingZoneEngine.ts`, `src/engine/incubationEngine.ts`, `src/engine/evolutionEngine.ts`):**
+  - Añadidos `autoReleaseKeepUpgrades?: boolean` y `autoReplaceBreeders?: boolean` en `BreedingZoneState` (100 % retrocompatible con `saveVersion: 2`).
+  - Añadidos `trySendPokemonToHabitatDirectly()`, `applyAutoReplaceBreedersForZone()`, `getHabitatBreedingAttentionCount()` y `getTotalBreedingAttentionCount()`, ejecutando `applyAutoReplaceBreedersForZone` antes que `enforceAutoReleaseForBreedingZone` al activar la opción, eclosionar un huevo o evolucionar un miembro de la cola, e incluyendo `missingEvolutionItem` y `pendingEvolution` en `needsAttention`.
+- **Store, UI y Tests (`src/store/gameStore.ts`, `src/components/BreedingZoneDetail.tsx`, `src/components/HabitatBreedingPanel.tsx`, `src/views/HabitatsView.tsx`, `src/components/NavBar.tsx`, `src/App.tsx`, `src/components/SettingsModal.tsx`, `tests/engine/breedingZonesV2.test.ts`):**
+  - Eliminado `evaluationBadge`/`countGroupsNeedingAttention` de `NavBar` y `App.tsx`, añadidos badges `⚠️` de alto contraste y 3 nuevos tests deterministas en Vitest (**126/126 tests** en verde).
+
+### 3. Resultado Operativo
+- El Paso 50 queda cerrado y fusionado en `main` en `v0.51.0` (`eslint` 0/0, `vitest` 126/126 y `tsc -b && vite build` PWA 77 entradas en verde).

@@ -1039,7 +1039,11 @@ export class GameStore {
     patch: Partial<
       Pick<
         BreedingZoneState,
-        'autoRelease' | 'autoReleaseShinies' | 'autoReleaseFinalStageOnly'
+        | 'autoRelease'
+        | 'autoReleaseShinies'
+        | 'autoReleaseFinalStageOnly'
+        | 'autoReleaseKeepUpgrades'
+        | 'autoReplaceBreeders'
       >
     >,
   ): boolean => {
@@ -1190,6 +1194,61 @@ export class GameStore {
       },
       `🛠️ Dev: ${sp.name} Nv. ${level} añadido al PC.`,
     );
+  };
+
+  /** Herramienta exclusiva de desarrollo (`import.meta.env.DEV`): adelanta la simulación `seconds` segundos. */
+  devFastForwardSeconds = (seconds: number): boolean => {
+    if (!import.meta.env.DEV || seconds <= 0) return false;
+    const nowIso = new Date().toISOString();
+    const result = simulateTick(this.snapshot.state, seconds);
+    const nextState: SaveState = {
+      ...result.state,
+      updatedAt: nowIso,
+    };
+
+    const newHatches = this.extractHatchEvents(result);
+    const mergedHatches =
+      newHatches.length > 0
+        ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(0, MAX_RECENT_HATCHES)
+        : this.snapshot.recentHatches;
+
+    const newReports = this.extractVisitorReportsFromTick(result, nowIso);
+    const mergedVisitorReports = this.mergeVisitorReports(
+      this.snapshot.visitorReports,
+      newReports,
+    );
+
+    const hoursLabel =
+      seconds >= 3600 && seconds % 3600 === 0
+        ? `${seconds / 3600} h`
+        : `${Math.round(seconds / 60)} min`;
+
+    this.snapshot = {
+      ...this.snapshot,
+      state: nextState,
+      recentHatches: mergedHatches,
+      visitorReports: mergedVisitorReports,
+      unreadVisitorReportsCount:
+        newReports.length > 0
+          ? Math.min(
+              MAX_VISITOR_REPORTS,
+              this.snapshot.unreadVisitorReportsCount + newReports.length,
+            )
+          : this.snapshot.unreadVisitorReportsCount,
+      offlineSummary:
+        seconds >= OFFLINE_SUMMARY_MIN_SECONDS
+          ? this.buildOfflineSummary(result)
+          : this.snapshot.offlineSummary,
+      feedback: {
+        kind: 'ok',
+        text: `🛠️ Dev: +${hoursLabel} simuladas (${result.hatched.length} huevos, ${result.evolved.length} evos, ${result.visitorCaptures.length} capturas).`,
+      },
+    };
+    this.dirtySinceLastSave = true;
+    this.persistNow();
+    this.emitMutation('debounced', 'dev_fast_forward', true);
+    this.emit();
+    return true;
   };
 
   refreshEggShop = (): boolean => {

@@ -3,9 +3,9 @@ import { getExpeditionZoneById } from './data/expeditions';
 import { getRegionDexProgress, isRegionUnlocked } from './data/regions';
 import {
   calculateSafariEconomySnapshot,
-  countGroupsNeedingAttention,
   getRegionLockReason,
   getStarterExpeditionPasses,
+  getTotalBreedingAttentionCount,
   type KantoStarterSpeciesId,
   type StartExpeditionOptions,
 } from './engine';
@@ -293,8 +293,8 @@ export function App() {
 
   const economy = useMemo(() => calculateSafariEconomySnapshot(state), [state]);
 
-  const attentionGroupsCount = useMemo(
-    () => countGroupsNeedingAttention(state),
+  const habitatsAttentionCount = useMemo(
+    () => getTotalBreedingAttentionCount(state),
     [state],
   );
 
@@ -326,7 +326,7 @@ export function App() {
       <NavBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        evaluationBadge={attentionGroupsCount}
+        habitatsAttentionCount={habitatsAttentionCount}
         hasActiveExpedition={activeExpedition !== null}
       />
 

@@ -268,6 +268,13 @@ export function SettingsModal({
                 >
                   +⚡ Pikachu Nv. 30 (PC)
                 </button>
+                <button
+                  type="button"
+                  onClick={() => store.devFastForwardSeconds(7200)}
+                  className="min-h-11 rounded-xl border border-sky-400/50 bg-sky-400/15 px-3.5 text-xs font-bold text-sky-200 hover:bg-sky-400/25"
+                >
+                  ⏩ +2 horas
+                </button>
               </div>
             </section>
           )}

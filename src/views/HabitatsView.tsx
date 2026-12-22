@@ -4,7 +4,7 @@ import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateIvPercent,
   calculateVisitorCaptureReward,
-  evaluateBreedingZoneStatus,
+  getHabitatBreedingAttentionCount,
   getHabitatBreedingEggs,
   getHabitatBreedingZones,
   getHabitatCapacityForLevel,
@@ -175,23 +175,35 @@ export function HabitatsView({
       : selectedState.capacity;
   const nextCapacityGain = Math.max(0, nextLevelCapacity - selectedState.capacity);
 
+  const breedingAttentionByHabitat = useMemo(() => {
+    const map = {} as Record<HabitatId, number>;
+    for (const h of HABITATS) {
+      map[h.id] = getHabitatBreedingAttentionCount(state, h.id);
+    }
+    return map;
+  }, [state]);
+
+  const totalBreedingAttention = useMemo(
+    () => Object.values(breedingAttentionByHabitat).reduce((sum, n) => sum + n, 0),
+    [breedingAttentionByHabitat],
+  );
+
   const selectedBreedingMeta = useMemo(() => {
     if (!selectedState.unlocked) return null;
     const zones = getHabitatBreedingZones(selectedState);
     const occupied = zones.filter((z) => z.groupId !== null).length;
     const eggsCount = getHabitatBreedingEggs(state, selectedHabitatId).length;
     const incCap = getHabitatIncubatorCount(selectedState);
-    const hasAttention = zones.some(
-      (z) => evaluateBreedingZoneStatus(state, selectedHabitatId, z).needsAttention,
-    );
+    const attentionCount = breedingAttentionByHabitat[selectedHabitatId] ?? 0;
     return {
       zonesCount: zones.length,
       occupied,
       eggsCount,
       incCap,
-      hasAttention,
+      attentionCount,
+      hasAttention: attentionCount > 0,
     };
-  }, [selectedHabitatId, selectedState, state]);
+  }, [breedingAttentionByHabitat, selectedHabitatId, selectedState, state]);
 
   return (
     <section className="space-y-4 lg:grid lg:grid-cols-[296px_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
@@ -239,6 +251,7 @@ export function HabitatsView({
               selectedState.unlocked &&
               selectedState.pokemonUids.length >= selectedState.capacity;
             const isSelectedAffordable = !selectedState.unlocked && state.money >= nextUnlockCost;
+            const selectedAttention = breedingAttentionByHabitat[selectedHabitatId] ?? 0;
 
             return (
               <button
@@ -268,6 +281,15 @@ export function HabitatsView({
                           🔒
                         </span>
                       )}
+                      {selectedAttention > 0 && (
+                        <span
+                          className="rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+                          title={`${selectedAttention} zona(s) de cría requieren atención`}
+                          aria-label="Zona de cría requiere atención"
+                        >
+                          ⚠️ {selectedAttention}
+                        </span>
+                      )}
                     </div>
                     <div className="truncate text-xs text-slate-400">
                       {selectedState.unlocked ? (
@@ -285,7 +307,15 @@ export function HabitatsView({
                     </div>
                   </div>
                 </div>
-                <span className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-200">
+                <span className="flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-200">
+                  {totalBreedingAttention > selectedAttention && (
+                    <span
+                      className="rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+                      title={`${totalBreedingAttention} zona(s) de cría con avisos en tus hábitats`}
+                    >
+                      ⚠️ {totalBreedingAttention}
+                    </span>
+                  )}
                   <span>{isMobileDropdownOpen || reorderingActive ? '▴' : '▾'}</span>
                 </span>
               </button>
@@ -304,6 +334,7 @@ export function HabitatsView({
                 const isSelected = habitat.id === selectedHabitatId;
                 const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
                 const affordable = !hState.unlocked && state.money >= nextUnlockCost;
+                const attentionCount = breedingAttentionByHabitat[habitat.id] ?? 0;
                 const orderIdx = unlockedIndexById.get(habitat.id);
                 const canMoveUp = orderIdx !== undefined && orderIdx > 0;
                 const canMoveDown =
@@ -316,7 +347,9 @@ export function HabitatsView({
                       isSelected
                         ? 'border-emerald-400 bg-slate-800/95 shadow-sm'
                         : hState.unlocked
-                          ? 'border-slate-800 bg-slate-900/80'
+                          ? attentionCount > 0
+                            ? 'border-amber-400/50 bg-slate-900/90'
+                            : 'border-slate-800 bg-slate-900/80'
                           : affordable
                             ? 'border-emerald-500/40 bg-slate-950/85'
                             : 'border-slate-800/70 bg-slate-950/75 opacity-80'
@@ -350,6 +383,15 @@ export function HabitatsView({
                           ) : (
                             <span className="text-[10px] text-slate-400" aria-label="Bloqueado">
                               🔒
+                            </span>
+                          )}
+                          {attentionCount > 0 && (
+                            <span
+                              className="rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-amber-300"
+                              title={`${attentionCount} zona(s) de cría requieren atención`}
+                              aria-label="Zona de cría requiere atención"
+                            >
+                              ⚠️ {attentionCount}
                             </span>
                           )}
                         </div>
@@ -423,6 +465,7 @@ export function HabitatsView({
             const isSelected = habitat.id === selectedHabitatId;
             const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
             const affordable = !hState.unlocked && state.money >= nextUnlockCost;
+            const attentionCount = breedingAttentionByHabitat[habitat.id] ?? 0;
             const orderIdx = unlockedIndexById.get(habitat.id);
             const canMovePrev = orderIdx !== undefined && orderIdx > 0;
             const canMoveNext =
@@ -482,12 +525,16 @@ export function HabitatsView({
                 key={habitat.id}
                 type="button"
                 onClick={() => setSelectedHabitatId(habitat.id)}
-                title={`${habitat.name} (${habitat.type})`}
+                title={`${habitat.name} (${habitat.type})${
+                  attentionCount > 0 ? ` · ⚠️ ${attentionCount} zona(s) requieren atención` : ''
+                }`}
                 className={`flex min-h-12 items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition ${
                   isSelected
                     ? 'border-emerald-400 bg-slate-800/95 shadow-sm ring-1 ring-emerald-400/30'
                     : hState.unlocked
-                      ? 'border-slate-800 bg-slate-950/75 hover:border-slate-700 hover:bg-slate-800/70'
+                      ? attentionCount > 0
+                        ? 'border-amber-400/50 bg-slate-950/90 hover:border-amber-300 hover:bg-slate-800/75'
+                        : 'border-slate-800 bg-slate-950/75 hover:border-slate-700 hover:bg-slate-800/70'
                       : affordable
                         ? 'border-emerald-500/40 bg-slate-950/60 hover:border-emerald-400/70'
                         : 'border-slate-800/60 bg-slate-950/50 opacity-70 hover:opacity-100'
@@ -516,8 +563,18 @@ export function HabitatsView({
                   </div>
                   <div className="truncate text-[10px] text-slate-400">
                     {hState.unlocked ? (
-                      <span className={isFull ? 'font-semibold text-amber-300' : undefined}>
-                        {hState.pokemonUids.length}/{hState.capacity}
+                      <span className="flex items-center justify-between gap-1">
+                        <span className={isFull ? 'font-semibold text-amber-300' : undefined}>
+                          {hState.pokemonUids.length}/{hState.capacity}
+                        </span>
+                        {attentionCount > 0 && (
+                          <span
+                            className="shrink-0 rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[9px] leading-none font-bold text-amber-300"
+                            aria-label={`${attentionCount} zona(s) requieren atención`}
+                          >
+                            ⚠️{attentionCount > 1 ? ` ${attentionCount}` : ''}
+                          </span>
+                        )}
                       </span>
                     ) : (
                       <span className="flex items-center justify-between gap-1">
@@ -579,16 +636,25 @@ export function HabitatsView({
                 <button
                   type="button"
                   onClick={() => setHabitatSubView('breeding')}
-                  className="relative min-h-10 rounded-xl border border-indigo-400/50 bg-indigo-500/15 px-3 text-xs font-bold text-indigo-200 transition hover:bg-indigo-500/25 hover:text-white"
+                  className={`relative inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                    selectedBreedingMeta?.hasAttention
+                      ? 'border-amber-400/75 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25'
+                      : 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/25 hover:text-white'
+                  }`}
                 >
-                  🧬 Zonas de Cría ({selectedBreedingMeta?.occupied ?? 0}/
-                  {selectedBreedingMeta?.zonesCount ?? 1}) · 🥚{selectedBreedingMeta?.eggsCount ?? 0}
-                  /{selectedBreedingMeta?.incCap ?? 2}
+                  <span>
+                    🧬 Zonas de Cría ({selectedBreedingMeta?.occupied ?? 0}/
+                    {selectedBreedingMeta?.zonesCount ?? 1}) · 🥚{selectedBreedingMeta?.eggsCount ?? 0}
+                    /{selectedBreedingMeta?.incCap ?? 2}
+                  </span>
                   {selectedBreedingMeta?.hasAttention && (
                     <span
-                      className="ml-1.5 inline-block h-2 w-2 rounded-full bg-amber-400"
-                      aria-label="Requiere atención"
-                    />
+                      className="inline-flex items-center gap-0.5 rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[10px] leading-none font-bold text-amber-300"
+                      title={`${selectedBreedingMeta.attentionCount} zona(s) de cría requieren atención`}
+                      aria-label={`${selectedBreedingMeta.attentionCount} zona(s) de cría requieren atención`}
+                    >
+                      ⚠️ {selectedBreedingMeta.attentionCount}
+                    </span>
                   )}
                 </button>
               )}

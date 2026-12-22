@@ -11,11 +11,13 @@ import {
   createSeededRng,
   evaluateBreedingZoneStatus,
   findBreedingZone,
+  getHabitatBreedingAttentionCount,
   getHabitatBreedingEggs,
   getHabitatBreedingZones,
   getHabitatEvolutionPreview,
   getHabitatIncubatorCount,
   getPokemonExposureWarning,
+  getTotalBreedingAttentionCount,
   INCUBATION_SECONDS,
   processBreedingTick,
   processIncubationTick,
@@ -467,5 +469,173 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     const dittoEgg = processBreedingTick({ ...dittoTick.state, eggs: [] }, breedingDuration, rng);
     expect(dittoEgg.eggsCreated).toHaveLength(1);
     expect(findBreedingZone(dittoEgg.state, 'bicho', zoneId)!.affinityEstablished).toBe(false);
+  });
+
+  it('autosustituye padres por crías mejores en etapa final (reiniciando afinidad y enviando el anterior al hábitat, pero protegiendo Ditto y Shinies)', () => {
+    const rng = createSeededRng(5001);
+    const lowIvs = { hp: 5, atk: 5, def: 5, spa: 5, spd: 5, spe: 5 };
+    const highIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+
+    const oldMale = createPokemonInstance(
+      { speciesId: 12, level: 20, gender: 'M', ivs: lowIvs, nature: 'Seria', location: 'pc', habitatId: null },
+      rng,
+    );
+    const oldFemaleShiny = createPokemonInstance(
+      { speciesId: 12, level: 20, gender: 'F', ivs: lowIvs, nature: 'Seria', isShiny: true, location: 'pc', habitatId: null },
+      rng,
+    );
+    const betterMalePreEvo = createPokemonInstance(
+      { speciesId: 11, level: 9, gender: 'M', ivs: highIvs, nature: 'Modesta', location: 'pc', habitatId: null }, // Metapod Nv. 9 -> Butterfree al 10
+      rng,
+    );
+    const betterFemaleFinal = createPokemonInstance(
+      { speciesId: 12, level: 15, gender: 'F', ivs: highIvs, nature: 'Modesta', location: 'pc', habitatId: null },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState('bicho'),
+      pokemon: [oldMale, oldFemaleShiny, betterMalePreEvo, betterFemaleFinal],
+    };
+    const zoneId = getHabitatBreedingZones(state.habitats.bicho)[0].id;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, oldMale.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, oldFemaleShiny.uid, 'breeder') as { ok: true; state: SaveState }).state;
+
+    // Consolidamos afinidad antes de activar autosustitución
+    const tAff = processBreedingTick(state, BREEDING_CYCLE_SECONDS.fast, rng);
+    state = { ...tAff.state, eggs: [] };
+    expect(findBreedingZone(state, 'bicho', zoneId)!.affinityEstablished).toBe(true);
+
+    // Metemos la hembra mejor en cola (ya en etapa final) y el Metapod mejor en cola
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, betterFemaleFinal.uid, 'queue') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, betterMalePreEvo.uid, 'queue') as { ok: true; state: SaveState }).state;
+
+    // Activamos autosustitución: la hembra mejor reemplaza a la Shiny intocable inmediatamente
+    const optRes = updateBreedingZoneOptions(state, 'bicho', zoneId, { autoReplaceBreeders: true });
+    expect(optRes.ok).toBe(true);
+    if (!optRes.ok) return;
+    state = optRes.state;
+
+    const zoneAfterFemaleSwap = findBreedingZone(state, 'bicho', zoneId)!;
+    expect(zoneAfterFemaleSwap.breederUids).toContain(betterFemaleFinal.uid);
+    expect(zoneAfterFemaleSwap.breederUids).toContain(oldMale.uid);
+    // La penalización de afinidad debe haberse reiniciado
+    expect(zoneAfterFemaleSwap.affinityEstablished).toBe(false);
+    // La hembra Shiny anterior NO va al hábitat porque autoReleaseShinies=false -> vuelve al PC protegida
+    const retiredShiny = state.pokemon.find((p) => p.uid === oldFemaleShiny.uid)!;
+    expect(retiredShiny.location).toBe('pc');
+
+    // Al evolucionar Metapod a Butterfree (etapa final), sustituye automáticamente a oldMale y oldMale va al hábitat Bicho
+    const evoRes = processLevelingAndEvolutionTick(state, 600, rng);
+    state = evoRes.state;
+    const zoneAfterMaleSwap = findBreedingZone(state, 'bicho', zoneId)!;
+    expect(zoneAfterMaleSwap.breederUids).toContain(betterMalePreEvo.uid);
+    expect(zoneAfterMaleSwap.breederUids).not.toContain(oldMale.uid);
+    const retiredMale = state.pokemon.find((p) => p.uid === oldMale.uid)!;
+    expect(retiredMale.location).toBe('habitat');
+    expect(retiredMale.habitatId).toBe('bicho');
+  });
+
+  it('con autosustituir activo conserva en cola solo el mejor candidato pendiente por género (+4 desplaza a +3 al hábitat) y respeta autoReleaseKeepUpgrades=false', () => {
+    const rng = createSeededRng(5002);
+    const parentIvs = { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 };
+    const plus3Ivs = { hp: 13, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 };
+    const plus4Ivs = { hp: 14, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 };
+    const femaleUpIvs = { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 };
+
+    const father = createPokemonInstance(
+      { speciesId: 12, level: 20, gender: 'M', ivs: parentIvs, nature: 'Seria', location: 'pc', habitatId: null },
+      rng,
+    );
+    const mother = createPokemonInstance(
+      { speciesId: 12, level: 20, gender: 'F', ivs: parentIvs, nature: 'Seria', location: 'pc', habitatId: null },
+      rng,
+    );
+    // Pre-evoluciones en cola (Caterpie Nv. 1: no pueden sustituir aún)
+    const malePlus3 = createPokemonInstance(
+      { speciesId: 10, level: 1, gender: 'M', ivs: plus3Ivs, nature: 'Seria', location: 'pc', habitatId: null },
+      rng,
+    );
+    const malePlus4 = createPokemonInstance(
+      { speciesId: 10, level: 1, gender: 'M', ivs: plus4Ivs, nature: 'Seria', location: 'pc', habitatId: null },
+      rng,
+    );
+    const femaleBetter = createPokemonInstance(
+      { speciesId: 10, level: 1, gender: 'F', ivs: femaleUpIvs, nature: 'Seria', location: 'pc', habitatId: null },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState('bicho'),
+      pokemon: [father, mother, malePlus3, malePlus4, femaleBetter],
+    };
+    const zoneId = getHabitatBreedingZones(state.habitats.bicho)[0].id;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, father.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, mother.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, malePlus3.uid, 'queue') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, malePlus4.uid, 'queue') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, femaleBetter.uid, 'queue') as { ok: true; state: SaveState }).state;
+
+    // 1) Con autoRelease=true, autoReleaseKeepUpgrades=true, autoReplaceBreeders=true:
+    //    solo se queda el mejor de cada género (malePlus4 y femaleBetter), liberando malePlus3 al hábitat
+    const resAuto = updateBreedingZoneOptions(state, 'bicho', zoneId, {
+      autoRelease: true,
+      autoReleaseKeepUpgrades: true,
+      autoReplaceBreeders: true,
+    });
+    expect(resAuto.ok).toBe(true);
+    if (!resAuto.ok) return;
+    state = resAuto.state;
+
+    const zoneAfter = findBreedingZone(state, 'bicho', zoneId)!;
+    expect(zoneAfter.queueUids).toContain(malePlus4.uid);
+    expect(zoneAfter.queueUids).toContain(femaleBetter.uid);
+    expect(zoneAfter.queueUids).not.toContain(malePlus3.uid);
+    expect(state.pokemon.find((p) => p.uid === malePlus3.uid)?.location).toBe('habitat');
+
+    // 2) Al desactivar "Guardar mejores en cola" (autoReleaseKeepUpgrades=false):
+    //    malePlus4 y femaleBetter salen inmediatamente al hábitat
+    const resNoKeep = updateBreedingZoneOptions(state, 'bicho', zoneId, {
+      autoReleaseKeepUpgrades: false,
+    });
+    expect(resNoKeep.ok).toBe(true);
+    if (!resNoKeep.ok) return;
+    state = resNoKeep.state;
+
+    const zoneNoKeep = findBreedingZone(state, 'bicho', zoneId)!;
+    expect(zoneNoKeep.queueUids).toHaveLength(0);
+    expect(state.pokemon.find((p) => p.uid === malePlus4.uid)?.location).toBe('habitat');
+    expect(state.pokemon.find((p) => p.uid === femaleBetter.uid)?.location).toBe('habitat');
+  });
+
+  it('calcula los contadores de atención por hábitat y globales (incluyendo falta de objeto evolutivo)', () => {
+    const rng = createSeededRng(5003);
+    const growlithe = createPokemonInstance(
+      { speciesId: 58, level: 20, gender: 'M', location: 'pc', habitatId: null },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState('fuego'),
+      pokemon: [growlithe],
+    };
+    const zoneId = getHabitatBreedingZones(state.habitats.fuego)[0].id;
+    state = (assignPokemonToBreedingZone(state, 'fuego', zoneId, growlithe.uid, 'breeder') as { ok: true; state: SaveState }).state;
+
+    // Sin alertas iniciales
+    expect(getHabitatBreedingAttentionCount(state, 'fuego')).toBe(0);
+    expect(getTotalBreedingAttentionCount(state)).toBe(0);
+
+    // Al activar autoRelease + autoReleaseFinalStageOnly en Growlithe sin Piedra Fuego -> requiere atención
+    const resOpt = updateBreedingZoneOptions(state, 'fuego', zoneId, {
+      autoRelease: true,
+      autoReleaseFinalStageOnly: true,
+    });
+    expect(resOpt.ok).toBe(true);
+    if (!resOpt.ok) return;
+    state = resOpt.state;
+
+    expect(getHabitatBreedingAttentionCount(state, 'fuego')).toBe(1);
+    expect(getTotalBreedingAttentionCount(state)).toBe(1);
   });
 });

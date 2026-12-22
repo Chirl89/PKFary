@@ -167,6 +167,10 @@ export interface BreedingZoneState {
   autoRelease: boolean;
   autoReleaseShinies: boolean;
   autoReleaseFinalStageOnly: boolean;
+  /** Si es `false`, la autosuelta no conserva en cola las crías mejores que los padres (default `true`). */
+  autoReleaseKeepUpgrades?: boolean;
+  /** Si es `true`, sustituye automáticamente a los padres por crías mejores en etapa final (reinicia afinidad). */
+  autoReplaceBreeders?: boolean;
   /** Objeto evolutivo permanente equipado en esta Zona de Cría (piedras, manzanas, armaduras...), o `null`. */
   equippedEvolutionItemId?: EvolutionShopItemId | null;
   /** Objeto especial permanente equipado en esta Zona de Cría (Lazo Destino, Huevo Suerte...), o `null`. */
