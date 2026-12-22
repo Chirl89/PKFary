@@ -9,6 +9,58 @@ export const BREEDING_CANVAS_WIDTH = 480;
 export const BREEDING_CANVAS_HEIGHT = 160;
 export const BREEDING_FENCE_X = 120;
 
+export interface DedicatedBreedingZoneConfig {
+  fenceX: number;
+  nestCenterX: number;
+  breederBounds: { minX: number; maxX: number; minY: number; maxY: number };
+  queueBounds: { minX: number; maxX: number; minY: number; maxY: number };
+}
+
+/**
+ * Zonas de Cría que disponen de arte pixel-art dedicado SoulSilver (`public/breeding/<id>.webp`, 480×160).
+ * Cuando existe arte dedicado, NO se dibujan vallas, nidos, marcos ni props procedurales encima.
+ */
+export const DEDICATED_BREEDING_ZONES: Partial<Record<HabitatId, DedicatedBreedingZoneConfig>> = {
+  fuego: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 112, maxX: 174, minY: 54, maxY: 130 },
+    queueBounds: { minX: 218, maxX: 372, minY: 60, maxY: 130 },
+  },
+};
+
+export function hasDedicatedBreedingBackdrop(habitatId: HabitatId): boolean {
+  return Boolean(DEDICATED_BREEDING_ZONES[habitatId]);
+}
+
+export function getBreedingPenBounds(
+  habitatId: HabitatId,
+  pen: 'breeder' | 'queue',
+): { minX: number; maxX: number; minY: number; maxY: number } {
+  const dedicated = DEDICATED_BREEDING_ZONES[habitatId];
+  if (dedicated) {
+    return pen === 'breeder' ? dedicated.breederBounds : dedicated.queueBounds;
+  }
+  if (pen === 'breeder') {
+    return {
+      minX: 28,
+      maxX: BREEDING_FENCE_X - 24,
+      minY: 50,
+      maxY: BREEDING_CANVAS_HEIGHT - 22,
+    };
+  }
+  return {
+    minX: BREEDING_FENCE_X + 34,
+    maxX: BREEDING_CANVAS_WIDTH - 28,
+    minY: 50,
+    maxY: BREEDING_CANVAS_HEIGHT - 22,
+  };
+}
+
+export function getBreedingNestCenterX(habitatId: HabitatId): number {
+  return DEDICATED_BREEDING_ZONES[habitatId]?.nestCenterX ?? 62;
+}
+
 const SOURCE_TILE_PX = 32;
 const CROP_COLS = BREEDING_CANVAS_WIDTH / SOURCE_TILE_PX; // 15
 const CROP_ROWS = BREEDING_CANVAS_HEIGHT / SOURCE_TILE_PX; // 5
@@ -938,9 +990,21 @@ export function renderBreedingZoneStaticBackdrop(
   ctx: CanvasRenderingContext2D,
   habitatId: HabitatId,
   backdropImg: HTMLImageElement | null,
+  isDedicatedArt = false,
 ): void {
   const theme = BREEDING_BIOME_THEMES[habitatId];
   ctx.imageSmoothingEnabled = false;
+
+  // Arte dedicado SoulSilver (480×160): render puro sin overlays procedurales
+  if (
+    isDedicatedArt &&
+    backdropImg &&
+    backdropImg.naturalWidth > 0 &&
+    backdropImg.naturalHeight > 0
+  ) {
+    ctx.drawImage(backdropImg, 0, 0, BREEDING_CANVAS_WIDTH, BREEDING_CANVAS_HEIGHT);
+    return;
+  }
 
   // 1. Terreno base: recorte nativo 1:1 del mapa SoulSilver o patrón de respaldo
   if (

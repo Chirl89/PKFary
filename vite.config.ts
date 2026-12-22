@@ -51,7 +51,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
-        globIgnores: ['**/followers/**', '**/habitats/**'],
+        globIgnores: ['**/followers/**', '**/habitats/**', '**/breeding/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
@@ -60,7 +60,21 @@ export default defineConfig({
             options: {
               cacheName: 'pkfary-habitats-hgss-v3',
               expiration: {
-                maxEntries: 80,
+                maxEntries: 200,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /\/breeding\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pkfary-breeding-hgss-v1',
+              expiration: {
+                maxEntries: 40,
                 maxAgeSeconds: 60 * 60 * 24 * 90,
               },
               cacheableResponse: {

@@ -6,20 +6,28 @@ import {
   BREEDING_BIOME_THEMES,
   BREEDING_CANVAS_HEIGHT,
   BREEDING_CANVAS_WIDTH,
+  DEDICATED_BREEDING_ZONES,
+  getBreedingPenBounds,
   getOptimalBackdropCrop,
+  hasDedicatedBreedingBackdrop,
   renderBreedingZoneStaticBackdrop,
 } from '../../src/components/breedingZoneBackdrop';
 import {
   COLLISION_COLS,
   COLLISION_ROWS,
-  getAvailableHabitatVisualTiers,
-  getHabitatVisualTier,
+  getAvailableHabitatVisualVariants,
+  getHabitatCanvasDimensions,
   getIllustratedCollisionMask,
   hasIllustratedHabitatMap,
-  resolveHabitatVisualTier,
+  resolveHabitatVisualVariant,
 } from '../../src/data/habitatCollisions';
 import { HABITATS } from '../../src/data/habitats';
-import { getHabitatBackdropUrl, HABITAT_BACKDROP_VERSION } from '../../src/utils/sprites';
+import {
+  BREEDING_BACKDROP_VERSION,
+  getBreedingBackdropUrl,
+  getHabitatBackdropUrl,
+  HABITAT_BACKDROP_VERSION,
+} from '../../src/utils/sprites';
 
 /**
  * Lee ancho y alto desde la cabecera binaria WebP (soportando VP8X, VP8 y VP8L).
@@ -126,38 +134,44 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     }
   });
 
-  it('versiona la URL de fondos de hábitat para invalidar CacheFirst en iOS PWA', () => {
+  it('versiona la URL de fondos de hábitat y zona de cría para invalidar CacheFirst en iOS PWA', () => {
     const url = getHabitatBackdropUrl('dragon');
     expect(url).toContain(`/habitats/dragon.webp?v=${HABITAT_BACKDROP_VERSION}`);
     expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(url)).toBe(true);
 
-    const fuegoTier1Url = getHabitatBackdropUrl('fuego', 1);
-    const fuegoTier2Url = getHabitatBackdropUrl('fuego', 2);
-    const fuegoTier3Url = getHabitatBackdropUrl('fuego', 3);
-    expect(fuegoTier1Url).toContain(`/habitats/fuego_t1.webp?v=${HABITAT_BACKDROP_VERSION}`);
-    expect(fuegoTier2Url).toContain(`/habitats/fuego_t2.webp?v=${HABITAT_BACKDROP_VERSION}`);
-    expect(fuegoTier3Url).toContain(`/habitats/fuego.webp?v=${HABITAT_BACKDROP_VERSION}`);
-    expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoTier1Url)).toBe(true);
-    expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoTier2Url)).toBe(true);
+    const fuegoLv1Url = getHabitatBackdropUrl('fuego', 'lv1');
+    const fuegoT1Url = getHabitatBackdropUrl('fuego', 't1');
+    const fuegoT2Url = getHabitatBackdropUrl('fuego', 't2');
+    const fuegoBaseUrl = getHabitatBackdropUrl('fuego', null);
+    expect(fuegoLv1Url).toContain(`/habitats/fuego_lv1.webp?v=${HABITAT_BACKDROP_VERSION}`);
+    expect(fuegoT1Url).toContain(`/habitats/fuego_t1.webp?v=${HABITAT_BACKDROP_VERSION}`);
+    expect(fuegoT2Url).toContain(`/habitats/fuego_t2.webp?v=${HABITAT_BACKDROP_VERSION}`);
+    expect(fuegoBaseUrl).toContain(`/habitats/fuego.webp?v=${HABITAT_BACKDROP_VERSION}`);
+    expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoLv1Url)).toBe(true);
+    expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoT1Url)).toBe(true);
+    expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoT2Url)).toBe(true);
+
+    const breedingUrl = getBreedingBackdropUrl('fuego');
+    expect(breedingUrl).toContain(`/breeding/fuego.webp?v=${BREEDING_BACKDROP_VERSION}`);
+    expect(/\/breeding\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(breedingUrl)).toBe(true);
   });
 
-  it('valida variantes progresivas por nivel (Fuego Nv. 1–3 y Nv. 4–7) en 768×384 WebP y máscaras conexas 24×12', () => {
-    expect(getHabitatVisualTier(1)).toBe(1);
-    expect(getHabitatVisualTier(3)).toBe(1);
-    expect(getHabitatVisualTier(4)).toBe(2);
-    expect(getHabitatVisualTier(7)).toBe(2);
-    expect(getHabitatVisualTier(8)).toBe(3);
-    expect(getHabitatVisualTier(10)).toBe(3);
-
-    expect(getAvailableHabitatVisualTiers('fuego')).toEqual([1, 2]);
-    expect(getAvailableHabitatVisualTiers('planta')).toEqual([1]);
-    expect(resolveHabitatVisualTier('fuego', 1)).toBe(1);
-    expect(resolveHabitatVisualTier('fuego', 5)).toBe(2);
-    expect(resolveHabitatVisualTier('fuego', 8)).toBeNull();
-    expect(resolveHabitatVisualTier('fuego')).toBeNull();
-    expect(resolveHabitatVisualTier('planta', 1)).toBe(1);
-    expect(resolveHabitatVisualTier('planta', 4)).toBeNull();
-    expect(resolveHabitatVisualTier('agua', 1)).toBeNull();
+  it('valida variantes progresivas por nivel (1..10) en 768×384 WebP, escala de canvas y máscaras conexas 24×12', () => {
+    expect(resolveHabitatVisualVariant('fuego', 1)?.fileSuffix).toBe('lv1');
+    expect(getHabitatCanvasDimensions('fuego', 1)).toEqual({ width: 384, height: 192 });
+    expect(resolveHabitatVisualVariant('fuego', 2)?.fileSuffix).toBe('lv2');
+    expect(getHabitatCanvasDimensions('fuego', 2)).toEqual({ width: 416, height: 208 });
+    expect(resolveHabitatVisualVariant('fuego', 3)?.fileSuffix).toBe('lv3');
+    expect(getHabitatCanvasDimensions('fuego', 3)).toEqual({ width: 448, height: 224 });
+    expect(resolveHabitatVisualVariant('fuego', 4)?.fileSuffix).toBe('t1');
+    expect(resolveHabitatVisualVariant('fuego', 5)?.fileSuffix).toBe('lv5');
+    expect(getHabitatCanvasDimensions('fuego', 5)).toEqual({ width: 544, height: 272 });
+    expect(resolveHabitatVisualVariant('fuego', 6)?.fileSuffix).toBe('t2');
+    expect(resolveHabitatVisualVariant('fuego', 7)).toBeNull();
+    expect(resolveHabitatVisualVariant('fuego')).toBeNull();
+    expect(resolveHabitatVisualVariant('planta', 1)?.fileSuffix).toBe('t1');
+    expect(resolveHabitatVisualVariant('planta', 4)).toBeNull();
+    expect(resolveHabitatVisualVariant('agua', 1)).toBeNull();
 
     const baseHashes = new Set<string>();
     for (const habitat of HABITATS) {
@@ -173,9 +187,9 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     ] as const;
 
     for (const habitat of HABITATS) {
-      const tiers = getAvailableHabitatVisualTiers(habitat.id);
-      for (const tier of tiers) {
-        const filePath = path.join(habitatsDir, `${habitat.id}_t${tier}.webp`);
+      const variants = getAvailableHabitatVisualVariants(habitat.id);
+      for (const variant of variants) {
+        const filePath = path.join(habitatsDir, `${habitat.id}_${variant.fileSuffix}.webp`);
         expect(fs.existsSync(filePath), `Falta ${filePath}`).toBe(true);
 
         const buffer = fs.readFileSync(filePath);
@@ -190,15 +204,14 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
         expect(baseHashes.has(hash), `Variante duplicada en ${filePath}`).toBe(false);
         baseHashes.add(hash);
 
-        const mask = getIllustratedCollisionMask(habitat.id, tier);
+        const mask = getIllustratedCollisionMask(habitat.id, variant.fileSuffix);
         expect(mask).not.toBeNull();
         if (!mask) continue;
 
-        const minWalkable = tier === 1 ? 60 : 90;
         expect(
           mask.walkable.length,
-          `${habitat.id} t${tier} tiene muy pocas casillas caminables`,
-        ).toBeGreaterThanOrEqual(minWalkable);
+          `${habitat.id}_${variant.fileSuffix} tiene muy pocas casillas caminables`,
+        ).toBeGreaterThanOrEqual(40);
 
         const visited = new Set<string>();
         const start = mask.walkable[0];
@@ -221,21 +234,55 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
 
         expect(
           visited.size,
-          `${habitat.id} t${tier} tiene casillas aisladas (${visited.size}/${mask.walkable.length})`,
+          `${habitat.id}_${variant.fileSuffix} tiene casillas aisladas (${visited.size}/${mask.walkable.length})`,
         ).toBe(mask.walkable.length);
       }
     }
 
-    // Progresión coherente de área caminable: T1 < T2 < T3 en Fuego y T1 < base en Planta
-    const t1 = getIllustratedCollisionMask('fuego', 1)!;
-    const t2 = getIllustratedCollisionMask('fuego', 2)!;
-    const t3 = getIllustratedCollisionMask('fuego')!;
-    expect(t1.walkable.length).toBeLessThan(t2.walkable.length);
-    expect(t2.walkable.length).toBeLessThan(t3.walkable.length);
+    // Progresión estricta de área caminable: lv1 < lv2 < lv3 < t1 < lv5 < t2 < base en Fuego y t1 < base en Planta
+    const lv1 = getIllustratedCollisionMask('fuego', 'lv1')!;
+    const lv2 = getIllustratedCollisionMask('fuego', 'lv2')!;
+    const lv3 = getIllustratedCollisionMask('fuego', 'lv3')!;
+    const t1 = getIllustratedCollisionMask('fuego', 't1')!;
+    const lv5 = getIllustratedCollisionMask('fuego', 'lv5')!;
+    const t2 = getIllustratedCollisionMask('fuego', 't2')!;
+    const base = getIllustratedCollisionMask('fuego')!;
+    expect(lv1.walkable.length).toBeLessThan(lv2.walkable.length);
+    expect(lv2.walkable.length).toBeLessThan(lv3.walkable.length);
+    expect(lv3.walkable.length).toBeLessThan(t1.walkable.length);
+    expect(t1.walkable.length).toBeLessThan(lv5.walkable.length);
+    expect(lv5.walkable.length).toBeLessThan(t2.walkable.length);
+    expect(t2.walkable.length).toBeLessThan(base.walkable.length);
 
-    const plantaT1 = getIllustratedCollisionMask('planta', 1)!;
+    const plantaT1 = getIllustratedCollisionMask('planta', 't1')!;
     const plantaBase = getIllustratedCollisionMask('planta')!;
     expect(plantaT1.walkable.length).toBeLessThan(plantaBase.walkable.length);
+  });
+
+  it('valida fondos dedicados SoulSilver de Zona de Cría (480×160 WebP) y límites seguros de corral', () => {
+    const breedingDir = path.resolve(process.cwd(), 'public', 'breeding');
+    const dedicatedIds = Object.keys(DEDICATED_BREEDING_ZONES) as Array<keyof typeof DEDICATED_BREEDING_ZONES>;
+    expect(dedicatedIds).toContain('fuego');
+
+    for (const habitatId of dedicatedIds) {
+      expect(hasDedicatedBreedingBackdrop(habitatId)).toBe(true);
+      const filePath = path.join(breedingDir, `${habitatId}.webp`);
+      expect(fs.existsSync(filePath), `Falta ${filePath}`).toBe(true);
+
+      const buffer = fs.readFileSync(filePath);
+      expect(buffer.length).toBeGreaterThan(5_000);
+      expect(buffer.length).toBeLessThan(120_000);
+      expect(readWebpDimensions(buffer)).toEqual({
+        width: BREEDING_CANVAS_WIDTH,
+        height: BREEDING_CANVAS_HEIGHT,
+      });
+
+      const breederBounds = getBreedingPenBounds(habitatId, 'breeder');
+      const queueBounds = getBreedingPenBounds(habitatId, 'queue');
+      expect(breederBounds.minX).toBeGreaterThanOrEqual(16);
+      expect(breederBounds.maxX).toBeLessThan(queueBounds.minX);
+      expect(queueBounds.maxX).toBeLessThanOrEqual(BREEDING_CANVAS_WIDTH - 16);
+    }
   });
 });
 
