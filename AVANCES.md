@@ -1492,3 +1492,30 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 54 queda cerrado y fusionado en `main` en `v0.56.0` (`eslint` 0/0, `vitest` 136/136 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 56.0** (`pasos/paso_56.md`).
+
+
+---
+
+## [v0.57.0] - Paso 56.0: Sprites de Combate ChirlGold y Escena de Captura Safari HeartGold
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado (la generación de mapas `Nv. 6, 8, 9, 10` de Fuego y resto de biomas/zonas de cría pasa al **Paso 57.0**)
+
+### 1. Qué se ha hecho
+- Extraídos los **1.052/1.052 sprites frontales de combate** (`160×80` PNG = 2 frames de `80×80`, normal y shiny, `5,34 MB` totales, sin diferencia de género) y el icono oficial `24×24` de la **Safari Ball** directamente desde `Pokemon ChirlGold.nds` (`a/0/0/4` y `a/0/1/8`).
+- Integrados en exclusiva en `CaptureScene.tsx` mediante `BattlePokemonSprite` a escala entera **`2×` (`160×160` px)** con animación continua de 2 frames estilo combate HGSS y caché PWA `CacheFirst` (`pkfary-battle-hgss-v1`, 0 KB añadidos al precaché inicial).
+- Rediseñada por completo la escena de captura (`CaptureScene.tsx`) con la estética de **doble pantalla Nintendo DS de Pokémon HeartGold Safari**: horizonte pixel-art por bioma, placa de estado `.hgss-battle-plate` con barras integradas de *Captura %* y *Huida %*, cuadro de diálogo oficial `.hgss-window`, menú táctil inferior `.hgss-touch-tray` con 4 botones NDS (`.hgss-touch-btn`) e iconos pixel-art propios (`BaitIcon`, `MudIcon`, `RunBootIcon`), eliminando emojis de sistema.
+- Implementada la **secuencia animada completa de Safari Ball** (persistiendo el resultado en el motor al instante): lanzamiento en arco parabólico → apertura en 2 mitades (`OpenSafariBall`) con haz rojo/blanco y absorción del Pokémon → 3 botes amortiguados → 1 a 3 sacudidas pausadas (`1... 2... 3...`) → *clic* + 3 estrellitas doradas en captura o apertura + salida del Pokémon al escapar/huir, más toque en arena para saltar al instante y animaciones de Cebo/Lodo.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Extracción binaria NDS (`scripts/extract-battle-sprites.py`):**
+  - Decodificación 4bpp lineal de `a/0/0/4` (`pokegra`) con desencriptado LCG Gen 4 hacia delante (`seed = w[0]`, `seed = (seed * 0x41C64E6D + 0x6073) & 0xFFFF`), fallback automático a `base + 2` (hembra) en especies 100 % femeninas, soporte para paletas NCLR de 15 colores (`70 B`) y mapeo verificado visualmente de las 27 formas regionales (`10000..10026`, situando `#10020 Basculin Raya Blanca` en el slot `1198`).
+  - Extracción de `public/battle/safari_ball.png` (`24×24`) desde `a/0/1/8` (`ítem #5` vía `arm9`).
+- **UI, Caché PWA y Animaciones (`src/components/BattlePokemonSprite.tsx`, `src/components/CaptureScene.tsx`, `src/components/PixelIcons.tsx`, `src/utils/sprites.ts`, `src/index.css`, `vite.config.ts`):**
+  - `BattlePokemonSprite` renderiza la tira `160×80` a `320×160` dentro de un marco `160×160` desplazando `-50%` con `steps(1, end)` y fallback automático a `PokemonSprite`.
+  - Excluido `**/battle/**` de `globIgnores` en `vite.config.ts` y añadida regla `CacheFirst` (`pkfary-battle-hgss-v1`, `maxEntries: 2500`).
+  - Eliminado el bloqueo de `prefers-reduced-motion` sobre las animaciones de combate/captura para evitar congelación en Windows.
+- **Tests (`tests/data/battleSprites.test.ts`):**
+  - Validación automática de `1.052/1.052` PNGs normal + shiny (`160×80`), `safari_ball.png` (`24×24`) y helpers de URL (**139/139** en Vitest).
+
+### 3. Resultado Operativo
+- El Paso 56 queda cerrado y fusionado en `main` en `v0.57.0` (`eslint` 0/0, `vitest` 139/139 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 57.0** (`pasos/paso_57.md`).

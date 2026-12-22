@@ -303,3 +303,65 @@ export function GamepadIcon({ size = 16, className, style }: PixelIconProps) {
     </svg>
   );
 }
+
+/** Cebo Safari pixel-art (baya/manzana estilo HGSS) */
+export function BaitIcon({ size = 18, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Hoja superior */}
+      <rect x="8" y="1" width="3" height="2" fill="#3fa34d" />
+      <rect x="7" y="2" width="2" height="2" fill="#2c7a38" />
+      {/* Contorno */}
+      <rect x="4" y="4" width="8" height="10" fill="#12161c" />
+      <rect x="3" y="5" width="10" height="8" fill="#12161c" />
+      {/* Cuerpo de fruta cálida */}
+      <rect x="4" y="5" width="8" height="8" fill="#e86f3a" />
+      <rect x="5" y="4" width="6" height="9" fill="#f39237" />
+      {/* Brillo */}
+      <rect x="5" y="6" width="2" height="2" fill="#ffd99a" />
+      {/* Sombra inferior */}
+      <rect x="5" y="11" width="6" height="2" fill="#b84a27" />
+    </svg>
+  );
+}
+
+/** Lodo Safari pixel-art (terrón estilo HGSS) */
+export function MudIcon({ size = 18, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Contorno irregular */}
+      <rect x="5" y="3" width="6" height="2" fill="#12161c" />
+      <rect x="3" y="5" width="10" height="8" fill="#12161c" />
+      <rect x="2" y="7" width="12" height="5" fill="#12161c" />
+      {/* Cuerpo de barro */}
+      <rect x="4" y="5" width="8" height="7" fill="#8b5a3c" />
+      <rect x="3" y="7" width="10" height="4" fill="#73472d" />
+      {/* Relieve claro */}
+      <rect x="5" y="5" width="4" height="2" fill="#b37b56" />
+      <rect x="4" y="7" width="2" height="2" fill="#a06946" />
+      {/* Salpicaduras */}
+      <rect x="2" y="4" width="2" height="2" fill="#8b5a3c" />
+      <rect x="12" y="3" width="2" height="2" fill="#73472d" />
+      <rect x="13" y="12" width="2" height="2" fill="#5e3822" />
+    </svg>
+  );
+}
+
+/** Icono pixel-art de Huir (flecha/carrera estilo botón Huir de HGSS) */
+export function RunBootIcon({ size = 18, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Líneas de velocidad */}
+      <rect x="1" y="5" width="4" height="2" fill="#93c5fd" />
+      <rect x="2" y="9" width="3" height="2" fill="#93c5fd" />
+      {/* Flecha de retirada nítida */}
+      <rect x="6" y="6" width="5" height="4" fill="#12161c" />
+      <rect x="9" y="3" width="2" height="10" fill="#12161c" />
+      <rect x="11" y="5" width="2" height="6" fill="#12161c" />
+      <rect x="13" y="7" width="2" height="2" fill="#12161c" />
+      <rect x="6" y="7" width="6" height="2" fill="#f3f6fa" />
+      <rect x="10" y="5" width="2" height="6" fill="#e0f2fe" />
+      <rect x="12" y="7" width="2" height="2" fill="#ffffff" />
+    </svg>
+  );
+}
