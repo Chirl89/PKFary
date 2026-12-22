@@ -37,13 +37,17 @@ const spriteImageCache = new LruCache<string, CachedSpriteEntry>(
  * Carga y cachea con política LRU (máx. 6 mapas en memoria para iOS Safari)
  * los mapas SoulSilver ilustrados (`public/habitats/<type>.webp`).
  */
-export function getOrLoadHabitatBackdrop(habitatId: string): CachedBackdropEntry {
-  const existing = backdropImageCache.get(habitatId);
+export function getOrLoadHabitatBackdrop(
+  habitatId: string,
+  tier?: 1 | 2 | 3 | null,
+): CachedBackdropEntry {
+  const cacheKey = tier === 1 || tier === 2 ? `${habitatId}:t${tier}` : habitatId;
+  const existing = backdropImageCache.get(cacheKey);
   if (existing) return existing;
 
   const img = new Image();
   const entry: CachedBackdropEntry = { img, status: 'loading' };
-  backdropImageCache.set(habitatId, entry);
+  backdropImageCache.set(cacheKey, entry);
 
   img.onload = () => {
     entry.status = 'ready';
@@ -51,7 +55,7 @@ export function getOrLoadHabitatBackdrop(habitatId: string): CachedBackdropEntry
   img.onerror = () => {
     entry.status = 'error';
   };
-  img.src = getHabitatBackdropUrl(habitatId);
+  img.src = getHabitatBackdropUrl(habitatId, tier);
   return entry;
 }
 

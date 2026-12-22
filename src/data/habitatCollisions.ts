@@ -280,17 +280,110 @@ const ILLUSTRATED_MASKS: Readonly<Record<HabitatId, readonly string[]>> = {
   ],
 };
 
-const parsedMaskCache = new Map<HabitatId, CollisionMask>();
+export type HabitatVisualTier = 1 | 2 | 3;
+
+export function getHabitatVisualTier(level: number): HabitatVisualTier {
+  if (level <= 3) return 1;
+  if (level <= 7) return 2;
+  return 3;
+}
+
+const FUEGO_T1_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000001111111100000000',
+  '000000011111111110000000',
+  '000000111111111111000000',
+  '000011111111111111110000',
+  '000011111111111111110000',
+  '000011111111111111110000',
+  '000001111111111111100000',
+  '000000111111111111000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const FUEGO_T2_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000001111111111111100000',
+  '000111111111111111111000',
+  '011101111111111111111000',
+  '011111111111111111111110',
+  '000111111111111111100000',
+  '000111111111111111111000',
+  '000001111111111111100000',
+  '000000001111111100000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const PLANTA_T1_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000111111100000000',
+  '000000111111111100000000',
+  '000000011111111100000000',
+  '000000111111111111110000',
+  '000000111111111110000000',
+  '000000111111011100000000',
+  '000000111111111100000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const ILLUSTRATED_TIER_MASKS: Partial<
+  Record<HabitatId, Partial<Record<HabitatVisualTier, readonly string[]>>>
+> = {
+  fuego: {
+    1: FUEGO_T1_MASK,
+    2: FUEGO_T2_MASK,
+  },
+  planta: {
+    1: PLANTA_T1_MASK,
+  },
+};
+
+const parsedMaskCache = new Map<string, CollisionMask>();
 
 export function hasIllustratedHabitatMap(habitatId: HabitatId): boolean {
   return Boolean(ILLUSTRATED_MASKS[habitatId]);
 }
 
-export function getIllustratedCollisionMask(habitatId: HabitatId): CollisionMask | null {
-  const cached = parsedMaskCache.get(habitatId);
+export function getAvailableHabitatVisualTiers(habitatId: HabitatId): HabitatVisualTier[] {
+  const variants = ILLUSTRATED_TIER_MASKS[habitatId];
+  if (!variants) return [];
+  return ([1, 2, 3] as HabitatVisualTier[]).filter((tier) => Boolean(variants[tier]));
+}
+
+/**
+ * Devuelve el tramo visual específico (1 o 2) si existe arte dedicado para ese hábitat y nivel,
+ * o `null` para usar el mapa base/completo (`<habitatId>.webp`, Nv. 8–10 o fallback).
+ */
+export function resolveHabitatVisualTier(
+  habitatId: HabitatId,
+  level?: number,
+): HabitatVisualTier | null {
+  if (level === undefined) return null;
+  const tier = getHabitatVisualTier(level);
+  if (tier === 3) return null;
+  return ILLUSTRATED_TIER_MASKS[habitatId]?.[tier] ? tier : null;
+}
+
+export function getIllustratedCollisionMask(
+  habitatId: HabitatId,
+  tier?: HabitatVisualTier | null,
+): CollisionMask | null {
+  const effectiveTier =
+    tier && ILLUSTRATED_TIER_MASKS[habitatId]?.[tier] ? tier : null;
+  const cacheKey = effectiveTier ? `${habitatId}:t${effectiveTier}` : habitatId;
+  const cached = parsedMaskCache.get(cacheKey);
   if (cached) return cached;
 
-  const rows = ILLUSTRATED_MASKS[habitatId];
+  const rows = effectiveTier
+    ? ILLUSTRATED_TIER_MASKS[habitatId]?.[effectiveTier]
+    : ILLUSTRATED_MASKS[habitatId];
   if (!rows) return null;
 
   const grid: boolean[][] = Array.from({ length: COLLISION_ROWS }, (_, r) =>
@@ -310,6 +403,6 @@ export function getIllustratedCollisionMask(habitatId: HabitatId): CollisionMask
     isWalkable: (col: number, row: number) =>
       row >= 0 && row < COLLISION_ROWS && col >= 0 && col < COLLISION_COLS && grid[row][col],
   };
-  parsedMaskCache.set(habitatId, mask);
+  parsedMaskCache.set(cacheKey, mask);
   return mask;
 }

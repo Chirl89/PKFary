@@ -12,8 +12,11 @@ import {
 import {
   COLLISION_COLS,
   COLLISION_ROWS,
+  getAvailableHabitatVisualTiers,
+  getHabitatVisualTier,
   getIllustratedCollisionMask,
   hasIllustratedHabitatMap,
+  resolveHabitatVisualTier,
 } from '../../src/data/habitatCollisions';
 import { HABITATS } from '../../src/data/habitats';
 import { getHabitatBackdropUrl, HABITAT_BACKDROP_VERSION } from '../../src/utils/sprites';
@@ -126,7 +129,113 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
   it('versiona la URL de fondos de hábitat para invalidar CacheFirst en iOS PWA', () => {
     const url = getHabitatBackdropUrl('dragon');
     expect(url).toContain(`/habitats/dragon.webp?v=${HABITAT_BACKDROP_VERSION}`);
-    expect(/\/habitats\/[a-z]+\.(?:webp|png)(?:\?.*)?$/i.test(url)).toBe(true);
+    expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(url)).toBe(true);
+
+    const fuegoTier1Url = getHabitatBackdropUrl('fuego', 1);
+    const fuegoTier2Url = getHabitatBackdropUrl('fuego', 2);
+    const fuegoTier3Url = getHabitatBackdropUrl('fuego', 3);
+    expect(fuegoTier1Url).toContain(`/habitats/fuego_t1.webp?v=${HABITAT_BACKDROP_VERSION}`);
+    expect(fuegoTier2Url).toContain(`/habitats/fuego_t2.webp?v=${HABITAT_BACKDROP_VERSION}`);
+    expect(fuegoTier3Url).toContain(`/habitats/fuego.webp?v=${HABITAT_BACKDROP_VERSION}`);
+    expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoTier1Url)).toBe(true);
+    expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoTier2Url)).toBe(true);
+  });
+
+  it('valida variantes progresivas por nivel (Fuego Nv. 1–3 y Nv. 4–7) en 768×384 WebP y máscaras conexas 24×12', () => {
+    expect(getHabitatVisualTier(1)).toBe(1);
+    expect(getHabitatVisualTier(3)).toBe(1);
+    expect(getHabitatVisualTier(4)).toBe(2);
+    expect(getHabitatVisualTier(7)).toBe(2);
+    expect(getHabitatVisualTier(8)).toBe(3);
+    expect(getHabitatVisualTier(10)).toBe(3);
+
+    expect(getAvailableHabitatVisualTiers('fuego')).toEqual([1, 2]);
+    expect(getAvailableHabitatVisualTiers('planta')).toEqual([1]);
+    expect(resolveHabitatVisualTier('fuego', 1)).toBe(1);
+    expect(resolveHabitatVisualTier('fuego', 5)).toBe(2);
+    expect(resolveHabitatVisualTier('fuego', 8)).toBeNull();
+    expect(resolveHabitatVisualTier('fuego')).toBeNull();
+    expect(resolveHabitatVisualTier('planta', 1)).toBe(1);
+    expect(resolveHabitatVisualTier('planta', 4)).toBeNull();
+    expect(resolveHabitatVisualTier('agua', 1)).toBeNull();
+
+    const baseHashes = new Set<string>();
+    for (const habitat of HABITATS) {
+      const buf = fs.readFileSync(path.join(habitatsDir, `${habitat.id}.webp`));
+      baseHashes.add(createHash('sha256').update(buf).digest('hex'));
+    }
+
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const;
+
+    for (const habitat of HABITATS) {
+      const tiers = getAvailableHabitatVisualTiers(habitat.id);
+      for (const tier of tiers) {
+        const filePath = path.join(habitatsDir, `${habitat.id}_t${tier}.webp`);
+        expect(fs.existsSync(filePath), `Falta ${filePath}`).toBe(true);
+
+        const buffer = fs.readFileSync(filePath);
+        expect(buffer.length, `${filePath} demasiado pequeño`).toBeGreaterThan(10_000);
+        expect(buffer.length, `${filePath} supera 180 KB`).toBeLessThan(180_000);
+        expect(readWebpDimensions(buffer), `Dimensiones inesperadas en ${filePath}`).toEqual({
+          width: 768,
+          height: 384,
+        });
+
+        const hash = createHash('sha256').update(buffer).digest('hex');
+        expect(baseHashes.has(hash), `Variante duplicada en ${filePath}`).toBe(false);
+        baseHashes.add(hash);
+
+        const mask = getIllustratedCollisionMask(habitat.id, tier);
+        expect(mask).not.toBeNull();
+        if (!mask) continue;
+
+        const minWalkable = tier === 1 ? 60 : 90;
+        expect(
+          mask.walkable.length,
+          `${habitat.id} t${tier} tiene muy pocas casillas caminables`,
+        ).toBeGreaterThanOrEqual(minWalkable);
+
+        const visited = new Set<string>();
+        const start = mask.walkable[0];
+        const queue: Array<{ col: number; row: number }> = [start];
+        visited.add(`${start.col},${start.row}`);
+
+        while (queue.length > 0) {
+          const cur = queue.shift()!;
+          for (const [dc, dr] of dirs) {
+            const nc = cur.col + dc;
+            const nr = cur.row + dr;
+            if (nc < 0 || nc >= COLLISION_COLS || nr < 0 || nr >= COLLISION_ROWS) continue;
+            const key = `${nc},${nr}`;
+            if (!visited.has(key) && mask.isWalkable(nc, nr)) {
+              visited.add(key);
+              queue.push({ col: nc, row: nr });
+            }
+          }
+        }
+
+        expect(
+          visited.size,
+          `${habitat.id} t${tier} tiene casillas aisladas (${visited.size}/${mask.walkable.length})`,
+        ).toBe(mask.walkable.length);
+      }
+    }
+
+    // Progresión coherente de área caminable: T1 < T2 < T3 en Fuego y T1 < base en Planta
+    const t1 = getIllustratedCollisionMask('fuego', 1)!;
+    const t2 = getIllustratedCollisionMask('fuego', 2)!;
+    const t3 = getIllustratedCollisionMask('fuego')!;
+    expect(t1.walkable.length).toBeLessThan(t2.walkable.length);
+    expect(t2.walkable.length).toBeLessThan(t3.walkable.length);
+
+    const plantaT1 = getIllustratedCollisionMask('planta', 1)!;
+    const plantaBase = getIllustratedCollisionMask('planta')!;
+    expect(plantaT1.walkable.length).toBeLessThan(plantaBase.walkable.length);
   });
 });
 

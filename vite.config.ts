@@ -55,12 +55,12 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
-            urlPattern: /\/habitats\/[a-z]+\.(?:webp|png)(?:\?.*)?$/i,
+            urlPattern: /\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'pkfary-habitats-hgss-v2',
+              cacheName: 'pkfary-habitats-hgss-v3',
               expiration: {
-                maxEntries: 40,
+                maxEntries: 80,
                 maxAgeSeconds: 60 * 60 * 24 * 90,
               },
               cacheableResponse: {
