@@ -53,6 +53,8 @@ export type NatureId = (typeof NATURES)[number];
 
 export type GrowthTier = 'fast' | 'normal' | 'slow' | 'special' | 'legendary';
 
+export type SpeciesGenderMode = 'both' | 'male_only' | 'female_only' | 'genderless';
+
 export interface BaseStats {
   hp: number;
   atk: number;
@@ -85,6 +87,7 @@ export interface Species {
   isLegendary: boolean;
   isDitto: boolean;
   hasGender: boolean;
+  genderMode?: SpeciesGenderMode;
   bestNatures: NatureId[];
   bestAbilities: string[];
   growthTier: GrowthTier;

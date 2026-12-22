@@ -118,7 +118,7 @@ export function simulateTick(
     }
 
     // 5. Subida orgánica de nivel con curva progresiva y evoluciones
-    const evo = processLevelingAndEvolutionTick(state, step);
+    const evo = processLevelingAndEvolutionTick(state, step, rng);
     state = evo.state;
     if (evo.evolved.length > 0) {
       evolved.push(...evo.evolved);

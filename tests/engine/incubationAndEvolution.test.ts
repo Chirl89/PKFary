@@ -76,7 +76,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(evoTick.state.discoveredSpeciesIds).toContain(12);
   });
 
-  it('en evolución ramificada auto-evoluciona si hay inheritedBranchId (Eevee -> Umbreon y Pikachu -> Raichu de Alola)', () => {
+  it('en evolución ramificada auto-evoluciona si hay inheritedBranchId (Eevee -> Umbreon y Pikachu -> Raichu lineal)', () => {
     const rng = createSeededRng(404);
     const eevee = createPokemonInstance(
       {
@@ -92,8 +92,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
       {
         speciesId: 25,
         level: 40,
-        uid: 'pika_alola',
-        inheritedBranchId: 10000,
+        uid: 'pika_kanto',
         location: 'breeding',
       },
       rng,
@@ -104,9 +103,9 @@ describe('IncubationEngine y EvolutionEngine', () => {
       pokemon: [eevee, pikachu],
     };
 
-    const res = processLevelingAndEvolutionTick(state, 1);
+    const res = processLevelingAndEvolutionTick(state, 1, rng);
     expect(res.state.pokemon.find((p) => p.uid === 'eevee_inherited')?.speciesId).toBe(197);
-    expect(res.state.pokemon.find((p) => p.uid === 'pika_alola')?.speciesId).toBe(10000);
+    expect(res.state.pokemon.find((p) => p.uid === 'pika_kanto')?.speciesId).toBe(26);
   });
 
   it('marca pendingEvolution si no hay rama heredada y saca del hábitat si la rama elegida cambia de tipo', () => {
@@ -189,23 +188,23 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(breedAfter?.xpProgress ?? 0).toBeCloseTo(habAfter?.xpProgress ?? 0, 6);
   });
 
-  it('separa Raichu y Raichu de Alola al evolucionar manualmente un Pikachu con rama heredada de Raichu', () => {
+  it('separa ramas al evolucionar manualmente un Eevee con rama heredada distinta', () => {
     const rng = createSeededRng(910);
-    const pikachuFromRaichu = createPokemonInstance(
+    const eeveeFromUmbreon = createPokemonInstance(
       {
-        speciesId: 25, // Pikachu
+        speciesId: 133, // Eevee
         level: 30,
-        uid: 'pika_from_raichu',
-        inheritedBranchId: 26, // Heredó rama Raichu (#26)
+        uid: 'eevee_from_umbreon',
+        inheritedBranchId: 197, // Heredó rama Umbreon (#197)
         location: 'pc',
       },
       rng,
     );
-    const raichu = createPokemonInstance(
+    const umbreon = createPokemonInstance(
       {
-        speciesId: 26, // Raichu
+        speciesId: 197,
         level: 35,
-        uid: 'raichu_kanto',
+        uid: 'umbreon_main',
         location: 'pc',
       },
       rng,
@@ -213,59 +212,57 @@ describe('IncubationEngine y EvolutionEngine', () => {
 
     const state = {
       ...createInitialSaveState(),
-      pokemon: [raichu, pikachuFromRaichu],
+      pokemon: [umbreon, eeveeFromUmbreon],
     };
 
-    // Antes de evolucionar, el Pikachu heredado vive bajo el grupo de Raichu (#26)
-    expect(getPokemonGroupId(pikachuFromRaichu)).toBe(26);
+    expect(getPokemonGroupId(eeveeFromUmbreon)).toBe(197);
 
-    // El jugador lo evoluciona manualmente a Raichu de Alola (#10000)
-    const chosen = chooseEvolutionBranch(state, 'pika_from_raichu', 10000);
+    // El jugador lo evoluciona manualmente a Flareon (#136)
+    const chosen = chooseEvolutionBranch(state, 'eevee_from_umbreon', 136);
     expect(chosen.ok).toBe(true);
     if (!chosen.ok) return;
 
-    const alolaRaichu = chosen.state.pokemon.find((p) => p.uid === 'pika_from_raichu');
-    expect(alolaRaichu?.speciesId).toBe(10000);
-    expect(alolaRaichu?.inheritedBranchId).toBeUndefined();
-    expect(getPokemonGroupId(alolaRaichu!)).toBe(10000);
-    expect(getEvaluationSpecies(alolaRaichu!)?.id).toBe(10000);
-    expect(getPokemonGroupId(raichu)).toBe(26);
+    const flareon = chosen.state.pokemon.find((p) => p.uid === 'eevee_from_umbreon');
+    expect(flareon?.speciesId).toBe(136);
+    expect(flareon?.inheritedBranchId).toBeUndefined();
+    expect(getPokemonGroupId(flareon!)).toBe(136);
+    expect(getEvaluationSpecies(flareon!)?.id).toBe(136);
+    expect(getPokemonGroupId(umbreon)).toBe(197);
   });
 
-  it('sanea partidas existentes con Raichu de Alola atrapado por un inheritedBranchId obsoleto de Raichu', () => {
+  it('sanea partidas existentes con Flareon atrapado por un inheritedBranchId obsoleto de Umbreon', () => {
     const rng = createSeededRng(911);
-    const staleAlolaRaichu = createPokemonInstance(
+    const staleFlareon = createPokemonInstance(
       {
-        speciesId: 10000, // Raichu de Alola
+        speciesId: 136, // Flareon
         level: 35,
-        uid: 'stale_alola_raichu',
-        inheritedBranchId: 26, // Residuo de bug previo
+        uid: 'stale_flareon',
+        inheritedBranchId: 197, // Residuo de bug previo
         location: 'breeding',
       },
       rng,
     );
-    const kantoRaichu = createPokemonInstance(
+    const umbreon = createPokemonInstance(
       {
-        speciesId: 26,
+        speciesId: 197,
         level: 35,
-        uid: 'kanto_raichu',
+        uid: 'umbreon_main',
         location: 'breeding',
       },
       rng,
     );
 
-    // Incluso antes de migrar, getPokemonGroupId prioriza la etapa final real (#10000)
-    expect(getPokemonGroupId(staleAlolaRaichu)).toBe(10000);
+    expect(getPokemonGroupId(staleFlareon)).toBe(136);
 
     const base = createInitialSaveState();
     const state = {
       ...base,
-      pokemon: [kantoRaichu, staleAlolaRaichu],
+      pokemon: [umbreon, staleFlareon],
       speciesConfigs: {
         ...base.speciesConfigs,
-        26: {
-          speciesId: 26,
-          breederUids: ['kanto_raichu', 'stale_alola_raichu'],
+        197: {
+          speciesId: 197,
+          breederUids: ['umbreon_main', 'stale_flareon'],
           autoRelease: false,
           autoReleaseShinies: false,
           autoReleaseFinalStageOnly: false,
@@ -277,9 +274,72 @@ describe('IncubationEngine y EvolutionEngine', () => {
     };
 
     const migrated = migrateSpeciesConfigsToFinalStage(state);
-    const cleanedAlola = migrated.pokemon.find((p) => p.uid === 'stale_alola_raichu');
-    expect(cleanedAlola?.inheritedBranchId).toBeUndefined();
-    expect(migrated.speciesConfigs[26]?.breederUids).toEqual(['kanto_raichu']);
-    expect(migrated.speciesConfigs[10000]?.breederUids).toEqual(['stale_alola_raichu']);
+    const cleanedFlareon = migrated.pokemon.find((p) => p.uid === 'stale_flareon');
+    expect(cleanedFlareon?.inheritedBranchId).toBeUndefined();
+    expect(migrated.speciesConfigs[197]?.breederUids).toEqual(['umbreon_main']);
+    expect(migrated.speciesConfigs[136]?.breederUids).toEqual(['stale_flareon']);
+  });
+
+  it('evoluciona automáticamente Tyrogue (40/40/10/10 por género) y Cosmoem (8am-8pm Solgaleo ♂ / 8pm-8am Lunala ♀)', () => {
+    const rng = createSeededRng(4200);
+    let hitmonchanCount = 0;
+    let hitmonleeCount = 0;
+    let hitmontopMCount = 0;
+    let hitmontopFCount = 0;
+
+    for (let i = 0; i < 400; i += 1) {
+      const gender = i % 2 === 0 ? 'M' : 'F';
+      const tyrogue = createPokemonInstance(
+        { speciesId: 236, level: 20, gender, uid: `ty_${i}`, location: 'pc' },
+        rng,
+      );
+      const res = processLevelingAndEvolutionTick(
+        { ...createInitialSaveState(), pokemon: [tyrogue] },
+        1,
+        rng,
+      );
+      const evo = res.state.pokemon[0];
+      if (evo.speciesId === 107) {
+        expect(evo.gender).toBe('M');
+        hitmonchanCount += 1;
+      } else if (evo.speciesId === 106) {
+        expect(evo.gender).toBe('F');
+        hitmonleeCount += 1;
+      } else if (evo.speciesId === 237) {
+        if (evo.gender === 'M') hitmontopMCount += 1;
+        else hitmontopFCount += 1;
+      }
+    }
+
+    expect(hitmonchanCount).toBeGreaterThan(130);
+    expect(hitmonleeCount).toBeGreaterThan(130);
+    expect(hitmontopMCount).toBeGreaterThan(20);
+    expect(hitmontopFCount).toBeGreaterThan(20);
+
+    // Cosmoem de día (14:00) -> Solgaleo ♂; de noche (23:00) -> Lunala ♀
+    const cosmoemDay = createPokemonInstance(
+      { speciesId: 840, level: 53, uid: 'cosmo_day', location: 'pc' },
+      rng,
+    );
+    const cosmoemNight = createPokemonInstance(
+      { speciesId: 840, level: 53, uid: 'cosmo_night', location: 'pc' },
+      rng,
+    );
+    const resDay = processLevelingAndEvolutionTick(
+      { ...createInitialSaveState(), pokemon: [cosmoemDay] },
+      1,
+      rng,
+      14,
+    );
+    const resNight = processLevelingAndEvolutionTick(
+      { ...createInitialSaveState(), pokemon: [cosmoemNight] },
+      1,
+      rng,
+      23,
+    );
+    expect(resDay.state.pokemon[0].speciesId).toBe(841);
+    expect(resDay.state.pokemon[0].gender).toBe('M');
+    expect(resNight.state.pokemon[0].speciesId).toBe(842);
+    expect(resNight.state.pokemon[0].gender).toBe('F');
   });
 });

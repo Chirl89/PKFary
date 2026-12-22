@@ -18,17 +18,20 @@ describe('Catálogo ChirlGold (species.json) y 18 Hábitats', () => {
     }
   });
 
-  it('extrae todas las especies con IDs numéricos únicos y formas regionales >= 10000', () => {
+  it('extrae las especies activas con IDs únicos desactivando temporalmente formas regionales y ramas secundarias', () => {
     expect(SPECIES_LIST.length).toBeGreaterThanOrEqual(1000);
 
     const ids = new Set(SPECIES_LIST.map((s) => s.id));
     expect(ids.size).toBe(SPECIES_LIST.length);
 
+    // Formas regionales y ramas secundarias desactivadas en Paso 42
     const regionals = SPECIES_LIST.filter((s) => s.isRegionalForm);
-    expect(regionals.length).toBe(27);
-    for (const r of regionals) {
-      expect(r.id).toBeGreaterThanOrEqual(10000);
-    }
+    expect(regionals.length).toBe(0);
+    expect(getSpeciesById(10000)).toBeUndefined(); // Raichu de Alola
+    expect(getSpeciesById(182)).toBeUndefined(); // Bellossom
+    expect(getSpeciesById(950)).toBeUndefined(); // Kleavor
+    expect(getSpeciesById(212)).toBeDefined(); // Scizor (cross-gen lineal activo)
+    expect(getSpeciesById(620)?.evolvesTo.map((e) => e.id)).toEqual([621]); // Zorua -> Zoroark
   });
 
   it('cumple la regla de género 50/50 para todas las especies salvo Ditto (#132)', () => {
@@ -85,30 +88,37 @@ describe('Catálogo ChirlGold (species.json) y 18 Hábitats', () => {
     }
   });
 
-  it('trata pre-evoluciones compartidas con formas regionales como evolución ramificada (como Eevee)', () => {
+  it('mantiene lineales Pikachu->Raichu y Gloom->Vileplume, y conserva Eevee/Tyrogue/Cosmoem ramificados', () => {
     const eevee = getSpeciesById(133);
     expect(eevee?.isBranchedEvolution).toBe(true);
     expect(eevee?.evolvesTo.length).toBeGreaterThanOrEqual(8);
 
-    // Pikachu -> Raichu (26) y Raichu de Alola (10000)
+    // Pikachu -> Raichu (26) y Gloom -> Vileplume (45) pasan a ser lineales
     const pikachu = getSpeciesById(25);
-    expect(pikachu?.isBranchedEvolution).toBe(true);
-    expect(pikachu?.evolvesTo.map((e) => e.id)).toContain(26);
-    expect(pikachu?.evolvesTo.map((e) => e.id)).toContain(10000);
+    expect(pikachu?.isBranchedEvolution).toBe(false);
+    expect(pikachu?.evolvesTo.map((e) => e.id)).toEqual([26]);
 
-    // Vulpix de Alola (10003) -> Ninetales de Alola (10004) mantiene su propia etapa base
-    const ninetalesAlola = getSpeciesById(10004);
-    expect(ninetalesAlola?.baseStageId).toBe(10003);
-    expect(ninetalesAlola?.isFinalStage).toBe(true);
+    const gloom = getSpeciesById(44);
+    expect(gloom?.isBranchedEvolution).toBe(false);
+    expect(gloom?.evolvesTo.map((e) => e.id)).toEqual([45]);
+
+    // Géneros exclusivos solo en especies con pareja cruzada; el resto 50/50
+    expect(getSpeciesById(34)?.genderMode).toBe('male_only'); // Nidoking
+    expect(getSpeciesById(31)?.genderMode).toBe('female_only'); // Nidoqueen
+    expect(getSpeciesById(107)?.genderMode).toBe('male_only'); // Hitmonchan
+    expect(getSpeciesById(106)?.genderMode).toBe('female_only'); // Hitmonlee
+    expect(getSpeciesById(237)?.genderMode).toBe('both'); // Hitmontop
+    expect(getSpeciesById(113)?.genderMode).toBe('both'); // Chansey
+    expect(getSpeciesById(416)?.genderMode).toBe('both'); // Vespiquen
+    expect(getSpeciesById(808)?.genderMode).toBe('both'); // Salazzle
   });
 
-  it('excluye huevos internos NDS y normaliza slugs especiales (Nidoran, Basculin Raya Blanca, Flabébé)', () => {
+  it('excluye huevos internos NDS y normaliza slugs especiales (Nidoran, Flabébé)', () => {
     expect(getSpeciesById(494)).toBeUndefined();
     expect(getSpeciesById(495)).toBeUndefined();
     expect(getSpeciesById(29)?.slug).toBe('nidoranf');
     expect(getSpeciesById(32)?.slug).toBe('nidoranm');
     expect(getSpeciesById(719)?.slug).toBe('flabebe');
-    expect(getSpeciesById(10020)?.slug).toBe('basculin-whitestriped');
     expect(getSpeciesById(822)?.isLegendary).toBe(true);
     expect(getSpeciesById(1066)?.isLegendary).toBe(true);
   });

@@ -1,4 +1,11 @@
-import { getSpeciesById, SPECIES_LIST } from '../data/speciesCatalog';
+import {
+  areSpeciesCrossBreedable,
+  getCrossSpeciesBreedingPair,
+  getLineGrowthTier,
+  getSpeciesById,
+  SPECIES_LIST,
+  TYROGUE_SPECIES_ID,
+} from '../data/speciesCatalog';
 import {
   NATURES,
   type Egg,
@@ -72,8 +79,8 @@ export function canPairBreed(
     return true;
   }
 
-  // Pareja estándar: misma especie en etapa final y géneros opuestos (M + F)
-  if (speciesA.id !== speciesB.id) {
+  // Pareja estándar o cruzada (ej. Nidoking/Nidoqueen, Tauros/Miltank, familia Tyrogue, Solgaleo/Lunala)
+  if (!areSpeciesCrossBreedable(speciesA.id, speciesB.id)) {
     return false;
   }
 
@@ -265,6 +272,10 @@ export function resolveInheritedBranchId(
   if (nonDittoParents.length === 0) return undefined;
 
   const baseStageId = nonDittoParents[0].baseStageId;
+  // Tyrogue (40/40/10/10) y Cosmog/Cosmoem (hora del día) no fijan rama heredada
+  if (baseStageId === TYROGUE_SPECIES_ID || baseStageId === 839) {
+    return undefined;
+  }
   if (!familyHasBranchedEvolution(baseStageId)) {
     return undefined;
   }
@@ -315,17 +326,30 @@ export function createEggFromParents(
   const speciesA = getSpeciesById(parentA.speciesId)!;
   const speciesB = getSpeciesById(parentB.speciesId)!;
   const nonDittoSpecies = speciesA.isDitto ? speciesB : speciesA;
-  const baseSpecies = getSpeciesById(nonDittoSpecies.baseStageId) ?? nonDittoSpecies;
+
+  // Resolución de cría cruzada (ej. Nidoking/Nidoqueen, Tauros/Miltank, incluso con Ditto)
+  const crossPair = getCrossSpeciesBreedingPair(nonDittoSpecies.id);
+  let baseSpecies: Species;
+  let gender: ReturnType<typeof rollGender>;
+  if (crossPair && crossPair.maleBaseId !== crossPair.femaleBaseId) {
+    const isMale = rng.next() < 0.5;
+    const chosenBaseId = isMale ? crossPair.maleBaseId : crossPair.femaleBaseId;
+    baseSpecies = getSpeciesById(chosenBaseId) ?? getSpeciesById(nonDittoSpecies.baseStageId) ?? nonDittoSpecies;
+    gender = rollGender(baseSpecies, rng);
+  } else {
+    baseSpecies = getSpeciesById(nonDittoSpecies.baseStageId) ?? nonDittoSpecies;
+    gender = rollGender(baseSpecies, rng);
+  }
 
   const { ivs } = inheritIvs(parentA.ivs, parentB.ivs, rng);
   const nature = inheritNature(parentA, parentB, rng);
   const ability = inheritAbility(parentA, parentB, baseSpecies, rng);
-  const gender = rollGender(baseSpecies, rng);
 
   const shinyChance = getBreedingShinyChance(parentA, parentB);
   const isShiny = rng.next() < shinyChance;
 
-  const totalTicks = INCUBATION_SECONDS[baseSpecies.growthTier];
+  const lineGrowthTier = getLineGrowthTier(nonDittoSpecies.id);
+  const totalTicks = INCUBATION_SECONDS[lineGrowthTier];
   const inheritedBranchId = resolveInheritedBranchId(parentA, parentB);
 
   const egg: Egg = {
@@ -386,7 +410,6 @@ export function processBreedingTick(
 
     const groupSpecies = getSpeciesById(groupId);
     if (!groupSpecies) continue;
-    const baseSpecies = getSpeciesById(groupSpecies.baseStageId) ?? groupSpecies;
 
     // 1 incubadora dedicada por línea evolutiva:
     // - Si ya hay un huevo de cría incubando (`incubating`), la pareja lo incuba y NO avanza la cría (0 %).
@@ -403,7 +426,7 @@ export function processBreedingTick(
       continue;
     }
 
-    const cycleSeconds = BREEDING_CYCLE_SECONDS[baseSpecies.growthTier];
+    const cycleSeconds = BREEDING_CYCLE_SECONDS[getLineGrowthTier(groupSpecies.id)];
     const nextProgress = (config.breedingProgress ?? 0) + dtSeconds;
 
     if (nextProgress >= cycleSeconds) {
