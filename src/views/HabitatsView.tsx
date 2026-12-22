@@ -19,8 +19,6 @@ import {
   isPerfectPokemon,
   isSpeciesCompatibleWithHabitat,
   MAX_HABITAT_LEVEL,
-  VISITOR_MAX_ENCOUNTERS,
-  VISITOR_SAFARI_BALLS,
   type LockedHabitatCompatibleStats,
   type PokemonExposureWarning,
   type SafariEconomySnapshot,
@@ -28,7 +26,7 @@ import {
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { HabitatCaptureRecord, HabitatId, PokemonInstance, SaveState } from '../types';
-import { formatDuration, formatMoney } from '../utils/formatters';
+import { formatMoney } from '../utils/formatters';
 import { HabitatBreedingPanel } from '../components/HabitatBreedingPanel';
 import { HabitatScene } from '../components/HabitatScene';
 import { PokemonSprite } from '../components/PokemonSprite';
@@ -557,7 +555,7 @@ export function HabitatsView({
                     : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500 hover:text-white'
                 }`}
               >
-                🌿 Safari ({selectedState.pokemonUids.length}/{selectedState.capacity})
+                🌿 Safari
               </button>
               <button
                 type="button"
@@ -602,19 +600,7 @@ export function HabitatsView({
           />
 
           {/* Métricas del hábitat */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
-              <div className="text-[11px] text-slate-400">Visitantes Safari</div>
-              <div className="mt-0.5 text-sm font-bold text-emerald-300">
-                {economy.totalExhibited > 0
-                  ? `1 / ${formatDuration(Math.round(economy.visitorIntervalSeconds))}`
-                  : 'Pausados'}
-              </div>
-              <div className="mt-0.5 text-[10px] text-slate-500">
-                Entrada {formatMoney(economy.visitorEntryFee)} · {VISITOR_SAFARI_BALLS} Balls /{' '}
-                {VISITOR_MAX_ENCOUNTERS} enc.
-              </div>
-            </div>
+          <div className="grid grid-cols-3 gap-2.5">
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
               <div className="text-[11px] text-slate-400">Ocupación</div>
               <div className="mt-0.5 text-sm font-bold text-white">
