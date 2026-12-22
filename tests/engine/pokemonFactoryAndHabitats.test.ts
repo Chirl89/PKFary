@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSearchableSpeciesForGroup, getSpeciesById } from '../../src/data/speciesCatalog';
+import { getSearchableSpeciesForGroup, getSpeciesById, SPECIES_LIST } from '../../src/data/speciesCatalog';
 import {
   addPokemonAndRoute,
   assignPokemonToBreeding,
@@ -692,7 +692,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
         level: 90,
         ivs: perfectIvs,
         nature: butterfree.bestNatures[0],
-        ability: caterpie.abilities[0],
+        ability: caterpie.bestAbilities[0],
         isShiny: true,
       },
       rng,
@@ -1092,5 +1092,29 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(lineIds).toContain(4);
     expect(lineIds).toContain(5);
     expect(lineIds).toContain(6);
+  });
+
+  it('garantiza exactamente 1 única habilidad ★ por especie con habilidades (tier > oculta oficial > slot 2)', () => {
+    for (const sp of SPECIES_LIST) {
+      if (sp.abilities.length === 0) {
+        expect(sp.bestAbilities).toEqual([]);
+      } else {
+        expect(sp.bestAbilities).toHaveLength(1);
+        expect(sp.abilities).toContain(sp.bestAbilities[0]);
+      }
+    }
+
+    // Empates resueltos por Habilidad Oculta oficial
+    expect(getSpeciesById(4)?.bestAbilities).toEqual(['Poder Solar']);
+    expect(getSpeciesById(12)?.bestAbilities).toEqual(['Cromolente']);
+    expect(getSpeciesById(214)?.bestAbilities).toEqual(['Autoestima']);
+    expect(getSpeciesById(286)?.bestAbilities).toEqual(['Experto']);
+
+    // Habilidad de mayor tier prevalece frente a oculta más floja
+    expect(getSpeciesById(130)?.bestAbilities).toEqual(['Intimidación']);
+    expect(getSpeciesById(248)?.bestAbilities).toEqual(['Chorro Arena']);
+
+    // Especie sin habilidades definidas (#851 Magearna)
+    expect(getSpeciesById(851)?.bestAbilities).toEqual([]);
   });
 });

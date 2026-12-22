@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.51.2`
+* **Versión Activa:** `0.51.3`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-22`
@@ -69,6 +69,6 @@
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.51.2`)
-* **Estado:** Los 51 hitos (`Paso 0.0` → `Paso 50.0`) + ajustes `v0.51.1` (exclusión de Ditto único) y `v0.51.2` (movimientos directos desde Zona de Cría: Pareja → Cola, Hábitat para captura y otra Zona de Cría sin pasar por PC) están implementados en `main` (`eslint` 0/0, `vitest` 128/128, `tsc -b && vite build` PWA 77 entradas en verde).
+### Estado Actual (`v0.51.3`)
+* **Estado:** Los 51 hitos (`Paso 0.0` → `Paso 50.0`) + ajustes `v0.51.1` (exclusión de Ditto único), `v0.51.2` (movimientos directos desde Zona de Cría sin pasar por PC) y `v0.51.3` (1 única habilidad `★` por especie con desempate determinista por Habilidad Oculta oficial) están implementados en `main` (`eslint` 0/0, `vitest` 129/129, `tsc -b && vite build` PWA 77 entradas en verde).
 * **Próximo paso planificado:** **Paso 51.0** (*Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos)*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_51.md` y abrir `paso-51`.

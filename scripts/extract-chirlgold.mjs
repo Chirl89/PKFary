@@ -8,6 +8,7 @@ const DEFAULT_CHIRLGOLD_PATH =
 
 const REGIONAL_MAP_PATH = path.resolve('scripts/regional-id-map.json');
 const ABILITY_TIERS_PATH = path.resolve('scripts/ability-tiers.json');
+const HIDDEN_ABILITIES_PATH = path.resolve('scripts/hidden-abilities.json');
 const NATURE_OVERRIDES_PATH = path.resolve('scripts/nature-overrides.json');
 const OUTPUT_PATH = path.resolve('src/data/species.json');
 
@@ -209,7 +210,7 @@ function computeBestNatures(id, stats, overrides) {
   return atk >= spa ? ['Firme', 'Alegre'] : ['Modesta', 'Miedosa'];
 }
 
-function computeBestAbilities(abilities, tiers) {
+function computeBestAbilities(id, abilities, tiers, hiddenAbilities) {
   if (!abilities || abilities.length === 0) return [];
   if (abilities.length === 1) return [abilities[0]];
 
@@ -220,9 +221,19 @@ function computeBestAbilities(abilities, tiers) {
     return { ab, score };
   });
 
-  // Pick top-scoring abilities (max 2 so ★ stays meaningful)
+  // Garantiza estrictamente 1 única habilidad ★ por especie:
+  // 1) Mayor tier en ability-tiers.json
+  // 2) En empate, prioriza la Habilidad Oculta oficial (scripts/hidden-abilities.json)
+  // 3) Si ninguna es oculta, desempate determinista por último slot (slot 2)
   const best = scored.filter((s) => s.score === maxScore).map((s) => s.ab);
-  return best.slice(0, 2);
+  if (best.length === 1) return [best[0]];
+
+  const officialHidden = hiddenAbilities[String(id)];
+  if (officialHidden && best.includes(officialHidden)) {
+    return [officialHidden];
+  }
+
+  return [best[best.length - 1]];
 }
 
 function computeGrowthTier({ isLegendary, isDitto, types, stats, isFinalStage, hasEvolutions }) {
@@ -242,6 +253,9 @@ function main() {
 
   const regionalMap = JSON.parse(fs.readFileSync(REGIONAL_MAP_PATH, 'utf8'));
   const abilityTiers = JSON.parse(fs.readFileSync(ABILITY_TIERS_PATH, 'utf8')).tiers;
+  const hiddenAbilities = fs.existsSync(HIDDEN_ABILITIES_PATH)
+    ? JSON.parse(fs.readFileSync(HIDDEN_ABILITIES_PATH, 'utf8')).hiddenAbilities || {}
+    : {};
   const natureOverrides = JSON.parse(fs.readFileSync(NATURE_OVERRIDES_PATH, 'utf8')).overrides;
 
   const rawCode = fs.readFileSync(DEFAULT_CHIRLGOLD_PATH, 'utf8');
@@ -363,7 +377,7 @@ function main() {
     const isLegendary = LEGENDARY_AND_MYTHICAL_NAMES.has(normalizeNameKey(name));
     const hasGender = !isDitto; // Alternativa A: 50/50 para todos salvo Ditto
     const bestNatures = computeBestNatures(id, stats, natureOverrides);
-    const bestAbilities = computeBestAbilities(abilities, abilityTiers);
+    const bestAbilities = computeBestAbilities(id, abilities, abilityTiers, hiddenAbilities);
     const growthTier = computeGrowthTier({
       isLegendary,
       isDitto,

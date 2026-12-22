@@ -551,24 +551,24 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     const femaleUpIvs = { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 };
 
     const father = createPokemonInstance(
-      { speciesId: 12, level: 20, gender: 'M', ivs: parentIvs, nature: 'Seria', location: 'pc', habitatId: null },
+      { speciesId: 12, level: 20, gender: 'M', ivs: parentIvs, nature: 'Seria', ability: 'Ojo Compuesto', location: 'pc', habitatId: null },
       rng,
     );
     const mother = createPokemonInstance(
-      { speciesId: 12, level: 20, gender: 'F', ivs: parentIvs, nature: 'Seria', location: 'pc', habitatId: null },
+      { speciesId: 12, level: 20, gender: 'F', ivs: parentIvs, nature: 'Seria', ability: 'Ojo Compuesto', location: 'pc', habitatId: null },
       rng,
     );
     // Pre-evoluciones en cola (Caterpie Nv. 1: no pueden sustituir aún)
     const malePlus3 = createPokemonInstance(
-      { speciesId: 10, level: 1, gender: 'M', ivs: plus3Ivs, nature: 'Seria', location: 'pc', habitatId: null },
+      { speciesId: 10, level: 1, gender: 'M', ivs: plus3Ivs, nature: 'Seria', ability: 'Polvo Escudo', location: 'pc', habitatId: null },
       rng,
     );
     const malePlus4 = createPokemonInstance(
-      { speciesId: 10, level: 1, gender: 'M', ivs: plus4Ivs, nature: 'Seria', location: 'pc', habitatId: null },
+      { speciesId: 10, level: 1, gender: 'M', ivs: plus4Ivs, nature: 'Seria', ability: 'Polvo Escudo', location: 'pc', habitatId: null },
       rng,
     );
     const femaleBetter = createPokemonInstance(
-      { speciesId: 10, level: 1, gender: 'F', ivs: femaleUpIvs, nature: 'Seria', location: 'pc', habitatId: null },
+      { speciesId: 10, level: 1, gender: 'F', ivs: femaleUpIvs, nature: 'Seria', ability: 'Polvo Escudo', location: 'pc', habitatId: null },
       rng,
     );
 

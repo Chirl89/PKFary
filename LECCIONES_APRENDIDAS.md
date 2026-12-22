@@ -492,3 +492,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente durante el análisis técnico previo al `"procede"`.
   - *Causa técnica:* `detachPokemonFromAllZonesAndHabitats()` no distingue si el Pokémon abandona la zona definitivamente o solo cambia de rol (`breeder ↔ queue`) en la misma zona.
   - *Solución Definitiva Comprobada:* Detectar `isSameZone` antes del *detach* en `assignPokemonToBreedingZone()` para restaurar los slots de objetos cuando el destino es la misma zona, manteniendo la devolución automática a la Mochila (`null`) cuando el último Pokémon sale hacia otra Zona de Cría, Hábitat o PC.
+
+
+
+* **Habilidades ocultas en ChirlGold (2 slots NDS) y garantía de 1 única habilidad `★` determinista (`v0.51.3`):**
+  - *Problema:* `guia_web/js/data.js` de ChirlGold solo expone 2 slots de habilidades por especie sin bandera `hidden_ability`, y `computeBestAbilities()` devolvía hasta 2 habilidades en caso de empate en `ability-tiers.json`, dejando `244` especies con 2/2 habilidades `★`; además, `beta.pokeapi.co/graphql/v1beta` devolvió HTTP `521` al intentar consultar ocultas oficiales.
+  - *Intento preliminar / fallo:* Consulta GraphQL a `beta.pokeapi.co/graphql/v1beta` (HTTP `521`) y evitar desempates aleatorios (`Math.random()`) que romperían la reproducibilidad del ETL.
+  - *Causa técnica:* Limitación de 2 slots en ROM NDS (donde la oculta puede estar en slot 2, en slot 1 —como *Heracross* o *Breloom*— o ausente) e inestabilidad del endpoint GraphQL beta.
+  - *Solución Definitiva Comprobada:* Descargar los 3 CSV oficiales de PokeAPI desde GitHub (`pokemon.csv`, `pokemon_abilities.csv`, `ability_names.csv`) mediante `scripts/fetch-hidden-abilities.mjs` para congelar `scripts/hidden-abilities.json`, y resolver `computeBestAbilities()` con prioridad estricta `tier > oculta oficial > slot 2` devolviendo siempre `1` única `★` (blindado por test en `pokemonFactoryAndHabitats.test.ts`).

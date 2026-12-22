@@ -168,7 +168,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Mar Llamas",
       "Poder Solar"
     ],
     "growthTier": "fast"
@@ -213,7 +212,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Mar Llamas",
       "Poder Solar"
     ],
     "growthTier": "normal"
@@ -253,7 +251,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Mar Llamas",
       "Poder Solar"
     ],
     "growthTier": "slow"
@@ -508,7 +505,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Ojo Compuesto",
       "Cromolente"
     ],
     "growthTier": "fast"
@@ -683,7 +679,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Vista Lince",
       "Tumbos"
     ],
     "growthTier": "fast"
@@ -729,7 +724,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Vista Lince",
       "Tumbos"
     ],
     "growthTier": "normal"
@@ -769,7 +763,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Vista Lince",
       "Tumbos"
     ],
     "growthTier": "normal"
@@ -2044,7 +2037,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Ojo Compuesto",
       "Cromolente"
     ],
     "growthTier": "fast"
@@ -2676,7 +2668,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Sincronía",
       "Fuerza Mental"
     ],
     "growthTier": "fast"
@@ -2721,7 +2712,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Sincronía",
       "Fuerza Mental"
     ],
     "growthTier": "normal"
@@ -2760,7 +2750,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Sincronía",
       "Fuerza Mental"
     ],
     "growthTier": "normal"
@@ -2805,7 +2794,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Agallas",
       "Indefenso"
     ],
     "growthTier": "fast"
@@ -2850,7 +2838,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Agallas",
       "Indefenso"
     ],
     "growthTier": "normal"
@@ -2889,7 +2876,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Agallas",
       "Indefenso"
     ],
     "growthTier": "normal"
@@ -3579,7 +3565,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Fuga",
       "Madrugar"
     ],
     "growthTier": "fast"
@@ -3619,7 +3604,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Fuga",
       "Madrugar"
     ],
     "growthTier": "normal"
@@ -3747,7 +3731,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Hedor",
       "Viscosidad"
     ],
     "growthTier": "fast"
@@ -3786,7 +3769,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Hedor",
       "Viscosidad"
     ],
     "growthTier": "normal"
@@ -4249,7 +4231,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Insonorización",
       "Elec. Estática"
     ],
     "growthTier": "fast"
@@ -4288,7 +4269,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Insonorización",
       "Elec. Estática"
     ],
     "growthTier": "normal"
@@ -4339,7 +4319,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Clorofila",
       "Cosecha"
     ],
     "growthTier": "fast"
@@ -4379,7 +4358,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Clorofila",
       "Cosecha"
     ],
     "growthTier": "slow"
@@ -4429,7 +4407,6 @@
       "Cauta"
     ],
     "bestAbilities": [
-      "Cabeza Roca",
       "Pararrayos"
     ],
     "growthTier": "fast"
@@ -4468,7 +4445,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Cabeza Roca",
       "Pararrayos"
     ],
     "growthTier": "normal"
@@ -4589,7 +4565,6 @@
       "Serena"
     ],
     "bestAbilities": [
-      "Ritmo Propio",
       "Despiste"
     ],
     "growthTier": "normal"
@@ -4722,7 +4697,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Pararrayos",
       "Cabeza Roca"
     ],
     "growthTier": "normal"
@@ -4768,7 +4742,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Pararrayos",
       "Cabeza Roca"
     ],
     "growthTier": "normal"
@@ -4813,7 +4786,6 @@
       "Serena"
     ],
     "bestAbilities": [
-      "Cura Natural",
       "Dicha"
     ],
     "growthTier": "normal"
@@ -4985,7 +4957,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Punto Tóxico",
       "Francotirador"
     ],
     "growthTier": "normal"
@@ -5030,7 +5001,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Nado Rápido",
       "Pararrayos"
     ],
     "growthTier": "fast"
@@ -5069,7 +5039,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Nado Rápido",
       "Pararrayos"
     ],
     "growthTier": "normal"
@@ -5114,7 +5083,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Cura Natural",
       "Ojo Compuesto"
     ],
     "growthTier": "normal"
@@ -5154,7 +5122,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Cura Natural",
       "Ojo Compuesto"
     ],
     "growthTier": "slow"
@@ -5327,7 +5294,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Elec. Estática",
       "Espíritu Vital"
     ],
     "growthTier": "normal"
@@ -5373,7 +5339,6 @@
       "Activa"
     ],
     "bestAbilities": [
-      "Cuerpo Llama",
       "Espíritu Vital"
     ],
     "growthTier": "normal"
@@ -5803,7 +5768,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Absorbe Fuego",
       "Agallas"
     ],
     "growthTier": "slow"
@@ -6132,7 +6096,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Presión",
       "Manto Níveo"
     ],
     "growthTier": "legendary"
@@ -6172,7 +6135,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Presión",
       "Elec. Estática"
     ],
     "growthTier": "legendary"
@@ -6212,7 +6174,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Presión",
       "Cuerpo Llama"
     ],
     "growthTier": "legendary"
@@ -6459,7 +6420,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Espesura",
       "Primer Auxilio"
     ],
     "growthTier": "fast"
@@ -6504,7 +6464,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Espesura",
       "Primer Auxilio"
     ],
     "growthTier": "normal"
@@ -6544,7 +6503,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Espesura",
       "Primer Auxilio"
     ],
     "growthTier": "slow"
@@ -6848,7 +6806,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Fuga",
       "Vista Lince"
     ],
     "growthTier": "fast"
@@ -6887,7 +6844,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Fuga",
       "Vista Lince"
     ],
     "growthTier": "normal"
@@ -7101,7 +7057,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Enjambre",
       "Espíritu Vital"
     ],
     "growthTier": "fast"
@@ -7141,7 +7096,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Enjambre",
       "Espíritu Vital"
     ],
     "growthTier": "fast"
@@ -7226,7 +7180,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Absorbe Elec",
       "Absorbe Agua"
     ],
     "growthTier": "fast"
@@ -7266,7 +7219,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Absorbe Elec",
       "Absorbe Agua"
     ],
     "growthTier": "normal"
@@ -8358,7 +8310,6 @@
       "Agitada"
     ],
     "bestAbilities": [
-      "Sincronía",
       "Fuerza Mental"
     ],
     "growthTier": "slow"
@@ -8404,7 +8355,6 @@
       "Ingenua"
     ],
     "bestAbilities": [
-      "Espíritu Vital",
       "Afortunado"
     ],
     "growthTier": "normal"
@@ -8444,7 +8394,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Despiste",
       "Ritmo Propio"
     ],
     "growthTier": "normal"
@@ -9052,8 +9001,7 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Autoestima",
-      "Agallas"
+      "Autoestima"
     ],
     "growthTier": "normal"
   },
@@ -9442,7 +9390,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Entusiasmo",
       "Francotirador"
     ],
     "growthTier": "fast"
@@ -9520,7 +9467,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Espíritu Vital",
       "Entusiasmo"
     ],
     "growthTier": "normal"
@@ -9560,7 +9506,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Nado Rápido",
       "Absorbe Agua"
     ],
     "growthTier": "normal"
@@ -9805,7 +9750,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Robustez",
       "Velo Arena"
     ],
     "growthTier": "normal"
@@ -10113,7 +10057,6 @@
       "Activa"
     ],
     "bestAbilities": [
-      "Elec. Estática",
       "Espíritu Vital"
     ],
     "growthTier": "normal"
@@ -10159,7 +10102,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Cuerpo Llama",
       "Espíritu Vital"
     ],
     "growthTier": "normal"
@@ -10198,7 +10140,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Sebo",
       "Intrépido"
     ],
     "growthTier": "normal"
@@ -10237,7 +10178,6 @@
       "Serena"
     ],
     "bestAbilities": [
-      "Cura Natural",
       "Dicha"
     ],
     "growthTier": "slow"
@@ -10276,7 +10216,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Presión",
       "Fuerza Mental"
     ],
     "growthTier": "legendary"
@@ -10315,7 +10254,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Presión",
       "Fuerza Mental"
     ],
     "growthTier": "legendary"
@@ -10354,7 +10292,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Presión",
       "Fuerza Mental"
     ],
     "growthTier": "legendary"
@@ -11108,7 +11045,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Recogida",
       "Gula"
     ],
     "growthTier": "fast"
@@ -11147,7 +11083,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Recogida",
       "Gula"
     ],
     "growthTier": "normal"
@@ -11618,7 +11553,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Cálculo Final",
       "Clorofila"
     ],
     "growthTier": "normal"
@@ -11664,7 +11598,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Agallas",
       "Intrépido"
     ],
     "growthTier": "fast"
@@ -11704,7 +11637,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Agallas",
       "Intrépido"
     ],
     "growthTier": "normal"
@@ -11834,7 +11766,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Sincronía",
       "Calco"
     ],
     "growthTier": "fast"
@@ -11885,7 +11816,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Sincronía",
       "Calco"
     ],
     "growthTier": "fast"
@@ -11925,7 +11855,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Sincronía",
       "Calco"
     ],
     "growthTier": "normal"
@@ -12093,8 +12022,7 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Experto",
-      "Antídoto"
+      "Experto"
     ],
     "growthTier": "normal"
   },
@@ -12514,7 +12442,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Sebo",
       "Agallas"
     ],
     "growthTier": "fast"
@@ -12553,7 +12480,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Sebo",
       "Agallas"
     ],
     "growthTier": "normal"
@@ -12688,7 +12614,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Gran Encanto",
       "Normalidad"
     ],
     "growthTier": "fast"
@@ -12728,7 +12653,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Gran Encanto",
       "Normalidad"
     ],
     "growthTier": "normal"
@@ -12852,7 +12776,6 @@
       "Cauta"
     ],
     "bestAbilities": [
-      "Filtro",
       "Cabeza Roca"
     ],
     "growthTier": "fast"
@@ -12898,7 +12821,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Filtro",
       "Cabeza Roca"
     ],
     "growthTier": "normal"
@@ -12938,7 +12860,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Filtro",
       "Cabeza Roca"
     ],
     "growthTier": "slow"
@@ -13346,7 +13267,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Lodo Líquido",
       "Viscosidad"
     ],
     "growthTier": "fast"
@@ -13385,7 +13305,6 @@
       "Cauta"
     ],
     "bestAbilities": [
-      "Lodo Líquido",
       "Viscosidad"
     ],
     "growthTier": "normal"
@@ -13514,7 +13433,6 @@
       "Cauta"
     ],
     "bestAbilities": [
-      "Velo Agua",
       "Despiste"
     ],
     "growthTier": "normal"
@@ -13553,7 +13471,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Velo Agua",
       "Despiste"
     ],
     "growthTier": "normal"
@@ -14127,7 +14044,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Inmunidad",
       "Ímpetu Tóxico"
     ],
     "growthTier": "normal"
@@ -14742,7 +14658,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Escama Especial",
       "Tenacidad"
     ],
     "growthTier": "slow"
@@ -14863,7 +14778,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Espíritu Vital",
       "Cacheo"
     ],
     "growthTier": "fast"
@@ -14903,7 +14817,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Espíritu Vital",
       "Cacheo"
     ],
     "growthTier": "normal"
@@ -14992,7 +14905,6 @@
       "Cauta"
     ],
     "bestAbilities": [
-      "Presión",
       "Cacheo"
     ],
     "growthTier": "normal"
@@ -15107,7 +15019,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Presión",
       "Afortunado"
     ],
     "growthTier": "normal"
@@ -15201,7 +15112,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Fuerza Mental",
       "Gélido"
     ],
     "growthTier": "fast"
@@ -15241,7 +15151,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Fuerza Mental",
       "Gélido"
     ],
     "growthTier": "normal"
@@ -15535,7 +15444,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Nado Rápido",
       "Cabeza Roca"
     ],
     "growthTier": "normal"
@@ -15662,7 +15570,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Cabeza Roca",
       "Funda"
     ],
     "growthTier": "normal"
@@ -16252,7 +16159,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Espesura",
       "Caparazón"
     ],
     "growthTier": "fast"
@@ -16297,7 +16203,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Espesura",
       "Caparazón"
     ],
     "growthTier": "normal"
@@ -16337,7 +16242,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Espesura",
       "Caparazón"
     ],
     "growthTier": "slow"
@@ -16510,7 +16414,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Torrente",
       "Espíritu Vital"
     ],
     "growthTier": "fast"
@@ -16555,7 +16458,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Torrente",
       "Espíritu Vital"
     ],
     "growthTier": "normal"
@@ -16595,7 +16497,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Torrente",
       "Espíritu Vital"
     ],
     "growthTier": "slow"
@@ -16769,7 +16670,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Simple",
       "Veleta"
     ],
     "growthTier": "fast"
@@ -16809,7 +16709,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Simple",
       "Veleta"
     ],
     "growthTier": "normal"
@@ -17103,7 +17002,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Cura Natural",
       "Experto"
     ],
     "growthTier": "normal"
@@ -17441,8 +17339,7 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Entusiasmo",
-      "Enjambre"
+      "Entusiasmo"
     ],
     "growthTier": "fast"
   },
@@ -17519,7 +17416,6 @@
       "Ingenua"
     ],
     "bestAbilities": [
-      "Fuga",
       "Recogida"
     ],
     "growthTier": "normal"
@@ -17803,7 +17699,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Experto",
       "Encadenado"
     ],
     "growthTier": "normal"
@@ -18048,7 +17943,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Espíritu Vital",
       "Afortunado"
     ],
     "growthTier": "normal"
@@ -18093,7 +17987,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Flexibilidad",
       "Ritmo Propio"
     ],
     "growthTier": "fast"
@@ -18220,7 +18113,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Hedor",
       "Detonación"
     ],
     "growthTier": "fast"
@@ -18260,7 +18152,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Hedor",
       "Detonación"
     ],
     "growthTier": "normal"
@@ -18478,7 +18369,6 @@
       "Osada"
     ],
     "bestAbilities": [
-      "Cura Natural",
       "Dicha"
     ],
     "growthTier": "fast"
@@ -18518,7 +18408,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Vista Lince",
       "Tumbos"
     ],
     "growthTier": "normal"
@@ -18941,7 +18830,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Caparazón",
       "Francotirador"
     ],
     "growthTier": "fast"
@@ -18981,7 +18869,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Caparazón",
       "Francotirador"
     ],
     "growthTier": "normal"
@@ -19147,7 +19034,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Nado Rápido",
       "Colector"
     ],
     "growthTier": "fast"
@@ -19186,7 +19072,6 @@
       "Ingenua"
     ],
     "bestAbilities": [
-      "Nado Rápido",
       "Colector"
     ],
     "growthTier": "normal"
@@ -19232,7 +19117,6 @@
       "Osada"
     ],
     "bestAbilities": [
-      "Nado Rápido",
       "Absorbe Agua"
     ],
     "growthTier": "normal"
@@ -19431,7 +19315,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Ritmo Propio",
       "Despiste"
     ],
     "growthTier": "normal"
@@ -19471,7 +19354,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Pararrayos",
       "Filtro"
     ],
     "growthTier": "slow"
@@ -19588,7 +19470,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Cuerpo Llama",
       "Espíritu Vital"
     ],
     "growthTier": "slow"
@@ -19743,7 +19624,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Manto Níveo",
       "Gélido"
     ],
     "growthTier": "slow"
@@ -19976,7 +19856,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Presión",
       "Cacheo"
     ],
     "growthTier": "slow"
@@ -20016,7 +19895,6 @@
       "Ingenua"
     ],
     "bestAbilities": [
-      "Manto Níveo",
       "Cuerpo Maldito"
     ],
     "growthTier": "normal"
@@ -20917,7 +20795,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Torrente",
       "Caparazón"
     ],
     "growthTier": "fast"
@@ -20967,7 +20844,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Torrente",
       "Caparazón"
     ],
     "growthTier": "normal"
@@ -21006,7 +20882,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Torrente",
       "Caparazón"
     ],
     "growthTier": "slow"
@@ -21051,7 +20926,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Fuga",
       "Vista Lince"
     ],
     "growthTier": "fast"
@@ -21804,8 +21678,7 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Herbívoro",
-      "Electromotor"
+      "Herbívoro"
     ],
     "growthTier": "fast"
   },
@@ -21843,8 +21716,7 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Herbívoro",
-      "Electromotor"
+      "Herbívoro"
     ],
     "growthTier": "normal"
   },
@@ -21888,7 +21760,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Robustez",
       "Armadura Frágil"
     ],
     "growthTier": "fast"
@@ -21933,7 +21804,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Robustez",
       "Armadura Frágil"
     ],
     "growthTier": "normal"
@@ -22347,7 +22217,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Nado Rápido",
       "Absorbe Agua"
     ],
     "growthTier": "fast"
@@ -22393,7 +22262,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Nado Rápido",
       "Absorbe Agua"
     ],
     "growthTier": "normal"
@@ -22433,7 +22301,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Nado Rápido",
       "Absorbe Agua"
     ],
     "growthTier": "normal"
@@ -22510,7 +22377,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Robustez",
       "Fuerza Mental"
     ],
     "growthTier": "normal"
@@ -23151,7 +23017,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Entusiasmo",
       "Fuerza Mental"
     ],
     "growthTier": "fast"
@@ -23228,7 +23093,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Absorbe Agua",
       "Clorofila"
     ],
     "growthTier": "normal"
@@ -23274,7 +23138,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Robustez",
       "Caparazón"
     ],
     "growthTier": "fast"
@@ -23314,7 +23177,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Robustez",
       "Caparazón"
     ],
     "growthTier": "normal"
@@ -23728,7 +23590,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Hedor",
       "Viscosidad"
     ],
     "growthTier": "fast"
@@ -23885,8 +23746,7 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Encadenado",
-      "Experto"
+      "Encadenado"
     ],
     "growthTier": "fast"
   },
@@ -23924,8 +23784,7 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Encadenado",
-      "Experto"
+      "Encadenado"
     ],
     "growthTier": "normal"
   },
@@ -24095,8 +23954,7 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Regeneración",
-      "Muro Mágico"
+      "Regeneración"
     ],
     "growthTier": "fast"
   },
@@ -24140,8 +23998,7 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Regeneración",
-      "Muro Mágico"
+      "Regeneración"
     ],
     "growthTier": "normal"
   },
@@ -24179,8 +24036,7 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Regeneración",
-      "Muro Mágico"
+      "Regeneración"
     ],
     "growthTier": "normal"
   },
@@ -24225,7 +24081,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Vista Lince",
       "Sacapecho"
     ],
     "growthTier": "fast"
@@ -24265,7 +24120,6 @@
       "Ingenua"
     ],
     "bestAbilities": [
-      "Vista Lince",
       "Sacapecho"
     ],
     "growthTier": "normal"
@@ -24310,7 +24164,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Gélido",
       "Manto Níveo"
     ],
     "growthTier": "fast"
@@ -24355,7 +24208,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Gélido",
       "Manto Níveo"
     ],
     "growthTier": "normal"
@@ -24439,7 +24291,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Clorofila",
       "Herbívoro"
     ],
     "growthTier": "normal"
@@ -24479,7 +24330,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Clorofila",
       "Herbívoro"
     ],
     "growthTier": "normal"
@@ -24563,7 +24413,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Enjambre",
       "Mudar"
     ],
     "growthTier": "fast"
@@ -24603,7 +24452,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Enjambre",
       "Caparazón"
     ],
     "growthTier": "normal"
@@ -25726,7 +25574,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Hidratación",
       "Caparazón"
     ],
     "growthTier": "fast"
@@ -25804,7 +25651,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Elec. Estática",
       "Flexibilidad"
     ],
     "growthTier": "normal"
@@ -26054,7 +25900,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Fuerza Mental",
       "Presión"
     ],
     "growthTier": "normal"
@@ -26100,7 +25945,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Fuerza Mental",
       "Presión"
     ],
     "growthTier": "normal"
@@ -26139,7 +25983,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Audaz",
       "Herbívoro"
     ],
     "growthTier": "normal"
@@ -26390,7 +26233,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Enjambre",
       "Entusiasmo"
     ],
     "growthTier": "normal"
@@ -26562,7 +26404,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Cuerpo Llama",
       "Enjambre"
     ],
     "growthTier": "fast"
@@ -26602,7 +26443,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Cuerpo Llama",
       "Enjambre"
     ],
     "growthTier": "slow"
@@ -27742,7 +27582,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Mudar",
       "Polvo Escudo"
     ],
     "growthTier": "fast"
@@ -27827,7 +27666,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Rivalidad",
       "Nerviosismo"
     ],
     "growthTier": "normal"
@@ -27867,7 +27705,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Rivalidad",
       "Nerviosismo"
     ],
     "growthTier": "normal"
@@ -28120,7 +27957,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Puño Férreo",
       "Rompemoldes"
     ],
     "growthTier": "normal"
@@ -28160,7 +27996,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Puño Férreo",
       "Rompemoldes"
     ],
     "growthTier": "normal"
@@ -28532,7 +28367,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Sebo",
       "Liviano"
     ],
     "growthTier": "normal"
@@ -28571,7 +28405,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Sebo",
       "Liviano"
     ],
     "growthTier": "normal"
@@ -29033,7 +28866,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Mandíbula Fuerte",
       "Cabeza Roca"
     ],
     "growthTier": "normal"
@@ -29073,7 +28905,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Mandíbula Fuerte",
       "Cabeza Roca"
     ],
     "growthTier": "slow"
@@ -29695,7 +29526,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Ritmo Propio",
       "Gélido"
     ],
     "growthTier": "fast"
@@ -29734,7 +29564,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Ritmo Propio",
       "Gélido"
     ],
     "growthTier": "normal"
@@ -30351,7 +30180,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Torrente",
       "Voz Fluida"
     ],
     "growthTier": "fast"
@@ -30396,7 +30224,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Torrente",
       "Voz Fluida"
     ],
     "growthTier": "normal"
@@ -30436,7 +30263,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Torrente",
       "Voz Fluida"
     ],
     "growthTier": "slow"
@@ -30610,7 +30436,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Vigilante",
       "Mandíbula Fuerte"
     ],
     "growthTier": "fast"
@@ -30649,7 +30474,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Vigilante",
       "Mandíbula Fuerte"
     ],
     "growthTier": "normal"
@@ -30738,7 +30562,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Enjambre",
       "Elec. Estática"
     ],
     "growthTier": "fast"
@@ -30937,7 +30760,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Polvo Escudo",
       "Velo Dulce"
     ],
     "growthTier": "fast"
@@ -30977,7 +30799,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Polvo Escudo",
       "Velo Dulce"
     ],
     "growthTier": "normal"
@@ -31302,7 +31123,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Pompa",
       "Absorbe Agua"
     ],
     "growthTier": "fast"
@@ -31342,7 +31162,6 @@
       "Agitada"
     ],
     "bestAbilities": [
-      "Pompa",
       "Absorbe Agua"
     ],
     "growthTier": "normal"
@@ -31470,7 +31289,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Efecto Espora",
       "Cura Lluvia"
     ],
     "growthTier": "fast"
@@ -31510,7 +31328,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Efecto Espora",
       "Cura Lluvia"
     ],
     "growthTier": "normal"
@@ -31556,7 +31373,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Corrosión",
       "Despiste"
     ],
     "growthTier": "fast"
@@ -31596,7 +31412,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Corrosión",
       "Despiste"
     ],
     "growthTier": "normal"
@@ -31845,7 +31660,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Velo Flor",
       "Primer Auxilio"
     ],
     "growthTier": "normal"
@@ -32050,7 +31864,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Hidrorrefuerzo",
       "Velo Arena"
     ],
     "growthTier": "fast"
@@ -32090,7 +31903,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Hidrorrefuerzo",
       "Velo Arena"
     ],
     "growthTier": "normal"
@@ -32361,7 +32173,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Piel Tosca",
       "Pararrayos"
     ],
     "growthTier": "normal"
@@ -32439,7 +32250,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Regia Presencia",
       "Mandíbula Fuerte"
     ],
     "growthTier": "normal"
@@ -33912,7 +33722,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Torrente",
       "Francotirador"
     ],
     "growthTier": "fast"
@@ -33957,7 +33766,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Torrente",
       "Francotirador"
     ],
     "growthTier": "normal"
@@ -33996,7 +33804,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Torrente",
       "Francotirador"
     ],
     "growthTier": "slow"
@@ -34123,7 +33930,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Vista Lince",
       "Nerviosismo"
     ],
     "growthTier": "fast"
@@ -34168,7 +33974,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Vista Lince",
       "Nerviosismo"
     ],
     "growthTier": "normal"
@@ -34336,7 +34141,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Enjambre",
       "Cacheo"
     ],
     "growthTier": "normal"
@@ -34748,7 +34552,6 @@
       "Ingenua"
     ],
     "bestAbilities": [
-      "Mandíbula Fuerte",
       "Tenacidad"
     ],
     "growthTier": "normal"
@@ -34793,7 +34596,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Combustible",
       "Cuerpo Llama"
     ],
     "growthTier": "fast"
@@ -34839,7 +34641,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Combustible",
       "Cuerpo Llama"
     ],
     "growthTier": "normal"
@@ -34879,7 +34680,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Combustible",
       "Cuerpo Llama"
     ],
     "growthTier": "normal"
@@ -35057,7 +34857,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Expulsarena",
       "Mudar"
     ],
     "growthTier": "fast"
@@ -35096,7 +34895,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Expulsarena",
       "Mudar"
     ],
     "growthTier": "normal"
@@ -35301,7 +35099,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Punk Rock",
       "Experto"
     ],
     "growthTier": "normal"
@@ -35347,7 +35144,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Absorbe Fuego",
       "Cuerpo Puro"
     ],
     "growthTier": "fast"
@@ -35387,7 +35183,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Absorbe Fuego",
       "Cuerpo Puro"
     ],
     "growthTier": "slow"
@@ -35514,7 +35309,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Armadura Frágil",
       "Cuerpo Maldito"
     ],
     "growthTier": "fast"
@@ -35553,7 +35347,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Armadura Frágil",
       "Cuerpo Maldito"
     ],
     "growthTier": "normal"
@@ -35598,7 +35391,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Alma Cura",
       "Anticipación"
     ],
     "growthTier": "fast"
@@ -35643,7 +35435,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Alma Cura",
       "Anticipación"
     ],
     "growthTier": "normal"
@@ -35683,7 +35474,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Alma Cura",
       "Anticipación"
     ],
     "growthTier": "normal"
@@ -35852,7 +35642,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Audaz",
       "Agallas"
     ],
     "growthTier": "slow"
@@ -36164,7 +35953,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Caparazón",
       "Justiciero"
     ],
     "growthTier": "normal"
@@ -36400,7 +36188,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Fuerza Mental",
       "Sincronía"
     ],
     "growthTier": "normal"
@@ -36639,7 +36426,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Absorbe Agua",
       "Mandíbula Fuerte"
     ],
     "growthTier": "normal"
@@ -36724,7 +36510,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Metal Liviano",
       "Metal Pesado"
     ],
     "growthTier": "normal"
@@ -36770,7 +36555,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Cuerpo Puro",
       "Allanamiento"
     ],
     "growthTier": "fast"
@@ -36816,7 +36600,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Cuerpo Puro",
       "Allanamiento"
     ],
     "growthTier": "normal"
@@ -36856,7 +36639,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Cuerpo Puro",
       "Allanamiento"
     ],
     "growthTier": "slow"
@@ -37353,8 +37135,7 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Cortante",
-      "Puño Férreo"
+      "Cortante"
     ],
     "growthTier": "normal"
   },
@@ -37393,7 +37174,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Puño Férreo",
       "Ojo Mental"
     ],
     "growthTier": "slow"
@@ -38267,7 +38047,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Absorbe Elec",
       "Cura Natural"
     ],
     "growthTier": "normal"
@@ -38307,7 +38086,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Absorbe Elec",
       "Cura Natural"
     ],
     "growthTier": "normal"
@@ -38352,7 +38130,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Fuga",
       "Recogida"
     ],
     "growthTier": "fast"
@@ -38473,7 +38250,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Ímpetu Ardiente",
       "Cacheo"
     ],
     "growthTier": "normal"
@@ -38938,7 +38714,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Dinamo",
       "Elec. Estática"
     ],
     "growthTier": "fast"
@@ -38977,7 +38752,6 @@
       "Mansa"
     ],
     "bestAbilities": [
-      "Dinamo",
       "Elec. Estática"
     ],
     "growthTier": "normal"
@@ -39023,7 +38797,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Terravoltaje",
       "Absorbe Fuego"
     ],
     "growthTier": "fast"
@@ -39063,7 +38836,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Terravoltaje",
       "Absorbe Fuego"
     ],
     "growthTier": "normal"
@@ -39851,7 +39623,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Baba",
       "Cobardía"
     ],
     "growthTier": "fast"
@@ -39890,7 +39661,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Baba",
       "Cobardía"
     ],
     "growthTier": "normal"
@@ -39930,7 +39700,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Turbollama",
       "Autoestima"
     ],
     "growthTier": "normal"
@@ -40096,7 +39865,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Funda",
       "Filtro"
     ],
     "growthTier": "normal"
@@ -40219,7 +39987,6 @@
       "Miedosa"
     ],
     "bestAbilities": [
-      "Capa Tóxica",
       "Cuerpo Maldito"
     ],
     "growthTier": "normal"
@@ -40259,7 +40026,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Capa Tóxica",
       "Cuerpo Maldito"
     ],
     "growthTier": "slow"
@@ -40342,7 +40108,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Ímpetu Arena",
       "Peluche"
     ],
     "growthTier": "normal"
@@ -40466,7 +40231,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Sebo",
       "Quitanieves"
     ],
     "growthTier": "slow"
@@ -40621,7 +40385,6 @@
       "Firme"
     ],
     "bestAbilities": [
-      "Espíritu Vital",
       "Fuerza Mental"
     ],
     "growthTier": "slow"
@@ -42736,7 +42499,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Imán",
       "Piel Eléctrica"
     ],
     "growthTier": "fast"
@@ -42782,7 +42544,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Imán",
       "Piel Eléctrica"
     ],
     "growthTier": "normal"
@@ -42822,7 +42583,6 @@
       "Audaz"
     ],
     "bestAbilities": [
-      "Imán",
       "Piel Eléctrica"
     ],
     "growthTier": "normal"
@@ -42906,7 +42666,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Insonorizar",
       "Electricidad Estática"
     ],
     "growthTier": "fast"
@@ -42946,7 +42705,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Insonorizar",
       "Electricidad Estática"
     ],
     "growthTier": "normal"
@@ -43063,7 +42821,6 @@
       "Alegre"
     ],
     "bestAbilities": [
-      "Gas Reactivo",
       "Levitación"
     ],
     "growthTier": "normal"
@@ -43103,7 +42860,6 @@
       "Modesta"
     ],
     "bestAbilities": [
-      "Mar Llamas",
       "Cacheo"
     ],
     "growthTier": "slow"

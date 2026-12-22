@@ -1336,3 +1336,26 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - Ajuste cerrado en `main` en `v0.51.2` (`eslint` 0/0, `vitest` 128/128 y `tsc -b && vite build` PWA 77 entradas en verde).
+
+
+
+---
+
+## [v0.51.3] - Ajuste de Catálogo: 1 Única Habilidad ★ por Especie (Tier > Oculta Oficial > Slot 2)
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado (iteración sobre `v0.51.2`)
+
+### 1. Qué se ha hecho
+- Eliminados los `244` empates dobles en `bestAbilities` de `src/data/species.json`, garantizando **estrictamente `1` única habilidad `★`** en las `1.051/1.051` especies con habilidades (`#851 Magearna` permanece con `[]`).
+- Implementado desempate determinista en el extractor ETL priorizando la **Habilidad Oculta oficial** (cruzada desde los CSV oficiales de PokeAPI en español y congelada en `scripts/hidden-abilities.json`) y cayendo al slot 2 únicamente cuando ninguna de las dos habilidades empatadas es oculta.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Mapa congelado de ocultas (`scripts/fetch-hidden-abilities.mjs`, `scripts/hidden-abilities.json`):**
+  - Descarga reproducible desde `PokeAPI/pokeapi` (`pokemon.csv`, `pokemon_abilities.csv`, `ability_names.csv` en ES) con normalización de abreviaturas NDS de ChirlGold (`347` especies con oculta oficial presente en ChirlGold).
+- **Extractor y catálogo (`scripts/extract-chirlgold.mjs`, `src/data/species.json`):**
+  - Actualizado `computeBestAbilities()` para devolver siempre `1` única habilidad: mayor tier en `scripts/ability-tiers.json` → Habilidad Oculta oficial en empate (`89` empates resueltos, incluidos `11` en slot 1 como *Heracross → Autoestima* y *Breloom → Experto*) → último slot en empate sin oculta (`155` empates).
+- **Tests (`tests/engine/pokemonFactoryAndHabitats.test.ts`, `tests/engine/breedingZonesV2.test.ts`):**
+  - Añadido test de invariante sobre las `1.052` especies y ajustados 2 fixtures que asumían 2 habilidades `★` en *Butterfree* (**129/129 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- Ajuste cerrado en `main` en `v0.51.3` (`eslint` 0/0, `vitest` 129/129 y `tsc -b && vite build` PWA 77 entradas en verde).
