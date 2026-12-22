@@ -1122,3 +1122,23 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 44 queda cerrado y fusionado en `main` en `v0.45.0` (`eslint` 0/0, `vitest` 107/107 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+---
+
+## [v0.46.0] - Paso 45.0: 6 Hábitats Artísticos Faltantes (SoulSilver)
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituidas las 6 variantes espejadas/recoloreadas de hábitat (`hielo`, `fantasma`, `siniestro`, `acero`, `hada` y `dragon`) por **6 mapas pixel-art SoulSilver 100 % originales (`768×384` WebP)** en `public/habitats/`, completando **`18/18` biomas únicos** con claros centrales amplios preparados para los Pasos 46 y 48.
+- Calibradas las **6 máscaras de colisión exactas `24×12`** en `src/data/habitatCollisions.ts` sobre rejillas visuales superpuestas (eliminando el helper `mirrorMask()`), añadido *cache-buster* PWA (`?v=2` + `pkfary-habitats-hgss-v2`) para forzar la actualización en iOS Safari, y creada suite automatizada de integridad binaria y conectividad BFS.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Assets SoulSilver (`public/habitats/*.webp`):** Generados 6 biomas propios (`hielo` `74,1 KB`, `fantasma` `56,0 KB`, `siniestro` `56,2 KB`, `acero` `72,8 KB`, `hada` `78,6 KB`, `dragon` `64,1 KB`) recortados en proporción `2:1` exacta (`768×384`) sin deformación.
+- **Colisiones (`src/data/habitatCollisions.ts`):** Sustituidas las 6 llamadas a `mirrorMask(...)` por matrices `24×12` propias trazadas sobre rejilla visual, manteniendo bordes y obstáculos sólidos (`'0'`) y una única componente conexa caminable (`'1'`).
+- **Invalidación Caché PWA (`src/utils/sprites.ts`, `vite.config.ts`):** Exportado `HABITAT_BACKDROP_VERSION = 2` en `getHabitatBackdropUrl()` (`?v=2`) y actualizada la regla `CacheFirst` en `vite.config.ts` (`cacheName: 'pkfary-habitats-hgss-v2'`, regex `/\/habitats\/[a-z]+\.(?:webp|png)(?:\?.*)?$/i`) preservando `globIgnores: ['**/habitats/**']`.
+- **Tests (`tests/data/habitatAssets.test.ts`):** 3 nuevos tests verificando los `18/18` archivos `.webp` (cabecera WebP, dimensiones exactas `768×384`, SHA-256 únicos), conectividad BFS de las 18 máscaras y URL versionada (**110/110 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 45 queda cerrado y fusionado en `main` en `v0.46.0` (`eslint` 0/0, `vitest` 110/110 y `tsc -b && vite build` PWA 53 entradas en verde).
