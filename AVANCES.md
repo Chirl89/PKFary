@@ -1386,3 +1386,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 51 queda cerrado y fusionado en `main` en `v0.52.0` (`eslint` 0/0, `vitest` 131/131 y `tsc -b && vite build` PWA 77 entradas en verde).
+
+
+
+
+---
+
+## [v0.53.0] - Paso 53.0: Rediseño Visual Global estilo Pokémon HeartGold/SoulSilver (HGSS)
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado (rama paralela `paso-53` fusionada en `main`; `paso-52` permanece activa en paralelo)
+
+### 1. Qué se ha hecho
+- Sustituida la estética genérica de dashboard oscuro Tailwind (`slate-950`, `rounded-2xl`, `backdrop-blur`, emojis de sistema y exceso de cajas anidadas) por un sistema visual unificado inspirado en **Pokémon HeartGold / SoulSilver (Nintendo DS)**.
+- Implementados los marcos icónicos de cuadro de diálogo HGSS (contorno carbón `#12161c` + filete dorado `#d4a64a` + bisel gris grafito `#464e58`), placas planas estilo marcador de combate (`.hgss-plate`), botones táctiles NDS con relieve presionable y una librería de **14 iconos SVG pixel-art `16×16` propios** (`shape-rendering="crispEdges"`, `0 KB` de red).
+- Simplificada la jerarquía visual eliminando recuadros redundantes: tira HUD unificada (`₽ | PE | ♥`) en cabecera, subpestañas planas estilo separador HGSS con subrayado dorado en **PC** y **Tienda**, y retirada de cajas envolventes en textos informativos e iconos internos.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Sistema de diseño global (`src/index.css`, `index.html`):**
+  - Redefinidos en `@theme` de Tailwind v4 los tonos `slate` hacia gris-carbón NDS, verde Safari Johto y dorado HeartGold `#d4a64a`, junto a radios compactos (`4–6 px`) propagados automáticamente a toda la app.
+  - Creadas las clases utilitarias `.hgss-shell`, `.hgss-header-bar`, `.hgss-bottom-bar`, `.hgss-window`, `.hgss-plate`, `.hgss-hud-strip`, `.hgss-tab-strip` / `.hgss-tab-active` y `.hgss-btn*`.
+- **Iconografía pixel-art (`src/components/PixelIcons.tsx`):**
+  - `SafariBallIcon`, `CompassMapIcon`, `PcBoxIcon`, `PokeMartIcon`, `PokeDexIcon`, `PokeDollarIcon`, `StarPeIcon`, `HappinessHeartIcon` (`high`/`mid`/`low`), `TicketIcon`, `GearIcon`, `CloudSyncIcon`, `AlertIcon`, `SparkleIcon` y `GamepadIcon`.
+- **Shell, vistas y modales (`src/components/SafariHeader.tsx`, `NavBar.tsx`, `ActionPrompt.tsx`, `SettingsModal.tsx`, `VisitorReportModal.tsx`, `ExpeditionDetailModal.tsx`, `src/App.tsx`, `HabitatsView.tsx`, `ExpeditionView.tsx`, `PcHubView.tsx`, `ShopView.tsx`):**
+  - Aplicados marcos `.hgss-window` a modales y paneles principales, `.hgss-plate` a tarjetas y barra lateral, `.hgss-tab-strip` a subpestañas y `.hgss-btn` táctiles a navegación PC/móvil y acciones.
+
+### 3. Resultado Operativo
+- El Paso 53 queda cerrado y fusionado en `main` en `v0.53.0` (`eslint` 0/0, `vitest` 131/131 y `tsc -b && vite build` PWA 77 entradas en verde). La rama paralela `paso-52` queda intacta para continuar los mapas progresivos por nivel.
