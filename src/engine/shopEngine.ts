@@ -1,0 +1,193 @@
+import { BREEDING_SHOP_ITEMS, getBreedingItemById } from '../data/items';
+import { HABITAT_MAP } from '../data/habitats';
+import type { BreedingZoneItemId, HabitatId, SaveState } from '../types';
+import { getHabitatBreedingZones } from './breedingZoneEngine';
+import type { ActionResult } from './constants';
+
+/**
+ * Devuelve cuántas unidades permanentes de `itemId` posee el jugador en total.
+ * Mantiene retrocompatibilidad con `unlockedItems` (si existiera sin `ownedZoneItems`, cuenta como 1).
+ */
+export function getOwnedItemCount(state: SaveState, itemId: BreedingZoneItemId): number {
+  const fromMap = state.ownedZoneItems?.[itemId];
+  if (typeof fromMap === 'number' && Number.isFinite(fromMap) && fromMap >= 0) {
+    return Math.floor(fromMap);
+  }
+  if (Array.isArray(state.unlockedItems) && state.unlockedItems.includes(itemId)) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Cuenta cuántas Zonas de Cría de todos los hábitats tienen equipado actualmente `itemId`.
+ * Se deriva siempre del estado real de los hábitats para evitar cualquier desincronización.
+ */
+export function getEquippedItemCount(state: SaveState, itemId: BreedingZoneItemId): number {
+  let count = 0;
+  for (const hId of Object.keys(state.habitats) as HabitatId[]) {
+    const habitat = state.habitats[hId];
+    if (!habitat) continue;
+    for (const zone of getHabitatBreedingZones(habitat)) {
+      if (zone.equippedItemId === itemId) {
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
+
+/**
+ * Devuelve cuántas unidades de `itemId` están libres para equiparse en una Zona de Cría.
+ */
+export function getAvailableItemCount(state: SaveState, itemId: BreedingZoneItemId): number {
+  return Math.max(0, getOwnedItemCount(state, itemId) - getEquippedItemCount(state, itemId));
+}
+
+/**
+ * Devuelve el total de unidades permanentes compradas en la Tienda.
+ */
+export function getTotalOwnedZoneItemsCount(state: SaveState): number {
+  let total = 0;
+  for (const item of BREEDING_SHOP_ITEMS) {
+    total += getOwnedItemCount(state, item.id);
+  }
+  return total;
+}
+
+/**
+ * Devuelve la lista de objetos de los que el jugador posee al menos 1 unidad.
+ */
+export function getUnlockedItems(state: SaveState): BreedingZoneItemId[] {
+  const result: BreedingZoneItemId[] = [];
+  for (const item of BREEDING_SHOP_ITEMS) {
+    if (getOwnedItemCount(state, item.id) > 0) {
+      result.push(item.id);
+    }
+  }
+  return result;
+}
+
+/**
+ * Comprueba si el jugador posee al menos 1 unidad de `itemId`.
+ */
+export function isItemUnlocked(state: SaveState, itemId: BreedingZoneItemId): boolean {
+  return getOwnedItemCount(state, itemId) > 0;
+}
+
+/**
+ * Compra una unidad permanente (no consumible) de un objeto en la Tienda a precio fijo.
+ * Cada unidad permite equipar el objeto en 1 Zona de Cría a la vez; si se desean 6 zonas
+ * simultáneas con ese objeto, se compran 6 unidades.
+ */
+export function buyShopItem(
+  state: SaveState,
+  itemId: BreedingZoneItemId,
+): ActionResult<SaveState> {
+  const item = getBreedingItemById(itemId);
+  if (!item) {
+    return { ok: false, error: `Objeto desconocido: ${itemId}.` };
+  }
+
+  if (state.money < item.priceMoney) {
+    return {
+      ok: false,
+      error: `Saldo insuficiente para ${item.name} (cuesta ${item.priceMoney} ₽, disponible ${Math.floor(state.money)} ₽).`,
+    };
+  }
+
+  if (state.specialPoints < item.priceSpecialPoints) {
+    return {
+      ok: false,
+      error: `Puntos Especiales insuficientes para ${item.name} (cuesta ${item.priceSpecialPoints} PE, disponible ${Math.floor(state.specialPoints)} PE).`,
+    };
+  }
+
+  const prevOwned = getOwnedItemCount(state, itemId);
+  const nextOwnedZoneItems: Partial<Record<BreedingZoneItemId, number>> = {
+    ...(state.ownedZoneItems ?? {}),
+    [itemId]: prevOwned + 1,
+  };
+  const nextUnlocked = Array.from(new Set([...getUnlockedItems(state), itemId]));
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      money: state.money - item.priceMoney,
+      specialPoints: state.specialPoints - item.priceSpecialPoints,
+      ownedZoneItems: nextOwnedZoneItems,
+      unlockedItems: nextUnlocked,
+    },
+  };
+}
+
+/**
+ * Equipa o desequipa (`null`) un objeto permanente en una Zona de Cría concreta.
+ * Cada unidad comprada solo puede estar equipada en 1 Zona de Cría simultáneamente;
+ * al retirarla o cambiar de objeto vuelve automáticamente al stock disponible.
+ */
+export function setBreedingZoneEquippedItem(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  itemId: BreedingZoneItemId | null,
+): ActionResult<SaveState> {
+  const habitat = state.habitats[habitatId];
+  const config = HABITAT_MAP[habitatId];
+  if (!habitat || !config) {
+    return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
+  }
+  if (!habitat.unlocked) {
+    return { ok: false, error: `Desbloquea primero ${config.name}.` };
+  }
+
+  const zones = getHabitatBreedingZones(habitat);
+  const targetZone = zones.find((z) => z.id === zoneId);
+  if (!targetZone) {
+    return { ok: false, error: `Zona de Cría no encontrada: ${zoneId}.` };
+  }
+
+  if ((targetZone.equippedItemId ?? null) === itemId) {
+    return { ok: true, state };
+  }
+
+  if (itemId !== null) {
+    const item = getBreedingItemById(itemId);
+    if (!item) {
+      return { ok: false, error: `Objeto desconocido: ${itemId}.` };
+    }
+    const owned = getOwnedItemCount(state, itemId);
+    if (owned <= 0) {
+      return {
+        ok: false,
+        error: `Debes comprar primero ${item.name} en la Tienda.`,
+      };
+    }
+    const available = getAvailableItemCount(state, itemId);
+    if (available <= 0) {
+      return {
+        ok: false,
+        error: `Todas tus unidades de ${item.name} están en uso (${owned}/${owned}). Compra otra en la Tienda o retírala de otra Zona de Cría.`,
+      };
+    }
+  }
+
+  const nextZones = zones.map((z) =>
+    z.id === zoneId ? { ...z, equippedItemId: itemId } : z,
+  );
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      habitats: {
+        ...state.habitats,
+        [habitatId]: {
+          ...habitat,
+          breedingZones: nextZones,
+        },
+      },
+    },
+  };
+}

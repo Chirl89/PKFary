@@ -29,6 +29,7 @@ import { ExpeditionView } from './views/ExpeditionView';
 import { HabitatsView } from './views/HabitatsView';
 import { PcHubView } from './views/PcHubView';
 import { SafariDexView } from './views/SafariDexView';
+import { ShopView } from './views/ShopView';
 
 export function App() {
   useGameLoop();
@@ -47,6 +48,7 @@ export function App() {
   const { mode, gamepadConnected } = useInputMode();
 
   const [activeTab, setActiveTab] = useState<MainTab>('habitats');
+  const [pcSubTab, setPcSubTab] = useState<'storage' | 'dex'>('storage');
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
   const [selectedExpeditionZoneId, setSelectedExpeditionZoneId] = useState<string | null>(null);
   const [radarByZone, setRadarByZone] = useState<Record<string, boolean>>({});
@@ -300,7 +302,10 @@ export function App() {
         cloudSignedIn={cloudSync.user !== null}
         onOpenVisitorReport={handleOpenVisitorReport}
         onOpenSettings={() => setSettingsOpen(true)}
-        onGoToPendingEvolutions={() => setActiveTab('pc')}
+        onGoToPendingEvolutions={() => {
+          setPcSubTab('storage');
+          setActiveTab('pc');
+        }}
       />
 
       <NavBar
@@ -386,18 +391,66 @@ export function App() {
           )}
 
           {activeTab === 'pc' && (
-            <PcHubView
-              state={state}
-              onSelectFamily={(familyId) => setSelectedFamilyId(familyId)}
-            />
+            <div className="space-y-4">
+              <div
+                role="tablist"
+                aria-label="Secciones de PC"
+                className="inline-flex w-full rounded-2xl border border-slate-800 bg-slate-900/80 p-1 sm:w-auto"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={pcSubTab === 'storage'}
+                  onClick={() => setPcSubTab('storage')}
+                  className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition sm:flex-none ${
+                    pcSubTab === 'storage'
+                      ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                      : 'text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  <span aria-hidden="true">📦</span>
+                  <span>Almacén PC</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={pcSubTab === 'dex'}
+                  onClick={() => setPcSubTab('dex')}
+                  className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition sm:flex-none ${
+                    pcSubTab === 'dex'
+                      ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                      : 'text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  <span aria-hidden="true">📖</span>
+                  <span>SafariDex</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      pcSubTab === 'dex'
+                        ? 'bg-slate-950 text-emerald-300'
+                        : 'bg-slate-800 text-emerald-300'
+                    }`}
+                  >
+                    {state.discoveredSpeciesIds.length}
+                  </span>
+                </button>
+              </div>
+
+              {pcSubTab === 'storage' ? (
+                <PcHubView
+                  state={state}
+                  onSelectFamily={(familyId) => setSelectedFamilyId(familyId)}
+                />
+              ) : (
+                <SafariDexView
+                  discoveredSpeciesIds={state.discoveredSpeciesIds}
+                  seenSpeciesIds={state.seenSpeciesIds}
+                />
+              )}
+            </div>
           )}
 
-          {activeTab === 'dex' && (
-            <SafariDexView
-              discoveredSpeciesIds={state.discoveredSpeciesIds}
-              seenSpeciesIds={state.seenSpeciesIds}
-            />
-          )}
+          {activeTab === 'shop' && <ShopView state={state} store={store} />}
         </TabErrorBoundary>
       </main>
 

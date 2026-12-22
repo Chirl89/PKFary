@@ -39,7 +39,7 @@ export function NavBar({
       icon: '📦',
       badge: evaluationBadge,
     },
-    { id: 'dex', label: 'SafariDex', shortLabel: 'Dex', icon: '📖' },
+    { id: 'shop', label: 'Tienda', shortLabel: 'Tienda', icon: '🏪' },
   ];
 
   return (

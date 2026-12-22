@@ -8,6 +8,7 @@ import {
 } from '../data/speciesCatalog';
 import {
   NATURES,
+  type BreedingZoneItemId,
   type BreedingZoneState,
   type Egg,
   type HabitatId,
@@ -24,6 +25,7 @@ import {
   BREEDING_CYCLE_SECONDS,
   BREEDING_PARENT_INHERIT_CHANCE,
   BREEDING_PRODUCTION_RATIO,
+  DESTINY_KNOT_EXTRA_INHERITED_IVS,
   INCUBATION_SECONDS,
   IV_INHERITED_PER_PARENT,
   IV_KEYS,
@@ -31,6 +33,8 @@ import {
   IV_VARIATION_MAX_DELTA,
   MAX_BACKLOG_PER_GROUP,
   ONE_SHINY_PARENT_CHANCE,
+  OVAL_CHARM_INCUBATION_FACTOR,
+  SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER,
 } from './constants';
 import {
   computeBreedingPairKey,
@@ -139,6 +143,7 @@ export function inheritIvs(
   parentAIvs: Ivs,
   parentBIvs: Ivs,
   rng: Rng = defaultRng,
+  extraInheritedFromParents: number = 0,
 ): InheritIvsResult {
   const shuffledKeys = shuffle(rng, IV_KEYS);
   const fromParentA = shuffledKeys.slice(0, IV_INHERITED_PER_PARENT);
@@ -146,7 +151,18 @@ export function inheritIvs(
     IV_INHERITED_PER_PARENT,
     IV_INHERITED_PER_PARENT * 2,
   );
-  const variableKeys = shuffledKeys.slice(IV_INHERITED_PER_PARENT * 2);
+  const safeExtra = Math.max(
+    0,
+    Math.min(
+      IV_KEYS.length - IV_INHERITED_PER_PARENT * 2,
+      Math.floor(extraInheritedFromParents),
+    ),
+  );
+  const extraKeys = shuffledKeys.slice(
+    IV_INHERITED_PER_PARENT * 2,
+    IV_INHERITED_PER_PARENT * 2 + safeExtra,
+  );
+  const variableKeys = shuffledKeys.slice(IV_INHERITED_PER_PARENT * 2 + safeExtra);
 
   const ivs: Ivs = {
     hp: 0,
@@ -162,6 +178,15 @@ export function inheritIvs(
   }
   for (const key of fromParentB) {
     ivs[key] = clampIv(parentBIvs[key]);
+  }
+  for (const key of extraKeys) {
+    if (rng.next() < 0.5) {
+      ivs[key] = clampIv(parentAIvs[key]);
+      fromParentA.push(key);
+    } else {
+      ivs[key] = clampIv(parentBIvs[key]);
+      fromParentB.push(key);
+    }
   }
 
   const variedStats: VariedIvEntry[] = [];
@@ -198,8 +223,13 @@ export function inheritNature(
   parentA: PokemonInstance,
   parentB: PokemonInstance,
   rng: Rng = defaultRng,
+  everstone: boolean = false,
 ): NatureId {
   const roll = rng.next();
+
+  if (everstone) {
+    return roll < 0.5 ? parentA.nature : parentB.nature;
+  }
 
   if (roll < BREEDING_PARENT_INHERIT_CHANCE) {
     return parentA.nature;
@@ -326,6 +356,7 @@ export function createEggFromParents(
   parentA: PokemonInstance,
   parentB: PokemonInstance,
   rng: Rng = defaultRng,
+  equippedItemId?: BreedingZoneItemId | null,
 ): Egg {
   if (!canPairBreed(parentA, parentB)) {
     throw new Error(
@@ -351,15 +382,21 @@ export function createEggFromParents(
     gender = rollGender(baseSpecies, rng);
   }
 
-  const { ivs } = inheritIvs(parentA.ivs, parentB.ivs, rng);
-  const nature = inheritNature(parentA, parentB, rng);
+  const extraInheritedIvs =
+    equippedItemId === 'lazo_destino' ? DESTINY_KNOT_EXTRA_INHERITED_IVS : 0;
+  const { ivs } = inheritIvs(parentA.ivs, parentB.ivs, rng, extraInheritedIvs);
+  const nature = inheritNature(parentA, parentB, rng, equippedItemId === 'piedra_eterna');
   const ability = inheritAbility(parentA, parentB, baseSpecies, rng);
 
   const shinyChance = getBreedingShinyChance(parentA, parentB);
   const isShiny = rng.next() < shinyChance;
 
   const lineGrowthTier = getLineGrowthTier(nonDittoSpecies.id);
-  const totalTicks = INCUBATION_SECONDS[lineGrowthTier];
+  const baseIncubationTicks = INCUBATION_SECONDS[lineGrowthTier];
+  const totalTicks =
+    equippedItemId === 'amuleto_oval'
+      ? Math.max(1, Math.round(baseIncubationTicks * OVAL_CHARM_INCUBATION_FACTOR))
+      : baseIncubationTicks;
   const inheritedBranchId = resolveInheritedBranchId(parentA, parentB);
 
   const egg: Egg = {
@@ -469,10 +506,12 @@ export function processBreedingTick(
         ? fullCycleSeconds * BREEDING_PRODUCTION_RATIO
         : fullCycleSeconds;
 
-      const nextProgress = (zone.breedingProgress ?? 0) + dtSeconds;
+      const speedMultiplier =
+        zone.equippedItemId === 'campana_alivio' ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER : 1;
+      const nextProgress = (zone.breedingProgress ?? 0) + dtSeconds * speedMultiplier;
 
       if (nextProgress >= requiredSeconds) {
-        const egg = createEggFromParents(parentA, parentB, rng);
+        const egg = createEggFromParents(parentA, parentB, rng, zone.equippedItemId);
         egg.habitatId = habitatId;
         egg.breedingZoneId = zone.id;
         nextEggs.push(egg);

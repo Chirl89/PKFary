@@ -490,9 +490,11 @@ function detachPokemonFromContainers(
               : z.queueUids;
             const isNowEmpty = nextBreederUids.length === 0 && nextQueueUids.length === 0;
             const hasZoneEgg = state.eggs.some((egg) => egg.breedingZoneId === z.id);
+            const shouldResetZone = isNowEmpty && !hasZoneEgg;
             return {
               ...z,
-              groupId: isNowEmpty && !hasZoneEgg ? null : z.groupId,
+              groupId: shouldResetZone ? null : z.groupId,
+              equippedItemId: shouldResetZone ? null : z.equippedItemId,
               breederUids: nextBreederUids,
               queueUids: nextQueueUids,
               breedingProgress: inB || isNowEmpty ? 0 : z.breedingProgress,

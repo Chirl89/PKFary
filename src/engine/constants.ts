@@ -1,4 +1,10 @@
-import type { GrowthTier, HabitatId, Ivs } from '../types';
+import type {
+  BreedingZoneItemId,
+  GrowthTier,
+  HabitatId,
+  Ivs,
+  PokemonGender,
+} from '../types';
 
 export const IV_KEYS: readonly (keyof Ivs)[] = [
   'hp',
@@ -110,6 +116,47 @@ export const HABITAT_EVOLUTION_RULES: Readonly<
     hada: 750, // Sylveon
   },
 } as const;
+
+/**
+ * Regla genérica de evolución por objeto permanente equipado en una Zona de Cría.
+ * Prioridad en `evolutionEngine.ts`: objeto equipado > hábitat/entorno > evolución lineal.
+ * Las especies secundarias de Paso 48 (Slowking, Politoed, Bellossom, etc.) quedarán
+ * activas automáticamente en cuanto se retiren de `DISABLED_SECONDARY_BRANCH_IDS`.
+ */
+export interface ItemEvolutionRule {
+  targetSpeciesId: number;
+  requiredGender?: Exclude<PokemonGender, null>;
+}
+
+export const ITEM_EVOLUTION_RULES: Readonly<
+  Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRule>>>>
+> = {
+  // Gloom (#44) + Piedra Solar -> Bellossom (#182)
+  44: { piedra_solar: { targetSpeciesId: 182 } },
+  // Poliwhirl (#61) + Roca del Rey -> Politoed (#186)
+  61: { roca_del_rey: { targetSpeciesId: 186 } },
+  // Slowpoke (#79) + Roca del Rey -> Slowking (#199)
+  79: { roca_del_rey: { targetSpeciesId: 199 } },
+  // Scyther (#123) + Mineral Negro -> Kleavor (#950)
+  123: { mineral_negro: { targetSpeciesId: 950 } },
+  // Kirlia (#281) + Piedra Alba (♂) -> Gallade (#475)
+  281: { piedra_alba: { targetSpeciesId: 475, requiredGender: 'M' } },
+  // Snorunt (#361) + Piedra Alba (♀) -> Froslass (#478)
+  361: { piedra_alba: { targetSpeciesId: 478, requiredGender: 'F' } },
+  // Applin (#890) + Manzana Dulce -> Appletun (#892) | + Manzana Melosa -> Dipplin (#1061)
+  890: {
+    manzana_dulce: { targetSpeciesId: 892 },
+    manzana_melosa: { targetSpeciesId: 1061 },
+  },
+  // Charcadet (#985) + Armadura Maldita -> Ceruledge (#987)
+  985: { armadura_maldita: { targetSpeciesId: 987 } },
+} as const;
+
+/** Multiplicadores de los objetos especiales permanentes equipables en Zonas de Cría. */
+export const LUCKY_EGG_XP_MULTIPLIER = 2;
+export const SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER = 1.5;
+export const OVAL_CHARM_INCUBATION_FACTOR = 0.75;
+export const DESTINY_KNOT_EXTRA_INHERITED_IVS = 1;
 
 /** Factor de escala global de la economía en ₽ (10 = resolución ×10 respecto a v0.8–v0.34). */
 export const ECONOMY_SCALE = 10;

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { HABITAT_MAP } from '../data/habitats';
+import { getBreedingItemById } from '../data/items';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   evaluateBreedingZoneStatus,
@@ -12,6 +13,7 @@ import {
   getNextBreedingZoneCost,
   getNextIncubatorCost,
   getPokemonGroupId,
+  getZoneEvolutionPreview,
   isSpeciesCompatibleWithHabitatBreeding,
   MAX_BACKLOG_PER_GROUP,
   type StartExpeditionOptions,
@@ -228,8 +230,14 @@ export function HabitatBreedingPanel({
             }
 
             const sp = st.displaySpecies;
+            const equippedItem = getBreedingItemById(zone.equippedItemId);
             const evoPreview = sp
-              ? getHabitatEvolutionPreview(sp.id, habitatId, state.discoveredSpeciesIds)
+              ? getZoneEvolutionPreview(
+                  sp.id,
+                  habitatId,
+                  zone.equippedItemId,
+                  state.discoveredSpeciesIds,
+                )
               : null;
 
             return (
@@ -257,6 +265,14 @@ export function HabitatBreedingPanel({
                         {zone.autoRelease && (
                           <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] text-emerald-300">
                             Auto
+                          </span>
+                        )}
+                        {equippedItem && (
+                          <span
+                            className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-200"
+                            title={`${equippedItem.name}: ${equippedItem.shortEffect}`}
+                          >
+                            {equippedItem.icon} {equippedItem.name}
                           </span>
                         )}
                       </div>

@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react';
 import { HABITAT_MAP } from '../data/habitats';
+import { getBreedingItemById } from '../data/items';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateGeneticScore,
   calculateIvPercent,
   evaluateBreedingZoneStatus,
   findMateSearchInfoForGroup,
-  getHabitatEvolutionPreview,
+  getAvailableItemCount,
+  getOwnedItemCount,
   getPokemonExposureWarning,
   getPokemonGroupId,
   getStarterExpeditionPasses,
+  getUnlockedItems,
+  getZoneEvolutionPreview,
   isBestAbilityForEvaluation,
   isBestNatureForEvaluation,
   isPerfectPokemon,
@@ -20,7 +24,13 @@ import {
   type StartExpeditionOptions,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
-import type { BreedingZoneState, HabitatId, PokemonInstance, SaveState } from '../types';
+import type {
+  BreedingZoneItemId,
+  BreedingZoneState,
+  HabitatId,
+  PokemonInstance,
+  SaveState,
+} from '../types';
 import { formatDuration } from '../utils/formatters';
 import { BreedingZoneScene } from './BreedingZoneScene';
 import { PokemonSprite } from './PokemonSprite';
@@ -104,14 +114,29 @@ export function BreedingZoneDetail({
   const displaySpecies = status.displaySpecies;
   const groupSpecies = zone.groupId !== null ? getSpeciesById(zone.groupId) : undefined;
 
-  // Vista previa sin spoilers de evolución por entorno (ej. Eevee en Agua -> `?` o `Vaporeon`)
+  const unlockedItems = useMemo(
+    () =>
+      getUnlockedItems(state)
+        .map((id) => getBreedingItemById(id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item)),
+    [state],
+  );
+  const equippedItem = getBreedingItemById(zone.equippedItemId);
+
+  // Vista previa sin spoilers de evolución por objeto o entorno (prioridad: objeto > hábitat)
   const evoPreview = useMemo(() => {
     for (const mon of [...status.breeders, ...status.queue]) {
-      const preview = getHabitatEvolutionPreview(mon.speciesId, habitatId, state.discoveredSpeciesIds);
+      const preview = getZoneEvolutionPreview(
+        mon.speciesId,
+        habitatId,
+        zone.equippedItemId,
+        state.discoveredSpeciesIds,
+        mon.gender,
+      );
       if (preview) return preview;
     }
     return null;
-  }, [status.breeders, status.queue, habitatId, state.discoveredSpeciesIds]);
+  }, [status.breeders, status.queue, habitatId, zone.equippedItemId, state.discoveredSpeciesIds]);
 
   // Organización de slots fijos: ♂ izquierda / ♀ derecha (Ditto ocupa el hueco contrario)
   const { leftBreeder, rightBreeder, dittoIsLeft, dittoIsRight } = useMemo(() => {
@@ -377,8 +402,11 @@ export function BreedingZoneDetail({
             </div>
             {evoPreview && (
               <div className="mt-0.5 inline-flex items-center gap-1 rounded-md border border-indigo-400/40 bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-200">
-                ✨ Evoluciona aquí ({habitatConfig.type}) →{' '}
-                {evoPreview.isDiscovered ? evoPreview.targetName : '?'}
+                ✨ Evoluciona aquí (
+                {evoPreview.source === 'item'
+                  ? evoPreview.itemName ?? 'Objeto'
+                  : habitatConfig.type}
+                ) → {evoPreview.isDiscovered ? evoPreview.targetName : '?'}
               </div>
             )}
           </div>
@@ -431,6 +459,55 @@ export function BreedingZoneDetail({
         queue={status.queue}
         isBreedingActive={status.phase === 'affinity' || status.phase === 'breeding'}
       />
+
+      {/* Slot de Objeto Permanente de esta Zona de Cría */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 px-3.5 py-2.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+            <span aria-hidden="true">{equippedItem ? equippedItem.icon : '🎒'}</span>
+            <span>Objeto de Zona de Cría</span>
+          </div>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            {equippedItem
+              ? equippedItem.shortEffect
+              : unlockedItems.length > 0
+                ? 'Sin objeto equipado · Afecta a pareja y cola de esta zona'
+                : 'Compra objetos permanentes en 🏪 Tienda para equiparlos aquí'}
+          </p>
+        </div>
+
+        <label className="flex items-center gap-2">
+          <span className="sr-only">Seleccionar objeto para esta Zona de Cría</span>
+          <select
+            aria-label="Objeto equipado en esta Zona de Cría"
+            value={zone.equippedItemId ?? ''}
+            disabled={unlockedItems.length === 0 && !zone.equippedItemId}
+            onChange={(e) => {
+              const raw = e.target.value;
+              store.setBreedingZoneEquippedItem(
+                habitatId,
+                zone.id,
+                raw ? (raw as BreedingZoneItemId) : null,
+              );
+            }}
+            className="min-h-11 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-50"
+          >
+            <option value="">Ninguno</option>
+            {unlockedItems.map((item) => {
+              const owned = getOwnedItemCount(state, item.id);
+              const available = getAvailableItemCount(state, item.id);
+              const isEquippedHere = zone.equippedItemId === item.id;
+              const disabled = !isEquippedHere && available <= 0;
+              return (
+                <option key={item.id} value={item.id} disabled={disabled}>
+                  {item.icon} {item.name} ({available}/{owned} libre{available === 1 ? '' : 's'})
+                  {isEquippedHere ? ' · Equipado' : disabled ? ' · En uso' : ''}
+                </option>
+              );
+            })}
+          </select>
+        </label>
+      </div>
 
       {/* Aviso de pareja natural disponible para sustituir a Ditto */}
       {status.hasNaturalMateAvailable && status.naturalMateCandidateUid && (

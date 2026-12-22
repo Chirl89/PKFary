@@ -1,3 +1,5 @@
+import { HABITAT_MAP } from '../data/habitats';
+import { getBreedingItemById } from '../data/items';
 import {
   COSMOEM_SPECIES_ID,
   getSpeciesById,
@@ -11,23 +13,30 @@ import {
 } from '../data/speciesCatalog';
 import { defaultRng, type Rng } from './rng';
 import type {
+  BreedingZoneItemId,
   EvolutionOption,
+  HabitatId,
   PokemonInstance,
   SaveState,
   Species,
 } from '../types';
 import {
   BREEDING_XP_RATE_FACTOR,
+  HABITAT_EVOLUTION_RULES,
+  ITEM_EVOLUTION_RULES,
   LEVEL_XP_MULTIPLIER,
+  LUCKY_EGG_XP_MULTIPLIER,
   MAX_LEVEL,
   PC_XP_RATE_FACTOR,
   type ActionResult,
+  type ItemEvolutionRule,
 } from './constants';
 import {
   enforceAutoReleaseForBreedingZone,
   findBreedingZone,
   getHabitatBreedingZones,
   getHabitatEvolutionTarget,
+  getItemEvolutionTarget,
 } from './breedingZoneEngine';
 import {
   enforceAutoReleaseForGroup,
@@ -230,11 +239,163 @@ export interface LevelingEvolutionTickResult {
   pendingEvolutionUids: string[];
 }
 
+export type EvolutionGuideMethodKind =
+  | 'level'
+  | 'habitat'
+  | 'item'
+  | 'time'
+  | 'gender_random';
+
+export interface SpeciesEvolutionGuideEntry {
+  targetSpeciesId: number;
+  targetName: string;
+  isRevealed: boolean;
+  minLevel: number;
+  methodKind: EvolutionGuideMethodKind;
+  methodLabel: string;
+}
+
+/**
+ * Construye la guía evolutiva sin spoilers para `SafariDexView`:
+ * - Siempre muestra el método real de evolución en PKFary (nivel, hábitat, objeto, hora, género).
+ * - Solo revela el nombre del destino si esa especie ya ha sido vista o capturada.
+ */
+export function getSpeciesEvolutionGuide(
+  speciesId: number,
+  discoveredSpeciesIds: readonly number[],
+  seenSpeciesIds?: readonly number[],
+): SpeciesEvolutionGuideEntry[] {
+  const species = getSpeciesById(speciesId);
+  if (!species || species.evolvesTo.length === 0) return [];
+
+  const revealedSet = new Set<number>(discoveredSpeciesIds);
+  if (seenSpeciesIds) {
+    for (const id of seenSpeciesIds) revealedSet.add(id);
+  }
+
+  const habitatRules = HABITAT_EVOLUTION_RULES[speciesId];
+  const itemRules = ITEM_EVOLUTION_RULES[speciesId];
+
+  return species.evolvesTo.map((evo) => {
+    const targetSpecies = getSpeciesById(evo.id);
+    const targetName = targetSpecies?.name ?? `#${evo.id}`;
+    const isRevealed = revealedSet.has(evo.id);
+
+    // 1. ¿Evolución por objeto equipado en Zona de Cría?
+    if (itemRules) {
+      for (const [itemId, rule] of Object.entries(itemRules) as Array<
+        [BreedingZoneItemId, ItemEvolutionRule]
+      >) {
+        if (rule.targetSpeciesId === evo.id) {
+          const item = getBreedingItemById(itemId);
+          const genderSuffix =
+            rule.requiredGender === 'M' ? ' (♂)' : rule.requiredGender === 'F' ? ' (♀)' : '';
+          return {
+            targetSpeciesId: evo.id,
+            targetName,
+            isRevealed,
+            minLevel: evo.level,
+            methodKind: 'item',
+            methodLabel: `Objeto: ${item?.name ?? itemId}${genderSuffix} · Nv. ${evo.level}`,
+          };
+        }
+      }
+    }
+
+    // 2. ¿Evolución por hábitat/entorno?
+    if (habitatRules) {
+      for (const [habId, targetId] of Object.entries(habitatRules) as Array<[HabitatId, number]>) {
+        if (targetId === evo.id) {
+          const habConfig = HABITAT_MAP[habId];
+          return {
+            targetSpeciesId: evo.id,
+            targetName,
+            isRevealed,
+            minLevel: evo.level,
+            methodKind: 'habitat',
+            methodLabel: `Hábitat ${habConfig?.type ?? habId} · Nv. ${evo.level}`,
+          };
+        }
+      }
+    }
+
+    // 3. Reglas especiales de hora (Cosmoem) y género/aleatorio (Tyrogue)
+    if (speciesId === COSMOEM_SPECIES_ID) {
+      if (evo.id === SOLGALEO_SPECIES_ID) {
+        return {
+          targetSpeciesId: evo.id,
+          targetName,
+          isRevealed,
+          minLevel: evo.level,
+          methodKind: 'time',
+          methodLabel: `Día (08:00–19:59) · Nv. ${evo.level}`,
+        };
+      }
+      if (evo.id === LUNALA_SPECIES_ID) {
+        return {
+          targetSpeciesId: evo.id,
+          targetName,
+          isRevealed,
+          minLevel: evo.level,
+          methodKind: 'time',
+          methodLabel: `Noche (20:00–07:59) · Nv. ${evo.level}`,
+        };
+      }
+    }
+
+    if (speciesId === TYROGUE_SPECIES_ID) {
+      if (evo.id === HITMONCHAN_SPECIES_ID) {
+        return {
+          targetSpeciesId: evo.id,
+          targetName,
+          isRevealed,
+          minLevel: evo.level,
+          methodKind: 'gender_random',
+          methodLabel: `♂ (80 %) · Nv. ${evo.level}`,
+        };
+      }
+      if (evo.id === HITMONLEE_SPECIES_ID) {
+        return {
+          targetSpeciesId: evo.id,
+          targetName,
+          isRevealed,
+          minLevel: evo.level,
+          methodKind: 'gender_random',
+          methodLabel: `♀ (80 %) · Nv. ${evo.level}`,
+        };
+      }
+      if (evo.id === HITMONTOP_SPECIES_ID) {
+        return {
+          targetSpeciesId: evo.id,
+          targetName,
+          isRevealed,
+          minLevel: evo.level,
+          methodKind: 'gender_random',
+          methodLabel: `♂/♀ (20 %) · Nv. ${evo.level}`,
+        };
+      }
+    }
+
+    // 4. Evolución estándar por nivel
+    return {
+      targetSpeciesId: evo.id,
+      targetName,
+      isRevealed,
+      minLevel: evo.level,
+      methodKind: 'level',
+      methodLabel: `Nivel ${evo.level}`,
+    };
+  });
+}
+
 export function processLevelingAndEvolutionTick(
   state: SaveState,
   dtSeconds: number,
   rng: Rng = defaultRng,
   currentHour: number = new Date().getHours(),
+  itemEvolutionRules: Readonly<
+    Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRule>>>>
+  > = ITEM_EVOLUTION_RULES,
 ): LevelingEvolutionTickResult {
   if (dtSeconds <= 0 || state.pokemon.length === 0) {
     return { state, evolved: [], pendingEvolutionUids: [] };
@@ -253,13 +414,26 @@ export function processLevelingAndEvolutionTick(
 
     // 1. Ganancia orgánica de nivel:
     //    - Hábitat, Zona de Cría y Cola de Cría (`evaluation` con hábitat): 1× XP.
+    //    - Con `Huevo Suerte` equipado en la Zona de Cría: 2× XP para pareja y cola.
     //    - PC general (`location === 'pc'`): almacenamiento en frío (`0× XP`).
-    const xpRateFactor =
+    const pokemonZone =
+      (current.location === 'breeding' || current.location === 'evaluation') &&
+      current.habitatId &&
+      current.breedingZoneId
+        ? findBreedingZone(state, current.habitatId, current.breedingZoneId)
+        : undefined;
+    const equippedItemId = pokemonZone?.equippedItemId ?? null;
+
+    const baseXpRateFactor =
       current.location === 'pc'
         ? PC_XP_RATE_FACTOR
         : current.location === 'breeding' || current.location === 'evaluation'
           ? BREEDING_XP_RATE_FACTOR
           : 1;
+    const xpRateFactor =
+      equippedItemId === 'huevo_suerte' && baseXpRateFactor > 0
+        ? baseXpRateFactor * LUCKY_EGG_XP_MULTIPLIER
+        : baseXpRateFactor;
     if (
       (current.location === 'habitat' ||
         current.location === 'pc' ||
@@ -306,6 +480,28 @@ export function processLevelingAndEvolutionTick(
 
       const available = getAvailableEvolutions(current);
       if (available.length === 0) break;
+
+      // Prioridad 1: Evolución determinada por objeto equipado en la Zona de Cría
+      const itemEvoTarget = getItemEvolutionTarget(
+        currSpecies.id,
+        equippedItemId,
+        current.gender,
+        itemEvolutionRules,
+      );
+      if (itemEvoTarget !== null) {
+        if (available.some((evo) => evo.id === itemEvoTarget)) {
+          const fromId = current.speciesId;
+          current = applyEvolutionToInstance(current, itemEvoTarget);
+          evolvedRecords.push({
+            uid: current.uid,
+            fromSpeciesId: fromId,
+            toSpeciesId: itemEvoTarget,
+          });
+          discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, itemEvoTarget);
+          anyChanged = true;
+          continue;
+        }
+      }
 
       if (!currSpecies.isBranchedEvolution && available.length === 1) {
         const targetId = available[0].id;
