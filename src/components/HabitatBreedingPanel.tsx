@@ -343,6 +343,15 @@ export function HabitatBreedingPanel({
                       💗 Afinidad {st.affinityStage}/3
                     </span>
                   )}
+                  {st.phase === 'affinity' && st.pauseReason !== null && (
+                    <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-200">
+                      {st.pauseReason === 'incubators_full'
+                        ? '🥚 Puesta en espera'
+                        : st.pauseReason === 'waiting_evolution'
+                          ? '⏳ Esperando evo'
+                          : '⏸️ Cola llena'}
+                    </span>
+                  )}
                   {st.phase === 'breeding' && (
                     <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-semibold text-emerald-200">
                       {st.affinityEstablished ? '❤️ Cría rápida' : '🥚 Criando'}

@@ -22,6 +22,7 @@ import {
 import {
   BASE_SHINY_CHANCE,
   BOTH_SHINY_PARENTS_CHANCE,
+  BREEDING_AFFINITY_RATIO,
   BREEDING_CYCLE_SECONDS,
   BREEDING_PARENT_INHERIT_CHANCE,
   BREEDING_PRODUCTION_RATIO,
@@ -481,7 +482,7 @@ export function processBreedingTick(
         return sp && !sp.isFinalStage;
       }).length;
 
-      const isPaused =
+      const isEggLayingPaused =
         habitatEggsCount >= incubatorCap ||
         (!zone.autoRelease && queueMons.length >= MAX_BACKLOG_PER_GROUP) ||
         (zone.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) ||
@@ -489,10 +490,6 @@ export function processBreedingTick(
           zone.autoReleaseFinalStageOnly &&
           untouchableCount + waitingEvoCount >= MAX_BACKLOG_PER_GROUP &&
           waitingEvoCount > 0);
-
-      if (isPaused) {
-        return zone;
-      }
 
       const [parentA, parentB] = pairs[0];
       const hasDitto =
@@ -503,14 +500,55 @@ export function processBreedingTick(
         !hasDitto && zone.affinityEstablished && zone.affinityPairKey === pairKey;
 
       const fullCycleSeconds = BREEDING_CYCLE_SECONDS[getLineGrowthTier(groupSpecies.id)];
-      const requiredSeconds = affinityReady
-        ? fullCycleSeconds * BREEDING_PRODUCTION_RATIO
-        : fullCycleSeconds;
+      const affinityDuration = fullCycleSeconds * BREEDING_AFFINITY_RATIO;
+      const breedingDuration = fullCycleSeconds * BREEDING_PRODUCTION_RATIO;
 
       const equippedSpecialItemId = getZoneEquippedSpecialItemId(zone);
       const speedMultiplier =
         equippedSpecialItemId === 'campana_alivio' ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER : 1;
-      const nextProgress = (zone.breedingProgress ?? 0) + dtSeconds * speedMultiplier;
+      const effectiveDt = dtSeconds * speedMultiplier;
+      const currentProgress = zone.breedingProgress ?? 0;
+
+      // Si la puesta de huevo está pausada (incubadoras o cola llena), la relación/afinidad
+      // sigue avanzando hasta completar la fase de afinidad; solo se detiene la puesta del huevo.
+      if (isEggLayingPaused) {
+        if (affinityReady) {
+          return zone;
+        }
+        if (currentProgress >= affinityDuration) {
+          if (!hasDitto) {
+            zonesChanged = true;
+            return {
+              ...zone,
+              breedingProgress: 0,
+              affinityEstablished: true,
+              affinityPairKey: pairKey,
+            };
+          }
+          return zone;
+        }
+        const nextAffinityProgress = Math.min(affinityDuration, currentProgress + effectiveDt);
+        if (nextAffinityProgress >= affinityDuration && !hasDitto) {
+          zonesChanged = true;
+          return {
+            ...zone,
+            breedingProgress: 0,
+            affinityEstablished: true,
+            affinityPairKey: pairKey,
+          };
+        }
+        if (nextAffinityProgress !== currentProgress) {
+          zonesChanged = true;
+          return {
+            ...zone,
+            breedingProgress: nextAffinityProgress,
+          };
+        }
+        return zone;
+      }
+
+      const requiredSeconds = affinityReady ? breedingDuration : fullCycleSeconds;
+      const nextProgress = currentProgress + effectiveDt;
 
       if (nextProgress >= requiredSeconds) {
         const egg = createEggFromParents(parentA, parentB, rng, equippedSpecialItemId);
@@ -527,6 +565,18 @@ export function processBreedingTick(
           // Parejas naturales conservan la afinidad tras completar el primer ciclo; Ditto nunca.
           affinityEstablished: !hasDitto,
           affinityPairKey: !hasDitto ? pairKey : undefined,
+        };
+      }
+
+      // Al superar la fase de afinidad en pareja natural, consolidamos de inmediato la afinidad
+      // trasladando el tiempo sobrante a la fase de producción de huevo (sin perder progreso).
+      if (!affinityReady && !hasDitto && nextProgress >= affinityDuration) {
+        zonesChanged = true;
+        return {
+          ...zone,
+          breedingProgress: nextProgress - affinityDuration,
+          affinityEstablished: true,
+          affinityPairKey: pairKey,
         };
       }
 
