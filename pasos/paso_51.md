@@ -1,7 +1,7 @@
 # Paso 51.0 — Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos)
 
-* **Estado:** Pendiente (listo para revisión con `siguiente paso` y ejecución tras `"procede"`)
-* **Rama prevista:** `paso-51` (desde `main` `v0.51.0`)
+* **Estado:** Implementado y congelado (`v0.52.0`, fusionado en `main`, rama `paso-51` eliminada)
+* **Rama ejecutada:** `paso-51` (desde `main` `v0.51.3`)
 * **Nivel de Complejidad:** Media (rediseño gráfico diegético del canvas `480×160` en `src/components/BreedingZoneScene.tsx`, reutilizando recortes despejados de los 18 mapas SoulSilver `public/habitats/<type>.webp`, nido pixel-art temático por bioma en el cuarto izquierdo de pareja, separador temático, props de crianza en la zona de cola `3/4` y pre-renderizado del fondo estático en canvas auxiliar para mantener fluidez óptima en iOS Safari PWA).
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (especialista en renderizado Canvas 2D, pixel-art procedural ligero, UI responsive React/Tailwind y optimización visual en iOS Safari).
 

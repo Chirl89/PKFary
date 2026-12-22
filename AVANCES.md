@@ -1359,3 +1359,30 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - Ajuste cerrado en `main` en `v0.51.3` (`eslint` 0/0, `vitest` 129/129 y `tsc -b && vite build` PWA 77 entradas en verde).
+
+
+
+---
+
+## [v0.52.0] - Paso 51.0: Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos)
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituido el canvas plano con textos pixelados (`PAREJA` / `COLA / EVALUACIÓN (1× XP)`) en `BreedingZoneScene.tsx` por una escena diegética coherente con los 18 biomas SoulSilver (`480×160`, proporción `3:1`, **cero textos en el canvas**).
+- Reutilizados los `18/18` mapas SoulSilver (`public/habitats/<type>.webp`, `768×384`) mediante recorte nativo `1:1` (`15×5` tiles = `480×160 px`) en la zona más despejada de cada mapa, pre-renderizado en un `<canvas>` auxiliar HTML con nido/lecho temático por bioma, separador temático, props de crianza en la franja superior segura de la cola y partículas pixel-art diferenciadas entre **Afinidad** y **Cría activa**.
+- Unificada la caché LRU de mapas y sprites acompañantes entre `HabitatScene.tsx` y `BreedingZoneScene.tsx` para evitar fugas de memoria en iOS Safari PWA.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Caché LRU compartida (`src/utils/canvasAssetCache.ts`, `src/components/HabitatScene.tsx`):**
+  - Extraídas `backdropImageCache` (`máx. 6`) y `spriteImageCache` (`máx. 140`) con evicción limpia de `HTMLImageElement` y reutilizadas en ambas escenas Canvas, eliminando el `Map` sin límite de `BreedingZoneScene.tsx`.
+- **Recorte `1:1` y 18 temas diegéticos (`src/components/breedingZoneBackdrop.ts`):**
+  - `getOptimalBackdropCrop()` evalúa todas las ventanas `15×5` sobre `getIllustratedCollisionMask(habitatId)` (`24×12`) para recortar `480×160 px` nativos sin reescalado y con `≥ 50/75` celdas caminables en los 18 biomas.
+  - `BREEDING_BIOME_THEMES` + `renderBreedingZoneStaticBackdrop()` componen en un solo paso el terreno SoulSilver, nido temático en el cuarto izquierdo (10 estilos pixel-art: hojas, piedra volcánica, charca/nenúfar, cristales de hielo, círculo rúnico, plataforma metálica, pétalos, nube, arena/guijarros y paja), separador en `x = 120` (6 estilos: madera, seto, piedra, cristal, metal y pilares rúnicos), comedero/bebedero en la franja superior (`y = 16..30`, por encima de `minY = 50`) y marco perimetral temático.
+- **Escena pre-renderizada y partículas (`src/components/BreedingZoneScene.tsx`, `src/components/BreedingZoneDetail.tsx`):**
+  - Pre-renderizado del fondo estático en `<canvas>` HTML auxiliar (`document.createElement('canvas')`, liberando `width = height = 0` en cleanup para WebKit iOS) y partículas pixel-art puras en función del reloj (corazones rosas en `affinity`, corazones + destellos vivos en `breeding`).
+- **Tests (`tests/data/habitatAssets.test.ts`):**
+  - Añadidos 2 tests validando los 18 recortes `480×160` despejados y `0` llamadas a `fillText`/`strokeText` (**131/131 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 51 queda cerrado y fusionado en `main` en `v0.52.0` (`eslint` 0/0, `vitest` 131/131 y `tsc -b && vite build` PWA 77 entradas en verde).

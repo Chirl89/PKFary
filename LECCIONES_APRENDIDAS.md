@@ -500,3 +500,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Consulta GraphQL a `beta.pokeapi.co/graphql/v1beta` (HTTP `521`) y evitar desempates aleatorios (`Math.random()`) que romperían la reproducibilidad del ETL.
   - *Causa técnica:* Limitación de 2 slots en ROM NDS (donde la oculta puede estar en slot 2, en slot 1 —como *Heracross* o *Breloom*— o ausente) e inestabilidad del endpoint GraphQL beta.
   - *Solución Definitiva Comprobada:* Descargar los 3 CSV oficiales de PokeAPI desde GitHub (`pokemon.csv`, `pokemon_abilities.csv`, `ability_names.csv`) mediante `scripts/fetch-hidden-abilities.mjs` para congelar `scripts/hidden-abilities.json`, y resolver `computeBestAbilities()` con prioridad estricta `tier > oculta oficial > slot 2` devolviendo siempre `1` única `★` (blindado por test en `pokemonFactoryAndHabitats.test.ts`).
+
+
+
+* **Recorte `1:1` de mapas SoulSilver por máscara `24×12`, canvas auxiliar HTML y caché LRU compartida (Paso 51):**
+  - *Problema:* Reescalar mapas SoulSilver `768×384` (`2:1`) dentro del canvas `480×160` (`3:1`) de `BreedingZoneScene.tsx` deformaba los píxeles, recortar a ciegas el centro exponía obstáculos (agua/árboles/muros) en mitad del corral, dibujar props dentro de la zona de paseo hacía caminar a los Pokémon encima del comedero y mantener un `Map` de sprites propio sin límite LRU en `BreedingZoneScene.tsx` suponía riesgo de memoria en iOS Safari.
+  - *Intento preliminar / fallo:* Evitado preventivamente durante el análisis crítico previo al `"procede"`.
+  - *Causa técnica:* Desalineación entre la proporción `2:1` del mapa completo y `3:1` de la Zona de Cría, falta de reutilización de `LruCache` entre `HabitatScene` y `BreedingZoneScene`, y superposición espacial de props y walkers.
+  - *Solución Definitiva Comprobada:* Aprovechar la equivalencia exacta `32 px/tile` (`15×5` tiles = `480×160 px` a escala `1:1`) eligiendo la ventana más despejada sobre `getIllustratedCollisionMask(habitatId)`, pre-renderizar el fondo estático + nido + separador + props (en la franja superior segura `y < minY`) en un `<canvas>` HTML auxiliar (`document.createElement('canvas')` con `width = height = 0` en cleanup para WebKit iOS), y compartir `backdropImageCache`/`spriteImageCache` desde `src/utils/canvasAssetCache.ts`.

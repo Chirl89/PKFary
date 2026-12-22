@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.51.3`
+* **Versión Activa:** `0.52.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-22`
@@ -62,13 +62,13 @@
 | 48.0 | Formas Regionales y Reactivación de Ramas Evolutivas (Hábitat + Objeto) | Reactivación de las 27 formas regionales y 16 ramas secundarias (`1.052/1.052` activas), 19 objetos evolutivos en Tienda (10 piedras clásicas + Cordón Unión + ramas completas) con **2 slots independientes por Zona de Cría** (Evolutivo + Especial) y aviso de piedra faltante en autosuelta, reglas combinadas Objeto + Hábitat (`Pikachu`/`Exeggcute`/`Petilil`) sin spoilers en `SafariDex`, **Variante A de único género** (`Gardevoir ♀ ↔ Gallade ♂`, `Glalie ♂ ↔ Froslass ♀`, `Huntail ↔ Gorebyss`, `Mothim ↔ Wormadam`, `Braviary Hisui ↔ Mandibuzz`), `Nincada`/`Wurmple` ambientales y corrección visual `/ 1,5` de `Campana Alivio` | Gemini 4 Neon / Claude Sonnet 5.5 | implementado |
 | 49.0 | Tienda con Subpestañas, Sprites ChirlGold, Cero Spoilers y Mochila Interactiva | Extracción de los `24/24` sprites pixel-art `24×24` de objetos desde `Pokemon ChirlGold.nds` (`a/0/1/8`, `11,6 KB` precacheados PWA) con `ItemIcon` en Tienda y Zonas de Cría, 3 subpestañas en Tienda (`Evolutivos` abierta por defecto, `Especiales` y `Mochila`), eliminación total de spoilers en los 19 objetos evolutivos y Mochila con desplegable de zonas equipadas y salto directo a `BreedingZoneDetail` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
 | 50.0 | Autosustitución de Padres, Control de Mejores en Cola y Alertas `⚠️` en Cascada | Toggles en `⚙️ Opciones de Zona de Cría` para `Autosustituir padres por mejores` (con penalización de afinidad, envío del padre anterior al hábitat protegiendo Ditto/Shinies al PC y conservación en cola solo del mejor candidato pendiente por género) y `Guardar mejores en cola`, cascada de símbolos `⚠️` (pestaña `🌿 Hábitats`, listado `2×9`/móvil, botón `🧬 Zonas de Cría` y tarjeta de zona), limpieza del badge legacy en `📦 PC` y botón dev `⏩ +2 horas` | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
-| 51.0 | Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos) | Sustitución del canvas plano y los textos pixelados (`PAREJA` / `COLA / EVALUACIÓN (1× XP)`) en `BreedingZoneScene.tsx` por un recinto diegético coherente con SoulSilver: base reutilizando terreno despejado del hábitat (`public/habitats/<type>.webp`), nido pixel-art temático por tipo en el área de pareja (`1/4`) con partículas de cría/afinidad, separador temático por bioma, props de crianza/comedero en la zona de cola (`3/4`) y pre-renderizado del fondo estático en canvas auxiliar para mantener fluidez en iOS Safari | Claude Sonnet 5.5 | pendiente |
+| 51.0 | Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos) | Sustitución del canvas plano y los textos pixelados (`PAREJA` / `COLA / EVALUACIÓN (1× XP)`) en `BreedingZoneScene.tsx` por un recinto diegético coherente con SoulSilver: base reutilizando terreno despejado del hábitat (`public/habitats/<type>.webp`), nido pixel-art temático por tipo en el área de pareja (`1/4`) con partículas de cría/afinidad, separador temático por bioma, props de crianza/comedero en la zona de cola (`3/4`) y pre-renderizado del fondo estático en canvas auxiliar para mantener fluidez en iOS Safari | Claude Sonnet 5.5 | implementado |
 | 52.0 | *(Nice to Have)* Mapas / Áreas Visuales Progresivas por Nivel (`Nv. 1→10`) | Diseño artístico dedicado de mapas/áreas diferenciadas por tramos de nivel de hábitat (descartadas en Paso 46 las vallas/sombreados procedurales y el zoom simple por resultar artificiales sobre el arte SoulSilver) | Claude Sonnet 5.5 / Image Generator | pendiente |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.51.3`)
-* **Estado:** Los 51 hitos (`Paso 0.0` → `Paso 50.0`) + ajustes `v0.51.1` (exclusión de Ditto único), `v0.51.2` (movimientos directos desde Zona de Cría sin pasar por PC) y `v0.51.3` (1 única habilidad `★` por especie con desempate determinista por Habilidad Oculta oficial) están implementados en `main` (`eslint` 0/0, `vitest` 129/129, `tsc -b && vite build` PWA 77 entradas en verde).
-* **Próximo paso planificado:** **Paso 51.0** (*Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos)*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_51.md` y abrir `paso-51`.
+### Estado Actual (`v0.52.0`)
+* **Estado:** Los 52 hitos (`Paso 0.0` → `Paso 51.0`) están implementados e integrados en `main` (`eslint` 0/0, `vitest` 131/131, `tsc -b && vite build` PWA 77 entradas en verde).
+* **Próximo paso planificado:** **Paso 52.0** (*(Nice to Have) Mapas / Áreas Visuales Progresivas por Nivel (`Nv. 1→10`)*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_52.md` y abrir `paso-52`.
