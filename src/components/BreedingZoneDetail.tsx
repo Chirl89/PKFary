@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { HABITAT_MAP } from '../data/habitats';
-import { getBreedingItemById } from '../data/items';
+import { getBreedingItemById, type BreedingShopItem } from '../data/items';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateGeneticScore,
@@ -86,6 +86,126 @@ function IvGrid({ ivs }: { ivs: PokemonInstance['ivs'] }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+interface ZoneItemDropdownProps {
+  ariaLabel: string;
+  items: BreedingShopItem[];
+  equippedItemId: BreedingZoneItemId | null;
+  equippedItem: BreedingShopItem | undefined;
+  state: SaveState;
+  onSelect: (itemId: BreedingZoneItemId | null) => void;
+}
+
+function ZoneItemDropdown({
+  ariaLabel,
+  items,
+  equippedItemId,
+  equippedItem,
+  state,
+  onSelect,
+}: ZoneItemDropdownProps) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isDisabled = items.length === 0 && !equippedItemId;
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={isDisabled}
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 text-left text-xs font-semibold text-white transition hover:border-slate-500 focus:border-emerald-400 focus:outline-none disabled:opacity-50"
+      >
+        <span className="truncate">
+          {equippedItem ? `${equippedItem.icon} ${equippedItem.name}` : 'Ninguno'}
+        </span>
+        <span className="shrink-0 text-[10px] text-slate-400" aria-hidden="true">
+          {open ? '▲' : '▼'}
+        </span>
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className="absolute left-0 right-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950 p-1 shadow-2xl"
+        >
+          <button
+            type="button"
+            role="option"
+            aria-selected={equippedItemId === null}
+            onClick={() => {
+              onSelect(null);
+              setOpen(false);
+            }}
+            className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-xs transition ${
+              equippedItemId === null
+                ? 'bg-emerald-500/20 font-bold text-emerald-200'
+                : 'text-slate-300 hover:bg-slate-800/80'
+            }`}
+          >
+            <span>Ninguno</span>
+          </button>
+
+          {items.map((item) => {
+            const owned = getOwnedItemCount(state, item.id);
+            const available = getAvailableItemCount(state, item.id);
+            const isEquippedHere = equippedItemId === item.id;
+            const optionDisabled = !isEquippedHere && available <= 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="option"
+                aria-selected={isEquippedHere}
+                disabled={optionDisabled}
+                onClick={() => {
+                  onSelect(item.id);
+                  setOpen(false);
+                }}
+                className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-xs transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                  isEquippedHere
+                    ? 'bg-emerald-500/20 font-bold text-emerald-200'
+                    : 'text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <span className="truncate">
+                  {item.icon} {item.name}
+                </span>
+                <span className="shrink-0 text-[10px] font-semibold text-slate-400">
+                  {available}/{owned} libre{available === 1 ? '' : 's'}
+                  {isEquippedHere ? ' · Equipado' : optionDisabled ? ' · En uso' : ''}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -495,38 +615,16 @@ export function BreedingZoneDetail({
                   : 'Compra piedras/objetos en 🏪 Tienda'}
             </p>
           </div>
-          <label className="block">
-            <span className="sr-only">Seleccionar objeto evolutivo para esta Zona de Cría</span>
-            <select
-              aria-label="Objeto evolutivo equipado en esta Zona de Cría"
-              value={equippedEvolutionItemId ?? ''}
-              disabled={unlockedEvolutionItems.length === 0 && !equippedEvolutionItemId}
-              onChange={(e) => {
-                const raw = e.target.value;
-                store.setBreedingZoneEquippedItem(
-                  habitatId,
-                  zone.id,
-                  raw ? (raw as BreedingZoneItemId) : null,
-                  'evolution',
-                );
-              }}
-              className="min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-50"
-            >
-              <option value="">Ninguno</option>
-              {unlockedEvolutionItems.map((item) => {
-                const owned = getOwnedItemCount(state, item.id);
-                const available = getAvailableItemCount(state, item.id);
-                const isEquippedHere = equippedEvolutionItemId === item.id;
-                const disabled = !isEquippedHere && available <= 0;
-                return (
-                  <option key={item.id} value={item.id} disabled={disabled}>
-                    {item.icon} {item.name} ({available}/{owned} libre{available === 1 ? '' : 's'})
-                    {isEquippedHere ? ' · Equipado' : disabled ? ' · En uso' : ''}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
+          <ZoneItemDropdown
+            ariaLabel="Objeto evolutivo equipado en esta Zona de Cría"
+            items={unlockedEvolutionItems}
+            equippedItemId={equippedEvolutionItemId}
+            equippedItem={equippedEvolutionItem}
+            state={state}
+            onSelect={(itemId) =>
+              store.setBreedingZoneEquippedItem(habitatId, zone.id, itemId, 'evolution')
+            }
+          />
         </div>
 
         {/* Slot Especial */}
@@ -544,38 +642,16 @@ export function BreedingZoneDetail({
                   : 'Compra objetos de cría en 🏪 Tienda'}
             </p>
           </div>
-          <label className="block">
-            <span className="sr-only">Seleccionar objeto especial para esta Zona de Cría</span>
-            <select
-              aria-label="Objeto especial equipado en esta Zona de Cría"
-              value={equippedSpecialItemId ?? ''}
-              disabled={unlockedSpecialItems.length === 0 && !equippedSpecialItemId}
-              onChange={(e) => {
-                const raw = e.target.value;
-                store.setBreedingZoneEquippedItem(
-                  habitatId,
-                  zone.id,
-                  raw ? (raw as BreedingZoneItemId) : null,
-                  'special',
-                );
-              }}
-              className="min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-50"
-            >
-              <option value="">Ninguno</option>
-              {unlockedSpecialItems.map((item) => {
-                const owned = getOwnedItemCount(state, item.id);
-                const available = getAvailableItemCount(state, item.id);
-                const isEquippedHere = equippedSpecialItemId === item.id;
-                const disabled = !isEquippedHere && available <= 0;
-                return (
-                  <option key={item.id} value={item.id} disabled={disabled}>
-                    {item.icon} {item.name} ({available}/{owned} libre{available === 1 ? '' : 's'})
-                    {isEquippedHere ? ' · Equipado' : disabled ? ' · En uso' : ''}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
+          <ZoneItemDropdown
+            ariaLabel="Objeto especial equipado en esta Zona de Cría"
+            items={unlockedSpecialItems}
+            equippedItemId={equippedSpecialItemId}
+            equippedItem={equippedSpecialItem}
+            state={state}
+            onSelect={(itemId) =>
+              store.setBreedingZoneEquippedItem(habitatId, zone.id, itemId, 'special')
+            }
+          />
         </div>
       </div>
 
