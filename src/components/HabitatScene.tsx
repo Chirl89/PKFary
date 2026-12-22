@@ -15,12 +15,10 @@ import {
   pickSpacedSpawnTiles,
   selectHabitatShowcasePokemon,
 } from '../utils/habitatShowcase';
-import { LruCache } from '../utils/lruCache';
 import {
-  getFollowerSpriteUrl,
-  getHabitatBackdropUrl,
-  getSpriteUrl,
-} from '../utils/sprites';
+  getOrLoadFollowerSprite,
+  getOrLoadHabitatBackdrop,
+} from '../utils/canvasAssetCache';
 import { getRenderedHabitatMap, type RenderedHabitatMap } from './habitatTilemaps';
 import { TypeIcon } from './TypeIcon';
 
@@ -56,88 +54,6 @@ const DIR_DELTAS: ReadonlyArray<{ dir: Direction; dc: number; dr: number }> = [
 ];
 
 const LARGE_SPECIES_SET = new Set<number>(followerMeta.largeIds);
-
-const MAX_CACHED_BACKDROPS = 6;
-const MAX_CACHED_SPRITES = 140;
-
-interface CachedBackdropEntry {
-  img: HTMLImageElement;
-  status: 'loading' | 'ready' | 'error';
-}
-
-const backdropImageCache = new LruCache<string, CachedBackdropEntry>(
-  MAX_CACHED_BACKDROPS,
-  (_key, evicted) => {
-    evicted.img.onload = null;
-    evicted.img.onerror = null;
-    evicted.img.src = '';
-  },
-);
-
-function getOrLoadHabitatBackdrop(habitatId: string): CachedBackdropEntry {
-  const existing = backdropImageCache.get(habitatId);
-  if (existing) return existing;
-
-  const img = new Image();
-  const entry: CachedBackdropEntry = { img, status: 'loading' };
-  backdropImageCache.set(habitatId, entry);
-
-  img.onload = () => {
-    entry.status = 'ready';
-  };
-  img.onerror = () => {
-    entry.status = 'error';
-  };
-  img.src = getHabitatBackdropUrl(habitatId);
-  return entry;
-}
-
-interface CachedSpriteEntry {
-  img: HTMLImageElement;
-  status: 'loading' | 'ready' | 'error';
-  isFollowerSheet: boolean;
-}
-
-const spriteImageCache = new LruCache<string, CachedSpriteEntry>(
-  MAX_CACHED_SPRITES,
-  (_key, evicted) => {
-    evicted.img.onload = null;
-    evicted.img.onerror = null;
-    evicted.img.src = '';
-  },
-);
-
-function getOrLoadSprite(
-  speciesId: number,
-  slug: string,
-  isShiny: boolean,
-): CachedSpriteEntry {
-  const key = `${speciesId}:${isShiny ? 's' : 'n'}`;
-  const existing = spriteImageCache.get(key);
-  if (existing) return existing;
-
-  const img = new Image();
-  const entry: CachedSpriteEntry = {
-    img,
-    status: 'loading',
-    isFollowerSheet: true,
-  };
-  spriteImageCache.set(key, entry);
-
-  img.onload = () => {
-    entry.status = 'ready';
-  };
-  img.onerror = () => {
-    if (entry.isFollowerSheet) {
-      entry.isFollowerSheet = false;
-      img.src = getSpriteUrl(slug, isShiny);
-    } else {
-      entry.status = 'error';
-    }
-  };
-  img.src = getFollowerSpriteUrl(speciesId, isShiny);
-  return entry;
-}
 
 interface WalkerEntity {
   uid: string;
@@ -452,7 +368,7 @@ export function HabitatScene({
       ctx.imageSmoothingEnabled = false;
       const sorted = [...walkers].sort((a, b) => a.y - b.y);
       for (const w of sorted) {
-        const sprite = getOrLoadSprite(w.pokemon.speciesId, w.speciesSlug, w.pokemon.isShiny);
+        const sprite = getOrLoadFollowerSprite(w.pokemon.speciesId, w.speciesSlug, w.pokemon.isShiny);
         const cx = Math.round(w.x);
         const cy = Math.round(w.y);
 

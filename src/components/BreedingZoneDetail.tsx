@@ -677,12 +677,17 @@ export function BreedingZoneDetail({
         </div>
       </div>
 
-      {/* Canvas visual compacto (1/4 pareja | valla | 3/4 cola) */}
+      {/* Canvas visual compacto (1/4 pareja | separador | 3/4 cola) */}
       <BreedingZoneScene
         habitat={habitatConfig}
         breeders={status.breeders}
         queue={status.queue}
         isBreedingActive={status.phase === 'affinity' || status.phase === 'breeding'}
+        breedingPhase={
+          status.phase === 'affinity' || status.phase === 'breeding' || status.phase === 'paused'
+            ? status.phase
+            : 'idle'
+        }
       />
 
       {/* 2 Slots de Objetos Permanentes de esta Zona de Cría (1 Evolutivo + 1 Especial) */}

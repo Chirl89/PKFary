@@ -1,20 +1,29 @@
 import { useEffect, useMemo, useRef } from 'react';
 import followerMeta from '../data/followerMeta.json';
+import { hasIllustratedHabitatMap } from '../data/habitatCollisions';
 import { getSpeciesById } from '../data/speciesCatalog';
 import type { HabitatConfig, PokemonInstance } from '../types';
-import { getFollowerSpriteUrl, getSpriteUrl } from '../utils/sprites';
+import {
+  getOrLoadFollowerSprite,
+  getOrLoadHabitatBackdrop,
+} from '../utils/canvasAssetCache';
+import {
+  BREEDING_BIOME_THEMES,
+  BREEDING_CANVAS_HEIGHT,
+  BREEDING_CANVAS_WIDTH,
+  BREEDING_FENCE_X,
+  renderBreedingZoneStaticBackdrop,
+} from './breedingZoneBackdrop';
 
 /**
- * Canvas compacto y ligero (480×160, proporción 3:1) para la Zona de Cría individual:
- * - Izquierda (1/4 = 0..118 px): corral de la pareja criando (hasta 2 Pokémon).
- * - Valla de madera vertical en x = 120 px.
- * - Derecha (3/4 = 128..476 px): corral de la cola / evaluación (hasta 5 Pokémon).
+ * Canvas compacto y diegético (480×160, proporción 3:1) para la Zona de Cría:
+ * - Fondo estático pre-renderizado una sola vez en canvas auxiliar (terreno SoulSilver 1:1,
+ *   nido temático por bioma en el cuarto izquierdo, separador temático y props en la zona de cola).
+ * - Cero textos dentro del canvas; partículas pixel-art diferencian Afinidad vs. Cría activa.
  */
-const CANVAS_WIDTH = 480;
-const CANVAS_HEIGHT = 160;
-const FENCE_X = 120;
-
 type Direction = 'up' | 'down' | 'left' | 'right';
+
+export type BreedingVisualPhase = 'affinity' | 'breeding' | 'paused' | 'idle';
 
 const DIR_FRAME_BASE: Readonly<Record<Direction, number>> = {
   up: 0,
@@ -24,38 +33,6 @@ const DIR_FRAME_BASE: Readonly<Record<Direction, number>> = {
 };
 
 const LARGE_SPECIES_SET = new Set<number>(followerMeta.largeIds);
-
-interface CachedSprite {
-  img: HTMLImageElement;
-  status: 'loading' | 'ready' | 'error';
-  isFollower: boolean;
-}
-
-const spriteCache = new Map<string, CachedSprite>();
-
-function getOrLoadSprite(speciesId: number, slug: string, isShiny: boolean): CachedSprite {
-  const key = `${speciesId}:${isShiny ? 's' : 'n'}`;
-  const cached = spriteCache.get(key);
-  if (cached) return cached;
-
-  const img = new Image();
-  const entry: CachedSprite = { img, status: 'loading', isFollower: true };
-  spriteCache.set(key, entry);
-
-  img.onload = () => {
-    entry.status = 'ready';
-  };
-  img.onerror = () => {
-    if (entry.isFollower) {
-      entry.isFollower = false;
-      img.src = getSpriteUrl(slug, isShiny);
-    } else {
-      entry.status = 'error';
-    }
-  };
-  img.src = getFollowerSpriteUrl(speciesId, isShiny);
-  return entry;
-}
 
 interface PenWalker {
   uid: string;
@@ -101,9 +78,19 @@ function getPenBounds(pen: 'breeder' | 'queue'): {
   maxY: number;
 } {
   if (pen === 'breeder') {
-    return { minX: 28, maxX: FENCE_X - 24, minY: 46, maxY: CANVAS_HEIGHT - 22 };
+    return {
+      minX: 28,
+      maxX: BREEDING_FENCE_X - 24,
+      minY: 50,
+      maxY: BREEDING_CANVAS_HEIGHT - 22,
+    };
   }
-  return { minX: FENCE_X + 34, maxX: CANVAS_WIDTH - 28, minY: 46, maxY: CANVAS_HEIGHT - 22 };
+  return {
+    minX: BREEDING_FENCE_X + 34,
+    maxX: BREEDING_CANVAS_WIDTH - 28,
+    minY: 50,
+    maxY: BREEDING_CANVAS_HEIGHT - 22,
+  };
 }
 
 function createWalker(mon: PokemonInstance, pen: 'breeder' | 'queue', index: number): PenWalker {
@@ -136,56 +123,73 @@ function createWalker(mon: PokemonInstance, pen: 'breeder' | 'queue', index: num
   };
 }
 
-function drawPenBackdrop(ctx: CanvasRenderingContext2D, accentColor: string, isBreedingActive: boolean) {
-  // Fondo base cálido/tinte del bioma (más sencillo que el hábitat completo)
-  ctx.fillStyle = '#182420';
-  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+/** Corazón pixel-art 5×5 (escala 1:1 o 2:2) sin antialiasing */
+function drawPixelHeart(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  ctx.fillStyle = color;
+  ctx.fillRect(rx + 1, ry, 2, 1);
+  ctx.fillRect(rx + 4, ry, 2, 1);
+  ctx.fillRect(rx, ry + 1, 7, 2);
+  ctx.fillRect(rx + 1, ry + 3, 5, 1);
+  ctx.fillRect(rx + 2, ry + 4, 3, 1);
+  ctx.fillRect(rx + 3, ry + 5, 1, 1);
+}
 
-  // Suelo con tinte suave del hábitat
+/** Destello/estrella pixel-art 5×5 */
+function drawPixelSparkle(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  ctx.fillStyle = color;
+  ctx.fillRect(rx + 2, ry, 1, 5);
+  ctx.fillRect(rx, ry + 2, 5, 1);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(rx + 2, ry + 2, 1, 1);
+}
+
+const PARTICLE_SLOTS: ReadonlyArray<{ xOffset: number; phaseOffset: number; sway: number }> = [
+  { xOffset: -24, phaseOffset: 0.0, sway: 4 },
+  { xOffset: 0, phaseOffset: 0.33, sway: -3 },
+  { xOffset: 22, phaseOffset: 0.66, sway: 3 },
+  { xOffset: -12, phaseOffset: 0.5, sway: -4 },
+];
+
+function drawBreedingParticles(
+  ctx: CanvasRenderingContext2D,
+  nowMs: number,
+  phase: BreedingVisualPhase,
+  affinityColor: string,
+  breedingColor: string,
+) {
+  if (phase !== 'affinity' && phase !== 'breeding') return;
+
+  const isBreeding = phase === 'breeding';
+  const count = isBreeding ? 4 : 3;
+  const cycleSec = isBreeding ? 2.6 : 3.4;
+  const tBase = nowMs / 1000 / cycleSec;
+
   ctx.save();
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = accentColor;
-  ctx.fillRect(8, 8, CANVAS_WIDTH - 16, CANVAS_HEIGHT - 16);
-  ctx.restore();
+  for (let i = 0; i < count; i += 1) {
+    const slot = PARTICLE_SLOTS[i];
+    const progress = (tBase + slot.phaseOffset) % 1;
+    const alpha =
+      progress < 0.18
+        ? progress / 0.18
+        : progress > 0.72
+          ? (1 - progress) / 0.28
+          : 1;
+    ctx.globalAlpha = Math.max(0, Math.min(0.9, alpha * (isBreeding ? 0.9 : 0.78)));
 
-  // Cuadrícula de suelo sutil pixel-art (16×16)
-  ctx.fillStyle = 'rgba(255,255,255,0.035)';
-  for (let y = 16; y < CANVAS_HEIGHT - 12; y += 16) {
-    for (let x = 16; x < CANVAS_WIDTH - 12; x += 32) {
-      const offset = (y / 16) % 2 === 0 ? 0 : 16;
-      ctx.fillRect(x + offset, y, 14, 14);
+    const x = 62 + slot.xOffset + Math.sin(progress * Math.PI * 2) * slot.sway;
+    const y = 76 - progress * 44;
+
+    if (isBreeding && i % 2 === 1) {
+      drawPixelSparkle(ctx, x, y, breedingColor);
+    } else {
+      drawPixelHeart(ctx, x, y, isBreeding ? breedingColor : affinityColor);
     }
   }
-
-  // Corral izquierdo (1/4): suelo ligeramente más cálido para la pareja
-  ctx.fillStyle = isBreedingActive ? 'rgba(244, 114, 182, 0.10)' : 'rgba(251, 191, 36, 0.06)';
-  ctx.fillRect(8, 8, FENCE_X - 10, CANVAS_HEIGHT - 16);
-
-  // Marco perimetral de madera
-  ctx.strokeStyle = '#78502e';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(5, 5, CANVAS_WIDTH - 10, CANVAS_HEIGHT - 10);
-  ctx.strokeStyle = '#a16c3e';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(8, 8, CANVAS_WIDTH - 16, CANVAS_HEIGHT - 16);
-
-  // Valla vertical divisoria en x = 120 (1/4 pareja | 3/4 cola)
-  ctx.fillStyle = '#5c3b1e';
-  ctx.fillRect(FENCE_X - 3, 8, 6, CANVAS_HEIGHT - 16);
-  ctx.fillStyle = '#a16c3e';
-  ctx.fillRect(FENCE_X - 2, 8, 2, CANVAS_HEIGHT - 16);
-  for (let py = 16; py < CANVAS_HEIGHT - 12; py += 24) {
-    ctx.fillStyle = '#c48b52';
-    ctx.fillRect(FENCE_X - 4, py, 8, 10);
-    ctx.fillStyle = '#5c3b1e';
-    ctx.fillRect(FENCE_X - 4, py + 8, 8, 2);
-  }
-
-  // Etiquetas sutiles en la parte superior de cada corral
-  ctx.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
-  ctx.fillText(isBreedingActive ? '♥ PAREJA' : 'PAREJA', 16, 22);
-  ctx.fillText('COLA / EVALUACIÓN (1× XP)', FENCE_X + 12, 22);
+  ctx.restore();
 }
 
 interface BreedingZoneSceneProps {
@@ -193,6 +197,7 @@ interface BreedingZoneSceneProps {
   breeders: readonly PokemonInstance[];
   queue: readonly PokemonInstance[];
   isBreedingActive: boolean;
+  breedingPhase?: BreedingVisualPhase;
 }
 
 export function BreedingZoneScene({
@@ -200,9 +205,13 @@ export function BreedingZoneScene({
   breeders,
   queue,
   isBreedingActive,
+  breedingPhase,
 }: BreedingZoneSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const walkersRef = useRef<PenWalker[]>([]);
+
+  const effectivePhase: BreedingVisualPhase =
+    breedingPhase ?? (isBreedingActive ? 'breeding' : 'idle');
 
   const visibleEntries = useMemo(
     () => [
@@ -230,6 +239,32 @@ export function BreedingZoneScene({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const theme = BREEDING_BIOME_THEMES[habitat.id];
+    const hasIllustrated = hasIllustratedHabitatMap(habitat.id);
+    const backdropEntry = hasIllustrated ? getOrLoadHabitatBackdrop(habitat.id) : null;
+
+    // Canvas auxiliar HTML (100 % compatible con iOS Safari/WebKit) para pre-renderizar el fondo estático
+    const staticCanvas = document.createElement('canvas');
+    staticCanvas.width = BREEDING_CANVAS_WIDTH;
+    staticCanvas.height = BREEDING_CANVAS_HEIGHT;
+    const staticCtx = staticCanvas.getContext('2d');
+
+    let renderedBackdropStatus: 'none' | 'loading' | 'ready' | 'error' = 'none';
+
+    const syncStaticBackdrop = () => {
+      if (!staticCtx) return;
+      const nextStatus = backdropEntry ? backdropEntry.status : 'error';
+      if (nextStatus === renderedBackdropStatus) return;
+      renderedBackdropStatus = nextStatus;
+      renderBreedingZoneStaticBackdrop(
+        staticCtx,
+        habitat.id,
+        nextStatus === 'ready' && backdropEntry ? backdropEntry.img : null,
+      );
+    };
+
+    syncStaticBackdrop();
+
     let rafId = 0;
     let lastTime = performance.now();
 
@@ -237,8 +272,10 @@ export function BreedingZoneScene({
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
 
+      syncStaticBackdrop();
+
       ctx.imageSmoothingEnabled = false;
-      drawPenBackdrop(ctx, habitat.accentColor, isBreedingActive);
+      ctx.drawImage(staticCanvas, 0, 0);
 
       const walkers = walkersRef.current;
       for (const w of walkers) {
@@ -289,20 +326,28 @@ export function BreedingZoneScene({
 
       const sorted = [...walkers].sort((a, b) => a.y - b.y);
       for (const w of sorted) {
-        const sprite = getOrLoadSprite(w.speciesId, w.slug, w.isShiny);
+        const sprite = getOrLoadFollowerSprite(w.speciesId, w.slug, w.isShiny);
 
         // Sombra suave bajo el Pokémon
-        ctx.fillStyle = 'rgba(0,0,0,0.32)';
+        ctx.fillStyle = 'rgba(0,0,0,0.34)';
         ctx.beginPath();
-        ctx.ellipse(Math.round(w.x), Math.round(w.y + 1), w.isLarge ? 14 : 10, 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(
+          Math.round(w.x),
+          Math.round(w.y + 1),
+          w.isLarge ? 14 : 10,
+          4,
+          0,
+          0,
+          Math.PI * 2,
+        );
         ctx.fill();
 
         if (sprite.status === 'ready') {
-          if (sprite.isFollower) {
+          if (sprite.isFollowerSheet) {
             const frameSize = sprite.img.naturalHeight || 32;
             const frameOffset = w.state === 'walk' ? Math.floor(w.stepPhase) % 2 : 0;
             const frameIdx = DIR_FRAME_BASE[w.dir] + frameOffset;
-            // Escala compacta: 32×32 exacto (y 48×48 para los grandes de 64×64)
+            // Escala compacta: 32×32 exacto (y 48×48 para los grandes de 64×64 en el corral compacto)
             const drawSize = frameSize > 32 ? 48 : 32;
             ctx.drawImage(
               sprite.img,
@@ -333,19 +378,32 @@ export function BreedingZoneScene({
         }
       }
 
+      drawBreedingParticles(
+        ctx,
+        now,
+        effectivePhase,
+        theme.affinityParticle,
+        theme.breedingParticle,
+      );
+
       rafId = window.requestAnimationFrame(frame);
     };
 
     rafId = window.requestAnimationFrame(frame);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [habitat.accentColor, isBreedingActive]);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      // Liberar textura GPU del canvas auxiliar al desmontar (iOS Safari)
+      staticCanvas.width = 0;
+      staticCanvas.height = 0;
+    };
+  }, [habitat.id, effectivePhase]);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-inner">
       <canvas
         ref={canvasRef}
-        width={CANVAS_WIDTH}
-        height={CANVAS_HEIGHT}
+        width={BREEDING_CANVAS_WIDTH}
+        height={BREEDING_CANVAS_HEIGHT}
         className="block aspect-[3/1] w-full"
         style={{ imageRendering: 'pixelated' }}
         aria-label={`Corral visual de Zona de Cría en ${habitat.name}`}
