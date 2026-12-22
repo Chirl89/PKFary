@@ -294,13 +294,16 @@ export function detachPokemonFromAllZonesAndHabitats(
       const nextQueueUids = inQueue
         ? zone.queueUids.filter((uid) => uid !== pokemonUid)
         : zone.queueUids;
+      const isNowEmpty = nextBreederUids.length === 0 && nextQueueUids.length === 0;
+      const hasZoneEgg = state.eggs.some((egg) => egg.breedingZoneId === zone.id);
       return {
         ...zone,
+        groupId: isNowEmpty && !hasZoneEgg ? null : zone.groupId,
         breederUids: nextBreederUids,
         queueUids: nextQueueUids,
-        breedingProgress: inBreeders ? 0 : zone.breedingProgress,
-        affinityEstablished: inBreeders ? false : zone.affinityEstablished,
-        affinityPairKey: inBreeders ? undefined : zone.affinityPairKey,
+        breedingProgress: inBreeders || isNowEmpty ? 0 : zone.breedingProgress,
+        affinityEstablished: inBreeders || isNowEmpty ? false : zone.affinityEstablished,
+        affinityPairKey: inBreeders || isNowEmpty ? undefined : zone.affinityPairKey,
       };
     });
 
@@ -1483,4 +1486,177 @@ export function evaluateBreedingZoneStatus(
     canCompletePair,
     needsAttention,
   };
+}
+
+export interface BreedingZoneTargetOption {
+  habitatId: HabitatId;
+  zoneId: string;
+  zoneIndex: number;
+  zoneGroupId: number | null;
+  zoneGroupName: string | null;
+  isEmptyZone: boolean;
+  canAssignAsBreeder: boolean;
+  canAssignAsQueue: boolean;
+  breederCount: number;
+  breederFreeSlots: number;
+  queueCount: number;
+  queueFreeSlots: number;
+  breederDisabledReason: string | null;
+}
+
+export interface HabitatBreedingTargets {
+  habitatId: HabitatId;
+  totalZones: number;
+  freeZonesCount: number;
+  zones: BreedingZoneTargetOption[];
+}
+
+/**
+ * Devuelve los hábitats desbloqueados compatibles y sus Zonas de Cría disponibles
+ * (con conteo de slots libres) para enviar un Pokémon concreto desde el PC.
+ */
+export function getBreedingTargetsForPokemon(
+  state: SaveState,
+  pokemon: PokemonInstance,
+): HabitatBreedingTargets[] {
+  const sp = getSpeciesById(pokemon.speciesId);
+  if (!sp || sp.isLegendary) return [];
+
+  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+  const result: HabitatBreedingTargets[] = [];
+
+  for (const habitat of HABITATS) {
+    const hState = state.habitats[habitat.id];
+    if (!hState || !hState.unlocked) continue;
+
+    const allZones = getHabitatBreedingZones(hState);
+
+    if (!sp.isDitto && !isSpeciesCompatibleWithHabitatBreeding(sp.id, habitat.id)) {
+      continue;
+    }
+
+    const matchingZones: BreedingZoneTargetOption[] = [];
+    let freeZonesCount = 0;
+
+    allZones.forEach((zone, idx) => {
+      const isEmptyZone = zone.groupId === null;
+      if (isEmptyZone) {
+        freeZonesCount += 1;
+      }
+
+      if (sp.isDitto) {
+        // Ditto solo puede entrar en zonas ya asignadas a otra especie
+        if (isEmptyZone) return;
+      } else if (!isEmptyZone && !canMemberBelongToZoneGroup(pokemon, zone.groupId!)) {
+        return;
+      }
+
+      const breederCount = zone.breederUids.length;
+      const breederFreeSlots = Math.max(0, MAX_BREEDERS_PER_SPECIES - breederCount);
+      const queueCount = zone.queueUids.length;
+      const queueFreeSlots = Math.max(0, MAX_BACKLOG_PER_GROUP - queueCount);
+
+      let canAssignAsBreeder = breederFreeSlots > 0;
+      let breederDisabledReason: string | null = breederFreeSlots === 0 ? 'Pareja llena (2/2)' : null;
+
+      if (canAssignAsBreeder && breederCount === 1) {
+        const existing = pokemonByUid.get(zone.breederUids[0]);
+        if (existing) {
+          const incompat = areZoneBreedersSlotCompatible(existing, pokemon);
+          if (incompat) {
+            canAssignAsBreeder = false;
+            breederDisabledReason = incompat;
+          }
+        }
+      }
+
+      const canAssignAsQueue = !sp.isDitto && queueFreeSlots > 0;
+      const zoneGroupSp = zone.groupId !== null ? getSpeciesById(zone.groupId) : undefined;
+
+      matchingZones.push({
+        habitatId: habitat.id,
+        zoneId: zone.id,
+        zoneIndex: idx + 1,
+        zoneGroupId: zone.groupId,
+        zoneGroupName: zoneGroupSp?.name ?? null,
+        isEmptyZone,
+        canAssignAsBreeder,
+        canAssignAsQueue,
+        breederCount,
+        breederFreeSlots,
+        queueCount,
+        queueFreeSlots,
+        breederDisabledReason,
+      });
+    });
+
+    if (sp.isDitto && matchingZones.length === 0) {
+      continue;
+    }
+
+    result.push({
+      habitatId: habitat.id,
+      totalZones: allZones.length,
+      freeZonesCount,
+      zones: matchingZones,
+    });
+  }
+
+  return result;
+}
+
+export interface GroupActiveBreedingZoneSummary {
+  habitatId: HabitatId;
+  zoneId: string;
+  zoneIndex: number;
+  breederCount: number;
+  queueCount: number;
+  hasValidPair: boolean;
+  needsAttention: boolean;
+}
+
+/**
+ * Resume las Zonas de Cría activas de todos los hábitats que actualmente alojan a un `groupId`
+ * (incluyendo zonas donde participa Ditto si `groupId === 132`).
+ */
+export function getGroupActiveBreedingZones(
+  state: SaveState,
+  groupId: number,
+): GroupActiveBreedingZoneSummary[] {
+  const summaries: GroupActiveBreedingZoneSummary[] = [];
+  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+
+  for (const habitat of HABITATS) {
+    const hState = state.habitats[habitat.id];
+    if (!hState || !hState.unlocked) continue;
+    const zones = getHabitatBreedingZones(hState);
+
+    zones.forEach((zone, idx) => {
+      if (zone.groupId === null) return;
+      const matchesGroup =
+        zone.groupId === groupId ||
+        zone.breederUids.some((uid) => {
+          const mon = pokemonByUid.get(uid);
+          return mon ? getPokemonGroupId(mon) === groupId : false;
+        }) ||
+        zone.queueUids.some((uid) => {
+          const mon = pokemonByUid.get(uid);
+          return mon ? getPokemonGroupId(mon) === groupId : false;
+        });
+      if (!matchesGroup) return;
+
+      const status = evaluateBreedingZoneStatus(state, habitat.id, zone);
+      summaries.push({
+        habitatId: habitat.id,
+        zoneId: zone.id,
+        zoneIndex: idx + 1,
+        breederCount: status.breeders.length,
+        queueCount: status.queue.length,
+        hasValidPair: status.hasValidPair,
+        needsAttention: status.needsAttention,
+      });
+    });
+  }
+
+  return summaries;
 }

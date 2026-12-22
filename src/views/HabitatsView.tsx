@@ -588,6 +588,8 @@ export function HabitatsView({
             <>
           <HabitatScene
             habitat={selectedConfig}
+            level={selectedState.level}
+            capacity={selectedState.capacity}
             pokemonList={housedPokemon}
             onSelectPokemon={(mon) => {
               onInspectFamily(getPokemonGroupId(mon));
