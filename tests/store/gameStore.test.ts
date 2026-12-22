@@ -8,6 +8,7 @@ import {
   STARTER_IV_SUM_MIN,
 } from '../../src/engine';
 import {
+  DEFAULT_STORAGE_KEY,
   LocalSaveRepository,
   type StorageLike,
 } from '../../src/persistence/localSaveRepository';
@@ -84,7 +85,7 @@ describe('GameStore (Paso 3)', () => {
     const raw = JSON.parse(repo.exportJson(seeded)) as SaveState;
     raw.updatedAt = pastIso;
     const storage = createMemoryStorage();
-    storage.setItem('pkfary_save_v1', JSON.stringify(raw));
+    storage.setItem(DEFAULT_STORAGE_KEY, JSON.stringify(raw));
 
     const offlineRepo = new LocalSaveRepository(storage);
     const store = new GameStore(offlineRepo);
@@ -106,7 +107,7 @@ describe('GameStore (Paso 3)', () => {
     const raw = JSON.parse(repo.exportJson(seeded)) as SaveState;
     raw.updatedAt = pastIso;
     const storage = createMemoryStorage();
-    storage.setItem('pkfary_save_v1', JSON.stringify(raw));
+    storage.setItem(DEFAULT_STORAGE_KEY, JSON.stringify(raw));
 
     const offlineRepo = new LocalSaveRepository(storage);
     const store = new GameStore(offlineRepo);
@@ -196,7 +197,7 @@ describe('GameStore (Paso 3)', () => {
     const raw = JSON.parse(repo.exportJson(seeded)) as SaveState;
     raw.updatedAt = pastIso;
     const storage = createMemoryStorage();
-    storage.setItem('pkfary_save_v1', JSON.stringify(raw));
+    storage.setItem(DEFAULT_STORAGE_KEY, JSON.stringify(raw));
 
     const store = new GameStore(new LocalSaveRepository(storage));
     const snap = store.getSnapshot();

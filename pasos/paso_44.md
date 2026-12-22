@@ -1,6 +1,6 @@
 # Paso 44.0 — Zona de Cría e Incubadoras por Hábitat, Afinidad, Eevee por Entorno y Rediseño UX (`saveVersion: 2`)
 
-* **Estado:** Pendiente (listo para revisión con `siguiente paso` y ejecución tras `"procede"`)
+* **Estado:** Implementado y congelado (`v0.45.0`, fusionado en `main`)
 * **Rama prevista:** `paso-44` (desde `main` `v0.44.0`)
 * **Nivel de Complejidad:** Muy Alta (refactorización estructural del motor de cría/incubación, persistencia `saveVersion: 2` y rediseño integral de `PcHubView` / `SpeciesDetailSheet`)
 * **Modelo de IA Sugerido:** **Claude Opus 5.5** (diseño arquitectónico, modelo de datos `saveVersion: 2`, invariantes de plazas por hábitat, Afinidad y evolución de Eevee por entorno) + **Claude Sonnet 5.5** (implementación UI responsive multiplataforma iOS Safari + ROG Ally X + PC).
@@ -22,9 +22,10 @@ Realizar una evolución estructural mayor de la mecánica de cría e incubación
    - Toda pareja nueva atraviesa primero una fase de **Afinidad** en 3 etapas visuales (`60 %` del ciclo inicial) antes de empezar a producir huevos en el `40 %` restante.
    - **Parejas naturales establecidas** (misma línea / pareja cruzada sin Ditto) conservan su afinidad y se saltan la fase de afinidad en ciclos posteriores mientras no se cambie un progenitor.
    - **Ditto** nunca omite la fase de afinidad (siempre recorre el ciclo completo).
-3. **Espera de Evolución en Doble Tipo y Evolución de Eevee por Entorno:**
+3. **Espera de Evolución en Doble Tipo, XP Exclusiva en Hábitats y Evolución por Entorno (Eevee):**
    - Gestionar limpiamente la espera de evolución en especies de doble tipo (cuando la etapa base tiene un solo tipo pero la final añade un segundo tipo).
-   - **Eevee (`#133`)**: al criar/evolucionar dentro de la zona de cría de un hábitat elemental compatible (Agua → Vaporeon, Eléctrico → Jolteon, Fuego → Flareon, Psíquico → Espeon, Siniestro → Umbreon, Planta → Leafeon, Hielo → Glaceon, Hada → Sylveon), evoluciona según el entorno del hábitat asignado.
+   - **XP exclusivamente dentro de hábitats:** solo suben de nivel los Pokémon alojados en un hábitat (exhibidos, en su Zona de Cría o en su cola de espera); el PC/almacén general pasa a ser almacenamiento en frío (`0× XP`), evitando evoluciones accidentales sin entorno.
+   - **Motor genérico de evolución por hábitat (`Eevee` primero, reutilizable en Paso 47.0):** diseñar la resolución de evoluciones por entorno mediante una tabla genérica basada en datos —empezando por **Eevee (`#133`)** en los 8 hábitats elementales (`Agua → Vaporeon`, `Eléctrico → Jolteon`, `Fuego → Flareon`, `Psíquico → Espeon`, `Siniestro → Umbreon`, `Planta → Leafeon`, `Hielo → Glaceon`, `Hada → Sylveon`; en `Normal` no evoluciona)— con indicador visual sin spoilers en la Zona de Cría (`Evoluciona aquí → ?` si no está descubierta en SafariDex, o el nombre/sprite si ya se descubrió, desapareciendo al llegar a etapa final).
 4. **Rediseño UX de Zona de Cría (`PcHubView` / `SpeciesDetailSheet`):**
    - **Slots fijos `♂` izquierda / `♀` derecha** con silueta/sombra cuando falta un género y botón **`💞 Buscar pareja`** arriba.
    - **Autosuelta en desplegable/popup** compacto para liberar espacio visual en móvil iOS.

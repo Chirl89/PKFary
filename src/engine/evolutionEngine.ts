@@ -20,8 +20,15 @@ import {
   BREEDING_XP_RATE_FACTOR,
   LEVEL_XP_MULTIPLIER,
   MAX_LEVEL,
+  PC_XP_RATE_FACTOR,
   type ActionResult,
 } from './constants';
+import {
+  enforceAutoReleaseForBreedingZone,
+  findBreedingZone,
+  getHabitatBreedingZones,
+  getHabitatEvolutionTarget,
+} from './breedingZoneEngine';
 import {
   enforceAutoReleaseForGroup,
   getPokemonGroupId,
@@ -244,9 +251,15 @@ export function processLevelingAndEvolutionTick(
 
     let current = original;
 
-    // 1. Ganancia orgánica de nivel en hábitat, PC, evaluación (1x) y Zona de Cría (BREEDING_XP_RATE_FACTOR).
+    // 1. Ganancia orgánica de nivel:
+    //    - Hábitat, Zona de Cría y Cola de Cría (`evaluation` con hábitat): 1× XP.
+    //    - PC general (`location === 'pc'`): almacenamiento en frío (`0× XP`).
     const xpRateFactor =
-      current.location === 'breeding' ? BREEDING_XP_RATE_FACTOR : 1;
+      current.location === 'pc'
+        ? PC_XP_RATE_FACTOR
+        : current.location === 'breeding' || current.location === 'evaluation'
+          ? BREEDING_XP_RATE_FACTOR
+          : 1;
     if (
       (current.location === 'habitat' ||
         current.location === 'pc' ||
@@ -353,6 +366,26 @@ export function processLevelingAndEvolutionTick(
         }
       }
 
+      // Evolución determinada por el entorno del hábitat (tabla genérica: Eevee en Paso 44, regionales/duales en Paso 47)
+      const habitatEvoTarget = getHabitatEvolutionTarget(currSpecies.id, current.habitatId);
+      if (habitatEvoTarget !== null) {
+        if (available.some((evo) => evo.id === habitatEvoTarget)) {
+          const fromId = current.speciesId;
+          current = applyEvolutionToInstance(current, habitatEvoTarget);
+          evolvedRecords.push({
+            uid: current.uid,
+            fromSpeciesId: fromId,
+            toSpeciesId: habitatEvoTarget,
+          });
+          discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, habitatEvoTarget);
+          anyChanged = true;
+          continue;
+        }
+      } else if (currSpecies.id === 133 && current.habitatId === 'normal') {
+        // Eevee en el hábitat Normal espera sin marcarse como evolución manual hasta moverse a un hábitat elemental
+        break;
+      }
+
       // Evolución ramificada
       const groupConfig = getSpeciesBreedingConfig(state, getPokemonGroupId(current));
       if (groupConfig.autoEvolveBranch && current.inheritedBranchId !== undefined) {
@@ -402,22 +435,66 @@ export function processLevelingAndEvolutionTick(
   };
 
   const groupsToSweep = new Set<number>();
+  const zonesToSweep = new Map<string, { habitatId: NonNullable<PokemonInstance['habitatId']>; zoneId: string }>();
   for (const record of evolvedRecords) {
     const evolvedMon = nextState.pokemon.find((p) => p.uid === record.uid);
     if (evolvedMon) {
+      // Si un Pokémon sin rama (ej. Eevee #133) evolucionó dentro de una Zona de Cría cuya especie
+      // era #133, actualizamos el `groupId` de la zona a la nueva etapa final (ej. Vaporeon #134).
+      if (
+        evolvedMon.habitatId &&
+        evolvedMon.breedingZoneId &&
+        (evolvedMon.location === 'breeding' || evolvedMon.location === 'evaluation')
+      ) {
+        const zone = findBreedingZone(nextState, evolvedMon.habitatId, evolvedMon.breedingZoneId);
+        const evolvedSpecies = getSpeciesById(evolvedMon.speciesId);
+        if (zone && evolvedSpecies?.isFinalStage && zone.groupId === record.fromSpeciesId) {
+          const hab = nextState.habitats[evolvedMon.habitatId];
+          nextState = {
+            ...nextState,
+            habitats: {
+              ...nextState.habitats,
+              [evolvedMon.habitatId]: {
+                ...hab,
+                breedingZones: getHabitatBreedingZones(hab).map((z) =>
+                  z.id === zone.id ? { ...z, groupId: evolvedSpecies.id } : z,
+                ),
+              },
+            },
+          };
+        }
+      }
+
       nextState = ensureHabitatCompatibilityAfterEvolution(nextState, evolvedMon);
       const afterCheck = nextState.pokemon.find((p) => p.uid === record.uid);
-      if (
-        afterCheck &&
-        (afterCheck.location === 'pc' || afterCheck.location === 'evaluation') &&
-        getSpeciesById(afterCheck.speciesId)?.isFinalStage
-      ) {
-        const groupId = getPokemonGroupId(afterCheck);
-        if (getSpeciesBreedingConfig(nextState, groupId).autoRelease) {
-          groupsToSweep.add(groupId);
+      if (afterCheck) {
+        if (
+          afterCheck.location === 'evaluation' &&
+          afterCheck.habitatId &&
+          afterCheck.breedingZoneId
+        ) {
+          const zone = findBreedingZone(nextState, afterCheck.habitatId, afterCheck.breedingZoneId);
+          if (zone?.autoRelease) {
+            zonesToSweep.set(`${afterCheck.habitatId}:${afterCheck.breedingZoneId}`, {
+              habitatId: afterCheck.habitatId,
+              zoneId: afterCheck.breedingZoneId,
+            });
+          }
+        } else if (
+          (afterCheck.location === 'pc' || afterCheck.location === 'evaluation') &&
+          getSpeciesById(afterCheck.speciesId)?.isFinalStage
+        ) {
+          const groupId = getPokemonGroupId(afterCheck);
+          if (getSpeciesBreedingConfig(nextState, groupId).autoRelease) {
+            groupsToSweep.add(groupId);
+          }
         }
       }
     }
+  }
+
+  for (const { habitatId, zoneId } of zonesToSweep.values()) {
+    nextState = enforceAutoReleaseForBreedingZone(nextState, habitatId, zoneId).state;
   }
 
   for (const groupId of groupsToSweep) {

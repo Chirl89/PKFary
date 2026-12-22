@@ -542,11 +542,19 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     expect(routed.outcome).toBe('pc');
     expect(routed.state.habitats.volador.pokemonUids).toHaveLength(0);
 
-    // Sube a Nv. 7 -> evoluciona a Metapod (#11): todavía NO es etapa final, sigue en Reserva
-    const toMetapod = processLevelingAndEvolutionTick(routed.state, 120);
+    // En Paso 44, la cola de evaluación (`evaluation`) gana 1× XP (el PC general es almacenamiento en frío 0× XP)
+    const stateInEval: SaveState = {
+      ...routed.state,
+      pokemon: routed.state.pokemon.map((p) =>
+        p.uid === 'wait_cat' ? { ...p, location: 'evaluation' as const } : p,
+      ),
+    };
+
+    // Sube a Nv. 7 -> evoluciona a Metapod (#11): todavía NO es etapa final, sigue en Evaluación
+    const toMetapod = processLevelingAndEvolutionTick(stateInEval, 120);
     const meta = toMetapod.state.pokemon.find((p) => p.uid === 'wait_cat');
     expect(meta?.speciesId).toBe(11);
-    expect(meta?.location).toBe('pc');
+    expect(meta?.location).toBe('evaluation');
     expect(toMetapod.state.habitats.volador.pokemonUids).toHaveLength(0);
 
     // Sube a Nv. 10 -> evoluciona a Butterfree (#12): al ser etapa final y no mejorar al padre, pasa al hábitat Volador
@@ -589,7 +597,7 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
           uid: `w_${i}`,
           ivs: { hp: 8, atk: 8, def: 8, spa: 8, spd: 8, spe: 8 },
           nature: 'Seria',
-          location: 'pc',
+          location: 'evaluation',
         },
         rng,
       ),

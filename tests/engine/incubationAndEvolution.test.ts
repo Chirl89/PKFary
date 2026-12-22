@@ -126,11 +126,10 @@ describe('IncubationEngine y EvolutionEngine', () => {
     if (!placed.ok) return;
     state = placed.state;
 
-    // Sin inheritedBranchId -> marca pendingEvolution y no auto-evoluciona
+    // En Paso 44, Eevee en el hábitat Normal espera sin marcar pendingEvolution hasta moverse a un hábitat elemental
     const tick = processLevelingAndEvolutionTick(state, 1);
-    expect(tick.pendingEvolutionUids).toContain('eevee_manual');
     expect(tick.state.pokemon[0].speciesId).toBe(133);
-    expect(tick.state.pokemon[0].pendingEvolution).toBe(true);
+    expect(tick.state.pokemon[0].pendingEvolution).toBeFalsy();
 
     // El jugador elige Umbreon (#197, Siniestro): deja de ser compatible con hábitat 'normal'
     const chosen = chooseEvolutionBranch(tick.state, 'eevee_manual', 197);
@@ -181,8 +180,8 @@ describe('IncubationEngine y EvolutionEngine', () => {
     const breedAfter = res.state.pokemon.find((p) => p.uid === 'bf_breed');
     const habAfter = res.state.pokemon.find((p) => p.uid === 'bf_hab');
 
-    expect(pcAfter?.speciesId).toBe(12); // Caterpie -> Metapod -> Butterfree en PC
-    expect(evalAfter?.speciesId).toBe(12); // Igual en Evaluación (1x)
+    expect(pcAfter?.speciesId).toBe(10); // PC general es almacenamiento en frío (0× XP en Paso 44)
+    expect(evalAfter?.speciesId).toBe(12); // Cola de Evaluación (1× XP) evoluciona Caterpie -> Metapod -> Butterfree
     expect(breedAfter?.level).toBeGreaterThan(14); // Los reproductores suben de nivel en Zona de Cría
     expect(breedAfter?.level).toBe(habAfter?.level); // Mismo ritmo 1x que en Hábitat
     expect(breedAfter?.xpProgress ?? 0).toBeCloseTo(habAfter?.xpProgress ?? 0, 6);

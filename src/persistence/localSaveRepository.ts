@@ -2,9 +2,12 @@ import { HABITATS } from '../data/habitats';
 import {
   ECONOMY_SCALE,
   HABITAT_CAPACITY_BY_LEVEL,
+  INITIAL_BREEDING_ZONES_PER_HABITAT,
+  INITIAL_INCUBATORS_PER_HABITAT,
   INITIAL_MONEY,
 } from '../engine/constants';
 import type {
+  BreedingZoneState,
   HabitatId,
   HabitatState,
   ImportSaveResult,
@@ -12,10 +15,24 @@ import type {
   SaveState,
 } from '../types';
 
-export const CURRENT_SAVE_VERSION = 1;
+export const CURRENT_SAVE_VERSION = 2;
 export const APP_VERSION =
-  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.6.0';
-export const DEFAULT_STORAGE_KEY = 'pkfary_save_v1';
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.45.0';
+export const DEFAULT_STORAGE_KEY = 'pkfary_save_v2';
+
+export function createEmptyBreedingZone(habitatId: HabitatId, index: number): BreedingZoneState {
+  return {
+    id: `${habitatId}-zone-${index}`,
+    groupId: null,
+    breederUids: [],
+    queueUids: [],
+    breedingProgress: 0,
+    affinityEstablished: false,
+    autoRelease: false,
+    autoReleaseShinies: false,
+    autoReleaseFinalStageOnly: false,
+  };
+}
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -36,6 +53,11 @@ export function createInitialSaveState(starterHabitatId?: HabitatId): SaveState 
         level: 1,
         capacity: HABITAT_CAPACITY_BY_LEVEL[0],
         pokemonUids: [],
+        breedingZones: Array.from(
+          { length: INITIAL_BREEDING_ZONES_PER_HABITAT },
+          (_, idx) => createEmptyBreedingZone(habitat.id, idx + 1),
+        ),
+        incubatorCount: INITIAL_INCUBATORS_PER_HABITAT,
       },
     ]),
   ) as Record<HabitatId, HabitatState>;
@@ -121,6 +143,13 @@ export function importSaveJson(jsonText: string): ImportSaveResult {
 
   if (!isValidSaveState(parsed)) {
     return { ok: false, error: 'El archivo no cumple el esquema válido de partida de PKFary.' };
+  }
+
+  if (parsed.saveVersion < CURRENT_SAVE_VERSION) {
+    return {
+      ok: false,
+      error: `Versión de guardado (${parsed.saveVersion}) obsoleta; esta versión requiere partidas v${CURRENT_SAVE_VERSION}.`,
+    };
   }
 
   if (parsed.saveVersion > CURRENT_SAVE_VERSION) {

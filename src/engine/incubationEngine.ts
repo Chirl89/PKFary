@@ -1,7 +1,13 @@
 import type { Egg, PokemonInstance, SaveState } from '../types';
+import {
+  enforceAutoReleaseForBreedingZone,
+  findBreedingZone,
+  getHabitatBreedingZones,
+} from './breedingZoneEngine';
 import { MAX_SHOP_INCUBATORS } from './constants';
 import {
   addPokemonAndRoute,
+  registerDiscoveredSpecies,
   type NewPokemonRouteOutcome,
 } from './habitatEngine';
 import { createPokemonInstance } from './pokemonFactory';
@@ -98,6 +104,59 @@ export function processIncubationTick(
   const hatched: HatchedEggRecord[] = [];
   for (const egg of eggsToHatch) {
     const newborn = hatchEggToPokemon(egg, rng);
+
+    // Si el huevo pertenece a una Zona de Cría activa de un hábitat, nace en su cola (`evaluation`)
+    if (egg.source === 'breeding' && egg.habitatId && egg.breedingZoneId) {
+      const targetZone = findBreedingZone(nextState, egg.habitatId, egg.breedingZoneId);
+      if (targetZone && targetZone.groupId !== null) {
+        const queuedNewborn: PokemonInstance = {
+          ...newborn,
+          location: 'evaluation',
+          habitatId: egg.habitatId,
+          breedingZoneId: egg.breedingZoneId,
+        };
+        const habitat = nextState.habitats[egg.habitatId];
+        const nextZones = getHabitatBreedingZones(habitat).map((z) =>
+          z.id === egg.breedingZoneId
+            ? { ...z, queueUids: [...z.queueUids, queuedNewborn.uid] }
+            : z,
+        );
+        let stateWithQueued: SaveState = {
+          ...nextState,
+          discoveredSpeciesIds: registerDiscoveredSpecies(
+            nextState.discoveredSpeciesIds,
+            queuedNewborn.speciesId,
+          ),
+          pokemon: [...nextState.pokemon, queuedNewborn],
+          habitats: {
+            ...nextState.habitats,
+            [egg.habitatId]: {
+              ...habitat,
+              breedingZones: nextZones,
+            },
+          },
+        };
+        let outcome: NewPokemonRouteOutcome = 'evaluation';
+        if (targetZone.autoRelease) {
+          const swept = enforceAutoReleaseForBreedingZone(
+            stateWithQueued,
+            egg.habitatId,
+            egg.breedingZoneId,
+            queuedNewborn.uid,
+          );
+          stateWithQueued = swept.state;
+          outcome = swept.newcomerOutcome;
+        }
+        nextState = stateWithQueued;
+        hatched.push({
+          eggUid: egg.uid,
+          pokemon: queuedNewborn,
+          outcome,
+        });
+        continue;
+      }
+    }
+
     const routed = addPokemonAndRoute(nextState, newborn);
     nextState = routed.state;
     hatched.push({

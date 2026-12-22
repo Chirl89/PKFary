@@ -197,10 +197,15 @@ export class FirebaseCloudSaveRepository implements CloudSaveRepository {
     if (!snap.exists()) return null;
 
     const data = snap.data();
+    const remoteSaveVersion = typeof data.saveVersion === 'number' ? data.saveVersion : 0;
+    if (remoteSaveVersion < CURRENT_SAVE_VERSION) {
+      // Partidas antiguas (< v2) se descartan limpiamente para iniciar en el esquema actual
+      return null;
+    }
     const payloadJson = typeof data.payloadJson === 'string' ? data.payloadJson : '';
     const parsed = importSaveJson(payloadJson);
     if (!parsed.ok) {
-      throw new Error(`Guardado en la nube incompatible: ${parsed.error}`);
+      return null;
     }
 
     return {
@@ -273,6 +278,13 @@ export function compareLocalAndRemoteSave(
   remoteState: SaveState,
   options?: CompareSaveOptions,
 ): SaveComparison {
+  if (remoteState.saveVersion < CURRENT_SAVE_VERSION) {
+    return 'local_newer';
+  }
+  if (localState.saveVersion < CURRENT_SAVE_VERSION) {
+    return 'remote_newer';
+  }
+
   // Protección crítica: una partida virgen recién creada en un dispositivo nuevo (o tras borrar caché)
   // jamás debe pisar una partida real existente en la nube.
   if (options?.localIsFreshStarter && remoteState.pokemon.length > 0) {

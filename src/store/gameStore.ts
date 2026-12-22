@@ -4,10 +4,15 @@ import { CROP_MAP, RECIPE_MAP } from '../data/recipes';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   advanceExpeditionEncounter,
+  assignGroupToBreedingZone,
   assignPokemonToBreeding,
+  assignPokemonToBreedingZone,
   assignPokemonToHabitat,
   buyEggFromShop,
+  buyHabitatBreedingZone,
+  buyHabitatIncubator,
   chooseEvolutionBranch,
+  clearBreedingZone,
   craftRecipe,
   createEggShopState,
   createPokemonInstance,
@@ -27,6 +32,7 @@ import {
   plantCrop,
   refreshEggShop,
   releasePokemon,
+  replaceBreederInBreedingZone,
   replaceBreederInGroup,
   rollReasonableStarterIvs,
   simulateTick,
@@ -35,6 +41,7 @@ import {
   syncHabitatCapacitiesToCurve,
   unlockGardenPlot,
   unlockHabitat,
+  updateBreedingZoneOptions,
   updateSpeciesBreedingConfig,
   upgradeHabitat,
   applyGlobalFeast,
@@ -61,6 +68,7 @@ import {
   LocalSaveRepository,
 } from '../persistence/localSaveRepository';
 import type {
+  BreedingZoneState,
   CraftableItemId,
   CropId,
   HabitatId,
@@ -952,6 +960,86 @@ export class GameStore {
     return this.applyEngineResult(
       assignPokemonToBreeding(this.snapshot.state, pokemonUid, targetFamilyId),
       'Asignado a la Zona de Cría.',
+    );
+  };
+
+  buyHabitatBreedingZone = (habitatId: HabitatId): boolean => {
+    return this.applyEngineResult(
+      buyHabitatBreedingZone(this.snapshot.state, habitatId),
+      '🧬 Nueva Zona de Cría añadida al hábitat.',
+    );
+  };
+
+  buyHabitatIncubator = (habitatId: HabitatId): boolean => {
+    return this.applyEngineResult(
+      buyHabitatIncubator(this.snapshot.state, habitatId),
+      '🥚 Nueva incubadora añadida al hábitat.',
+    );
+  };
+
+  assignGroupToBreedingZone = (
+    habitatId: HabitatId,
+    zoneId: string,
+    groupId: number,
+  ): boolean => {
+    const sp = getSpeciesById(groupId);
+    return this.applyEngineResult(
+      assignGroupToBreedingZone(this.snapshot.state, habitatId, zoneId, groupId),
+      sp ? `Zona de Cría asignada a ${sp.name}.` : 'Zona de Cría asignada.',
+    );
+  };
+
+  clearBreedingZone = (habitatId: HabitatId, zoneId: string): boolean => {
+    return this.applyEngineResult(
+      clearBreedingZone(this.snapshot.state, habitatId, zoneId),
+      'Zona de Cría vaciada; sus Pokémon han vuelto al PC.',
+    );
+  };
+
+  assignPokemonToBreedingZone = (
+    habitatId: HabitatId,
+    zoneId: string,
+    pokemonUid: string,
+    role: 'breeder' | 'queue',
+  ): boolean => {
+    return this.applyEngineResult(
+      assignPokemonToBreedingZone(this.snapshot.state, habitatId, zoneId, pokemonUid, role),
+      role === 'breeder'
+        ? 'Asignado a la pareja de cría.'
+        : 'Añadido a la cola de evaluación de la Zona de Cría.',
+    );
+  };
+
+  replaceBreederInBreedingZone = (
+    habitatId: HabitatId,
+    zoneId: string,
+    candidateUid: string,
+    replacedUid: string,
+  ): boolean => {
+    return this.applyEngineResult(
+      replaceBreederInBreedingZone(
+        this.snapshot.state,
+        habitatId,
+        zoneId,
+        candidateUid,
+        replacedUid,
+      ),
+      'Reproductor actualizado en la Zona de Cría.',
+    );
+  };
+
+  updateBreedingZoneOptions = (
+    habitatId: HabitatId,
+    zoneId: string,
+    patch: Partial<
+      Pick<
+        BreedingZoneState,
+        'autoRelease' | 'autoReleaseShinies' | 'autoReleaseFinalStageOnly'
+      >
+    >,
+  ): boolean => {
+    return this.applyEngineResult(
+      updateBreedingZoneOptions(this.snapshot.state, habitatId, zoneId, patch),
     );
   };
 

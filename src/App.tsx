@@ -369,6 +369,9 @@ export function App() {
               state={state}
               economy={economy}
               store={store}
+              hasActiveExpedition={activeExpedition !== null}
+              onStartMateSearch={handleStartMateSearch}
+              onGoToActiveExpedition={handleGoToActiveExpedition}
               onInspectFamily={(familyId) => setSelectedFamilyId(familyId)}
             />
           )}
