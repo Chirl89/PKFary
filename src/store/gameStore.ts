@@ -15,6 +15,7 @@ import {
   ensureEggShopState,
   harvestAllReadyPlots,
   harvestPlot,
+  isPerfectPokemon,
   KANTO_STARTER_CHOICES,
   markSpeciesSeen,
   migrateEconomyScaleToCurrent,
@@ -74,11 +75,14 @@ export interface OfflineSummary {
   wasClamped: boolean;
   moneyEarned: number;
   entryFeesEarned: number;
+  capturesMoneyEarned: number;
   visitorsCount: number;
   specialPointsEarned: number;
   eggsCreatedCount: number;
   visitorCapturesCount: number;
   hatchedCount: number;
+  hatchedShiniesCount: number;
+  hatchedPerfectsCount: number;
   evolvedCount: number;
   plotsMaturedCount: number;
 }
@@ -121,7 +125,7 @@ export interface GameStoreSnapshot {
   activeExpedition: ExpeditionSession | null;
 }
 
-const OFFLINE_BANNER_MIN_SECONDS = 60;
+export const OFFLINE_SUMMARY_MIN_SECONDS = 3600;
 const MAX_RECENT_HATCHES = 20;
 export const MAX_VISITOR_REPORTS = 100;
 const VISITOR_REPORTS_STORAGE_KEY = 'pkfary_visitor_reports_v1';
@@ -333,7 +337,7 @@ export class GameStore {
           visitorReports = this.mergeVisitorReports(visitorReports, tickReports);
           unreadVisitorReportsCount = Math.min(MAX_VISITOR_REPORTS, tickReports.length);
         }
-        if (elapsedSeconds >= OFFLINE_BANNER_MIN_SECONDS) {
+        if (elapsedSeconds >= OFFLINE_SUMMARY_MIN_SECONDS) {
           offlineSummary = this.buildOfflineSummary(tickResult);
         }
         // No sobrescribimos localStorage todavía para conservar el updatedAt real en disco
@@ -370,16 +374,30 @@ export class GameStore {
   }
 
   private buildOfflineSummary(result: TickResult): OfflineSummary {
+    let hatchedShiniesCount = 0;
+    let hatchedPerfectsCount = 0;
+    for (const record of result.hatched) {
+      if (record.pokemon.isShiny) {
+        hatchedShiniesCount += 1;
+      }
+      if (isPerfectPokemon(record.pokemon)) {
+        hatchedPerfectsCount += 1;
+      }
+    }
+
     return {
       elapsedSeconds: result.elapsedSeconds,
       wasClamped: result.wasClamped,
       moneyEarned: result.moneyEarned,
       entryFeesEarned: result.entryFeesEarned,
+      capturesMoneyEarned: Math.max(0, result.moneyEarned - result.entryFeesEarned),
       visitorsCount: result.visitorsCount,
       specialPointsEarned: result.specialPointsEarned,
       eggsCreatedCount: result.eggsCreated.length,
       visitorCapturesCount: result.visitorCaptures.length,
       hatchedCount: result.hatched.length,
+      hatchedShiniesCount,
+      hatchedPerfectsCount,
       evolvedCount: result.evolved.length,
       plotsMaturedCount: result.plotsMaturedCount,
     };
@@ -532,7 +550,7 @@ export class GameStore {
     );
 
     const offlineSummary =
-      dtSeconds >= OFFLINE_BANNER_MIN_SECONDS
+      dtSeconds >= OFFLINE_SUMMARY_MIN_SECONDS
         ? this.buildOfflineSummary(result)
         : this.snapshot.offlineSummary;
 
@@ -612,7 +630,7 @@ export class GameStore {
             )
           : this.snapshot.unreadVisitorReportsCount,
       offlineSummary:
-        dtSeconds >= OFFLINE_BANNER_MIN_SECONDS
+        dtSeconds >= OFFLINE_SUMMARY_MIN_SECONDS
           ? this.buildOfflineSummary(result)
           : this.snapshot.offlineSummary,
     };
@@ -1165,7 +1183,7 @@ export class GameStore {
           unreadVisitorReportsCount + tickReports.length,
         );
       }
-      if (elapsedSeconds >= OFFLINE_BANNER_MIN_SECONDS) {
+      if (elapsedSeconds >= OFFLINE_SUMMARY_MIN_SECONDS) {
         offlineSummary = this.buildOfflineSummary(tickResult);
       }
     }

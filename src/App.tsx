@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getExpeditionZoneById } from './data/expeditions';
+import { getRegionDexProgress, isRegionUnlocked } from './data/regions';
 import {
   calculateSafariEconomySnapshot,
   countGroupsNeedingAttention,
+  getRegionLockReason,
+  getStarterExpeditionPasses,
   type KantoStarterSpeciesId,
   type StartExpeditionOptions,
 } from './engine';
@@ -10,11 +14,12 @@ import { useGameLoop } from './hooks/useGameLoop';
 import { useGamepadNav } from './hooks/useGamepadNav';
 import { useInputMode } from './hooks/useInputMode';
 import { useGameStore } from './store/gameStore';
-import { formatDuration, formatMoney } from './utils/formatters';
 import { MAIN_TAB_ORDER, type MainTab } from './input';
 import { ActionPrompt } from './components/ActionPrompt';
+import { ExpeditionDetailModal } from './components/ExpeditionDetailModal';
 import { NavBar } from './components/NavBar';
 import { NewGameStarterModal } from './components/NewGameStarterModal';
+import { OfflineSummaryModal } from './components/OfflineSummaryModal';
 import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
@@ -43,6 +48,8 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<MainTab>('habitats');
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
+  const [selectedExpeditionZoneId, setSelectedExpeditionZoneId] = useState<string | null>(null);
+  const [radarByZone, setRadarByZone] = useState<Record<string, boolean>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newGameModalOpen, setNewGameModalOpen] = useState(false);
   const [habitatViewResetKey, setHabitatViewResetKey] = useState(0);
@@ -50,6 +57,11 @@ export function App() {
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
   const starterModalOpen = needsStarterSelection || newGameModalOpen;
+  const offlineModalOpen = offlineSummary !== null;
+  const expeditionModalOpen =
+    activeTab === 'expeditions' &&
+    activeExpedition === null &&
+    selectedExpeditionZoneId !== null;
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -71,26 +83,62 @@ export function App() {
   }, [feedback, store]);
 
   const handleTabPrev = useCallback(() => {
-    if (starterModalOpen || settingsOpen || visitorReportOpen || selectedFamilyId !== null) return;
+    if (
+      starterModalOpen ||
+      offlineModalOpen ||
+      settingsOpen ||
+      visitorReportOpen ||
+      selectedFamilyId !== null ||
+      expeditionModalOpen
+    ) {
+      return;
+    }
     setActiveTab((prev) => {
       const idx = MAIN_TAB_ORDER.indexOf(prev);
       return MAIN_TAB_ORDER[(idx - 1 + MAIN_TAB_ORDER.length) % MAIN_TAB_ORDER.length];
     });
-  }, [starterModalOpen, visitorReportOpen, selectedFamilyId, settingsOpen]);
+  }, [
+    starterModalOpen,
+    offlineModalOpen,
+    visitorReportOpen,
+    selectedFamilyId,
+    settingsOpen,
+    expeditionModalOpen,
+  ]);
 
   const handleTabNext = useCallback(() => {
-    if (starterModalOpen || settingsOpen || visitorReportOpen || selectedFamilyId !== null) return;
+    if (
+      starterModalOpen ||
+      offlineModalOpen ||
+      settingsOpen ||
+      visitorReportOpen ||
+      selectedFamilyId !== null ||
+      expeditionModalOpen
+    ) {
+      return;
+    }
     setActiveTab((prev) => {
       const idx = MAIN_TAB_ORDER.indexOf(prev);
       return MAIN_TAB_ORDER[(idx + 1) % MAIN_TAB_ORDER.length];
     });
-  }, [starterModalOpen, visitorReportOpen, selectedFamilyId, settingsOpen]);
+  }, [
+    starterModalOpen,
+    offlineModalOpen,
+    visitorReportOpen,
+    selectedFamilyId,
+    settingsOpen,
+    expeditionModalOpen,
+  ]);
 
   const handleCancel = useCallback(() => {
     if (starterModalOpen) {
       if (!needsStarterSelection) {
         setNewGameModalOpen(false);
       }
+      return;
+    }
+    if (offlineModalOpen) {
+      store.dismissOfflineSummary();
       return;
     }
     if (visitorReportOpen) {
@@ -105,13 +153,19 @@ export function App() {
       setSelectedFamilyId(null);
       return;
     }
+    if (expeditionModalOpen) {
+      setSelectedExpeditionZoneId(null);
+      return;
+    }
     if (activeTab === 'expeditions' && activeExpedition) {
       store.exitExpedition();
     }
   }, [
     activeExpedition,
     activeTab,
+    expeditionModalOpen,
     needsStarterSelection,
+    offlineModalOpen,
     starterModalOpen,
     visitorReportOpen,
     selectedFamilyId,
@@ -120,7 +174,7 @@ export function App() {
   ]);
 
   const handleQuickAction = useCallback(() => {
-    if (starterModalOpen) return;
+    if (starterModalOpen || offlineModalOpen || expeditionModalOpen) return;
     if (visitorReportOpen) {
       setVisitorReportOpen(false);
     } else if (settingsOpen) {
@@ -128,13 +182,21 @@ export function App() {
     } else if (selectedFamilyId === null) {
       setSettingsOpen(true);
     }
-  }, [starterModalOpen, visitorReportOpen, selectedFamilyId, settingsOpen]);
+  }, [
+    starterModalOpen,
+    offlineModalOpen,
+    expeditionModalOpen,
+    visitorReportOpen,
+    selectedFamilyId,
+    settingsOpen,
+  ]);
 
   const handleSelectStarter = useCallback(
     (starterSpeciesId: KantoStarterSpeciesId) => {
       store.startNewGame(starterSpeciesId);
       setNewGameModalOpen(false);
       setSelectedFamilyId(null);
+      setSelectedExpeditionZoneId(null);
       setActiveTab('habitats');
       setHabitatViewResetKey((k) => k + 1);
     },
@@ -174,6 +236,43 @@ export function App() {
     onCancel: handleCancel,
     onQuickAction: handleQuickAction,
   });
+
+  const selectedExpeditionZone = useMemo(
+    () =>
+      selectedExpeditionZoneId
+        ? getExpeditionZoneById(selectedExpeditionZoneId) ?? null
+        : null,
+    [selectedExpeditionZoneId],
+  );
+
+  const selectedExpeditionMeta = useMemo(() => {
+    if (!selectedExpeditionZone) return null;
+    const regionUnlocked = isRegionUnlocked(
+      selectedExpeditionZone.regionId,
+      state.discoveredSpeciesIds,
+    );
+    const regionProgress = getRegionDexProgress(
+      selectedExpeditionZone.regionId,
+      state.discoveredSpeciesIds,
+    );
+    const lockReason = getRegionLockReason(state, selectedExpeditionZone.regionId);
+    return {
+      regionUnlocked,
+      legendariesUnlocked: regionProgress.legendariesUnlocked,
+      lockReason,
+    };
+  }, [selectedExpeditionZone, state]);
+
+  const handleStartZoneFromModal = useCallback(
+    (options: StartExpeditionOptions) => {
+      if (!selectedExpeditionZone) return;
+      const started = store.startExpedition(selectedExpeditionZone.id, options);
+      if (started) {
+        setSelectedExpeditionZoneId(null);
+      }
+    },
+    [selectedExpeditionZone, store],
+  );
 
   const economy = useMemo(() => calculateSafariEconomySnapshot(state), [state]);
 
@@ -241,37 +340,6 @@ export function App() {
       )}
 
       <main className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:px-4">
-        {/* Resumen de progreso offline al volver a abrir la app */}
-        {offlineSummary && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-950/35 px-4 py-3">
-            <div className="space-y-0.5 text-xs">
-              <div className="font-bold text-emerald-200">
-                ¡Bienvenido de nuevo! Progreso offline ({formatDuration(offlineSummary.elapsedSeconds)}
-                {offlineSummary.wasClamped ? ' · tope 8 h' : ''})
-              </div>
-              <div className="text-slate-300">
-                {offlineSummary.moneyEarned >= 0 ? '+' : '-'}
-                {formatMoney(Math.abs(offlineSummary.moneyEarned))}
-                {offlineSummary.visitorsCount > 0 &&
-                  ` · ${offlineSummary.visitorsCount} visita(s) (+${formatMoney(offlineSummary.entryFeesEarned)} entradas)`}
-                {offlineSummary.visitorCapturesCount > 0 &&
-                  ` · ${offlineSummary.visitorCapturesCount} captura(s)`}
-                {offlineSummary.hatchedCount > 0 &&
-                  ` · ${offlineSummary.hatchedCount} huevo(s) eclosionado(s)`}
-                {offlineSummary.evolvedCount > 0 &&
-                  ` · ${offlineSummary.evolvedCount} evolución(es)`}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={store.dismissOfflineSummary}
-              className="min-h-11 rounded-xl bg-emerald-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-emerald-400"
-            >
-              Entendido
-            </button>
-          </div>
-        )}
-
         {/* Toast de feedback de acciones */}
         {feedback && (
           <div
@@ -309,6 +377,7 @@ export function App() {
             <ExpeditionView
               state={state}
               activeExpedition={activeExpedition}
+              onSelectZone={setSelectedExpeditionZoneId}
               store={store}
             />
           )}
@@ -361,6 +430,34 @@ export function App() {
         cloudSync={cloudSync}
         onSelectStarter={handleSelectStarter}
         onCancel={() => setNewGameModalOpen(false)}
+      />
+
+      <OfflineSummaryModal
+        summary={offlineSummary}
+        onClose={store.dismissOfflineSummary}
+      />
+
+      <ExpeditionDetailModal
+        zone={expeditionModalOpen ? selectedExpeditionZone : null}
+        state={state}
+        regionUnlocked={selectedExpeditionMeta?.regionUnlocked ?? false}
+        legendariesUnlocked={selectedExpeditionMeta?.legendariesUnlocked ?? false}
+        lockReason={selectedExpeditionMeta?.lockReason ?? null}
+        starterPasses={getStarterExpeditionPasses(state)}
+        radarEnabled={
+          selectedExpeditionZone
+            ? Boolean(radarByZone[selectedExpeditionZone.id])
+            : false
+        }
+        onToggleRadar={(enabled) => {
+          if (!selectedExpeditionZone) return;
+          setRadarByZone((prev) => ({
+            ...prev,
+            [selectedExpeditionZone.id]: enabled,
+          }));
+        }}
+        onStartExpedition={handleStartZoneFromModal}
+        onClose={() => setSelectedExpeditionZoneId(null)}
       />
     </div>
   );

@@ -15,6 +15,7 @@ import {
   createPlayableInitialSaveState,
   createStarterSaveState,
   GameStore,
+  OFFLINE_SUMMARY_MIN_SECONDS,
 } from '../../src/store/gameStore';
 import type { SaveState } from '../../src/types';
 
@@ -70,16 +71,38 @@ describe('GameStore (Paso 3)', () => {
     expect(squirtleSave.habitats.planta.unlocked).toBe(false);
   });
 
-  it('calcula progreso offline al cargar una partida antigua (>= 60 s)', () => {
+  it('simula progreso offline sin mostrar popup si la ausencia es menor a 1 hora (< 3600 s)', () => {
+    expect(OFFLINE_SUMMARY_MIN_SECONDS).toBe(3600);
     const repo = new LocalSaveRepository(createMemoryStorage());
-    const pastIso = new Date(Date.now() - 1_800_000).toISOString();
+    const pastIso = new Date(Date.now() - 1_800_000).toISOString(); // 30 minutos
     const seeded: SaveState = {
       ...createPlayableInitialSaveState(),
       updatedAt: pastIso,
     };
     repo.save(seeded);
 
-    // Sobrescribir updatedAt directamente en storage porque exportSaveJson estampa Date.now()
+    const raw = JSON.parse(repo.exportJson(seeded)) as SaveState;
+    raw.updatedAt = pastIso;
+    const storage = createMemoryStorage();
+    storage.setItem('pkfary_save_v1', JSON.stringify(raw));
+
+    const offlineRepo = new LocalSaveRepository(storage);
+    const store = new GameStore(offlineRepo);
+    const { state, offlineSummary } = store.getSnapshot();
+
+    expect(state.money).toBeGreaterThan(seeded.money);
+    expect(offlineSummary).toBeNull();
+  });
+
+  it('genera offlineSummary completo con desglose cuando la ausencia es >= 1 hora (>= 3600 s)', () => {
+    const repo = new LocalSaveRepository(createMemoryStorage());
+    const pastIso = new Date(Date.now() - 7_200_000).toISOString(); // 2 horas
+    const seeded: SaveState = {
+      ...createPlayableInitialSaveState(),
+      updatedAt: pastIso,
+    };
+    repo.save(seeded);
+
     const raw = JSON.parse(repo.exportJson(seeded)) as SaveState;
     raw.updatedAt = pastIso;
     const storage = createMemoryStorage();
@@ -90,9 +113,18 @@ describe('GameStore (Paso 3)', () => {
     const { state, offlineSummary } = store.getSnapshot();
 
     expect(offlineSummary).not.toBeNull();
-    expect(offlineSummary!.elapsedSeconds).toBeGreaterThanOrEqual(1700);
+    expect(offlineSummary!.elapsedSeconds).toBeGreaterThanOrEqual(7100);
+    expect(offlineSummary!.wasClamped).toBe(false);
     expect(offlineSummary!.moneyEarned).toBeGreaterThan(0);
+    expect(offlineSummary!.capturesMoneyEarned).toBe(
+      Math.max(0, offlineSummary!.moneyEarned - offlineSummary!.entryFeesEarned),
+    );
+    expect(offlineSummary!.hatchedShiniesCount).toBeGreaterThanOrEqual(0);
+    expect(offlineSummary!.hatchedPerfectsCount).toBeGreaterThanOrEqual(0);
     expect(state.money).toBeGreaterThan(seeded.money);
+
+    store.dismissOfflineSummary();
+    expect(store.getSnapshot().offlineSummary).toBeNull();
   });
 
   it('delega acciones al motor y persiste cambios de cría y configuración', () => {
@@ -294,18 +326,31 @@ describe('GameStore (Paso 3)', () => {
     expect(repo.load()?.updatedAt).toBe(pastIso);
     expect(store.getSyncAnchorUpdatedAt()).toBe(pastIso);
 
-    // Al recibir una partida de la nube de hace 30 minutos, simula su tiempo offline y muestra el resumen
-    const remotePastIso = new Date(Date.now() - 1_800_000).toISOString();
-    const remoteState: SaveState = {
+    // Al recibir una partida de la nube de hace 30 minutos, simula progreso pero NO abre popup (< 1 h)
+    const remoteShortIso = new Date(Date.now() - 1_800_000).toISOString();
+    const remoteShortState: SaveState = {
       ...createPlayableInitialSaveState(),
-      updatedAt: remotePastIso,
+      updatedAt: remoteShortIso,
       money: 4000,
     };
-    store.replaceStateFromCloud(remoteState);
+    store.replaceStateFromCloud(remoteShortState);
+
+    const shortSnap = store.getSnapshot();
+    expect(shortSnap.state.money).toBeGreaterThan(4000);
+    expect(shortSnap.offlineSummary).toBeNull();
+
+    // Al recibir una partida de la nube de hace 90 minutos (>= 1 h), sí muestra el resumen offline
+    const remoteLongIso = new Date(Date.now() - 5_400_000).toISOString();
+    const remoteLongState: SaveState = {
+      ...createPlayableInitialSaveState(),
+      updatedAt: remoteLongIso,
+      money: 4000,
+    };
+    store.replaceStateFromCloud(remoteLongState);
 
     const snap = store.getSnapshot();
     expect(snap.state.money).toBeGreaterThan(4000);
     expect(snap.offlineSummary).not.toBeNull();
-    expect(snap.offlineSummary!.elapsedSeconds).toBeGreaterThanOrEqual(1700);
+    expect(snap.offlineSummary!.elapsedSeconds).toBeGreaterThanOrEqual(5300);
   });
 });
