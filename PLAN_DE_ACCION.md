@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.55.0`
+* **Versión Activa:** `0.56.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-22`
@@ -65,13 +65,14 @@
 | 51.0 | Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos) | Sustitución del canvas plano y los textos pixelados (`PAREJA` / `COLA / EVALUACIÓN (1× XP)`) en `BreedingZoneScene.tsx` por un recinto diegético coherente con SoulSilver: base reutilizando terreno despejado del hábitat (`public/habitats/<type>.webp`), nido pixel-art temático por tipo en el área de pareja (`1/4`) con partículas de cría/afinidad, separador temático por bioma, props de crianza/comedero en la zona de cola (`3/4`) y pre-renderizado del fondo estático en canvas auxiliar para mantener fluidez en iOS Safari | Claude Sonnet 5.5 | implementado |
 | 52.0 | *(Nice to Have)* Mapas / Áreas Visuales Progresivas por Nivel (`Nv. 1→10`) — Infraestructura y Piloto Fuego + Planta | Arquitectura progresiva por tramo (`Nv. 1–3`, `Nv. 4–7`, `Nv. 8–10`) con fallback limpio y `BreedingZoneScene` desacoplado, mapas SoulSilver `768×384` WebP + máscaras conexas `24×12` para **Fuego** (`fuego_t1.webp`, `fuego_t2.webp`) y **Planta** (`planta_t1.webp`), caché LRU por `(habitatId, tier)` y caché Workbox `v3` | Claude Sonnet 5.5 / Image Generator | implementado |
 | 53.0 | Rediseño Visual Global estilo Pokémon HeartGold/SoulSilver (HGSS) | Reemplazo de la estética genérica Tailwind por lenguaje Nintendo DS HGSS: paleta carbón/acero-azul y esquinas nítidas en `@theme`, marcos de diálogo con filete dorado `#d4a64a` + bisel grafito (`.hgss-window`), placas de combate (`.hgss-plate`), tira HUD unificada (`₽ \| PE \| ♥`), subpestañas planas sin cajas envolventes y `14` iconos SVG pixel-art `16×16` propios (`PixelIcons.tsx`) | Claude Sonnet 5.5 | implementado |
-| 54.0 | Completar Mapas Progresivos `Nv. 1–3` (16 Biomas Restantes) | Generación secuencial en micro-lotes (3–4 por ventana de cuota), conversión `768×384` WebP y calibración de máscaras `24×12` para el tramo inicial (`_t1.webp`) de los 16 hábitats pendientes (`agua`, `bicho`, `normal`, `volador`, `electrico`, `tierra`, `roca`, `veneno`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`) | Claude Sonnet 5.5 / Image Generator | pendiente |
+| 54.0 | Escalera Visual `Nv. 1–10` (Piloto Fuego `Nv. 1, 2, 3, 5`) y Zona de Cría SoulSilver | Infraestructura nativa de variantes por nivel `1..10` con resolución lógica progresiva de canvas (`384×192 → 640×320`), 4 nuevos mapas SoulSilver para **Fuego** (`fuego_lv1` minúsculo `52` casillas, `fuego_lv2` *Claro de brasas* `89`, `fuego_lv3` *Terraza volcánica* `100`, `fuego_lv5` *Paso de adoquín* `125`) y arte dedicado `480×160` para la **Zona de Cría de Fuego** (`public/breeding/fuego.webp`) con márgenes laterales de lava/braseros sin overlays procedurales + caché Workbox `pkfary-breeding-hgss-v1` | Claude Sonnet 5.5 / Image Generator | implementado |
 | 55.0 | Congelación Total del PC, Evolución al Subir de Nivel y Rebalanceo de Curva XP | Bloqueo estricto de evoluciones en `location === 'pc'`, comprobación evolutiva 1:1 al subir de nivel (`Weedle 70 → 71 Kakuna → 72 Beedrill`, `Nv. 100` sin evo por nivel) manteniendo piedras/objetos evolutivos inmediatos al cumplir nivel mínimo (Opción A), uso de `getLineGrowthTier(species.id)` en XP y recalibrado de `getSecondsForNextLevel()` (`×2` en `Nv. 1–55` y tramo `56–100` endurecido a `38–104,5 h`) | Gemini 4 Carbon / Hydrogen | implementado |
+| 56.0 | Completar Escalera Visual `Nv. 1–10` de Fuego (`Nv. 6, 8, 9, 10`) y Resto de Biomas + Zonas de Cría SoulSilver | Completar los 4 niveles faltantes de **Fuego** (`fuego_lv6` *Plaza volcánica*, `fuego_lv8` *Cruce de magma*, `fuego_lv9` *Puentes del cráter*, `fuego_lv10` *Santuario del Volcán* a `768×384`) y extender de forma progresiva por micro-lotes tanto la escalera `Nv. 1–10` como las **17 Zonas de Cría SoulSilver (`public/breeding/<type>.webp`, `480×160`)** con márgenes laterales temáticos al resto de tipos | Claude Sonnet 5.5 / Image Generator | pendiente |
 
 ---
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.55.0`)
-* **Estado:** `55` hitos (`Paso 0.0` → `Paso 53.0` + `Paso 55.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 135/135, `tsc -b && vite build` PWA 77 entradas en verde).
-* **Próximo paso planificado:** **Paso 54.0** (*Completar Mapas Progresivos `Nv. 1–3` para los 16 Biomas Restantes*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_54.md` y abrir `paso-54` (o proponer otro hito prioritario).
+### Estado Actual (`v0.56.0`)
+* **Estado:** `56` hitos (`Paso 0.0` → `Paso 55.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 136/136, `tsc -b && vite build` PWA 77 entradas en verde).
+* **Próximo paso planificado:** **Paso 56.0** (*Completar Escalera Visual `Nv. 1–10` de Fuego (`Nv. 6, 8, 9, 10`) y Resto de Biomas + Zonas de Cría SoulSilver*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_56.md` y abrir `paso-56`.

@@ -1463,3 +1463,32 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 55 queda cerrado y fusionado en `main` en `v0.55.0` (`eslint` 0/0, `vitest` 135/135 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito pendiente en el plan sigue siendo el **Paso 54.0** (`pasos/paso_54.md`).
+
+---
+
+## [v0.56.0] - Paso 54.0: Escalera Visual `Nv. 1–10` (Piloto Fuego `Nv. 1, 2, 3, 5`) y Zona de Cría SoulSilver
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado (los niveles restantes de Fuego `Nv. 6, 8, 9, 10` y el resto de los 17 tipos pasan al **Paso 56.0**)
+
+### 1. Qué se ha hecho
+- Evolucionada la infraestructura de mapas progresivos de 3 tramos fijos a una **escalera nativa `Nv. 1..10`** con **resolución lógica de canvas progresiva (`384×192 → 640×320` en proporción `2:1`)**, logrando que en niveles iniciales los 6 Pokémon se vean más grandes y nítidos (ideal en iOS) y el hábitat crezca tanto en escala como en superficie real al subir de nivel.
+- Generados, convertidos a `768×384` WebP y calibrados con máscaras conexas `24×12` los nuevos escalones de **Fuego**:
+  - `public/habitats/fuego_lv1.webp` (`Nv. 1`, `384×192`, `52` casillas): *Rincón volcánico minúsculo*.
+  - `public/habitats/fuego_lv2.webp` (`Nv. 2`, `416×208`, `89` casillas): *Claro de brasas* (2 rocas de magma + brasas).
+  - `public/habitats/fuego_lv3.webp` (`Nv. 3`, `448×224`, `100` casillas): *Terraza volcánica* (2 mini-pozas de lava arriba + entrada adoquinada).
+  - `fuego_t1.webp` reubicado a `Nv. 4` (`512×256`, `106` casillas).
+  - `public/habitats/fuego_lv5.webp` (`Nv. 5`, `544×272`, `125` casillas): *Paso de adoquín* (camino curvo en L + poza de lava superior izquierda + 2 braseros).
+- Implementado el soporte de **arte pixel-art SoulSilver dedicado para Zonas de Cría (`public/breeding/<type>.webp`, `480×160`)** eliminando vallas, nidos y props procedurales donde exista arte propio, estrenado con `public/breeding/fuego.webp` (corral central con nido de piedra/brasas, valla con portezuela, farolillo/abrevadero/bayas y **márgenes laterales con 4 pozas de lava, grietas y 2 braseros**).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Variantes `1..10` y escala de canvas (`src/data/habitatCollisions.ts`, `src/components/HabitatScene.tsx`, `src/utils/sprites.ts`, `src/utils/canvasAssetCache.ts`):**
+  - Reemplazado `ILLUSTRATED_TIER_MASKS` por `ILLUSTRATED_LEVEL_VARIANTS` (`HabitatVisualVariant` con `fileSuffix`, `minLevel`, `maxLevel`, `canvasWidth`, `canvasHeight`, `mask`), `resolveHabitatVisualVariant()` y `getHabitatCanvasDimensions()`.
+  - `HabitatScene.tsx` adapta dinámicamente `canvasWidth`/`canvasHeight` y recoloca suavemente los walkers cuando el nivel cambia la escala del canvas.
+- **Zonas de Cría dedicadas y caché PWA (`src/components/breedingZoneBackdrop.ts`, `src/components/BreedingZoneScene.tsx`, `vite.config.ts`):**
+  - Añadidos `DEDICATED_BREEDING_ZONES`, `hasDedicatedBreedingBackdrop()`, `getBreedingPenBounds()`, `getBreedingNestCenterX()`, `getBreedingBackdropUrl()` (`BREEDING_BACKDROP_VERSION = 2`) y `getOrLoadBreedingBackdrop()` en LRU.
+  - Añadida exclusión `**/breeding/**` y regla Workbox `CacheFirst` (`pkfary-breeding-hgss-v1`, `maxEntries: 40`) ampliando `pkfary-habitats-hgss-v3` a `maxEntries: 200`.
+- **Tests (`tests/data/habitatAssets.test.ts`):**
+  - Validación automática de variantes `1..10`, progresión estricta `lv1 < lv2 < lv3 < t1 < lv5 < t2 < base`, dimensiones `480×160` WebP y límites de corral de `DEDICATED_BREEDING_ZONES` (**136/136** en Vitest).
+
+### 3. Resultado Operativo
+- El Paso 54 queda cerrado y fusionado en `main` en `v0.56.0` (`eslint` 0/0, `vitest` 136/136 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 56.0** (`pasos/paso_56.md`).
