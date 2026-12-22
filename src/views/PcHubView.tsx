@@ -301,6 +301,15 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         </div>
       )}
 
+      {/* Banner informativo de PC en frío (0× XP) + acceso a Zonas de Cría por Hábitat */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 px-3.5 py-2.5 text-xs text-slate-300">
+        <span>
+          📦 <strong className="text-white">PC / Almacén general (0× XP):</strong> tus Pokémon
+          suben de nivel y crían dentro de las <strong className="text-indigo-300">Zonas de Cría</strong>{' '}
+          de cada Hábitat.
+        </span>
+      </div>
+
       {/* Filtros y ordenación de la Zona de Cría (compacto en móvil, amplio en PC) */}
       <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-800 bg-slate-900/75 p-3 sm:gap-3 sm:p-4 lg:grid-cols-4">
         <label className="col-span-2 flex flex-col gap-1 text-[11px] font-medium text-slate-300 sm:col-span-1 sm:text-xs">

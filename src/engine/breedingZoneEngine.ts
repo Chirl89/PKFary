@@ -1,0 +1,1486 @@
+import { HABITATS, HABITAT_MAP } from '../data/habitats';
+import {
+  areSpeciesCrossBreedable,
+  getEvolutionStageIndex,
+  getLineGrowthTier,
+  getSpeciesById,
+  getSpeciesGroupId,
+} from '../data/speciesCatalog';
+import type {
+  BreedingZoneState,
+  Egg,
+  HabitatId,
+  HabitatState,
+  PokemonInstance,
+  SaveState,
+  Species,
+} from '../types';
+import {
+  BREEDING_AFFINITY_RATIO,
+  BREEDING_CYCLE_SECONDS,
+  BREEDING_PRODUCTION_RATIO,
+  BREEDING_ZONE_UNLOCK_COSTS,
+  HABITAT_EVOLUTION_RULES,
+  INCUBATOR_UNLOCK_COSTS,
+  INITIAL_BREEDING_ZONES_PER_HABITAT,
+  INITIAL_INCUBATORS_PER_HABITAT,
+  MAX_BACKLOG_PER_GROUP,
+  MAX_BREEDERS_PER_SPECIES,
+  MAX_BREEDING_ZONES_BY_LEVEL,
+  MAX_INCUBATORS_BY_LEVEL,
+  type ActionResult,
+} from './constants';
+import { calculateVisitorCaptureReward } from './economyEngine';
+import {
+  areBreedersCompatible,
+  getCompatibleHabitatIds,
+  getPokemonGroupId,
+  isSpeciesCompatibleWithHabitat,
+  type BreederUpgradeInfo,
+  type NewPokemonRouteOutcome,
+} from './habitatEngine';
+import {
+  calculateGeneticScore,
+  comparePokemonQualityDesc,
+  isPerfectPokemon,
+} from './pokemonFactory';
+
+export function makeDefaultBreedingZone(habitatId: HabitatId, index: number): BreedingZoneState {
+  return {
+    id: `${habitatId}-zone-${index}`,
+    groupId: null,
+    breederUids: [],
+    queueUids: [],
+    breedingProgress: 0,
+    affinityEstablished: false,
+    autoRelease: false,
+    autoReleaseShinies: false,
+    autoReleaseFinalStageOnly: false,
+  };
+}
+
+export function getHabitatBreedingZones(habitat: HabitatState): BreedingZoneState[] {
+  if (Array.isArray(habitat.breedingZones) && habitat.breedingZones.length > 0) {
+    return habitat.breedingZones;
+  }
+  return Array.from({ length: INITIAL_BREEDING_ZONES_PER_HABITAT }, (_, idx) =>
+    makeDefaultBreedingZone(habitat.id, idx + 1),
+  );
+}
+
+export function getHabitatIncubatorCount(habitat: HabitatState): number {
+  return Math.max(
+    INITIAL_INCUBATORS_PER_HABITAT,
+    habitat.incubatorCount ?? INITIAL_INCUBATORS_PER_HABITAT,
+  );
+}
+
+export function getMaxBreedingZonesForLevel(level: number): number {
+  const idx = Math.max(0, Math.min(MAX_BREEDING_ZONES_BY_LEVEL.length - 1, Math.floor(level) - 1));
+  return MAX_BREEDING_ZONES_BY_LEVEL[idx];
+}
+
+export function getMaxIncubatorsForLevel(level: number): number {
+  const idx = Math.max(0, Math.min(MAX_INCUBATORS_BY_LEVEL.length - 1, Math.floor(level) - 1));
+  return MAX_INCUBATORS_BY_LEVEL[idx];
+}
+
+export function getNextBreedingZoneCost(habitat: HabitatState): number | null {
+  const current = getHabitatBreedingZones(habitat).length;
+  const maxForLevel = getMaxBreedingZonesForLevel(habitat.level);
+  if (current >= maxForLevel) return null;
+  const costIdx = current - INITIAL_BREEDING_ZONES_PER_HABITAT;
+  if (costIdx < 0 || costIdx >= BREEDING_ZONE_UNLOCK_COSTS.length) return null;
+  return BREEDING_ZONE_UNLOCK_COSTS[costIdx];
+}
+
+export function getNextIncubatorCost(habitat: HabitatState): number | null {
+  const current = getHabitatIncubatorCount(habitat);
+  const maxForLevel = getMaxIncubatorsForLevel(habitat.level);
+  if (current >= maxForLevel) return null;
+  const costIdx = current - INITIAL_INCUBATORS_PER_HABITAT;
+  if (costIdx < 0 || costIdx >= INCUBATOR_UNLOCK_COSTS.length) return null;
+  return INCUBATOR_UNLOCK_COSTS[costIdx];
+}
+
+export function getHabitatBreedingEggs(state: SaveState, habitatId: HabitatId): Egg[] {
+  return state.eggs.filter((egg) => egg.source === 'breeding' && egg.habitatId === habitatId);
+}
+
+/**
+ * Devuelve el ID de la evolución determinada por el entorno del hábitat, o `null`
+ * si `speciesId` no tiene evolución por entorno en `habitatId`.
+ */
+export function getHabitatEvolutionTarget(
+  speciesId: number,
+  habitatId: HabitatId | null | undefined,
+): number | null {
+  if (!habitatId) return null;
+  const rules = HABITAT_EVOLUTION_RULES[speciesId];
+  if (!rules) return null;
+  return rules[habitatId] ?? null;
+}
+
+export interface HabitatEvolutionPreview {
+  targetSpeciesId: number;
+  targetName: string;
+  isDiscovered: boolean;
+}
+
+/**
+ * Devuelve la vista previa sin spoilers de la evolución por entorno para una especie
+ * dentro de un hábitat concreto (ej. Eevee en Agua -> `?` o `Vaporeon`).
+ */
+export function getHabitatEvolutionPreview(
+  speciesId: number,
+  habitatId: HabitatId | null | undefined,
+  discoveredSpeciesIds: readonly number[],
+): HabitatEvolutionPreview | null {
+  const targetId = getHabitatEvolutionTarget(speciesId, habitatId);
+  if (targetId === null) return null;
+  const targetSpecies = getSpeciesById(targetId);
+  if (!targetSpecies) return null;
+  return {
+    targetSpeciesId: targetId,
+    targetName: targetSpecies.name,
+    isDiscovered: discoveredSpeciesIds.includes(targetId),
+  };
+}
+
+/**
+ * Comprueba si `speciesId` puede alojarse/criarse en la Zona de Cría de `habitatId`:
+ * - Directamente si es compatible con el hábitat.
+ * - Si tiene una regla de evolución por entorno en `habitatId` (ej. Eevee en Agua/Fuego/...).
+ * - Si alguna de sus evoluciones alcanzables es compatible con `habitatId` (ej. Charmander en Volador).
+ */
+export function isSpeciesCompatibleWithHabitatBreeding(
+  speciesId: number,
+  habitatId: HabitatId,
+  visited: Set<number> = new Set(),
+): boolean {
+  if (visited.has(speciesId)) return false;
+  visited.add(speciesId);
+
+  const species = getSpeciesById(speciesId);
+  if (!species || species.isDitto) return false;
+
+  if (isSpeciesCompatibleWithHabitat(speciesId, habitatId)) {
+    return true;
+  }
+
+  if (getHabitatEvolutionTarget(speciesId, habitatId) !== null) {
+    return true;
+  }
+
+  for (const evo of species.evolvesTo) {
+    if (isSpeciesCompatibleWithHabitatBreeding(evo.id, habitatId, visited)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function getCompatibleBreedingHabitatIds(speciesId: number): HabitatId[] {
+  const result: HabitatId[] = [];
+  for (const habitat of HABITATS) {
+    if (isSpeciesCompatibleWithHabitatBreeding(speciesId, habitat.id)) {
+      result.push(habitat.id);
+    }
+  }
+  return result;
+}
+
+export function findBreedingZone(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+): BreedingZoneState | undefined {
+  const habitat = state.habitats[habitatId];
+  if (!habitat) return undefined;
+  return getHabitatBreedingZones(habitat).find((z) => z.id === zoneId);
+}
+
+export function findPokemonBreedingZone(
+  state: SaveState,
+  pokemonUid: string,
+): { habitatId: HabitatId; zone: BreedingZoneState; role: 'breeder' | 'queue' } | null {
+  for (const hId of Object.keys(state.habitats) as HabitatId[]) {
+    const zones = getHabitatBreedingZones(state.habitats[hId]);
+    for (const zone of zones) {
+      if (zone.breederUids.includes(pokemonUid)) {
+        return { habitatId: hId, zone, role: 'breeder' };
+      }
+      if (zone.queueUids.includes(pokemonUid)) {
+        return { habitatId: hId, zone, role: 'queue' };
+      }
+    }
+  }
+  return null;
+}
+
+export function findBreedingZonesForGroup(
+  state: SaveState,
+  groupId: number,
+): Array<{ habitatId: HabitatId; zone: BreedingZoneState }> {
+  const result: Array<{ habitatId: HabitatId; zone: BreedingZoneState }> = [];
+  for (const hId of Object.keys(state.habitats) as HabitatId[]) {
+    const zones = getHabitatBreedingZones(state.habitats[hId]);
+    for (const zone of zones) {
+      if (zone.groupId === groupId) {
+        result.push({ habitatId: hId, zone });
+      }
+    }
+  }
+  return result;
+}
+
+export function computeBreedingPairKey(breederUids: readonly string[]): string | undefined {
+  if (breederUids.length !== 2) return undefined;
+  return [...breederUids].sort().join('|');
+}
+
+function updateHabitatZone(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  updater: (zone: BreedingZoneState) => BreedingZoneState,
+): SaveState {
+  const habitat = state.habitats[habitatId];
+  if (!habitat) return state;
+  const zones = getHabitatBreedingZones(habitat);
+  const nextZones = zones.map((z) => (z.id === zoneId ? updater(z) : z));
+  return {
+    ...state,
+    habitats: {
+      ...state.habitats,
+      [habitatId]: {
+        ...habitat,
+        breedingZones: nextZones,
+      },
+    },
+  };
+}
+
+/**
+ * Elimina un Pokémon de cualquier hábitat, zona de cría (pareja o cola) o config legacy.
+ */
+export function detachPokemonFromAllZonesAndHabitats(
+  state: SaveState,
+  pokemonUid: string,
+): SaveState {
+  let habitatsChanged = false;
+  const nextHabitats = { ...state.habitats };
+
+  for (const hId of Object.keys(state.habitats) as HabitatId[]) {
+    const habitat = state.habitats[hId];
+    let hChanged = false;
+    let nextPokemonUids = habitat.pokemonUids;
+    if (habitat.pokemonUids.includes(pokemonUid)) {
+      nextPokemonUids = habitat.pokemonUids.filter((uid) => uid !== pokemonUid);
+      hChanged = true;
+    }
+
+    const zones = getHabitatBreedingZones(habitat);
+    let zonesChanged = false;
+    const nextZones = zones.map((zone) => {
+      const inBreeders = zone.breederUids.includes(pokemonUid);
+      const inQueue = zone.queueUids.includes(pokemonUid);
+      if (!inBreeders && !inQueue) return zone;
+      zonesChanged = true;
+      const nextBreederUids = inBreeders
+        ? zone.breederUids.filter((uid) => uid !== pokemonUid)
+        : zone.breederUids;
+      const nextQueueUids = inQueue
+        ? zone.queueUids.filter((uid) => uid !== pokemonUid)
+        : zone.queueUids;
+      return {
+        ...zone,
+        breederUids: nextBreederUids,
+        queueUids: nextQueueUids,
+        breedingProgress: inBreeders ? 0 : zone.breedingProgress,
+        affinityEstablished: inBreeders ? false : zone.affinityEstablished,
+        affinityPairKey: inBreeders ? undefined : zone.affinityPairKey,
+      };
+    });
+
+    if (hChanged || zonesChanged) {
+      nextHabitats[hId] = {
+        ...habitat,
+        pokemonUids: nextPokemonUids,
+        breedingZones: zonesChanged ? nextZones : habitat.breedingZones,
+      };
+      habitatsChanged = true;
+    }
+  }
+
+  let configsChanged = false;
+  const nextConfigs = { ...state.speciesConfigs };
+  for (const key of Object.keys(state.speciesConfigs)) {
+    const gId = Number(key);
+    const cfg = state.speciesConfigs[gId];
+    if (cfg && cfg.breederUids.includes(pokemonUid)) {
+      nextConfigs[gId] = {
+        ...cfg,
+        breederUids: cfg.breederUids.filter((uid) => uid !== pokemonUid),
+      };
+      configsChanged = true;
+    }
+  }
+
+  if (!habitatsChanged && !configsChanged) return state;
+  return {
+    ...state,
+    habitats: habitatsChanged ? nextHabitats : state.habitats,
+    speciesConfigs: configsChanged ? nextConfigs : state.speciesConfigs,
+  };
+}
+
+export function buyHabitatBreedingZone(
+  state: SaveState,
+  habitatId: HabitatId,
+): ActionResult<SaveState> {
+  const habitat = state.habitats[habitatId];
+  const config = HABITAT_MAP[habitatId];
+  if (!habitat || !config) {
+    return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
+  }
+  if (!habitat.unlocked) {
+    return { ok: false, error: `Desbloquea primero ${config.name}.` };
+  }
+  const cost = getNextBreedingZoneCost(habitat);
+  if (cost === null) {
+    return {
+      ok: false,
+      error: `Has alcanzado el máximo de Zonas de Cría para ${config.name} Nv.${habitat.level}.`,
+    };
+  }
+  if (state.money < cost) {
+    return {
+      ok: false,
+      error: `Saldo insuficiente (cuesta ${cost} ₽, disponible ${Math.floor(state.money)} ₽).`,
+    };
+  }
+
+  const currentZones = getHabitatBreedingZones(habitat);
+  const nextZone = makeDefaultBreedingZone(habitatId, currentZones.length + 1);
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      money: state.money - cost,
+      habitats: {
+        ...state.habitats,
+        [habitatId]: {
+          ...habitat,
+          breedingZones: [...currentZones, nextZone],
+        },
+      },
+    },
+  };
+}
+
+export function buyHabitatIncubator(
+  state: SaveState,
+  habitatId: HabitatId,
+): ActionResult<SaveState> {
+  const habitat = state.habitats[habitatId];
+  const config = HABITAT_MAP[habitatId];
+  if (!habitat || !config) {
+    return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
+  }
+  if (!habitat.unlocked) {
+    return { ok: false, error: `Desbloquea primero ${config.name}.` };
+  }
+  const cost = getNextIncubatorCost(habitat);
+  if (cost === null) {
+    return {
+      ok: false,
+      error: `Has alcanzado el máximo de Incubadoras para ${config.name} Nv.${habitat.level}.`,
+    };
+  }
+  if (state.money < cost) {
+    return {
+      ok: false,
+      error: `Saldo insuficiente (cuesta ${cost} ₽, disponible ${Math.floor(state.money)} ₽).`,
+    };
+  }
+
+  const currentCount = getHabitatIncubatorCount(habitat);
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      money: state.money - cost,
+      habitats: {
+        ...state.habitats,
+        [habitatId]: {
+          ...habitat,
+          incubatorCount: currentCount + 1,
+        },
+      },
+    },
+  };
+}
+
+export function assignGroupToBreedingZone(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  groupId: number,
+): ActionResult<SaveState> {
+  const habitat = state.habitats[habitatId];
+  const config = HABITAT_MAP[habitatId];
+  if (!habitat || !config || !habitat.unlocked) {
+    return { ok: false, error: 'El hábitat seleccionado no está desbloqueado.' };
+  }
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone) {
+    return { ok: false, error: 'Zona de Cría no encontrada.' };
+  }
+  if (zone.groupId !== null && (zone.breederUids.length > 0 || zone.queueUids.length > 0)) {
+    return { ok: false, error: 'Vacía primero esta Zona de Cría antes de cambiar de especie.' };
+  }
+  const species = getSpeciesById(groupId);
+  if (!species || species.isDitto) {
+    return { ok: false, error: 'Especie no válida para asignar a una Zona de Cría.' };
+  }
+  if (!isSpeciesCompatibleWithHabitatBreeding(groupId, habitatId)) {
+    return {
+      ok: false,
+      error: `${species.name} no es compatible con la Zona de Cría de ${config.name}.`,
+    };
+  }
+
+  const normalizedGroupId = getSpeciesGroupId(groupId);
+  const nextState = updateHabitatZone(state, habitatId, zoneId, (z) => ({
+    ...z,
+    groupId: normalizedGroupId,
+    breedingProgress: 0,
+    affinityEstablished: false,
+    affinityPairKey: undefined,
+  }));
+
+  return { ok: true, state: nextState };
+}
+
+export function clearBreedingZone(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+): ActionResult<SaveState> {
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone) {
+    return { ok: false, error: 'Zona de Cría no encontrada.' };
+  }
+
+  const returnedUids = new Set([...zone.breederUids, ...zone.queueUids]);
+  const nextPokemon = state.pokemon.map((p) => {
+    if (!returnedUids.has(p.uid)) return p;
+    const copy: PokemonInstance = {
+      ...p,
+      location: 'pc',
+      habitatId: null,
+      breedingZoneId: null,
+    };
+    delete copy.pendingAutoRelease;
+    return copy;
+  });
+
+  const nextState = updateHabitatZone(
+    {
+      ...state,
+      pokemon: nextPokemon,
+    },
+    habitatId,
+    zoneId,
+    (z) => ({
+      ...z,
+      groupId: null,
+      breederUids: [],
+      queueUids: [],
+      breedingProgress: 0,
+      affinityEstablished: false,
+      affinityPairKey: undefined,
+    }),
+  );
+
+  return { ok: true, state: nextState };
+}
+
+function canMemberBelongToZoneGroup(mon: PokemonInstance, zoneGroupId: number): boolean {
+  const monSpecies = getSpeciesById(mon.speciesId);
+  if (!monSpecies) return false;
+  if (monSpecies.isDitto) return true;
+  const monGroupId = getPokemonGroupId(mon);
+  if (monGroupId === zoneGroupId) return true;
+  if (areSpeciesCrossBreedable(monGroupId, zoneGroupId)) return true;
+  // Permite pre-evoluciones ramificadas (ej. Eevee #133) dentro de la zona de su evolución (ej. Vaporeon #134)
+  const zoneSpecies = getSpeciesById(zoneGroupId);
+  if (zoneSpecies && monSpecies.baseStageId === zoneSpecies.baseStageId) {
+    return true;
+  }
+  return false;
+}
+
+function areZoneBreedersSlotCompatible(
+  existing: PokemonInstance,
+  candidate: PokemonInstance,
+): string | null {
+  if (existing.uid === candidate.uid) {
+    return 'Ese Pokémon ya está en esta Zona de Cría.';
+  }
+  const spA = getSpeciesById(existing.speciesId);
+  const spB = getSpeciesById(candidate.speciesId);
+  if (!spA || !spB) return 'Especie desconocida.';
+  if (spA.isDitto && spB.isDitto) {
+    return 'No puedes poner dos Ditto en la misma Zona de Cría.';
+  }
+  if (spA.isDitto || spB.isDitto) {
+    return null;
+  }
+  if (existing.gender !== null && candidate.gender !== null && existing.gender === candidate.gender) {
+    const sym = candidate.gender === 'M' ? '♂' : '♀';
+    return `Ya hay un ejemplar ${sym} en la pareja. Necesitas el género contrario o Ditto.`;
+  }
+  return null;
+}
+
+export function assignPokemonToBreedingZone(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  pokemonUid: string,
+  role: 'breeder' | 'queue',
+): ActionResult<SaveState> {
+  const habitat = state.habitats[habitatId];
+  const config = HABITAT_MAP[habitatId];
+  if (!habitat || !config || !habitat.unlocked) {
+    return { ok: false, error: 'El hábitat seleccionado no está desbloqueado.' };
+  }
+  const pokemon = state.pokemon.find((p) => p.uid === pokemonUid);
+  if (!pokemon) {
+    return { ok: false, error: 'Pokémon no encontrado.' };
+  }
+  const species = getSpeciesById(pokemon.speciesId);
+  if (!species) {
+    return { ok: false, error: 'Especie desconocida.' };
+  }
+
+  const initialZone = findBreedingZone(state, habitatId, zoneId);
+  if (!initialZone) {
+    return { ok: false, error: 'Zona de Cría no encontrada.' };
+  }
+
+  let targetGroupId = initialZone.groupId;
+  if (targetGroupId === null) {
+    if (species.isDitto) {
+      return { ok: false, error: 'Asigna primero una especie a la Zona de Cría antes de añadir a Ditto.' };
+    }
+    if (!isSpeciesCompatibleWithHabitatBreeding(pokemon.speciesId, habitatId)) {
+      return {
+        ok: false,
+        error: `${species.name} no es compatible con la Zona de Cría de ${config.name}.`,
+      };
+    }
+    targetGroupId = getPokemonGroupId(pokemon);
+  } else {
+    if (species.isDitto && role === 'queue') {
+      return { ok: false, error: 'Ditto solo puede ocupar un slot de pareja, no la cola de evaluación.' };
+    }
+    if (!canMemberBelongToZoneGroup(pokemon, targetGroupId)) {
+      const zoneSp = getSpeciesById(targetGroupId);
+      return {
+        ok: false,
+        error: `${species.name} no pertenece a la línea de ${zoneSp?.name ?? `#${targetGroupId}`}.`,
+      };
+    }
+  }
+
+  // Limpiamos de cualquier contenedor previo
+  const detachedState = detachPokemonFromAllZonesAndHabitats(state, pokemonUid);
+  const currentZone = findBreedingZone(detachedState, habitatId, zoneId);
+  if (!currentZone) {
+    return { ok: false, error: 'Zona de Cría no encontrada.' };
+  }
+
+  if (role === 'breeder') {
+    if (currentZone.breederUids.length >= MAX_BREEDERS_PER_SPECIES) {
+      return { ok: false, error: 'La pareja de esta Zona de Cría ya está completa (2/2).' };
+    }
+    if (currentZone.breederUids.length === 1) {
+      const existing = detachedState.pokemon.find((p) => p.uid === currentZone.breederUids[0]);
+      if (existing) {
+        const incompatibility = areZoneBreedersSlotCompatible(existing, pokemon);
+        if (incompatibility) {
+          return { ok: false, error: incompatibility };
+        }
+      }
+    }
+  } else {
+    if (currentZone.queueUids.length >= MAX_BACKLOG_PER_GROUP) {
+      return {
+        ok: false,
+        error: `La cola de esta Zona de Cría está llena (${MAX_BACKLOG_PER_GROUP}/${MAX_BACKLOG_PER_GROUP}).`,
+      };
+    }
+  }
+
+  const nextPokemon = detachedState.pokemon.map((p) => {
+    if (p.uid !== pokemonUid) return p;
+    const copy: PokemonInstance = {
+      ...p,
+      location: role === 'breeder' ? 'breeding' : 'evaluation',
+      habitatId,
+      breedingZoneId: zoneId,
+    };
+    delete copy.pendingAutoRelease;
+    return copy;
+  });
+
+  const nextState = updateHabitatZone(
+    {
+      ...detachedState,
+      pokemon: nextPokemon,
+    },
+    habitatId,
+    zoneId,
+    (z) => ({
+      ...z,
+      groupId: targetGroupId,
+      breederUids: role === 'breeder' ? [...z.breederUids, pokemonUid] : z.breederUids,
+      queueUids: role === 'queue' ? [...z.queueUids, pokemonUid] : z.queueUids,
+      breedingProgress: role === 'breeder' ? 0 : z.breedingProgress,
+      affinityEstablished: role === 'breeder' ? false : z.affinityEstablished,
+      affinityPairKey: role === 'breeder' ? undefined : z.affinityPairKey,
+    }),
+  );
+
+  return { ok: true, state: nextState };
+}
+
+export function replaceBreederInBreedingZone(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  candidateUid: string,
+  replacedUid: string,
+): ActionResult<SaveState> {
+  if (candidateUid === replacedUid) {
+    return { ok: false, error: 'Ese Pokémon ya está en ese slot.' };
+  }
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone || !zone.breederUids.includes(replacedUid)) {
+    return { ok: false, error: 'El reproductor a sustituir no está en esta Zona de Cría.' };
+  }
+  const replaced = state.pokemon.find((p) => p.uid === replacedUid);
+  if (!replaced) {
+    return { ok: false, error: 'Reproductor no encontrado.' };
+  }
+  const isReplacedDitto = Boolean(getSpeciesById(replaced.speciesId)?.isDitto);
+
+  // 1. Retiramos al sustituido temporalmente al PC
+  const detached = detachPokemonFromAllZonesAndHabitats(state, replacedUid);
+  const stateWithRetired: SaveState = {
+    ...detached,
+    pokemon: detached.pokemon.map((p) =>
+      p.uid === replacedUid
+        ? { ...p, location: 'pc' as const, habitatId: null, breedingZoneId: null }
+        : p,
+    ),
+  };
+
+  // 2. Asignamos al candidato al slot de pareja
+  const assignedRes = assignPokemonToBreedingZone(
+    stateWithRetired,
+    habitatId,
+    zoneId,
+    candidateUid,
+    'breeder',
+  );
+  if (!assignedRes.ok) {
+    return assignedRes;
+  }
+
+  // 3. Si la zona tiene autoRelease y el sustituido no es Ditto ni Shiny intocable, intentamos enviarlo al hábitat
+  const updatedZone = findBreedingZone(assignedRes.state, habitatId, zoneId);
+  if (!isReplacedDitto && updatedZone?.autoRelease) {
+    const isUntouchableShiny = replaced.isShiny && !updatedZone.autoReleaseShinies;
+    if (!isUntouchableShiny && updatedZone.queueUids.length < MAX_BACKLOG_PER_GROUP) {
+      const queued = assignPokemonToBreedingZone(
+        assignedRes.state,
+        habitatId,
+        zoneId,
+        replacedUid,
+        'queue',
+      );
+      if (queued.ok) {
+        const swept = enforceAutoReleaseForBreedingZone(queued.state, habitatId, zoneId, replacedUid, {
+          forceDisplaceUids: [replacedUid],
+        });
+        return { ok: true, state: swept.state };
+      }
+    }
+  }
+
+  return assignedRes;
+}
+
+export function updateBreedingZoneOptions(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  patch: Partial<Pick<BreedingZoneState, 'autoRelease' | 'autoReleaseShinies' | 'autoReleaseFinalStageOnly'>>,
+): ActionResult<SaveState> {
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone) {
+    return { ok: false, error: 'Zona de Cría no encontrada.' };
+  }
+
+  let nextPokemon = state.pokemon;
+  if (patch.autoRelease === false) {
+    const queueSet = new Set(zone.queueUids);
+    nextPokemon = state.pokemon.map((p) => {
+      if (!queueSet.has(p.uid) || !p.pendingAutoRelease) return p;
+      const copy = { ...p };
+      delete copy.pendingAutoRelease;
+      return copy;
+    });
+  }
+
+  let nextState = updateHabitatZone(
+    {
+      ...state,
+      pokemon: nextPokemon,
+    },
+    habitatId,
+    zoneId,
+    (z) => ({
+      ...z,
+      ...patch,
+    }),
+  );
+
+  const nextZone = findBreedingZone(nextState, habitatId, zoneId);
+  const shouldSweep =
+    nextZone?.autoRelease &&
+    (patch.autoRelease === true ||
+      patch.autoReleaseFinalStageOnly === false ||
+      patch.autoReleaseShinies === true);
+
+  if (shouldSweep) {
+    nextState = enforceAutoReleaseForBreedingZone(nextState, habitatId, zoneId).state;
+  }
+
+  return { ok: true, state: nextState };
+}
+
+export interface BreedingZoneAutoReleaseResult {
+  state: SaveState;
+  movedToHabitatUids: string[];
+  releasedUids: string[];
+  newcomerOutcome: NewPokemonRouteOutcome;
+}
+
+/**
+ * Aplica las reglas de autosuelta sobre la cola (`queueUids`) de una Zona de Cría concreta:
+ * - Destino prioritario: el propio hábitat `habitatId` donde vive esta Zona de Cría.
+ * - Espera automática de evolución en doble tipo: si un Pokémon en cola aún no es compatible
+ *   con `habitatId` (ej. Charmander creciendo en Volador), espera en cola hasta evolucionar.
+ * - Conserva Shinies intocables y mejoras reales respecto a los reproductores actuales de la zona.
+ */
+export function enforceAutoReleaseForBreedingZone(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  newcomerUid?: string,
+  options?: { forceDisplaceUids?: readonly string[] },
+): BreedingZoneAutoReleaseResult {
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone || !zone.autoRelease || zone.queueUids.length === 0) {
+    return {
+      state,
+      movedToHabitatUids: [],
+      releasedUids: [],
+      newcomerOutcome: 'evaluation',
+    };
+  }
+
+  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+  const pool = zone.queueUids
+    .map((uid) => pokemonByUid.get(uid))
+    .filter((p): p is PokemonInstance => Boolean(p));
+
+  if (pool.length === 0) {
+    return {
+      state,
+      movedToHabitatUids: [],
+      releasedUids: [],
+      newcomerOutcome: 'evaluation',
+    };
+  }
+
+  const forceDisplaceSet = new Set(options?.forceDisplaceUids ?? []);
+  const breeders = zone.breederUids
+    .map((uid) => pokemonByUid.get(uid))
+    .filter((p): p is PokemonInstance => Boolean(p));
+
+  const maleBreeder = breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === 'M');
+  const femaleBreeder = breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === 'F');
+  const genderlessBreeder = breeders.find(
+    (b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === null,
+  );
+  const dittoBreeder = breeders.find((b) => getSpeciesById(b.speciesId)?.isDitto);
+
+  const isUntouchable = (mon: PokemonInstance) => mon.isShiny && !zone.autoReleaseShinies;
+
+  const scoreByUid = new Map<string, number>();
+  for (const mon of pool) {
+    scoreByUid.set(mon.uid, calculateGeneticScore(mon));
+  }
+
+  // Si hay Ditto + 1 padre natural, el mejor ejemplar del género contrario en cola es mejora prioritaria (reemplaza a Ditto)
+  let bestNaturalReplacementUid: string | null = null;
+  if (dittoBreeder && (maleBreeder || femaleBreeder)) {
+    const neededGender = maleBreeder ? 'F' : 'M';
+    let bestScore = -1;
+    for (const mon of pool) {
+      if (forceDisplaceSet.has(mon.uid) || mon.gender !== neededGender) continue;
+      const sc = scoreByUid.get(mon.uid) ?? 0;
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestNaturalReplacementUid = mon.uid;
+      }
+    }
+  }
+
+  const isUpgradeOverBreeders = (mon: PokemonInstance): boolean => {
+    if (breeders.length === 0) return false;
+    if (bestNaturalReplacementUid === mon.uid) return true;
+    const sc = scoreByUid.get(mon.uid) ?? 0;
+    if (mon.gender === 'M') {
+      if (maleBreeder) return sc > calculateGeneticScore(maleBreeder);
+      if (breeders.length === 1 && femaleBreeder) return true;
+    } else if (mon.gender === 'F') {
+      if (femaleBreeder) return sc > calculateGeneticScore(femaleBreeder);
+      if (breeders.length === 1 && maleBreeder) return true;
+    } else if (genderlessBreeder) {
+      return sc > calculateGeneticScore(genderlessBreeder);
+    }
+    return false;
+  };
+
+  const compareWorstFirst = (a: PokemonInstance, b: PokemonInstance): number => {
+    const scDiff = (scoreByUid.get(a.uid) ?? 0) - (scoreByUid.get(b.uid) ?? 0);
+    if (scDiff !== 0) return scDiff;
+    const perfDiff = (isPerfectPokemon(a) ? 1 : 0) - (isPerfectPokemon(b) ? 1 : 0);
+    if (perfDiff !== 0) return perfDiff;
+    if (a.level !== b.level) return a.level - b.level;
+    return a.uid.localeCompare(b.uid);
+  };
+
+  let surplus: PokemonInstance[] = [];
+  if (breeders.length === 0) {
+    const forced = pool.filter((p) => forceDisplaceSet.has(p.uid) && !isUntouchable(p));
+    const remaining = pool.filter((p) => !forced.includes(p));
+    let overflow: PokemonInstance[] = [];
+    if (remaining.length > MAX_BACKLOG_PER_GROUP) {
+      const rotatables = remaining.filter((p) => !isUntouchable(p)).sort(compareWorstFirst);
+      overflow = rotatables.slice(0, Math.min(remaining.length - MAX_BACKLOG_PER_GROUP, rotatables.length));
+    }
+    surplus = [...forced, ...overflow];
+  } else {
+    const untouchables: PokemonInstance[] = [];
+    const forced: PokemonInstance[] = [];
+    const upgrades: PokemonInstance[] = [];
+    const nonUpgrades: PokemonInstance[] = [];
+
+    for (const mon of pool) {
+      if (isUntouchable(mon)) untouchables.push(mon);
+      else if (forceDisplaceSet.has(mon.uid)) forced.push(mon);
+      else if (isUpgradeOverBreeders(mon)) upgrades.push(mon);
+      else nonUpgrades.push(mon);
+    }
+
+    const maxKeptUpgrades = Math.max(0, MAX_BACKLOG_PER_GROUP - untouchables.length);
+    const overflowUpgrades =
+      upgrades.length > maxKeptUpgrades
+        ? [...upgrades].sort(compareWorstFirst).slice(0, upgrades.length - maxKeptUpgrades)
+        : [];
+
+    surplus = [...forced, ...nonUpgrades, ...overflowUpgrades].sort(compareWorstFirst);
+  }
+
+  // Filtramos los que deben esperar evolución:
+  // 1) Si `autoReleaseFinalStageOnly` está activo y no es etapa final.
+  // 2) Espera automática de evolución en doble tipo: si aún no es compatible con `habitatId`
+  //    y todavía puede evolucionar (ej. Charmander creciendo en Volador).
+  const toDisplace = surplus.filter((mon) => {
+    if (forceDisplaceSet.has(mon.uid)) return true;
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp) return false;
+    if (zone.autoReleaseFinalStageOnly && !sp.isFinalStage) return false;
+    if (!isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId) && !sp.isFinalStage) {
+      return false;
+    }
+    return true;
+  });
+
+  if (toDisplace.length === 0) {
+    return {
+      state,
+      movedToHabitatUids: [],
+      releasedUids: [],
+      newcomerOutcome: 'evaluation',
+    };
+  }
+
+  const toDisplaceSorted = [...toDisplace].sort((a, b) => {
+    const valDiff = calculateVisitorCaptureReward(b).money - calculateVisitorCaptureReward(a).money;
+    if (valDiff !== 0) return valDiff;
+    return comparePokemonQualityDesc(a, b);
+  });
+
+  let nextHabitats = state.habitats;
+  const movedToHabitatMap = new Map<string, HabitatId>();
+  const releasedUids = new Set<string>();
+  const unplaced: PokemonInstance[] = [];
+
+  const findOpenHabitatForMon = (
+    habitats: Record<HabitatId, HabitatState>,
+    mon: PokemonInstance,
+  ): HabitatId | null => {
+    // 1. Prioridad absoluta: el propio hábitat de esta Zona de Cría
+    const own = habitats[habitatId];
+    if (
+      own?.unlocked &&
+      own.pokemonUids.length < own.capacity &&
+      isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId)
+    ) {
+      return habitatId;
+    }
+    // 2. Fallback: 2.º hábitat compatible desbloqueado con menor llenado (doble tipo)
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp) return null;
+    const compat = getCompatibleHabitatIds(sp).filter((id) => id !== habitatId);
+    let bestId: HabitatId | null = null;
+    let lowestFill = Infinity;
+    for (const hId of compat) {
+      const h = habitats[hId];
+      if (!h?.unlocked || h.capacity <= 0 || h.pokemonUids.length >= h.capacity) continue;
+      const fill = h.pokemonUids.length / h.capacity;
+      if (fill < lowestFill) {
+        lowestFill = fill;
+        bestId = hId;
+      }
+    }
+    return bestId;
+  };
+
+  for (const displaced of toDisplaceSorted) {
+    const openId = findOpenHabitatForMon(nextHabitats, displaced);
+    if (openId) {
+      const target = nextHabitats[openId];
+      nextHabitats = {
+        ...nextHabitats,
+        [openId]: {
+          ...target,
+          pokemonUids: [...target.pokemonUids, displaced.uid],
+        },
+      };
+      movedToHabitatMap.set(displaced.uid, openId);
+      continue;
+    }
+
+    // Reemplazo del ocupante más barato (no Shiny / no Legendario) en el hábitat propio o compatible
+    const sp = getSpeciesById(displaced.speciesId);
+    let replaced = false;
+    if (sp) {
+      const compat = getCompatibleHabitatIds(sp);
+      const checkOrder: HabitatId[] = compat.includes(habitatId)
+        ? [habitatId, ...compat.filter((id) => id !== habitatId)]
+        : compat;
+      const displacedValue = calculateVisitorCaptureReward(displaced).money;
+
+      for (const hId of checkOrder) {
+        const h = nextHabitats[hId];
+        if (!h?.unlocked || h.capacity <= 0) continue;
+        let cheapestUid: string | null = null;
+        let cheapestMoney = Infinity;
+        for (const occUid of h.pokemonUids) {
+          const occ = pokemonByUid.get(occUid);
+          if (!occ || occ.isShiny) continue;
+          if (getSpeciesById(occ.speciesId)?.isLegendary) continue;
+          const money = calculateVisitorCaptureReward(occ).money;
+          if (money < cheapestMoney) {
+            cheapestMoney = money;
+            cheapestUid = occUid;
+          }
+        }
+        if (cheapestUid && displacedValue > cheapestMoney) {
+          nextHabitats = {
+            ...nextHabitats,
+            [hId]: {
+              ...h,
+              pokemonUids: [...h.pokemonUids.filter((u) => u !== cheapestUid), displaced.uid],
+            },
+          };
+          movedToHabitatMap.delete(cheapestUid);
+          releasedUids.add(cheapestUid);
+          movedToHabitatMap.set(displaced.uid, hId);
+          replaced = true;
+          break;
+        }
+      }
+    }
+    if (!replaced) {
+      unplaced.push(displaced);
+    }
+  }
+
+  const protectedInPoolCount = pool.length - toDisplace.length;
+  const availableQueueSlots = Math.max(0, MAX_BACKLOG_PER_GROUP - protectedInPoolCount);
+  const queuedPendingSet = new Set<string>();
+  for (let i = 0; i < unplaced.length; i += 1) {
+    if (i < availableQueueSlots) {
+      queuedPendingSet.add(unplaced[i].uid);
+    } else {
+      releasedUids.add(unplaced[i].uid);
+    }
+  }
+
+  const removedFromQueue = new Set([...movedToHabitatMap.keys(), ...releasedUids]);
+  const nextQueueUids = zone.queueUids.filter((uid) => !removedFromQueue.has(uid));
+
+  const targetHabitat = nextHabitats[habitatId];
+  const nextZones = getHabitatBreedingZones(targetHabitat).map((z) =>
+    z.id === zoneId ? { ...z, queueUids: nextQueueUids } : z,
+  );
+  nextHabitats = {
+    ...nextHabitats,
+    [habitatId]: {
+      ...targetHabitat,
+      breedingZones: nextZones,
+    },
+  };
+
+  const nextPokemon = state.pokemon
+    .filter((p) => !releasedUids.has(p.uid))
+    .map((p) => {
+      const movedHId = movedToHabitatMap.get(p.uid);
+      if (movedHId) {
+        const copy: PokemonInstance = {
+          ...p,
+          location: 'habitat',
+          habitatId: movedHId,
+          breedingZoneId: null,
+        };
+        delete copy.pendingAutoRelease;
+        return copy;
+      }
+      if (queuedPendingSet.has(p.uid)) {
+        return p.pendingAutoRelease ? p : { ...p, pendingAutoRelease: true };
+      }
+      return p;
+    });
+
+  let newcomerOutcome: NewPokemonRouteOutcome = 'evaluation';
+  if (newcomerUid) {
+    if (releasedUids.has(newcomerUid)) newcomerOutcome = 'released';
+    else if (movedToHabitatMap.has(newcomerUid)) newcomerOutcome = 'habitat';
+  }
+
+  return {
+    state: {
+      ...state,
+      habitats: nextHabitats,
+      pokemon: nextPokemon,
+    },
+    movedToHabitatUids: Array.from(movedToHabitatMap.keys()),
+    releasedUids: Array.from(releasedUids),
+    newcomerOutcome,
+  };
+}
+
+export type BreedingZonePauseReason =
+  | 'incubators_full'
+  | 'backlog_full'
+  | 'untouchables_full'
+  | 'waiting_evolution'
+  | null;
+
+export type BreedingZonePhase = 'empty' | 'idle' | 'growing' | 'affinity' | 'breeding' | 'paused';
+
+export interface BreedingZoneStatus {
+  zoneId: string;
+  habitatId: HabitatId;
+  groupId: number | null;
+  displaySpecies: Species | undefined;
+  breeders: PokemonInstance[];
+  queue: PokemonInstance[];
+  hasValidPair: boolean;
+  hasDitto: boolean;
+  isNaturalPair: boolean;
+  hasNaturalMateAvailable: boolean;
+  naturalMateCandidateUid: string | null;
+  phase: BreedingZonePhase;
+  affinityStage: 0 | 1 | 2 | 3;
+  affinityEstablished: boolean;
+  phaseProgressPct: number;
+  totalProgressPct: number;
+  secondsRemaining: number | null;
+  pauseReason: BreedingZonePauseReason;
+  betterMaleCandidate: BreederUpgradeInfo | null;
+  betterFemaleCandidate: BreederUpgradeInfo | null;
+  betterGenderlessCandidate: BreederUpgradeInfo | null;
+  candidateUpgrades: Record<string, BreederUpgradeInfo>;
+  canCompletePair: boolean;
+  needsAttention: boolean;
+}
+
+export function evaluateBreedingZoneStatus(
+  state: SaveState,
+  habitatId: HabitatId,
+  zone: BreedingZoneState,
+): BreedingZoneStatus {
+  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+  const breeders = zone.breederUids
+    .map((uid) => pokemonByUid.get(uid))
+    .filter((p): p is PokemonInstance => Boolean(p));
+  const queue = zone.queueUids
+    .map((uid) => pokemonByUid.get(uid))
+    .filter((p): p is PokemonInstance => Boolean(p));
+
+  // Especie visible = etapa evolutiva más alta poseída dentro de esta zona (pareja + cola)
+  let displaySpecies: Species | undefined;
+  let bestDepth = -1;
+  for (const mon of [...breeders, ...queue]) {
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp || sp.isDitto) continue;
+    const depth = getEvolutionStageIndex(sp.id);
+    if (
+      !displaySpecies ||
+      depth > bestDepth ||
+      (depth === bestDepth && sp.stats.total > displaySpecies.stats.total)
+    ) {
+      displaySpecies = sp;
+      bestDepth = depth;
+    }
+  }
+  if (!displaySpecies && zone.groupId !== null) {
+    displaySpecies = getSpeciesById(zone.groupId);
+  }
+
+  if (zone.groupId === null) {
+    return {
+      zoneId: zone.id,
+      habitatId,
+      groupId: null,
+      displaySpecies: undefined,
+      breeders: [],
+      queue: [],
+      hasValidPair: false,
+      hasDitto: false,
+      isNaturalPair: false,
+      hasNaturalMateAvailable: false,
+      naturalMateCandidateUid: null,
+      phase: 'empty',
+      affinityStage: 0,
+      affinityEstablished: false,
+      phaseProgressPct: 0,
+      totalProgressPct: 0,
+      secondsRemaining: null,
+      pauseReason: null,
+      betterMaleCandidate: null,
+      betterFemaleCandidate: null,
+      betterGenderlessCandidate: null,
+      candidateUpgrades: {},
+      canCompletePair: false,
+      needsAttention: false,
+    };
+  }
+
+  const hasValidPair = breeders.length === 2 && areBreedersCompatible(breeders[0], breeders[1]);
+  const hasDitto = breeders.some((b) => getSpeciesById(b.speciesId)?.isDitto);
+  const isNaturalPair = hasValidPair && !hasDitto;
+  const pairKey = computeBreedingPairKey(zone.breederUids);
+  const affinityEstablished =
+    isNaturalPair && zone.affinityEstablished && zone.affinityPairKey === pairKey;
+
+  const hasGrowingBreeder =
+    breeders.some((b) => {
+      const sp = getSpeciesById(b.speciesId);
+      return sp && !sp.isFinalStage && !sp.isDitto;
+    });
+
+  // Pausas: incubadoras llenas en el hábitat o cola de esta zona llena
+  const habitat = state.habitats[habitatId];
+  const habitatEggsCount = getHabitatBreedingEggs(state, habitatId).length;
+  const incubatorCap = habitat ? getHabitatIncubatorCount(habitat) : INITIAL_INCUBATORS_PER_HABITAT;
+  const untouchableCount = queue.filter((m) => m.isShiny && !zone.autoReleaseShinies).length;
+  const waitingEvoCount = queue.filter((m) => {
+    const sp = getSpeciesById(m.speciesId);
+    return sp && !sp.isFinalStage;
+  }).length;
+
+  let pauseReason: BreedingZonePauseReason = null;
+  if (hasValidPair) {
+    if (habitatEggsCount >= incubatorCap) {
+      pauseReason = 'incubators_full';
+    } else if (!zone.autoRelease && queue.length >= MAX_BACKLOG_PER_GROUP) {
+      pauseReason = 'backlog_full';
+    } else if (zone.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) {
+      pauseReason = 'untouchables_full';
+    } else if (
+      zone.autoRelease &&
+      zone.autoReleaseFinalStageOnly &&
+      untouchableCount + waitingEvoCount >= MAX_BACKLOG_PER_GROUP &&
+      waitingEvoCount > 0
+    ) {
+      pauseReason = 'waiting_evolution';
+    }
+  }
+
+  const groupSpecies = getSpeciesById(zone.groupId);
+  const fullCycleSeconds = groupSpecies
+    ? BREEDING_CYCLE_SECONDS[getLineGrowthTier(groupSpecies.id)]
+    : BREEDING_CYCLE_SECONDS.normal;
+  const affinityDuration = fullCycleSeconds * BREEDING_AFFINITY_RATIO;
+  const breedingDuration = fullCycleSeconds * BREEDING_PRODUCTION_RATIO;
+
+  let phase: BreedingZonePhase = 'idle';
+  let affinityStage: 0 | 1 | 2 | 3 = affinityEstablished ? 3 : 0;
+  let phaseProgressPct = 0;
+  let totalProgressPct = 0;
+  let secondsRemaining: number | null = null;
+
+  if (!hasValidPair) {
+    phase = hasGrowingBreeder ? 'growing' : 'idle';
+  } else if (pauseReason !== null) {
+    phase = 'paused';
+  } else if (affinityEstablished) {
+    phase = 'breeding';
+    const progress = Math.max(0, Math.min(breedingDuration, zone.breedingProgress));
+    phaseProgressPct = Math.round((progress / breedingDuration) * 100);
+    totalProgressPct = phaseProgressPct;
+    secondsRemaining = Math.max(0, breedingDuration - progress);
+  } else {
+    const progress = Math.max(0, Math.min(fullCycleSeconds, zone.breedingProgress));
+    totalProgressPct = Math.round((progress / fullCycleSeconds) * 100);
+    secondsRemaining = Math.max(0, fullCycleSeconds - progress);
+    if (progress < affinityDuration) {
+      phase = 'affinity';
+      const ratio = progress / affinityDuration;
+      affinityStage = ratio < 1 / 3 ? 1 : ratio < 2 / 3 ? 2 : 3;
+      phaseProgressPct = Math.round(ratio * 100);
+    } else {
+      phase = 'breeding';
+      affinityStage = 3;
+      phaseProgressPct = Math.round(((progress - affinityDuration) / breedingDuration) * 100);
+    }
+  }
+
+  // Candidatos disponibles en la cola de esta zona y en PC para mejoras / pareja natural vs Ditto
+  const maleBreeder = breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === 'M');
+  const femaleBreeder = breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === 'F');
+  const genderlessBreeder = breeders.find(
+    (b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === null,
+  );
+  const dittoBreeder = breeders.find((b) => getSpeciesById(b.speciesId)?.isDitto);
+
+  // Candidatos en la cola de ESTA Zona de Cría (solo esta zona) para evaluar mejoras de reproductores
+  const queueReadyCandidates = queue.filter((m) => {
+    const sp = getSpeciesById(m.speciesId);
+    return sp && sp.isFinalStage && !sp.isDitto;
+  });
+
+  // Para el aviso de pareja natural vs Ditto también revisamos el PC (sin tocar otras zonas de cría)
+  const pcReadyCandidates = state.pokemon.filter((p) => {
+    if (p.location !== 'pc' || !canMemberBelongToZoneGroup(p, zone.groupId!)) return false;
+    const sp = getSpeciesById(p.speciesId);
+    return sp && sp.isFinalStage && !sp.isDitto;
+  });
+
+  // Aviso de pareja natural disponible cuando Ditto está en la pareja
+  let hasNaturalMateAvailable = false;
+  let naturalMateCandidateUid: string | null = null;
+  if (dittoBreeder && (maleBreeder || femaleBreeder)) {
+    const neededGender = maleBreeder ? 'F' : 'M';
+    const naturalMates = [...queueReadyCandidates, ...pcReadyCandidates]
+      .filter((c) => c.gender === neededGender)
+      .sort(comparePokemonQualityDesc);
+    if (naturalMates.length > 0) {
+      hasNaturalMateAvailable = true;
+      naturalMateCandidateUid = naturalMates[0].uid;
+    }
+  }
+
+  let betterMaleCandidate: BreederUpgradeInfo | null = null;
+  let betterFemaleCandidate: BreederUpgradeInfo | null = null;
+  let betterGenderlessCandidate: BreederUpgradeInfo | null = null;
+  let canCompletePair = false;
+  const candidateUpgrades: Record<string, BreederUpgradeInfo> = {};
+
+  const males = queueReadyCandidates
+    .filter((c) => c.gender === 'M')
+    .sort(comparePokemonQualityDesc);
+  const females = queueReadyCandidates
+    .filter((c) => c.gender === 'F')
+    .sort(comparePokemonQualityDesc);
+  const genderless = queueReadyCandidates
+    .filter((c) => c.gender === null)
+    .sort(comparePokemonQualityDesc);
+
+  if (breeders.length === 1) {
+    const solo = breeders[0];
+    for (const cand of queueReadyCandidates) {
+      if (!areBreedersCompatible(solo, cand)) continue;
+      canCompletePair = true;
+      const sc = calculateGeneticScore(cand);
+      const sym = cand.gender === 'M' ? '♂' : cand.gender === 'F' ? '♀' : '';
+      candidateUpgrades[cand.uid] = {
+        uid: cand.uid,
+        score: sc,
+        delta: sc,
+        replacesUid: null,
+        label: sym ? `Completa pareja ${sym}` : 'Completa pareja',
+      };
+    }
+  }
+
+  if (maleBreeder) {
+    const baseScore = calculateGeneticScore(maleBreeder);
+    for (const cand of males) {
+      const sc = calculateGeneticScore(cand);
+      const delta = sc - baseScore;
+      if (delta > 0) {
+        const info: BreederUpgradeInfo = {
+          uid: cand.uid,
+          score: sc,
+          delta,
+          replacesUid: maleBreeder.uid,
+          label: `Mejor ♂ (+${delta})`,
+        };
+        candidateUpgrades[cand.uid] = info;
+        if (!betterMaleCandidate || sc > betterMaleCandidate.score) {
+          betterMaleCandidate = info;
+        }
+      }
+    }
+  } else if (dittoBreeder && femaleBreeder) {
+    const dittoScore = calculateGeneticScore(dittoBreeder);
+    for (const cand of males) {
+      const sc = calculateGeneticScore(cand);
+      const delta = sc - dittoScore;
+      const info: BreederUpgradeInfo = {
+        uid: cand.uid,
+        score: sc,
+        delta,
+        replacesUid: dittoBreeder.uid,
+        label: delta > 0 ? `Mejor ♂ vs Ditto (+${delta})` : 'Pareja natural ♂ (vs Ditto)',
+      };
+      candidateUpgrades[cand.uid] = info;
+      if (!betterMaleCandidate || sc > betterMaleCandidate.score) {
+        betterMaleCandidate = info;
+      }
+    }
+  }
+
+  if (femaleBreeder) {
+    const baseScore = calculateGeneticScore(femaleBreeder);
+    for (const cand of females) {
+      const sc = calculateGeneticScore(cand);
+      const delta = sc - baseScore;
+      if (delta > 0) {
+        const info: BreederUpgradeInfo = {
+          uid: cand.uid,
+          score: sc,
+          delta,
+          replacesUid: femaleBreeder.uid,
+          label: `Mejor ♀ (+${delta})`,
+        };
+        candidateUpgrades[cand.uid] = info;
+        if (!betterFemaleCandidate || sc > betterFemaleCandidate.score) {
+          betterFemaleCandidate = info;
+        }
+      }
+    }
+  } else if (dittoBreeder && maleBreeder) {
+    const dittoScore = calculateGeneticScore(dittoBreeder);
+    for (const cand of females) {
+      const sc = calculateGeneticScore(cand);
+      const delta = sc - dittoScore;
+      const info: BreederUpgradeInfo = {
+        uid: cand.uid,
+        score: sc,
+        delta,
+        replacesUid: dittoBreeder.uid,
+        label: delta > 0 ? `Mejor ♀ vs Ditto (+${delta})` : 'Pareja natural ♀ (vs Ditto)',
+      };
+      candidateUpgrades[cand.uid] = info;
+      if (!betterFemaleCandidate || sc > betterFemaleCandidate.score) {
+        betterFemaleCandidate = info;
+      }
+    }
+  }
+
+  if (genderlessBreeder) {
+    const baseScore = calculateGeneticScore(genderlessBreeder);
+    for (const cand of genderless) {
+      const sc = calculateGeneticScore(cand);
+      const delta = sc - baseScore;
+      if (delta > 0) {
+        const info: BreederUpgradeInfo = {
+          uid: cand.uid,
+          score: sc,
+          delta,
+          replacesUid: genderlessBreeder.uid,
+          label: `Mejor (+${delta})`,
+        };
+        candidateUpgrades[cand.uid] = info;
+        if (!betterGenderlessCandidate || sc > betterGenderlessCandidate.score) {
+          betterGenderlessCandidate = info;
+        }
+      }
+    }
+  }
+
+  const needsAttention = Boolean(
+    hasNaturalMateAvailable ||
+      canCompletePair ||
+      betterMaleCandidate ||
+      betterFemaleCandidate ||
+      betterGenderlessCandidate ||
+      pauseReason === 'backlog_full' ||
+      pauseReason === 'untouchables_full',
+  );
+
+  return {
+    zoneId: zone.id,
+    habitatId,
+    groupId: zone.groupId,
+    displaySpecies,
+    breeders,
+    queue,
+    hasValidPair,
+    hasDitto,
+    isNaturalPair,
+    hasNaturalMateAvailable,
+    naturalMateCandidateUid,
+    phase,
+    affinityStage,
+    affinityEstablished,
+    phaseProgressPct,
+    totalProgressPct,
+    secondsRemaining,
+    pauseReason,
+    betterMaleCandidate,
+    betterFemaleCandidate,
+    betterGenderlessCandidate,
+    candidateUpgrades,
+    canCompletePair,
+    needsAttention,
+  };
+}

@@ -470,10 +470,34 @@ function detachPokemonFromContainers(
 
   for (const key of Object.keys(state.habitats) as HabitatId[]) {
     const habitat = state.habitats[key];
-    if (habitat.pokemonUids.includes(pokemonUid)) {
+    const inPokemonUids = habitat.pokemonUids.includes(pokemonUid);
+    const hasZoneRef = Boolean(
+      habitat.breedingZones?.some(
+        (z) => z.breederUids.includes(pokemonUid) || z.queueUids.includes(pokemonUid),
+      ),
+    );
+    if (inPokemonUids || hasZoneRef) {
+      const nextZones = hasZoneRef
+        ? habitat.breedingZones!.map((z) => {
+            const inB = z.breederUids.includes(pokemonUid);
+            const inQ = z.queueUids.includes(pokemonUid);
+            if (!inB && !inQ) return z;
+            return {
+              ...z,
+              breederUids: inB ? z.breederUids.filter((u) => u !== pokemonUid) : z.breederUids,
+              queueUids: inQ ? z.queueUids.filter((u) => u !== pokemonUid) : z.queueUids,
+              breedingProgress: inB ? 0 : z.breedingProgress,
+              affinityEstablished: inB ? false : z.affinityEstablished,
+              affinityPairKey: inB ? undefined : z.affinityPairKey,
+            };
+          })
+        : habitat.breedingZones;
       nextHabitats[key] = {
         ...habitat,
-        pokemonUids: habitat.pokemonUids.filter((uid) => uid !== pokemonUid),
+        pokemonUids: inPokemonUids
+          ? habitat.pokemonUids.filter((uid) => uid !== pokemonUid)
+          : habitat.pokemonUids,
+        breedingZones: nextZones,
       };
       habitatsChanged = true;
     }
@@ -756,7 +780,12 @@ export function assignPokemonToHabitat(
 
   const nextPokemon = state.pokemon.map((p) =>
     p.uid === pokemonUid
-      ? clearPendingAutoReleaseFlag({ ...p, location: 'habitat' as const, habitatId })
+      ? clearPendingAutoReleaseFlag({
+          ...p,
+          location: 'habitat' as const,
+          habitatId,
+          breedingZoneId: null,
+        })
       : p,
   );
 
@@ -1032,7 +1061,12 @@ export function movePokemonToPc(
   const { habitats, speciesConfigs } = detachPokemonFromContainers(state, pokemonUid);
   const nextPokemon = state.pokemon.map((p) =>
     p.uid === pokemonUid
-      ? clearPendingAutoReleaseFlag({ ...p, location: 'pc' as const, habitatId: null })
+      ? clearPendingAutoReleaseFlag({
+          ...p,
+          location: 'pc' as const,
+          habitatId: null,
+          breedingZoneId: null,
+        })
       : p,
   );
 
@@ -1764,8 +1798,15 @@ export function drainPendingAutoReleaseToHabitats(
     if (!mon.pendingAutoRelease) continue;
     if (mon.location !== 'pc' && mon.location !== 'evaluation') continue;
     const groupId = getPokemonGroupId(mon);
+    const hasZoneAutoRelease = Boolean(
+      mon.habitatId &&
+        mon.breedingZoneId &&
+        state.habitats[mon.habitatId]?.breedingZones?.some(
+          (z) => z.id === mon.breedingZoneId && z.autoRelease,
+        ),
+    );
     const config = getSpeciesBreedingConfig(state, groupId);
-    if (!config.autoRelease) continue;
+    if (!config.autoRelease && !hasZoneAutoRelease) continue;
     const list = queuesByGroup.get(groupId) ?? [];
     list.push(mon);
     queuesByGroup.set(groupId, list);
@@ -1866,6 +1907,27 @@ export function drainPendingAutoReleaseToHabitats(
     return state;
   }
 
+  // Limpiar `queueUids` de cualquier Zona de Cría de la que hayan salido ejemplares drenados
+  for (const hId of Object.keys(nextHabitats) as HabitatId[]) {
+    const hab = nextHabitats[hId];
+    if (!hab.breedingZones) continue;
+    const hasMoved = hab.breedingZones.some((z) =>
+      z.queueUids.some((uid) => movedToHabitatMap.has(uid)),
+    );
+    if (hasMoved) {
+      nextHabitats = {
+        ...nextHabitats,
+        [hId]: {
+          ...hab,
+          breedingZones: hab.breedingZones.map((z) => ({
+            ...z,
+            queueUids: z.queueUids.filter((uid) => !movedToHabitatMap.has(uid)),
+          })),
+        },
+      };
+    }
+  }
+
   const nextPokemon = state.pokemon.map((p) => {
     const targetHabitatId = movedToHabitatMap.get(p.uid);
     if (!targetHabitatId) return p;
@@ -1873,6 +1935,7 @@ export function drainPendingAutoReleaseToHabitats(
       ...p,
       location: 'habitat' as const,
       habitatId: targetHabitatId,
+      breedingZoneId: null,
     });
   });
 

@@ -1,0 +1,907 @@
+import { useMemo, useState } from 'react';
+import { HABITAT_MAP } from '../data/habitats';
+import { getSpeciesById } from '../data/speciesCatalog';
+import {
+  calculateGeneticScore,
+  calculateIvPercent,
+  evaluateBreedingZoneStatus,
+  findMateSearchInfoForGroup,
+  getHabitatEvolutionPreview,
+  getPokemonExposureWarning,
+  getPokemonGroupId,
+  getStarterExpeditionPasses,
+  isBestAbilityForEvaluation,
+  isBestNatureForEvaluation,
+  isPerfectPokemon,
+  isSpeciesCompatibleWithHabitat,
+  MATE_SEARCH_PE_COST,
+  MAX_BACKLOG_PER_GROUP,
+  type PokemonExposureWarning,
+  type StartExpeditionOptions,
+} from '../engine';
+import type { GameStore } from '../store/gameStore';
+import type { BreedingZoneState, HabitatId, PokemonInstance, SaveState } from '../types';
+import { formatDuration } from '../utils/formatters';
+import { BreedingZoneScene } from './BreedingZoneScene';
+import { PokemonSprite } from './PokemonSprite';
+import { TypeBadge } from './TypeBadge';
+
+interface BreedingZoneDetailProps {
+  habitatId: HabitatId;
+  zone: BreedingZoneState;
+  state: SaveState;
+  store: GameStore;
+  hasActiveExpedition: boolean;
+  onStartMateSearch: (zoneId: string, options: StartExpeditionOptions) => boolean;
+  onGoToActiveExpedition: () => void;
+  onBack: () => void;
+}
+
+const AFFINITY_LABELS: Readonly<Record<0 | 1 | 2 | 3, string>> = {
+  0: 'Sin afinidad',
+  1: 'Afinidad 1/3 · Conociéndose',
+  2: 'Afinidad 2/3 · Se llevan bien',
+  3: 'Afinidad 3/3 · Muy unidos',
+};
+
+const IV_LABELS: ReadonlyArray<{ key: keyof PokemonInstance['ivs']; label: string }> = [
+  { key: 'hp', label: 'PS' },
+  { key: 'atk', label: 'Atq' },
+  { key: 'def', label: 'Def' },
+  { key: 'spa', label: 'AtE' },
+  { key: 'spd', label: 'DfE' },
+  { key: 'spe', label: 'Vel' },
+];
+
+function IvGrid({ ivs }: { ivs: PokemonInstance['ivs'] }) {
+  return (
+    <div className="mt-1.5 grid grid-cols-6 gap-1 text-center font-mono text-[10px]">
+      {IV_LABELS.map(({ key, label }) => {
+        const val = ivs[key];
+        const tone =
+          val === 31
+            ? 'border-amber-400/50 bg-amber-500/15 font-bold text-amber-300'
+            : val >= 25
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+              : val <= 8
+                ? 'border-rose-500/20 bg-rose-500/10 text-rose-300'
+                : 'border-slate-800 bg-slate-900/80 text-slate-300';
+        return (
+          <div key={key} className={`rounded border px-1 py-0.5 ${tone}`}>
+            <div className="text-[8px] font-sans uppercase opacity-75">{label}</div>
+            <div>{val}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function BreedingZoneDetail({
+  habitatId,
+  zone,
+  state,
+  store,
+  hasActiveExpedition,
+  onStartMateSearch,
+  onGoToActiveExpedition,
+  onBack,
+}: BreedingZoneDetailProps) {
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [slotPickerTarget, setSlotPickerTarget] = useState<'M' | 'F' | 'any' | 'queue' | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    uid: string;
+    action: 'habitat' | 'release';
+    warning: PokemonExposureWarning;
+  } | null>(null);
+
+  const habitatConfig = HABITAT_MAP[habitatId];
+  const status = useMemo(
+    () => evaluateBreedingZoneStatus(state, habitatId, zone),
+    [state, habitatId, zone],
+  );
+
+  const displaySpecies = status.displaySpecies;
+  const groupSpecies = zone.groupId !== null ? getSpeciesById(zone.groupId) : undefined;
+
+  // Vista previa sin spoilers de evolución por entorno (ej. Eevee en Agua -> `?` o `Vaporeon`)
+  const evoPreview = useMemo(() => {
+    for (const mon of [...status.breeders, ...status.queue]) {
+      const preview = getHabitatEvolutionPreview(mon.speciesId, habitatId, state.discoveredSpeciesIds);
+      if (preview) return preview;
+    }
+    return null;
+  }, [status.breeders, status.queue, habitatId, state.discoveredSpeciesIds]);
+
+  // Organización de slots fijos: ♂ izquierda / ♀ derecha (Ditto ocupa el hueco contrario)
+  const { leftBreeder, rightBreeder, dittoIsLeft, dittoIsRight } = useMemo(() => {
+    const breeders = status.breeders;
+    const male = breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === 'M') ?? null;
+    const female = breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === 'F') ?? null;
+    const genderless =
+      breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === null) ?? null;
+    const ditto = breeders.find((b) => getSpeciesById(b.speciesId)?.isDitto) ?? null;
+
+    if (genderless) {
+      return {
+        leftBreeder: genderless,
+        rightBreeder: ditto,
+        dittoIsLeft: false,
+        dittoIsRight: Boolean(ditto),
+      };
+    }
+    if (male && female) {
+      return { leftBreeder: male, rightBreeder: female, dittoIsLeft: false, dittoIsRight: false };
+    }
+    if (male && ditto) {
+      return { leftBreeder: male, rightBreeder: ditto, dittoIsLeft: false, dittoIsRight: true };
+    }
+    if (female && ditto) {
+      return { leftBreeder: ditto, rightBreeder: female, dittoIsLeft: true, dittoIsRight: false };
+    }
+    if (male) {
+      return { leftBreeder: male, rightBreeder: null, dittoIsLeft: false, dittoIsRight: false };
+    }
+    if (female) {
+      return { leftBreeder: null, rightBreeder: female, dittoIsLeft: false, dittoIsRight: false };
+    }
+    if (ditto) {
+      return { leftBreeder: null, rightBreeder: ditto, dittoIsLeft: false, dittoIsRight: true };
+    }
+    return { leftBreeder: null, rightBreeder: null, dittoIsLeft: false, dittoIsRight: false };
+  }, [status.breeders]);
+
+  // Candidatos compatibles en cola + PC para el selector de slot o cola
+  const pcAndQueueCandidates = useMemo(() => {
+    if (zone.groupId === null) return [];
+    const zoneSp = getSpeciesById(zone.groupId);
+    const inBreeders = new Set(zone.breederUids);
+    return state.pokemon.filter((p) => {
+      if (inBreeders.has(p.uid)) return false;
+      if (p.location !== 'pc' && !(p.location === 'evaluation' && p.breedingZoneId === zone.id)) {
+        return false;
+      }
+      const sp = getSpeciesById(p.speciesId);
+      if (!sp) return false;
+      if (sp.isDitto) return slotPickerTarget !== 'queue';
+      const pGroup = getPokemonGroupId(p);
+      if (pGroup === zone.groupId) return true;
+      if (zoneSp && sp.baseStageId === zoneSp.baseStageId) return true;
+      return false;
+    });
+  }, [state.pokemon, zone.groupId, zone.breederUids, zone.id, slotPickerTarget]);
+
+  const filteredCandidates = useMemo(() => {
+    return pcAndQueueCandidates.filter((p) => {
+      const sp = getSpeciesById(p.speciesId);
+      if (!sp) return false;
+      if (slotPickerTarget === 'queue') {
+        return p.location === 'pc' && !sp.isDitto;
+      }
+      if (slotPickerTarget === 'M') {
+        return p.gender === 'M' || sp.isDitto;
+      }
+      if (slotPickerTarget === 'F') {
+        return p.gender === 'F' || sp.isDitto;
+      }
+      return true;
+    });
+  }, [pcAndQueueCandidates, slotPickerTarget]);
+
+  // Búsqueda de pareja (💞 Buscar pareja arriba)
+  const missingGenderForSearch: 'M' | 'F' | null = useMemo(() => {
+    if (!groupSpecies || !groupSpecies.hasGender || groupSpecies.isDitto || groupSpecies.isLegendary) {
+      return null;
+    }
+    if (leftBreeder && !dittoIsLeft && (!rightBreeder || dittoIsRight)) return 'F';
+    if (rightBreeder && !dittoIsRight && (!leftBreeder || dittoIsLeft)) return 'M';
+    return null;
+  }, [groupSpecies, leftBreeder, rightBreeder, dittoIsLeft, dittoIsRight]);
+
+  const mateSearchInfo = useMemo(() => {
+    if (!missingGenderForSearch || zone.groupId === null) return null;
+    const info = findMateSearchInfoForGroup(state, zone.groupId);
+    if (!info) return null;
+    return {
+      zone: info.zone,
+      gender: missingGenderForSearch,
+      targetWildSpeciesIds: info.targetWildSpeciesIds,
+      passes: getStarterExpeditionPasses(state),
+    };
+  }, [missingGenderForSearch, state, zone.groupId]);
+
+  const handleRequestHouseOrRelease = (uid: string, action: 'habitat' | 'release') => {
+    const warning = getPokemonExposureWarning(state, uid, action);
+    if (warning) {
+      setConfirmAction({ uid, action, warning });
+      return;
+    }
+    if (action === 'habitat') {
+      store.assignToHabitat(uid, habitatId);
+    } else {
+      store.releasePokemon(uid);
+    }
+  };
+
+  const renderBreederSlot = (
+    side: 'M' | 'F',
+    mon: PokemonInstance | null,
+    isDittoSlot: boolean,
+  ) => {
+    const isMaleSlot = side === 'M';
+    const symbol = isMaleSlot ? '♂' : '♀';
+    const slotUpgrade = isMaleSlot ? status.betterMaleCandidate : status.betterFemaleCandidate;
+
+    if (!mon) {
+      return (
+        <div className="flex flex-col items-center justify-between gap-2 rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 p-3 text-center">
+          <div className="flex w-full items-center justify-between text-[11px]">
+            <span className={isMaleSlot ? 'font-bold text-sky-300' : 'font-bold text-pink-300'}>
+              Slot {symbol}
+            </span>
+            <span className="text-[10px] text-slate-500">Vacío</span>
+          </div>
+          {displaySpecies ? (
+            <div className="opacity-30 brightness-0 contrast-200">
+              <PokemonSprite slug={displaySpecies.slug} name={displaySpecies.name} size={52} />
+            </div>
+          ) : (
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-900 text-lg text-slate-600">
+              {symbol}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setSlotPickerTarget(side)}
+            className="min-h-10 w-full rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/20"
+          >
+            + Asignar {symbol} / Ditto
+          </button>
+        </div>
+      );
+    }
+
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp) return null;
+    const isGrowing = !sp.isFinalStage && !sp.isDitto;
+
+    return (
+      <div
+        className={`flex flex-col justify-between gap-2 rounded-2xl border p-3 ${
+          isDittoSlot
+            ? 'border-fuchsia-500/40 bg-fuchsia-950/20'
+            : 'border-slate-800 bg-slate-950/80'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PokemonSprite slug={sp.slug} name={sp.name} isShiny={mon.isShiny} size={48} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1 text-xs font-bold text-white">
+                <span className="truncate">{sp.name}</span>
+                {isDittoSlot ? (
+                  <span className="rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[9px] font-bold text-fuchsia-200">
+                    🟣 Ditto único
+                  </span>
+                ) : (
+                  <span className={isMaleSlot ? 'text-sky-300' : 'text-pink-300'}>{symbol}</span>
+                )}
+                {isPerfectPokemon(mon) && <span title="Perfecto">⭐</span>}
+                {mon.isShiny && <span className="text-amber-300">✨</span>}
+              </div>
+              <div className="text-[10px] text-slate-400">
+                Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% · Score{' '}
+                {calculateGeneticScore(mon)}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px]">
+                <span
+                  className={
+                    isBestNatureForEvaluation(mon)
+                      ? 'font-semibold text-amber-300'
+                      : 'text-slate-400'
+                  }
+                >
+                  {isBestNatureForEvaluation(mon) ? '★ ' : ''}
+                  {mon.nature}
+                </span>
+                <span className="text-slate-600">·</span>
+                <span
+                  className={
+                    isBestAbilityForEvaluation(mon)
+                      ? 'font-semibold text-amber-300'
+                      : 'text-slate-400'
+                  }
+                >
+                  {isBestAbilityForEvaluation(mon) ? '★ ' : ''}
+                  {mon.ability}
+                </span>
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => store.moveToPc(mon.uid)}
+            className="min-h-8 shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2 text-[10px] font-semibold text-slate-300 hover:border-slate-500 hover:text-white"
+            title="Retirar al PC"
+          >
+            Al PC
+          </button>
+        </div>
+
+        <IvGrid ivs={mon.ivs} />
+
+        {isGrowing && (
+          <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-200">
+            🌱 Creciendo protegido (1× XP) para evolucionar y criar
+          </div>
+        )}
+
+        {slotUpgrade && (
+          <button
+            type="button"
+            onClick={() =>
+              store.replaceBreederInBreedingZone(habitatId, zone.id, slotUpgrade.uid, mon.uid)
+            }
+            className="min-h-9 w-full rounded-xl bg-amber-400 px-2.5 text-[11px] font-bold text-slate-950 hover:bg-amber-300"
+          >
+            🔄 {slotUpgrade.label}
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* Cabecera superior con botón volver, Buscar pareja y popup Opciones */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 p-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onBack}
+            className="min-h-10 shrink-0 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-200 hover:border-slate-500"
+          >
+            ← Volver
+          </button>
+          {displaySpecies && (
+            <PokemonSprite slug={displaySpecies.slug} name={displaySpecies.name} size={40} />
+          )}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3 className="truncate text-sm font-bold text-white">
+                {displaySpecies?.name ?? 'Zona de Cría'}
+              </h3>
+              {displaySpecies?.types.map((t) => (
+                <TypeBadge key={t} type={t} />
+              ))}
+            </div>
+            {evoPreview && (
+              <div className="mt-0.5 inline-flex items-center gap-1 rounded-md border border-indigo-400/40 bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-200">
+                ✨ Evoluciona aquí ({habitatConfig.type}) →{' '}
+                {evoPreview.isDiscovered ? evoPreview.targetName : '?'}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {mateSearchInfo && (
+            <button
+              type="button"
+              onClick={() => {
+                if (hasActiveExpedition) {
+                  onGoToActiveExpedition();
+                  return;
+                }
+                const useFreePass = mateSearchInfo.passes > 0;
+                onStartMateSearch(mateSearchInfo.zone.id, {
+                  useFreePass,
+                  mateSearchBoost: {
+                    targetSpeciesIds: mateSearchInfo.targetWildSpeciesIds,
+                    targetGender: mateSearchInfo.gender,
+                    groupSpeciesId: zone.groupId ?? undefined,
+                  },
+                });
+              }}
+              disabled={
+                !hasActiveExpedition &&
+                (state.specialPoints < MATE_SEARCH_PE_COST ||
+                  (mateSearchInfo.passes <= 0 && state.money < mateSearchInfo.zone.entryCost))
+              }
+              className="min-h-10 rounded-xl bg-pink-500/20 px-3 text-xs font-bold text-pink-200 ring-1 ring-pink-400/40 transition hover:bg-pink-500/30 disabled:opacity-40"
+              title={`Buscar ${mateSearchInfo.gender === 'M' ? '♂' : '♀'} en ${mateSearchInfo.zone.name} (${MATE_SEARCH_PE_COST} PE)`}
+            >
+              💞 Buscar pareja {mateSearchInfo.gender === 'M' ? '♂' : '♀'} ({MATE_SEARCH_PE_COST} PE)
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setOptionsOpen(true)}
+            className="min-h-10 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-200 hover:border-emerald-400/60"
+          >
+            ⚙️ Opciones{zone.autoRelease ? ' · Auto ✓' : ''}
+          </button>
+        </div>
+      </div>
+
+      {/* Canvas visual compacto (1/4 pareja | valla | 3/4 cola) */}
+      <BreedingZoneScene
+        habitat={habitatConfig}
+        breeders={status.breeders}
+        queue={status.queue}
+        isBreedingActive={status.phase === 'affinity' || status.phase === 'breeding'}
+      />
+
+      {/* Aviso de pareja natural disponible para sustituir a Ditto */}
+      {status.hasNaturalMateAvailable && status.naturalMateCandidateUid && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-fuchsia-400/40 bg-fuchsia-500/10 px-3.5 py-2.5 text-xs text-fuchsia-100">
+          <span>
+            💡 <strong>Pareja natural disponible:</strong> reemplaza a tu Ditto único para conservar
+            Afinidad y criar 2,5× más rápido.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const ditto = status.breeders.find((b) => getSpeciesById(b.speciesId)?.isDitto);
+              if (ditto && status.naturalMateCandidateUid) {
+                store.replaceBreederInBreedingZone(
+                  habitatId,
+                  zone.id,
+                  status.naturalMateCandidateUid,
+                  ditto.uid,
+                );
+              }
+            }}
+            className="min-h-9 rounded-xl bg-fuchsia-400 px-3 text-[11px] font-bold text-slate-950 hover:bg-fuchsia-300"
+          >
+            Reemplazar a Ditto
+          </button>
+        </div>
+      )}
+
+      {/* Barra de progreso de Afinidad (3 etapas) / Cría */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="font-bold text-white">
+            {status.phase === 'affinity' && `💗 ${AFFINITY_LABELS[status.affinityStage]}`}
+            {status.phase === 'breeding' &&
+              (status.affinityEstablished
+                ? '❤️ Cría rápida (Afinidad ganada · 2× ritmo)'
+                : '🥚 Produciendo huevo...')}
+            {status.phase === 'growing' && '🌱 Esperando evolución de pre-evolución (1× XP)'}
+            {status.phase === 'idle' && '⏸️ Completa la pareja para empezar'}
+            {status.phase === 'paused' &&
+              (status.pauseReason === 'incubators_full'
+                ? '🥚 Pausado: incubadoras del hábitat llenas'
+                : status.pauseReason === 'waiting_evolution'
+                  ? '⏳ Pausado: cola llena esperando evolución'
+                  : '⏸️ Pausado: cola de evaluación llena (5/5)')}
+          </div>
+          {status.secondsRemaining !== null && (
+            <span className="font-mono text-xs font-bold text-emerald-300">
+              {formatDuration(Math.ceil(status.secondsRemaining))}
+            </span>
+          )}
+        </div>
+        {(status.phase === 'affinity' || status.phase === 'breeding') && (
+          <div className="mt-2 space-y-1">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                className={`h-full transition-all ${
+                  status.phase === 'affinity' ? 'bg-pink-400' : 'bg-emerald-400'
+                }`}
+                style={{ width: `${status.totalProgressPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[10px] text-slate-400">
+              <span>
+                {status.hasDitto
+                  ? 'Ditto siempre recorre Afinidad (60 %) + Cría (40 %)'
+                  : status.affinityEstablished
+                    ? 'Pareja natural consolidada (salta Afinidad)'
+                    : 'Primera cría: 60 % Afinidad (3 etapas) + 40 % Cría'}
+              </span>
+              <span>{status.totalProgressPct}%</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 1. Pareja de Cría (slots fijos ♂ izquierda / ♀ derecha) */}
+      <div className="space-y-2">
+        <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400">
+          Pareja de Cría ({status.breeders.length}/2)
+        </h4>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {renderBreederSlot('M', leftBreeder, dittoIsLeft)}
+          {renderBreederSlot('F', rightBreeder, dittoIsRight)}
+        </div>
+      </div>
+
+      {/* 2. Cola / Evaluación (hasta 5 Pokémon creciendo a 1× XP) */}
+      <div className="space-y-2 rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-xs font-bold uppercase tracking-wide text-slate-300">
+            Cola / Evaluación ({status.queue.length}/{MAX_BACKLOG_PER_GROUP}) · 1× XP
+          </h4>
+          {status.queue.length < MAX_BACKLOG_PER_GROUP && (
+            <button
+              type="button"
+              onClick={() => setSlotPickerTarget('queue')}
+              className="min-h-9 rounded-xl border border-slate-700 bg-slate-950 px-2.5 text-[11px] font-semibold text-emerald-300 hover:border-emerald-400/60"
+            >
+              + Traer del PC
+            </button>
+          )}
+        </div>
+
+        {status.queue.length === 0 ? (
+          <p className="text-xs text-slate-400">
+            No hay crías en la cola. Los huevos que eclosionen de esta Zona de Cría aparecerán aquí
+            para subir de nivel y evaluarse.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {status.queue.map((mon) => {
+              const sp = getSpeciesById(mon.speciesId);
+              if (!sp) return null;
+              const canEnterHabitat = isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId);
+              const upgrade = status.candidateUpgrades[mon.uid];
+              const exposureWarning = getPokemonExposureWarning(state, mon.uid, 'habitat');
+              return (
+                <div
+                  key={mon.uid}
+                  className={`space-y-2 rounded-xl border p-2.5 ${
+                    upgrade
+                      ? 'border-amber-400/50 bg-slate-950/90'
+                      : 'border-slate-800 bg-slate-950/75'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <PokemonSprite slug={sp.slug} name={sp.name} isShiny={mon.isShiny} size={42} />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-white">
+                          <span>{sp.name}</span>
+                          {mon.gender && (
+                            <span className={mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'}>
+                              {mon.gender === 'M' ? '♂' : '♀'}
+                            </span>
+                          )}
+                          {isPerfectPokemon(mon) && <span title="Perfecto">⭐</span>}
+                          {mon.isShiny && <span className="text-amber-300">✨</span>}
+                          {upgrade && (
+                            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                              ⬆️ {upgrade.label}
+                            </span>
+                          )}
+                          {exposureWarning && (
+                            <span
+                              className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-bold text-rose-200"
+                              title={exposureWarning.message}
+                            >
+                              ⚠️ {exposureWarning.title}
+                            </span>
+                          )}
+                          {mon.pendingAutoRelease && (
+                            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] text-amber-200">
+                              ⏳ Espera hábitat
+                            </span>
+                          )}
+                          {!canEnterHabitat && !sp.isFinalStage && (
+                            <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[9px] text-indigo-200">
+                              ⏳ Espera evo
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% · Score{' '}
+                          {calculateGeneticScore(mon)} ·{' '}
+                          <span className={isBestNatureForEvaluation(mon) ? 'text-amber-300' : undefined}>
+                            {isBestNatureForEvaluation(mon) ? '★' : ''}
+                            {mon.nature}
+                          </span>{' '}
+                          ·{' '}
+                          <span className={isBestAbilityForEvaluation(mon) ? 'text-amber-300' : undefined}>
+                            {isBestAbilityForEvaluation(mon) ? '★' : ''}
+                            {mon.ability}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {upgrade?.replacesUid ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            store.replaceBreederInBreedingZone(
+                              habitatId,
+                              zone.id,
+                              mon.uid,
+                              upgrade.replacesUid!,
+                            )
+                          }
+                          className="min-h-9 rounded-lg bg-amber-400 px-2.5 text-[11px] font-bold text-slate-950 hover:bg-amber-300"
+                        >
+                          🔄 Sustituir
+                        </button>
+                      ) : status.breeders.length < 2 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            store.assignPokemonToBreedingZone(habitatId, zone.id, mon.uid, 'breeder')
+                          }
+                          className="min-h-9 rounded-lg bg-emerald-500/20 px-2.5 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/30"
+                        >
+                          ↑ A pareja
+                        </button>
+                      ) : null}
+                      {canEnterHabitat && (
+                        <button
+                          type="button"
+                          onClick={() => handleRequestHouseOrRelease(mon.uid, 'habitat')}
+                          className="min-h-9 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                        >
+                          Al hábitat
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => store.moveToPc(mon.uid)}
+                        className="min-h-9 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-[11px] font-semibold text-slate-300 hover:text-white"
+                      >
+                        Al PC
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRequestHouseOrRelease(mon.uid, 'release')}
+                        className="min-h-9 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20"
+                      >
+                        Soltar
+                      </button>
+                    </div>
+                  </div>
+                  <IvGrid ivs={mon.ivs} />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Popup de Opciones / Autosuelta (sin selector de hábitat) */}
+      {optionsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          data-focus-scope="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Opciones de Zona de Cría"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white">⚙️ Opciones de Zona de Cría</h3>
+              <button
+                type="button"
+                onClick={() => setOptionsOpen(false)}
+                className="min-h-9 rounded-lg px-2.5 text-slate-300 hover:bg-slate-800"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div>
+                  <div className="font-bold text-white">Suelta automática al hábitat</div>
+                  <div className="text-[11px] text-slate-400">
+                    Envía automáticamente los excedentes de la cola a {habitatConfig.name} (o a su
+                    2.º tipo si está lleno), conservando siempre mejoras de padres e intocables.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={zone.autoRelease}
+                  onChange={(e) =>
+                    store.updateBreedingZoneOptions(habitatId, zone.id, {
+                      autoRelease: e.target.checked,
+                    })
+                  }
+                  className="mt-1 h-5 w-5 accent-emerald-500"
+                />
+              </label>
+
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div>
+                  <div className="font-bold text-white">Esperar última etapa evolutiva</div>
+                  <div className="text-[11px] text-slate-400">
+                    Retiene pre-evoluciones en la cola hasta evolucionar antes de soltarlas al
+                    hábitat.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={zone.autoReleaseFinalStageOnly}
+                  disabled={!zone.autoRelease}
+                  onChange={(e) =>
+                    store.updateBreedingZoneOptions(habitatId, zone.id, {
+                      autoReleaseFinalStageOnly: e.target.checked,
+                    })
+                  }
+                  className="mt-1 h-5 w-5 accent-emerald-500 disabled:opacity-40"
+                />
+              </label>
+
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div>
+                  <div className="font-bold text-white">Permitir autosuelta de Shinies ✨</div>
+                  <div className="text-[11px] text-slate-400">
+                    Si está desactivado, los Shinies quedan protegidos en la cola como intocables.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={zone.autoReleaseShinies}
+                  disabled={!zone.autoRelease}
+                  onChange={(e) =>
+                    store.updateBreedingZoneOptions(habitatId, zone.id, {
+                      autoReleaseShinies: e.target.checked,
+                    })
+                  }
+                  className="mt-1 h-5 w-5 accent-amber-400 disabled:opacity-40"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-slate-800 pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  store.clearBreedingZone(habitatId, zone.id);
+                  setOptionsOpen(false);
+                  onBack();
+                }}
+                className="min-h-10 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 text-xs font-bold text-rose-200 hover:bg-rose-500/20"
+              >
+                Vaciar zona (devolver al PC)
+              </button>
+              <button
+                type="button"
+                onClick={() => setOptionsOpen(false)}
+                className="min-h-10 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+              >
+                Listo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Selector modal para asignar Pokémon al slot de pareja o traer del PC a la cola */}
+      {slotPickerTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          data-focus-scope="modal"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="flex max-h-[80dvh] w-full max-w-md flex-col rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
+            <div className="mb-3 flex shrink-0 items-center justify-between">
+              <h3 className="text-sm font-bold text-white">
+                {slotPickerTarget === 'queue'
+                  ? 'Traer del PC a la Cola (1× XP)'
+                  : `Seleccionar reproductor (${slotPickerTarget === 'M' ? '♂ / Ditto' : '♀ / Ditto'})`}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSlotPickerTarget(null)}
+                className="min-h-9 rounded-lg px-2.5 text-slate-300 hover:bg-slate-800"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+              {filteredCandidates.length === 0 ? (
+                <p className="py-4 text-center text-xs text-slate-400">
+                  No tienes ejemplares disponibles compatibles en el PC o la cola.
+                </p>
+              ) : (
+                filteredCandidates.map((mon) => {
+                  const sp = getSpeciesById(mon.speciesId);
+                  if (!sp) return null;
+                  return (
+                    <button
+                      key={mon.uid}
+                      type="button"
+                      onClick={() => {
+                        store.assignPokemonToBreedingZone(
+                          habitatId,
+                          zone.id,
+                          mon.uid,
+                          slotPickerTarget === 'queue' ? 'queue' : 'breeder',
+                        );
+                        setSlotPickerTarget(null);
+                      }}
+                      className="flex min-h-12 w-full flex-col gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-2 text-left hover:border-emerald-400/60"
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <PokemonSprite slug={sp.slug} name={sp.name} isShiny={mon.isShiny} size={38} />
+                          <div>
+                            <div className="flex items-center gap-1 text-xs font-bold text-white">
+                              <span>{sp.name}</span>
+                              {sp.isDitto && (
+                                <span className="rounded bg-fuchsia-500/20 px-1 text-[9px] text-fuchsia-200">
+                                  🟣 Ditto
+                                </span>
+                              )}
+                              {mon.gender && (
+                                <span className={mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'}>
+                                  {mon.gender === 'M' ? '♂' : '♀'}
+                                </span>
+                              )}
+                              {isPerfectPokemon(mon) && <span>⭐</span>}
+                              {mon.isShiny && <span>✨</span>}
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% · Score{' '}
+                              {calculateGeneticScore(mon)} · {mon.location === 'pc' ? 'PC' : 'Cola'}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="rounded-lg bg-emerald-500/20 px-2 py-1 text-[10px] font-bold text-emerald-300">
+                          Elegir
+                        </span>
+                      </div>
+                      <IvGrid ivs={mon.ivs} />
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmación de seguridad (último ejemplar / último de su género) */}
+      {confirmAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          data-focus-scope="modal"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm space-y-3 rounded-2xl border border-amber-500/50 bg-slate-900 p-4 shadow-2xl">
+            <h3 className="text-sm font-bold text-amber-300">⚠️ {confirmAction.warning.title}</h3>
+            <p className="text-xs text-slate-200">{confirmAction.warning.message}</p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="min-h-10 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-slate-200"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmAction.action === 'habitat') {
+                    store.assignToHabitat(confirmAction.uid, habitatId);
+                  } else {
+                    store.releasePokemon(confirmAction.uid);
+                  }
+                  setConfirmAction(null);
+                }}
+                className="min-h-10 rounded-xl bg-amber-400 px-3 text-xs font-bold text-slate-950"
+              >
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

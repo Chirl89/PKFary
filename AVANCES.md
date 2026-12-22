@@ -1094,3 +1094,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 43 queda cerrado y fusionado en `main` en `v0.44.0` (`eslint` 0/0, `vitest` 101/101 y `tsc -b && vite build` PWA 53 entradas en verde).
+
+
+
+---
+
+## [v0.45.0] - Paso 44.0: Zona de Cría e Incubadoras por Hábitat, Afinidad, Eevee por Entorno y Rediseño UX (`saveVersion: 2`)
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Refactorizada la cría e incubación hacia un sistema de **Zonas de Cría e Incubadoras independientes por hábitat** (arranque en Nv. 1 con `1` Zona de Cría y `2` Incubadoras, ampliables con topes `Nv. 1→10` hasta `12` zonas y `24` incubadoras siempre más baratas que la siguiente mejora de hábitat), con salto limpio a **`saveVersion: 2`** descartando partidas legacy `< 2` en local, JSON y nube.
+- Implementada la **Fase de Afinidad en 3 etapas (`60 %` Afinidad / `40 %` Cría = `½` Incubación)**: las parejas naturales consolidan afinidad tras su primer huevo (manteniendo `2` incubadoras al `100 %` de uso continuo sin tiempos muertos), mientras **Ditto** recorre siempre el ciclo completo (`100 %`).
+- Movida la ganancia de **XP exclusivamente a hábitats y zonas/colas de cría** (`0× XP` en PC general), implementada la **espera automática de evolución en doble tipo** y creado el **motor genérico de evolución por hábitat (`HABITAT_EVOLUTION_RULES`)** estrenado con `Eevee` (y preparado para el Paso 47) con indicador sin spoilers (`Evoluciona aquí → ?`).
+- Integrado el apartado visual **`🧬 Zonas de Cría`** dentro de cada hábitat (`HabitatsView`) con incubadoras arriba, listado de zonas abajo (manteniendo la lista de compatibles en PC en la vista Safari) y **canvas compacto `480×160`** al abrir una zona ocupada con valla vertical separando `1/4` pareja vs `3/4` cola de hasta 5 Pokémon, slots fijos `♂`/`♀` con silueta, rejilla de 6 IVs, `💞 Buscar pareja` arriba, popup `⚙️ Opciones` de autosuelta sin selector de hábitat, marca `🟣 Ditto único` + aviso de pareja natural disponible, y avisos globales de último género / locales de mejor reproductor.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Esquema y Persistencia (`src/types/index.ts`, `src/engine/constants.ts`, `src/persistence/localSaveRepository.ts`, `src/persistence/cloudSaveRepository.ts`):**
+  - Añadido `BreedingZoneState`, `HabitatState.breedingZones?`/`incubatorCount?`, `PokemonInstance.breedingZoneId?` y `Egg.habitatId?`/`breedingZoneId?`.
+  - Elevado `CURRENT_SAVE_VERSION = 2` (`pkfary_save_v2`); snapshots `< 2` se rechazan en `importSaveJson` y se ignoran en `FirebaseCloudSaveRepository.pull()` / `compareLocalAndRemoteSave()` sin necesidad de modificar `firestore.rules` (que ya permitía `1..100`).
+- **Motor Puro (`src/engine/breedingZoneEngine.ts`, `breedingEngine.ts`, `incubationEngine.ts`, `evolutionEngine.ts`, `habitatEngine.ts`, `src/store/gameStore.ts`):**
+  - Creado módulo puro `breedingZoneEngine.ts` con compras de plazas/incubadoras, asignación/vaciado/reemplazo de zonas, autosuelta local dirigida al propio hábitat con espera automática en doble tipo, `getHabitatEvolutionTarget`/`getHabitatEvolutionPreview`, y `evaluateBreedingZoneStatus` (evaluando mejoras estrictamente en la cola de esa zona).
+  - `processBreedingTick` aplica Afinidad `60/40` por zona y pausa por incubadoras llenas del hábitat; `processIncubationTick` enruta crías a la cola de su zona de origen; `processLevelingAndEvolutionTick` aplica `PC_XP_RATE_FACTOR = 0` y resuelve `HABITAT_EVOLUTION_RULES`.
+- **UI y Tests (`src/components/BreedingZoneScene.tsx`, `BreedingZoneDetail.tsx`, `HabitatBreedingPanel.tsx`, `src/views/HabitatsView.tsx`, `PcHubView.tsx`, `src/App.tsx`, `tests/engine/breedingZonesV2.test.ts`):**
+  - Un único canvas ligero `480×160` montado solo al inspeccionar una zona concreta (rendimiento óptimo en iOS Safari).
+  - Suite Vitest ampliada a **107/107 tests** en verde (`15/15` archivos).
+
+### 3. Resultado Operativo
+- El Paso 44 queda cerrado y fusionado en `main` en `v0.45.0` (`eslint` 0/0, `vitest` 107/107 y `tsc -b && vite build` PWA 53 entradas en verde).

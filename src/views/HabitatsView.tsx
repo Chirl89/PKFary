@@ -4,7 +4,11 @@ import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateIvPercent,
   calculateVisitorCaptureReward,
+  evaluateBreedingZoneStatus,
+  getHabitatBreedingEggs,
+  getHabitatBreedingZones,
   getHabitatCapacityForLevel,
+  getHabitatIncubatorCount,
   getHabitatUpgradeCost,
   getLockedHabitatCompatibleStats,
   getNextHabitatUnlockCost,
@@ -20,10 +24,12 @@ import {
   type LockedHabitatCompatibleStats,
   type PokemonExposureWarning,
   type SafariEconomySnapshot,
+  type StartExpeditionOptions,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { HabitatCaptureRecord, HabitatId, PokemonInstance, SaveState } from '../types';
 import { formatDuration, formatMoney } from '../utils/formatters';
+import { HabitatBreedingPanel } from '../components/HabitatBreedingPanel';
 import { HabitatScene } from '../components/HabitatScene';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeBadge } from '../components/TypeBadge';
@@ -33,6 +39,9 @@ interface HabitatsViewProps {
   state: SaveState;
   economy: SafariEconomySnapshot;
   store: GameStore;
+  hasActiveExpedition: boolean;
+  onStartMateSearch: (zoneId: string, options: StartExpeditionOptions) => boolean;
+  onGoToActiveExpedition: () => void;
   onInspectFamily: (familyId: number) => void;
 }
 
@@ -40,6 +49,9 @@ export function HabitatsView({
   state,
   economy,
   store,
+  hasActiveExpedition,
+  onStartMateSearch,
+  onGoToActiveExpedition,
   onInspectFamily,
 }: HabitatsViewProps) {
   const orderedHabitatIds = useMemo(() => getOrderedHabitatIds(state), [state]);
@@ -49,6 +61,7 @@ export function HabitatsView({
     () => getOrderedUnlockedHabitatIds(state)[0] ?? HABITATS[0].id,
   );
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
+  const [habitatSubView, setHabitatSubView] = useState<'safari' | 'breeding'>('safari');
   const [isMobileDropdownOpen, setIsMobileDropdownOpen] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
   const [confirmHouse, setConfirmHouse] = useState<{
@@ -145,6 +158,24 @@ export function HabitatsView({
       ? getHabitatCapacityForLevel(selectedState.level + 1)
       : selectedState.capacity;
   const nextCapacityGain = Math.max(0, nextLevelCapacity - selectedState.capacity);
+
+  const selectedBreedingMeta = useMemo(() => {
+    if (!selectedState.unlocked) return null;
+    const zones = getHabitatBreedingZones(selectedState);
+    const occupied = zones.filter((z) => z.groupId !== null).length;
+    const eggsCount = getHabitatBreedingEggs(state, selectedHabitatId).length;
+    const incCap = getHabitatIncubatorCount(selectedState);
+    const hasAttention = zones.some(
+      (z) => evaluateBreedingZoneStatus(state, selectedHabitatId, z).needsAttention,
+    );
+    return {
+      zonesCount: zones.length,
+      occupied,
+      eggsCount,
+      incCap,
+      hasAttention,
+    };
+  }, [selectedHabitatId, selectedState, state]);
 
   return (
     <section className="space-y-4 lg:grid lg:grid-cols-[296px_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
@@ -507,6 +538,61 @@ export function HabitatsView({
       <div className="min-w-0">
       {selectedState.unlocked ? (
         <div className="space-y-4">
+          {/* Selector de subvista dentro del área: Vista Safari vs. Zonas de Cría */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 p-2">
+            <div className="flex items-center gap-2 px-1">
+              <TypeIcon type={selectedConfig.type} size={20} />
+              <span className="text-xs font-bold text-white">{selectedConfig.name}</span>
+              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                Nv.{selectedState.level}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setHabitatSubView('safari')}
+                className={`min-h-10 rounded-xl px-3 text-xs font-bold transition ${
+                  habitatSubView === 'safari'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500 hover:text-white'
+                }`}
+              >
+                🌿 Safari ({selectedState.pokemonUids.length}/{selectedState.capacity})
+              </button>
+              <button
+                type="button"
+                onClick={() => setHabitatSubView('breeding')}
+                className={`relative min-h-10 rounded-xl px-3 text-xs font-bold transition ${
+                  habitatSubView === 'breeding'
+                    ? 'bg-indigo-500 text-white'
+                    : 'border border-slate-700 bg-slate-950 text-slate-300 hover:border-indigo-400/60 hover:text-white'
+                }`}
+              >
+                🧬 Zonas de Cría ({selectedBreedingMeta?.occupied ?? 0}/
+                {selectedBreedingMeta?.zonesCount ?? 1}) · 🥚{selectedBreedingMeta?.eggsCount ?? 0}/
+                {selectedBreedingMeta?.incCap ?? 2}
+                {selectedBreedingMeta?.hasAttention && (
+                  <span
+                    className="ml-1.5 inline-block h-2 w-2 rounded-full bg-amber-400"
+                    aria-label="Requiere atención"
+                  />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {habitatSubView === 'breeding' ? (
+            <HabitatBreedingPanel
+              key={selectedHabitatId}
+              habitatId={selectedHabitatId}
+              state={state}
+              store={store}
+              hasActiveExpedition={hasActiveExpedition}
+              onStartMateSearch={onStartMateSearch}
+              onGoToActiveExpedition={onGoToActiveExpedition}
+            />
+          ) : (
+            <>
           <HabitatScene
             habitat={selectedConfig}
             pokemonList={housedPokemon}
@@ -926,6 +1012,8 @@ export function HabitatsView({
               </div>
             );
           })()}
+            </>
+          )}
         </div>
       ) : (
         /* Tarjeta de desbloqueo de hábitat bloqueado */

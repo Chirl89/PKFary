@@ -2,6 +2,7 @@ export * from './constants';
 export * from './rng';
 export * from './pokemonFactory';
 export * from './habitatEngine';
+export * from './breedingZoneEngine';
 export * from './breedingEngine';
 export * from './incubationEngine';
 export * from './evolutionEngine';

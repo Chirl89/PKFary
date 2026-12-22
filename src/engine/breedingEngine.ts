@@ -8,7 +8,9 @@ import {
 } from '../data/speciesCatalog';
 import {
   NATURES,
+  type BreedingZoneState,
   type Egg,
+  type HabitatId,
   type Ivs,
   type NatureId,
   type PokemonInstance,
@@ -21,13 +23,21 @@ import {
   BOTH_SHINY_PARENTS_CHANCE,
   BREEDING_CYCLE_SECONDS,
   BREEDING_PARENT_INHERIT_CHANCE,
+  BREEDING_PRODUCTION_RATIO,
   INCUBATION_SECONDS,
   IV_INHERITED_PER_PARENT,
   IV_KEYS,
   IV_VARIATION_CHANCE,
   IV_VARIATION_MAX_DELTA,
+  MAX_BACKLOG_PER_GROUP,
   ONE_SHINY_PARENT_CHANCE,
 } from './constants';
+import {
+  computeBreedingPairKey,
+  getHabitatBreedingEggs,
+  getHabitatBreedingZones,
+  getHabitatIncubatorCount,
+} from './breedingZoneEngine';
 import { getGroupBacklogStats } from './habitatEngine';
 import {
   clampIv,
@@ -388,11 +398,118 @@ export function processBreedingTick(
   }
 
   const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+  const nextHabitats = { ...state.habitats };
   const nextConfigs: Record<number, SpeciesBreedingConfig> = { ...state.speciesConfigs };
   const nextEggs = [...state.eggs];
   const eggsCreated: Egg[] = [];
+  let habitatsChanged = false;
   let configsChanged = false;
 
+  // 1. Zonas de Cría por hábitat (esquema v2: Afinidad 60 % + Cría 40 % e incubadoras por hábitat)
+  const habitatIds = (Object.keys(state.habitats) as HabitatId[]).sort();
+  for (const habitatId of habitatIds) {
+    const habitat = state.habitats[habitatId];
+    if (!habitat?.unlocked) continue;
+    const zones = getHabitatBreedingZones(habitat);
+    const incubatorCap = getHabitatIncubatorCount(habitat);
+    let habitatEggsCount = getHabitatBreedingEggs({ ...state, eggs: nextEggs }, habitatId).length;
+    let zonesChanged = false;
+
+    const nextZones: BreedingZoneState[] = zones.map((zone) => {
+      if (zone.groupId === null || zone.breederUids.length < 2) {
+        return zone;
+      }
+
+      const breeders = zone.breederUids
+        .map((uid) => pokemonByUid.get(uid))
+        .filter((p): p is PokemonInstance => Boolean(p && p.location === 'breeding'));
+      const pairs = findValidBreedingPairs(breeders);
+      if (pairs.length === 0) {
+        return zone;
+      }
+
+      const groupSpecies = getSpeciesById(zone.groupId);
+      if (!groupSpecies) return zone;
+
+      // Comprobar pausas: incubadoras del hábitat llenas o cola de la zona llena
+      const queueMons = zone.queueUids
+        .map((uid) => pokemonByUid.get(uid))
+        .filter((p): p is PokemonInstance => Boolean(p));
+      const untouchableCount = queueMons.filter(
+        (m) => m.isShiny && !zone.autoReleaseShinies,
+      ).length;
+      const waitingEvoCount = queueMons.filter((m) => {
+        const sp = getSpeciesById(m.speciesId);
+        return sp && !sp.isFinalStage;
+      }).length;
+
+      const isPaused =
+        habitatEggsCount >= incubatorCap ||
+        (!zone.autoRelease && queueMons.length >= MAX_BACKLOG_PER_GROUP) ||
+        (zone.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) ||
+        (zone.autoRelease &&
+          zone.autoReleaseFinalStageOnly &&
+          untouchableCount + waitingEvoCount >= MAX_BACKLOG_PER_GROUP &&
+          waitingEvoCount > 0);
+
+      if (isPaused) {
+        return zone;
+      }
+
+      const [parentA, parentB] = pairs[0];
+      const hasDitto =
+        Boolean(getSpeciesById(parentA.speciesId)?.isDitto) ||
+        Boolean(getSpeciesById(parentB.speciesId)?.isDitto);
+      const pairKey = computeBreedingPairKey(zone.breederUids);
+      const affinityReady =
+        !hasDitto && zone.affinityEstablished && zone.affinityPairKey === pairKey;
+
+      const fullCycleSeconds = BREEDING_CYCLE_SECONDS[getLineGrowthTier(groupSpecies.id)];
+      const requiredSeconds = affinityReady
+        ? fullCycleSeconds * BREEDING_PRODUCTION_RATIO
+        : fullCycleSeconds;
+
+      const nextProgress = (zone.breedingProgress ?? 0) + dtSeconds;
+
+      if (nextProgress >= requiredSeconds) {
+        const egg = createEggFromParents(parentA, parentB, rng);
+        egg.habitatId = habitatId;
+        egg.breedingZoneId = zone.id;
+        nextEggs.push(egg);
+        eggsCreated.push(egg);
+        habitatEggsCount += 1;
+        zonesChanged = true;
+
+        return {
+          ...zone,
+          breedingProgress: 0,
+          // Parejas naturales conservan la afinidad tras completar el primer ciclo; Ditto nunca.
+          affinityEstablished: !hasDitto,
+          affinityPairKey: !hasDitto ? pairKey : undefined,
+        };
+      }
+
+      if (nextProgress !== zone.breedingProgress) {
+        zonesChanged = true;
+        return {
+          ...zone,
+          breedingProgress: nextProgress,
+        };
+      }
+
+      return zone;
+    });
+
+    if (zonesChanged) {
+      nextHabitats[habitatId] = {
+        ...habitat,
+        breedingZones: nextZones,
+      };
+      habitatsChanged = true;
+    }
+  }
+
+  // 2. Retrocompatibilidad para tests unitarios que pueblan `speciesConfigs` directamente
   const groupIds = Object.keys(state.speciesConfigs)
     .map(Number)
     .sort((a, b) => a - b);
@@ -403,7 +520,7 @@ export function processBreedingTick(
 
     const breeders = config.breederUids
       .map((uid) => pokemonByUid.get(uid))
-      .filter((p): p is PokemonInstance => Boolean(p && p.location === 'breeding'));
+      .filter((p): p is PokemonInstance => Boolean(p && p.location === 'breeding' && !p.breedingZoneId));
 
     const pairs = findValidBreedingPairs(breeders);
     if (pairs.length === 0) continue;
@@ -411,9 +528,6 @@ export function processBreedingTick(
     const groupSpecies = getSpeciesById(groupId);
     if (!groupSpecies) continue;
 
-    // 1 incubadora dedicada por línea evolutiva:
-    // - Si ya hay un huevo de cría incubando (`incubating`), la pareja lo incuba y NO avanza la cría (0 %).
-    // - Si el backlog alcanzó el tope (`backlog_full` / `untouchables_full`), queda detenida en 0 %.
     const backlogStats = getGroupBacklogStats(state, groupId, nextEggs);
     if (backlogStats.pauseReason !== null) {
       if ((config.breedingProgress ?? 0) !== 0) {
@@ -435,7 +549,6 @@ export function processBreedingTick(
       nextEggs.push(egg);
       eggsCreated.push(egg);
 
-      // Al poner el huevo, la pareja pasa a incubarlo y el progreso de cría vuelve a 0 %
       if ((config.breedingProgress ?? 0) !== 0) {
         nextConfigs[groupId] = {
           ...config,
@@ -452,15 +565,16 @@ export function processBreedingTick(
     }
   }
 
-  if (!configsChanged && eggsCreated.length === 0) {
+  if (!habitatsChanged && !configsChanged && eggsCreated.length === 0) {
     return { state, eggsCreated };
   }
 
   return {
     state: {
       ...state,
+      habitats: habitatsChanged ? nextHabitats : state.habitats,
       eggs: nextEggs,
-      speciesConfigs: nextConfigs,
+      speciesConfigs: configsChanged ? nextConfigs : state.speciesConfigs,
     },
     eggsCreated,
   };

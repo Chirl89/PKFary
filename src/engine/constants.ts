@@ -1,4 +1,4 @@
-import type { GrowthTier, Ivs } from '../types';
+import type { GrowthTier, HabitatId, Ivs } from '../types';
 
 export const IV_KEYS: readonly (keyof Ivs)[] = [
   'hp',
@@ -60,6 +60,57 @@ export const HABITAT_CAPACITY_BY_LEVEL: readonly number[] = [
 export const HABITAT_CAPACITY_PER_UPGRADE = 6;
 export const HABITAT_INCOME_BONUS_PER_LEVEL = 0.15;
 
+/** Zonas de Cría e Incubadoras iniciales gratuitas al desbloquear cualquier hábitat (Nv. 1). */
+export const INITIAL_BREEDING_ZONES_PER_HABITAT = 1;
+export const INITIAL_INCUBATORS_PER_HABITAT = 2;
+
+/** Límite máximo de Zonas de Cría comprables en cada hábitat según su nivel (Nv. 1 → 10). */
+export const MAX_BREEDING_ZONES_BY_LEVEL: readonly number[] = [
+  2, 3, 4, 5, 6, 7, 8, 9, 10, 12,
+] as const;
+
+/** Límite máximo de Incubadoras comprables en cada hábitat según su nivel (siempre 2× zonas de cría). */
+export const MAX_INCUBATORS_BY_LEVEL: readonly number[] = [
+  4, 6, 8, 10, 12, 14, 16, 18, 20, 24,
+] as const;
+
+/**
+ * Coste de añadir una nueva Zona de Cría dentro de un hábitat (de la 2.ª a la 12.ª),
+ * siempre sensiblemente inferior al coste de la siguiente mejora de nivel del hábitat.
+ */
+export const BREEDING_ZONE_UNLOCK_COSTS: readonly number[] = [
+  2500, 6000, 12000, 20000, 32000, 48000, 68000, 95000, 130000, 175000, 230000,
+] as const;
+
+/**
+ * Coste de añadir una nueva Incubadora dentro de un hábitat (de la 3.ª a la 24.ª),
+ * siempre más económica que una Zona de Cría equivalente.
+ */
+export const INCUBATOR_UNLOCK_COSTS: readonly number[] = [
+  1000, 1500, 2500, 3500, 5000, 6500, 8500, 10500, 13500, 16500, 20000,
+  24000, 29000, 34000, 40000, 47000, 55000, 64000, 75000, 88000, 100000, 115000,
+] as const;
+
+/**
+ * Tabla genérica de evoluciones determinadas por el hábitat de entorno.
+ * Estrenada en Paso 44 con Eevee (#133); lista para ampliar en Paso 47 con formas regionales/duales.
+ */
+export const HABITAT_EVOLUTION_RULES: Readonly<
+  Record<number, Readonly<Partial<Record<HabitatId, number>>>>
+> = {
+  // Eevee (#133): evoluciona según el hábitat elemental donde crece; en Normal espera.
+  133: {
+    agua: 134, // Vaporeon
+    electrico: 135, // Jolteon
+    fuego: 136, // Flareon
+    psiquico: 196, // Espeon
+    siniestro: 197, // Umbreon
+    planta: 470, // Leafeon
+    hielo: 471, // Glaceon
+    hada: 750, // Sylveon
+  },
+} as const;
+
 /** Factor de escala global de la economía en ₽ (10 = resolución ×10 respecto a v0.8–v0.34). */
 export const ECONOMY_SCALE = 10;
 /** Dinero inicial en ₽ de una partida nueva. */
@@ -105,13 +156,23 @@ export const IV_VARIATION_MAX_DELTA = 5;
 /** Probabilidad de heredar naturaleza/habilidad de cada progenitor (40 % A / 40 % B / 20 % aleatoria). */
 export const BREEDING_PARENT_INHERIT_CHANCE = 0.4;
 
-/** Ciclos de cría ágiles en segundos (8 min fast → 4 h legendary). */
+/** Fracción del ciclo de cría dedicada a la Fase de Afinidad (60 % en 3 etapas) y a la Cría (40 %). */
+export const BREEDING_AFFINITY_RATIO = 0.6;
+export const BREEDING_PRODUCTION_RATIO = 0.4;
+export const BREEDING_AFFINITY_STAGES = 3;
+
+/**
+ * Ciclos completos de cría (100 % = 60 % afinidad + 40 % cría = 1,25 × incubación):
+ * - Con afinidad ganada (pareja natural establecida): solo recorre el 40 % (= 0,5 × incubación),
+ *   manteniendo 2 incubadoras al 100 % de aprovechamiento continuo sin tiempos muertos.
+ * - Primer huevo o pareja con Ditto: recorre el 100 % completo.
+ */
 export const BREEDING_CYCLE_SECONDS: Readonly<Record<GrowthTier, number>> = {
-  fast: 480,
-  normal: 840,
-  slow: 1500,
-  special: 2400,
-  legendary: 14_400,
+  fast: 375, // 225 s afinidad + 150 s cría (½ de 300 s)
+  normal: 750, // 450 s afinidad + 300 s cría (½ de 600 s)
+  slow: 1500, // 900 s afinidad + 600 s cría (½ de 1200 s)
+  special: 2250, // 1350 s afinidad + 900 s cría (½ de 1800 s)
+  legendary: 13_500, // 8100 s afinidad + 5400 s cría (½ de 10800 s)
 };
 
 /** Tiempos de incubación ágiles en segundos (5 min fast → 3 h legendary). */
@@ -131,8 +192,9 @@ export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
   legendary: 2.2,
 };
 
-/** Factor de velocidad de XP en Zona de Cría (1: los reproductores suben de nivel al mismo ritmo que en PC/Hábitat). */
+/** Factor de velocidad de XP en Zona de Cría y su cola de espera (`1×` protegida; PC general = `0×`). */
 export const BREEDING_XP_RATE_FACTOR = 1;
+export const PC_XP_RATE_FACTOR = 0;
 
 /** Probabilidades base de captura por Safari Ball (compartidas entre jugador y visitantes). */
 export const BASE_CATCH_BY_TIER: Readonly<Record<GrowthTier, number>> = {

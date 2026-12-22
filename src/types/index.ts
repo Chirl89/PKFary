@@ -149,12 +149,36 @@ export interface HabitatCaptureRecord {
   specialPointsEarned: number;
 }
 
+export interface BreedingZoneState {
+  id: string;
+  /** Grupo de especie asignado a esta Zona de Cría (etapa final o base sin rama), o `null` si está libre. */
+  groupId: number | null;
+  /** Hasta 2 Pokémon en la zona de cría (pareja ♂/♀ o Ditto; admite pre-evoluciones en crecimiento). */
+  breederUids: string[];
+  /** Hasta 5 Pokémon en la cola de evaluación/crecimiento de esta Zona de Cría (1× XP protegida). */
+  queueUids: string[];
+  /** Progreso acumulado (segundos) del ciclo actual (Afinidad 60 % + Cría 40 %). */
+  breedingProgress: number;
+  /** `true` si la pareja natural actual ya completó su Afinidad (Ditto nunca la conserva). */
+  affinityEstablished: boolean;
+  /** Clave ordenada de UIDs de la pareja que estableció afinidad. */
+  affinityPairKey?: string;
+  /** Opciones de autosuelta locales de esta Zona de Cría (destino = propio hábitat + fallback). */
+  autoRelease: boolean;
+  autoReleaseShinies: boolean;
+  autoReleaseFinalStageOnly: boolean;
+}
+
 export interface HabitatState {
   id: HabitatId;
   unlocked: boolean;
   level: number;
   capacity: number;
   pokemonUids: string[];
+  /** Zonas de Cría compradas/activas en este hábitat (Nv. 1 empieza con 1). */
+  breedingZones?: BreedingZoneState[];
+  /** Número de incubadoras compradas/activas en este hábitat (Nv. 1 empieza con 2). */
+  incubatorCount?: number;
   /** 10 últimas capturas de visitantes en este hábitat (más reciente primero). */
   recentVisitorCaptures?: HabitatCaptureRecord[];
   /** Top 10 capturas más caras de visitantes en este hábitat. */
@@ -173,9 +197,11 @@ export interface PokemonInstance {
   isShiny: boolean;
   location: PokemonLocation;
   habitatId: HabitatId | null;
+  /** ID de la Zona de Cría si está en `breeding` o en la cola `evaluation` de esa zona. */
+  breedingZoneId?: string | null;
   inheritedBranchId?: number;
   pendingEvolution?: boolean;
-  /** ID de la zona de expedición donde fue capturado (opcional, retrocompatible con v1). */
+  /** ID de la zona de expedición donde fue capturado (opcional). */
   capturedZoneId?: string;
   /** Marcado en cola de Reserva esperando hueco o desbloqueo de un hábitat compatible. */
   pendingAutoRelease?: boolean;
@@ -196,6 +222,10 @@ export interface Egg {
   uid: string;
   speciesId: number;
   inheritedBranchId?: number;
+  /** Hábitat cuya incubadora aloja este huevo (cuando `source === 'breeding'`). */
+  habitatId?: HabitatId | null;
+  /** Zona de Cría de origen del huevo para enrutar la cría a su cola al eclosionar. */
+  breedingZoneId?: string | null;
   ivs: Ivs;
   nature: NatureId;
   ability: string;

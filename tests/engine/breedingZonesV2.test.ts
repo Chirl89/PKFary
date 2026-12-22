@@ -1,0 +1,365 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assignPokemonToBreedingZone,
+  BREEDING_CYCLE_SECONDS,
+  BREEDING_PRODUCTION_RATIO,
+  buyHabitatBreedingZone,
+  buyHabitatIncubator,
+  clearBreedingZone,
+  createPokemonInstance,
+  createSeededRng,
+  evaluateBreedingZoneStatus,
+  findBreedingZone,
+  getHabitatBreedingEggs,
+  getHabitatBreedingZones,
+  getHabitatEvolutionPreview,
+  getHabitatIncubatorCount,
+  getPokemonExposureWarning,
+  INCUBATION_SECONDS,
+  processBreedingTick,
+  processIncubationTick,
+  processLevelingAndEvolutionTick,
+  replaceBreederInBreedingZone,
+  updateBreedingZoneOptions,
+} from '../../src/engine';
+import { compareLocalAndRemoteSave } from '../../src/persistence/cloudSaveRepository';
+import {
+  createInitialSaveState,
+  CURRENT_SAVE_VERSION,
+  importSaveJson,
+} from '../../src/persistence/localSaveRepository';
+import type { SaveState } from '../../src/types';
+
+describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eevee y saveVersion: 2', () => {
+  it('inicia cada hábitat en Nv. 1 con 1 Zona de Cría y 2 Incubadoras y respeta límites al comprar', () => {
+    let state: SaveState = {
+      ...createInitialSaveState('planta'),
+      money: 100_000,
+    };
+
+    expect(getHabitatBreedingZones(state.habitats.planta)).toHaveLength(1);
+    expect(getHabitatIncubatorCount(state.habitats.planta)).toBe(2);
+
+    // En Nv. 1 puede comprar hasta 2 Zonas de Cría (2.500 ₽)
+    const buyZone1 = buyHabitatBreedingZone(state, 'planta');
+    expect(buyZone1.ok).toBe(true);
+    if (!buyZone1.ok) return;
+    state = buyZone1.state;
+    expect(getHabitatBreedingZones(state.habitats.planta)).toHaveLength(2);
+    expect(state.money).toBe(97_500);
+
+    // Una 3.ª Zona de Cría en Nv. 1 debe rechazarse por límite de nivel
+    const buyZoneOverCap = buyHabitatBreedingZone(state, 'planta');
+    expect(buyZoneOverCap.ok).toBe(false);
+
+    // En Nv. 1 puede comprar hasta 4 Incubadoras (1.000 + 1.500 ₽)
+    const buyInc1 = buyHabitatIncubator(state, 'planta');
+    expect(buyInc1.ok).toBe(true);
+    if (!buyInc1.ok) return;
+    const buyInc2 = buyHabitatIncubator(buyInc1.state, 'planta');
+    expect(buyInc2.ok).toBe(true);
+    if (!buyInc2.ok) return;
+    expect(getHabitatIncubatorCount(buyInc2.state.habitats.planta)).toBe(4);
+    expect(buyHabitatIncubator(buyInc2.state, 'planta').ok).toBe(false);
+  });
+
+  it('aplica Afinidad 60 % + Cría 40 % (= ½ incubación) en parejas naturales y nunca omite afinidad con Ditto', () => {
+    const rng = createSeededRng(4401);
+    const male = createPokemonInstance(
+      { speciesId: 12, level: 20, gender: 'M', location: 'pc', habitatId: null },
+      rng,
+    );
+    const female = createPokemonInstance(
+      { speciesId: 12, level: 20, gender: 'F', location: 'pc', habitatId: null },
+      rng,
+    );
+    const ditto = createPokemonInstance(
+      { speciesId: 132, level: 20, gender: null, location: 'pc', habitatId: null },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState('bicho'),
+      pokemon: [male, female, ditto],
+    };
+    const zoneId = getHabitatBreedingZones(state.habitats.bicho)[0].id;
+
+    const r1 = assignPokemonToBreedingZone(state, 'bicho', zoneId, male.uid, 'breeder');
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
+    const r2 = assignPokemonToBreedingZone(r1.state, 'bicho', zoneId, female.uid, 'breeder');
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    state = r2.state;
+
+    // Butterfree es tier `fast`: ciclo completo = 375 s (225 s afinidad + 150 s cría = ½ de 300 s incubación)
+    expect(BREEDING_CYCLE_SECONDS.fast * BREEDING_PRODUCTION_RATIO).toBe(
+      INCUBATION_SECONDS.fast / 2,
+    );
+
+    // A los 100 s debe estar en fase de Afinidad (etapa 2/3) sin huevo aún
+    const t1 = processBreedingTick(state, 100, rng);
+    expect(t1.eggsCreated).toHaveLength(0);
+    const st1 = evaluateBreedingZoneStatus(
+      t1.state,
+      'bicho',
+      findBreedingZone(t1.state, 'bicho', zoneId)!,
+    );
+    expect(st1.phase).toBe('affinity');
+    expect(st1.affinityStage).toBe(2);
+
+    // Con 275 s más (total 375 s) pone el 1.er huevo y consolida Afinidad
+    const t2 = processBreedingTick(t1.state, 275, rng);
+    expect(t2.eggsCreated).toHaveLength(1);
+    expect(getHabitatBreedingEggs(t2.state, 'bicho')).toHaveLength(1);
+    const zoneAfterFirst = findBreedingZone(t2.state, 'bicho', zoneId)!;
+    expect(zoneAfterFirst.affinityEstablished).toBe(true);
+
+    // Con afinidad ganada, el 2.º huevo sale en solo 150 s (40 % = ½ incubación) ocupando la 2.ª incubadora
+    const t3 = processBreedingTick(t2.state, 150, rng);
+    expect(t3.eggsCreated).toHaveLength(1);
+    expect(getHabitatBreedingEggs(t3.state, 'bicho')).toHaveLength(2);
+
+    // Con 2/2 incubadoras llenas en el hábitat, la cría se pausa aunque pasen 300 s
+    const tPaused = processBreedingTick(t3.state, 300, rng);
+    expect(tPaused.eggsCreated).toHaveLength(0);
+    const stPaused = evaluateBreedingZoneStatus(
+      tPaused.state,
+      'bicho',
+      findBreedingZone(tPaused.state, 'bicho', zoneId)!,
+    );
+    expect(stPaused.pauseReason).toBe('incubators_full');
+
+    // Al sustituir a la hembra por Ditto, la afinidad se reinicia y Ditto SIEMPRE tarda 375 s (nunca 150 s)
+    const hatched = processIncubationTick(tPaused.state, INCUBATION_SECONDS.fast, rng);
+    expect(hatched.hatched).toHaveLength(2);
+    const swapped = replaceBreederInBreedingZone(
+      hatched.state,
+      'bicho',
+      zoneId,
+      ditto.uid,
+      female.uid,
+    );
+    expect(swapped.ok).toBe(true);
+    if (!swapped.ok) return;
+
+    const dittoFirst = processBreedingTick(swapped.state, 375, rng);
+    expect(dittoFirst.eggsCreated).toHaveLength(1);
+    expect(findBreedingZone(dittoFirst.state, 'bicho', zoneId)!.affinityEstablished).toBe(false);
+
+    // En el 2.º huevo con Ditto, 150 s NO bastan (sigue necesitando 375 s)
+    const dittoSecondEarly = processBreedingTick(dittoFirst.state, 150, rng);
+    expect(dittoSecondEarly.eggsCreated).toHaveLength(0);
+  });
+
+  it('otorga 0× XP en PC y 1× XP en Zona de Cría, y evoluciona Eevee según el hábitat (con vista previa sin spoilers)', () => {
+    const rng = createSeededRng(4402);
+    const eeveePc = createPokemonInstance(
+      { speciesId: 133, level: 24, gender: 'M', location: 'pc', habitatId: null },
+      rng,
+    );
+    const eeveeWater = createPokemonInstance(
+      { speciesId: 133, level: 24, gender: 'F', location: 'pc', habitatId: null },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState('agua'),
+      pokemon: [eeveePc, eeveeWater],
+      discoveredSpeciesIds: [133],
+    };
+    const waterZoneId = getHabitatBreedingZones(state.habitats.agua)[0].id;
+
+    // Antes de descubrir Vaporeon (#134), la vista previa oculta el nombre (`isDiscovered: false`)
+    const previewBefore = getHabitatEvolutionPreview(133, 'agua', state.discoveredSpeciesIds);
+    expect(previewBefore).toEqual({
+      targetSpeciesId: 134,
+      targetName: 'Vaporeon',
+      isDiscovered: false,
+    });
+
+    const assigned = assignPokemonToBreedingZone(
+      state,
+      'agua',
+      waterZoneId,
+      eeveeWater.uid,
+      'breeder',
+    );
+    expect(assigned.ok).toBe(true);
+    if (!assigned.ok) return;
+    state = assigned.state;
+
+    // Simulamos suficiente tiempo para subir varios niveles
+    const evoRes = processLevelingAndEvolutionTick(state, 5000, rng);
+    const pcAfter = evoRes.state.pokemon.find((p) => p.uid === eeveePc.uid)!;
+    const waterAfter = evoRes.state.pokemon.find((p) => p.uid === eeveeWater.uid)!;
+
+    // En PC no sube nada de nivel (0× XP)
+    expect(pcAfter.level).toBe(24);
+    expect(pcAfter.speciesId).toBe(133);
+
+    // En la Zona de Cría de Agua sube de nivel y evoluciona automáticamente a Vaporeon (#134)
+    expect(waterAfter.speciesId).toBe(134);
+    expect(findBreedingZone(evoRes.state, 'agua', waterZoneId)!.groupId).toBe(134);
+    expect(
+      getHabitatEvolutionPreview(133, 'agua', evoRes.state.discoveredSpeciesIds)?.isDiscovered,
+    ).toBe(true);
+
+    // Vaciar la zona devuelve de forma segura el Pokémon al PC
+    const cleared = clearBreedingZone(evoRes.state, 'agua', waterZoneId);
+    expect(cleared.ok).toBe(true);
+    if (!cleared.ok) return;
+    expect(cleared.state.pokemon.find((p) => p.uid === eeveeWater.uid)!.location).toBe('pc');
+  });
+
+  it('retiene pre-evoluciones de doble tipo en la cola de autosuelta hasta evolucionar (Charmander en Volador)', () => {
+    const rng = createSeededRng(4403);
+    const charizardM = createPokemonInstance(
+      {
+        speciesId: 6,
+        level: 40,
+        gender: 'M',
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+        location: 'pc',
+        habitatId: null,
+      },
+      rng,
+    );
+    const charmander = createPokemonInstance(
+      {
+        speciesId: 4,
+        level: 35,
+        gender: 'M',
+        ivs: { hp: 5, atk: 5, def: 5, spa: 5, spd: 5, spe: 5 },
+        location: 'pc',
+        habitatId: null,
+      },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState('volador'),
+      pokemon: [charizardM, charmander],
+    };
+    const zoneId = getHabitatBreedingZones(state.habitats.volador)[0].id;
+
+    state = assignPokemonToBreedingZone(state, 'volador', zoneId, charizardM.uid, 'breeder').ok
+      ? (assignPokemonToBreedingZone(state, 'volador', zoneId, charizardM.uid, 'breeder') as {
+          ok: true;
+          state: SaveState;
+        }).state
+      : state;
+    state = (
+      assignPokemonToBreedingZone(state, 'volador', zoneId, charmander.uid, 'queue') as {
+        ok: true;
+        state: SaveState;
+      }
+    ).state;
+
+    // Activamos autoRelease: Charmander (Fuego) aún NO es Volador -> debe esperar en cola
+    const optRes = updateBreedingZoneOptions(state, 'volador', zoneId, { autoRelease: true });
+    expect(optRes.ok).toBe(true);
+    if (!optRes.ok) return;
+    state = optRes.state;
+    expect(state.pokemon.find((p) => p.uid === charmander.uid)!.location).toBe('evaluation');
+
+    // Al subir de nivel evoluciona a Charmeleon -> Charizard (Fuego/Volador) y pasa automáticamente al hábitat Volador
+    const evoRes = processLevelingAndEvolutionTick(state, 5000, rng);
+    const evolved = evoRes.state.pokemon.find((p) => p.uid === charmander.uid)!;
+    expect(evolved.speciesId).toBe(6);
+    expect(evolved.location).toBe('habitat');
+    expect(evolved.habitatId).toBe('volador');
+  });
+
+  it('fuerza saveVersion: 2 descartando partidas legacy v1 en local y nube', () => {
+    expect(CURRENT_SAVE_VERSION).toBe(2);
+    const v2Save = createInitialSaveState('planta');
+    const v1Legacy: SaveState = { ...v2Save, saveVersion: 1 };
+
+    const importedV1 = importSaveJson(JSON.stringify(v1Legacy));
+    expect(importedV1.ok).toBe(false);
+
+    const importedV2 = importSaveJson(JSON.stringify(v2Save));
+    expect(importedV2.ok).toBe(true);
+
+    expect(compareLocalAndRemoteSave(v2Save, v1Legacy, { preferNewer: true })).toBe('local_newer');
+  });
+
+  it('evalúa mejor reproductor solo dentro de su Zona de Cría y último del género en todas las zonas + PC', () => {
+    const rng = createSeededRng(4405);
+    const z1Male = createPokemonInstance(
+      {
+        speciesId: 6,
+        level: 40,
+        gender: 'M',
+        ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
+        nature: 'Seria',
+        location: 'pc',
+      },
+      rng,
+    );
+    const z1BetterMaleInQueue = createPokemonInstance(
+      {
+        speciesId: 6,
+        level: 40,
+        gender: 'M',
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+        nature: 'Seria',
+        location: 'pc',
+      },
+      rng,
+    );
+    const z2Male = createPokemonInstance(
+      {
+        speciesId: 6,
+        level: 40,
+        gender: 'M',
+        ivs: { hp: 12, atk: 12, def: 12, spa: 12, spd: 12, spe: 12 },
+        nature: 'Seria',
+        location: 'pc',
+      },
+      rng,
+    );
+    const onlyFemaleInZ1 = createPokemonInstance(
+      {
+        speciesId: 6,
+        level: 40,
+        gender: 'F',
+        ivs: { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 },
+        nature: 'Seria',
+        location: 'pc',
+      },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState('fuego'),
+      money: 50_000,
+      pokemon: [z1Male, z1BetterMaleInQueue, z2Male, onlyFemaleInZ1],
+    };
+    const bought = buyHabitatBreedingZone(state, 'fuego');
+    expect(bought.ok).toBe(true);
+    if (!bought.ok) return;
+    state = bought.state;
+
+    const [zone1, zone2] = getHabitatBreedingZones(state.habitats.fuego);
+    state = (assignPokemonToBreedingZone(state, 'fuego', zone1.id, z1Male.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'fuego', zone1.id, z1BetterMaleInQueue.uid, 'queue') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'fuego', zone1.id, onlyFemaleInZ1.uid, 'queue') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'fuego', zone2.id, z2Male.uid, 'breeder') as { ok: true; state: SaveState }).state;
+
+    const st1 = evaluateBreedingZoneStatus(state, 'fuego', findBreedingZone(state, 'fuego', zone1.id)!);
+    const st2 = evaluateBreedingZoneStatus(state, 'fuego', findBreedingZone(state, 'fuego', zone2.id)!);
+
+    // Zona 1 SÍ detecta el macho mejor en su propia cola; Zona 2 NO ve el de Zona 1
+    expect(st1.betterMaleCandidate?.uid).toBe(z1BetterMaleInQueue.uid);
+    expect(st1.candidateUpgrades[z1BetterMaleInQueue.uid]?.replacesUid).toBe(z1Male.uid);
+    expect(st2.betterMaleCandidate).toBeNull();
+
+    // Aviso de último del género evalúa todas las zonas + PC:
+    // - La hembra única sí dispara aviso `last_of_gender`
+    // - El macho de Zona 1 NO dispara aviso porque existen otros machos en Zona 1/Zona 2
+    expect(getPokemonExposureWarning(state, onlyFemaleInZ1.uid, 'habitat')?.kind).toBe('last_of_gender');
+    expect(getPokemonExposureWarning(state, z1BetterMaleInQueue.uid, 'habitat')).toBeNull();
+  });
+});
