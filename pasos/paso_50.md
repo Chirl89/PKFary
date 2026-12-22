@@ -1,7 +1,7 @@
 # Paso 50.0 — Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos)
 
 * **Estado:** Pendiente (listo para revisión con `siguiente paso` y ejecución tras `"procede"`)
-* **Rama prevista:** `paso-50` (desde `main` `v0.50.0`)
+* **Rama prevista:** `paso-50` (desde `main` `v0.50.1`)
 * **Nivel de Complejidad:** Media (rediseño gráfico diegético del canvas `480×160` en `src/components/BreedingZoneScene.tsx`, reutilizando recortes despejados de los 18 mapas SoulSilver `public/habitats/<type>.webp`, nido pixel-art temático por bioma en el cuarto izquierdo de pareja, separador temático, props de crianza en la zona de cola `3/4` y pre-renderizado del fondo estático en canvas auxiliar para mantener fluidez óptima en iOS Safari PWA).
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (especialista en renderizado Canvas 2D, pixel-art procedural ligero, UI responsive React/Tailwind y optimización visual en iOS Safari).
 
@@ -10,7 +10,7 @@
 ## Prompt Autocontenido para el Siguiente Agente
 
 ### Contexto
-PKFary está en `v0.50.0` (`main`, `eslint` 0/0, `vitest` 122/122, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
+PKFary está en `v0.50.1` (`main`, `eslint` 0/0, `vitest` 123/123, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
 En el **Paso 44** se introdujo `src/components/BreedingZoneScene.tsx`, un canvas compacto `480×160` (`1/4` pareja | valla | `3/4` cola de evaluación) que se monta únicamente al entrar al detalle de una Zona de Cría (`BreedingZoneDetail.tsx`).
 Actualmente `BreedingZoneScene.tsx` dibuja un fondo plano monocromo con líneas simples y textos pixelados (`PAREJA` / `COLA / EVALUACIÓN (1× XP)`), lo que desentona respecto a los 18 mapas pixel-art SoulSilver (`public/habitats/<type>.webp`, `768×384`) completados en el Paso 45.
 

@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.50.0`
+* **Versión Activa:** `0.50.1`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-22`
@@ -68,6 +68,6 @@
 
 ## 2. Bitácora de Siguientes Pasos
 
-### Estado Actual (`v0.50.0`)
-* **Estado:** Los 50 hitos (`Paso 0.0` → `Paso 49.0`) están implementados y fusionados en `main` (`eslint` 0/0, `vitest` 122/122, `tsc -b && vite build` PWA 77 entradas en verde).
+### Estado Actual (`v0.50.1`)
+* **Estado:** Los 50 hitos (`Paso 0.0` → `Paso 49.0`) + ajuste `v0.50.1` (avance de afinidad independiente de incubadoras/cola llenas) están implementados y fusionados en `main` (`eslint` 0/0, `vitest` 123/123, `tsc -b && vite build` PWA 77 entradas en verde).
 * **Próximo paso planificado:** **Paso 50.0** (*Rediseño Visual de la Zona de Cría (Nido Temático por Bioma y Sin Textos)*). Ejecutar `siguiente paso` tras `/clear` para revisar `pasos/paso_50.md` y abrir `paso-50`.

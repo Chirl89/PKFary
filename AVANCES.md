@@ -1248,3 +1248,23 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 49 queda cerrado y fusionado en `main` en `v0.50.0` (`eslint` 0/0, `vitest` 122/122 y `tsc -b && vite build` PWA 77 entradas en verde).
+
+
+---
+
+## [v0.50.1] - Ajuste de Cría: Afinidad Activa con Incubadoras o Cola Llenas
+* **Fecha:** 2026-12-22
+* **Estado en el Plan:** Implementado (iteración sobre `v0.50.0`)
+
+### 1. Qué se ha hecho
+- Desacoplado el avance de la **fase de Afinidad (`60 %`)** respecto a las pausas de puesta de huevo (`incubators_full`, `backlog_full`, `untouchables_full`, `waiting_evolution`): ahora una pareja nueva sigue construyendo su relación aunque no haya huecos libres en las incubadoras del hábitat (o la cola esté llena), pausándose únicamente la fase de puesta de huevo (`40 %`).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor (`src/engine/breedingEngine.ts`, `src/engine/breedingZoneEngine.ts`):**
+  - `processBreedingTick()` permite avanzar `breedingProgress` hasta `affinityDuration` (`60 %`) durante pausas de puesta de huevo (respetando `Campana Alivio`). Al completar afinidad, las parejas naturales consolidan de inmediato `affinityEstablished = true` y reinician `breedingProgress = 0` listas para **Cría rápida (`40 %`)** en cuanto se libere un hueco; las parejas con Ditto avanzan hasta `affinityDuration` sin consolidar afinidad permanente.
+  - `evaluateBreedingZoneStatus()` mantiene `phase = 'affinity'` (barra rosa, etapas `1/3 → 3/3` y cuenta atrás hasta fin de afinidad) mientras falte afinidad aunque exista `pauseReason`.
+- **UI y Tests (`src/components/BreedingZoneDetail.tsx`, `src/components/HabitatBreedingPanel.tsx`, `tests/engine/breedingZonesV2.test.ts`):**
+  - Añadidos avisos/badges informativos (`🥚 Puesta en espera`, `❤️ Afinidad completada · 🥚 Pausado: ...`) y test determinista en Vitest (**123/123 tests** en verde).
+
+### 3. Resultado Operativo
+- Ajuste fusionado en `main` en `v0.50.1` (`eslint` 0/0, `vitest` 123/123 y `tsc -b && vite build` PWA 77 entradas en verde).

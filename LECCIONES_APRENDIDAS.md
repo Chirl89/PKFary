@@ -464,3 +464,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evaluado inicialmente descargar renders modernos de WikiDex y probar el offset `797 + (id - 537) * 2` en `a/0/1/8` (desplazado 5 pares).
   - *Causa técnica:* `a/0/1/8` añade 5 pares previos antes de `id = 537` (`Venusaurita`), situando el primer par nuevo en `807`, y los NCGR 1D de 560 B siempre representan `4×4` tiles (`32×32`) con el icono útil en `(0, 0, 24, 24)`.
   - *Solución Definitiva Comprobada:* Extraer los `24/24` sprites `24×24` PNG directamente con `scripts/extract-items.py` usando `arm9[0x10019C + (id - 1) * 8]` para `id < 537` y `icon = 807 + (id - 537) * 2` (`pal = icon + 1`) para `id ≥ 537`, validándolos visualmente en hoja de contacto y con test automático PNG `24×24` en `tests/engine/shopAndZoneItems.test.ts` (`11,6 KB` totales precacheados en PWA).
+
+
+* **Desacoplo entre fase de Afinidad (`60 %`) y pausa de puesta de huevo (`40 %`) en Zonas de Cría (`v0.50.1`):**
+  - *Problema:* Pausar todo `processBreedingTick()` y forzar `phase = 'paused'` en `evaluateBreedingZoneStatus()` cuando las incubadoras del hábitat (o la cola) estaban llenas congelaba también la relación/afinidad de parejas nuevas.
+  - *Intento preliminar / fallo:* Ninguno (diseñado directamente con separación de fases y consolidación inmediata de `affinityEstablished`).
+  - *Causa técnica:* Comprobar `isPaused` antes de distinguir si la pareja seguía en la fase de afinidad (`0 → affinityDuration`) o ya en la fase de puesta de huevo (`40 %`).
+  - *Solución Definitiva Comprobada:* Permitir que `breedingProgress` avance hasta `affinityDuration` incluso con pausa de puesta (consolidando `affinityEstablished = true` al instante en parejas naturales y deteniendo a Ditto en `affinityDuration` sin consolidar), y en `evaluateBreedingZoneStatus()` mantener `phase = 'affinity'` con `pauseReason` informado hasta completar la afinidad.
