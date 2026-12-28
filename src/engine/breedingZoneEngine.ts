@@ -1,4 +1,4 @@
-import { HABITATS, HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITATS, HABITAT_MAP } from '../data/habitats';
 import {
   getBreedingItemById,
   isEvolutionShopItemId,
@@ -565,14 +565,15 @@ export function buyHabitatBreedingZone(
   if (!habitat || !config) {
     return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
   }
+  const habitatName = getHabitatDisplayName(habitatId, habitat.level);
   if (!habitat.unlocked) {
-    return { ok: false, error: `Desbloquea primero ${config.name}.` };
+    return { ok: false, error: `Desbloquea primero ${habitatName}.` };
   }
   const cost = getNextBreedingZoneCost(habitat);
   if (cost === null) {
     return {
       ok: false,
-      error: `Has alcanzado el máximo de Zonas de Cría para ${config.name} Nv.${habitat.level}.`,
+      error: `Has alcanzado el máximo de Zonas de Cría para ${habitatName} Nv.${habitat.level}.`,
     };
   }
   if (state.money < cost) {
@@ -610,14 +611,15 @@ export function buyHabitatIncubator(
   if (!habitat || !config) {
     return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
   }
+  const habitatName = getHabitatDisplayName(habitatId, habitat.level);
   if (!habitat.unlocked) {
-    return { ok: false, error: `Desbloquea primero ${config.name}.` };
+    return { ok: false, error: `Desbloquea primero ${habitatName}.` };
   }
   const cost = getNextIncubatorCost(habitat);
   if (cost === null) {
     return {
       ok: false,
-      error: `Has alcanzado el máximo de Incubadoras para ${config.name} Nv.${habitat.level}.`,
+      error: `Has alcanzado el máximo de Incubadoras para ${habitatName} Nv.${habitat.level}.`,
     };
   }
   if (state.money < cost) {
@@ -670,7 +672,7 @@ export function assignGroupToBreedingZone(
   if (!isSpeciesCompatibleWithHabitatBreeding(groupId, habitatId)) {
     return {
       ok: false,
-      error: `${species.name} no es compatible con la Zona de Cría de ${config.name}.`,
+      error: `${species.name} no es compatible con la Zona de Cría de ${getHabitatDisplayName(habitatId, habitat.level)}.`,
     };
   }
 

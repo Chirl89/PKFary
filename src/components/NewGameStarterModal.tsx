@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   DITTO_SPECIES_ID,
@@ -150,7 +150,7 @@ export function NewGameStarterModal({
 
                 <div className="mt-3 flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 text-[11px] text-slate-200">
                   <TypeIcon type={habitat.type} size={16} />
-                  <span className="font-semibold">{habitat.name}</span>
+                  <span className="font-semibold">{getHabitatDisplayName(habitat.id, 1)}</span>
                 </div>
 
                 <p className="mt-2 text-[11px] leading-snug text-slate-400">{choice.tagline}</p>

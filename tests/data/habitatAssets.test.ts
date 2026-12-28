@@ -21,7 +21,7 @@ import {
   hasIllustratedHabitatMap,
   resolveHabitatVisualVariant,
 } from '../../src/data/habitatCollisions';
-import { HABITATS } from '../../src/data/habitats';
+import { getHabitatDisplayName, HABITATS } from '../../src/data/habitats';
 import {
   BREEDING_BACKDROP_VERSION,
   getBreedingBackdropUrl,
@@ -342,5 +342,29 @@ describe('Recorte SoulSilver 1:1 y temas diegéticos de Zona de Cría (18/18)', 
 
     expect(fillRectCalls).toBeGreaterThan(100);
     expect(textCalls).toBe(0);
+  });
+
+  it('resuelve los 10 nombres propios de mapa de Fuego (Nv. 1..10) y hace fallback al nombre base en el resto', () => {
+    const expectedFuegoNames: readonly string[] = [
+      'Rincón Volcánico',
+      'Claro de Brasas',
+      'Terraza Volcánica',
+      'Explanada Volcánica',
+      'Paso de Adoquín',
+      'Plaza Volcánica',
+      'Caldera Volcánica',
+      'Cruce de Magma',
+      'Puentes del Cráter',
+      'Santuario del Volcán',
+    ];
+
+    for (let lv = 1; lv <= 10; lv += 1) {
+      expect(getHabitatDisplayName('fuego', lv)).toBe(expectedFuegoNames[lv - 1]);
+    }
+
+    // Sin nivel o en biomas sin nombre por nivel, usa el nombre base
+    expect(getHabitatDisplayName('fuego')).toBe('Caldera Volcánica');
+    expect(getHabitatDisplayName('planta', 1)).toBe('Bosque Esmeralda');
+    expect(getHabitatDisplayName('agua', 10)).toBe('Lago Cristalino');
   });
 });

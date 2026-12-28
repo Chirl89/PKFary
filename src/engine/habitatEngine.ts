@@ -1,4 +1,4 @@
-import { HABITATS, HABITAT_BY_TYPE, HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITATS, HABITAT_BY_TYPE, HABITAT_MAP } from '../data/habitats';
 import {
   areSpeciesCrossBreedable,
   getEvolutionStageIndex,
@@ -581,15 +581,17 @@ export function unlockHabitat(
     return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
   }
 
+  const habitatName = getHabitatDisplayName(habitatId, habitatState.level);
+
   if (habitatState.unlocked) {
-    return { ok: false, error: `El hábitat ${config.name} ya está desbloqueado.` };
+    return { ok: false, error: `El hábitat ${habitatName} ya está desbloqueado.` };
   }
 
   const unlockCost = getHabitatUnlockCost(state, habitatId);
   if (state.money < unlockCost) {
     return {
       ok: false,
-      error: `Saldo insuficiente para desbloquear ${config.name} (cuesta ${unlockCost}, disponible ${state.money}).`,
+      error: `Saldo insuficiente para desbloquear ${habitatName} (cuesta ${unlockCost}, disponible ${state.money}).`,
     };
   }
 
@@ -692,10 +694,12 @@ export function upgradeHabitat(
     return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
   }
 
+  const habitatName = getHabitatDisplayName(habitatId, habitatState.level);
+
   if (!habitatState.unlocked) {
     return {
       ok: false,
-      error: `Debes desbloquear ${config.name} antes de mejorarlo.`,
+      error: `Debes desbloquear ${habitatName} antes de mejorarlo.`,
     };
   }
 
@@ -703,14 +707,14 @@ export function upgradeHabitat(
   if (upgradeCost === null) {
     return {
       ok: false,
-      error: `${config.name} ya está al nivel máximo (Nv. ${MAX_HABITAT_LEVEL}).`,
+      error: `${habitatName} ya está al nivel máximo (Nv. ${MAX_HABITAT_LEVEL}).`,
     };
   }
 
   if (state.money < upgradeCost) {
     return {
       ok: false,
-      error: `Saldo insuficiente para mejorar ${config.name} (cuesta ${upgradeCost}, disponible ${Math.floor(state.money)}).`,
+      error: `Saldo insuficiente para mejorar ${habitatName} (cuesta ${upgradeCost}, disponible ${Math.floor(state.money)}).`,
     };
   }
 
@@ -752,8 +756,10 @@ export function assignPokemonToHabitat(
     return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
   }
 
+  const habitatName = getHabitatDisplayName(habitatId, habitatState.level);
+
   if (!habitatState.unlocked) {
-    return { ok: false, error: `El hábitat ${habitatConfig.name} está bloqueado.` };
+    return { ok: false, error: `El hábitat ${habitatName} está bloqueado.` };
   }
 
   const pokemonSpecies = getSpeciesById(pokemon.speciesId);
@@ -767,7 +773,7 @@ export function assignPokemonToHabitat(
   if (!isSpeciesCompatibleWithHabitat(pokemon.speciesId, habitatId)) {
     return {
       ok: false,
-      error: `La especie #${pokemon.speciesId} no es compatible con el hábitat ${habitatConfig.name} (${habitatConfig.type}).`,
+      error: `La especie #${pokemon.speciesId} no es compatible con el hábitat ${habitatName} (${habitatConfig.type}).`,
     };
   }
 
@@ -775,7 +781,7 @@ export function assignPokemonToHabitat(
   if (!alreadyInTarget && habitatState.pokemonUids.length >= habitatState.capacity) {
     return {
       ok: false,
-      error: `El hábitat ${habitatConfig.name} está lleno (${habitatState.capacity}/${habitatState.capacity}).`,
+      error: `El hábitat ${habitatName} está lleno (${habitatState.capacity}/${habitatState.capacity}).`,
     };
   }
 

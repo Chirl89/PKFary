@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName } from '../data/habitats';
 import { getBreedingItemById } from '../data/items';
 import { CROP_MAP, RECIPE_MAP } from '../data/recipes';
 import { getSpeciesById } from '../data/speciesCatalog';
@@ -1313,7 +1313,10 @@ export class GameStore {
       KANTO_STARTER_CHOICES.find((c) => c.speciesId === starterSpeciesId) ??
       KANTO_STARTER_CHOICES[0];
     const starterName = getSpeciesById(choice.speciesId)?.name ?? `#${choice.speciesId}`;
-    const habitatName = HABITAT_MAP[choice.habitatId].name;
+    const habitatName = getHabitatDisplayName(
+      choice.habitatId,
+      fresh.habitats[choice.habitatId].level,
+    );
 
     this.repository.save(fresh);
     this.lastTickAtMs = Date.now();

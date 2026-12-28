@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById, type BreedingShopItem } from '../data/items';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
@@ -571,7 +571,7 @@ export function BreedingZoneDetail({
               type="button"
               onClick={() => handleRequestHouseOrRelease(mon.uid, 'habitat', targetHabitatId)}
               className="min-h-9 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20"
-              title={`Enviar al hábitat ${HABITAT_MAP[targetHabitatId].name} para captura`}
+              title={`Enviar al hábitat ${getHabitatDisplayName(targetHabitatId, state.habitats[targetHabitatId].level)} para captura`}
             >
               {targetHabitatId === habitatId
                 ? '🌿 Al hábitat'
@@ -984,7 +984,7 @@ export function BreedingZoneDetail({
                             handleRequestHouseOrRelease(mon.uid, 'habitat', targetHabitatId)
                           }
                           className="min-h-9 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20"
-                          title={`Enviar al hábitat ${HABITAT_MAP[targetHabitatId].name} para captura`}
+                          title={`Enviar al hábitat ${getHabitatDisplayName(targetHabitatId, state.habitats[targetHabitatId].level)} para captura`}
                         >
                           {targetHabitatId === habitatId
                             ? 'Al hábitat'
@@ -1049,7 +1049,7 @@ export function BreedingZoneDetail({
                 <div>
                   <div className="font-bold text-white">Suelta automática al hábitat</div>
                   <div className="text-[11px] text-slate-400">
-                    Envía automáticamente los excedentes de la cola a {habitatConfig.name} (o a su
+                    Envía automáticamente los excedentes de la cola a {getHabitatDisplayName(habitatId, state.habitats[habitatId].level)} (o a su
                     2.º tipo si está lleno), protegiendo siempre los Shinies intocables.
                   </div>
                 </div>

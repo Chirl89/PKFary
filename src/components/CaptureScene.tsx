@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getExpeditionZoneById } from '../data/expeditions';
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateCaptureChance,
@@ -636,7 +636,10 @@ export function CaptureScene({
                         type={HABITAT_MAP[compatibleUnlockedHabitat].type}
                         size={13}
                       />
-                      {HABITAT_MAP[compatibleUnlockedHabitat].name}
+                      {getHabitatDisplayName(
+                        compatibleUnlockedHabitat,
+                        state.habitats[compatibleUnlockedHabitat].level,
+                      )}
                     </span>
                   ) : (
                     <span className="text-amber-300">Sin hábitat (irá a PC)</span>

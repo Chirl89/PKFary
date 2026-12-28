@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { BREEDING_SHOP_ITEMS, type BreedingShopItem } from '../data/items';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
@@ -219,7 +219,11 @@ export function ShopView({ state, store, onNavigateToBreedingZone }: ShopViewPro
                         <TypeIcon type={habitatConfig.type} size={18} />
                         <div className="min-w-0">
                           <div className="truncate text-xs font-bold text-white">
-                            {habitatConfig.name} · Zona #{loc.zoneIndex}
+                            {getHabitatDisplayName(
+                              loc.habitatId,
+                              state.habitats[loc.habitatId].level,
+                            )}{' '}
+                            · Zona #{loc.zoneIndex}
                           </div>
                           <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                             {displaySp ? (

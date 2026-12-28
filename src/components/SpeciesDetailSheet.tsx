@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById, isUnbranchedPreEvoGroup } from '../data/speciesCatalog';
 import {
   MATE_SEARCH_GENDER_CHANCE,
@@ -436,6 +436,10 @@ export function SpeciesDetailSheet({
               <div className="space-y-2">
                 {breedingTargets.map((target) => {
                   const hCfg = HABITAT_MAP[target.habitatId];
+                  const hName = getHabitatDisplayName(
+                    target.habitatId,
+                    state.habitats[target.habitatId].level,
+                  );
                   return (
                     <div
                       key={target.habitatId}
@@ -444,7 +448,7 @@ export function SpeciesDetailSheet({
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
                           <TypeIcon type={hCfg.type} size={15} />
-                          <span>{hCfg.name}</span>
+                          <span>{hName}</span>
                         </span>
                         <span className="text-[11px] text-slate-400">
                           {target.freeZonesCount}/{target.totalZones} zonas vacías
@@ -600,7 +604,7 @@ export function SpeciesDetailSheet({
                     >
                       <span className="inline-flex items-center gap-1.5 font-bold">
                         <TypeIcon type={hCfg.type} size={15} />
-                        <span>{hCfg.name}</span>
+                        <span>{getHabitatDisplayName(hId, hState.level)}</span>
                       </span>
                       <span
                         className={`text-[11px] font-semibold ${
@@ -682,6 +686,10 @@ export function SpeciesDetailSheet({
               <div className="flex flex-wrap gap-1.5">
                 {activeBreedingZones.map((z) => {
                   const hCfg = HABITAT_MAP[z.habitatId];
+                  const hName = getHabitatDisplayName(
+                    z.habitatId,
+                    state.habitats[z.habitatId].level,
+                  );
                   return (
                     <span
                       key={z.zoneId}
@@ -689,7 +697,7 @@ export function SpeciesDetailSheet({
                     >
                       <TypeIcon type={hCfg.type} size={13} />
                       <span>
-                        {hCfg.name} · Zona #{z.zoneIndex} ({z.breederCount}/2 pareja · {z.queueCount}/5
+                        {hName} · Zona #{z.zoneIndex} ({z.breederCount}/2 pareja · {z.queueCount}/5
                         cola)
                       </span>
                     </span>

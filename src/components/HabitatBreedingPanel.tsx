@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   evaluateBreedingZoneStatus,
@@ -44,6 +44,7 @@ export function HabitatBreedingPanel({
 
   const habitat = state.habitats[habitatId];
   const config = HABITAT_MAP[habitatId];
+  const habitatName = getHabitatDisplayName(habitatId, habitat.level);
   const zones = useMemo(() => getHabitatBreedingZones(habitat), [habitat]);
   const incubatorCount = getHabitatIncubatorCount(habitat);
   const maxIncubators = getMaxIncubatorsForLevel(habitat.level);
@@ -79,7 +80,7 @@ export function HabitatBreedingPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-white">
-              🥚 Incubadoras de {config.name} ({eggs.length}/{incubatorCount})
+              🥚 Incubadoras de {habitatName} ({eggs.length}/{incubatorCount})
             </h3>
             <p className="text-[11px] text-slate-400">
               Límite en Nv.{habitat.level}: hasta {maxIncubators} incubadoras

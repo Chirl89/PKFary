@@ -286,6 +286,8 @@ export const HABITAT_DEFAULT_CANVAS_HEIGHT = 320;
 export interface HabitatVisualVariant {
   /** Sufijo del archivo WebP (`public/habitats/${habitatId}_${fileSuffix}.webp`) */
   fileSuffix: string;
+  /** Nombre propio del mapa para este nivel (si se omite, hereda el nombre base del hábitat) */
+  name?: string;
   /** Nivel mínimo (1..10) cubierto por esta variante */
   minLevel: number;
   /** Nivel máximo (1..10) cubierto por esta variante */
@@ -451,6 +453,7 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
   fuego: [
     {
       fileSuffix: 'lv1',
+      name: 'Rincón Volcánico',
       minLevel: 1,
       maxLevel: 1,
       canvasWidth: 384,
@@ -459,6 +462,7 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
     },
     {
       fileSuffix: 'lv2',
+      name: 'Claro de Brasas',
       minLevel: 2,
       maxLevel: 2,
       canvasWidth: 416,
@@ -467,6 +471,7 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
     },
     {
       fileSuffix: 'lv3',
+      name: 'Terraza Volcánica',
       minLevel: 3,
       maxLevel: 3,
       canvasWidth: 448,
@@ -475,6 +480,7 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
     },
     {
       fileSuffix: 't1',
+      name: 'Explanada Volcánica',
       minLevel: 4,
       maxLevel: 4,
       canvasWidth: 512,
@@ -483,6 +489,7 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
     },
     {
       fileSuffix: 'lv5',
+      name: 'Paso de Adoquín',
       minLevel: 5,
       maxLevel: 5,
       canvasWidth: 544,
@@ -491,6 +498,7 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
     },
     {
       fileSuffix: 'lv6',
+      name: 'Plaza Volcánica',
       minLevel: 6,
       maxLevel: 6,
       canvasWidth: 576,
@@ -499,6 +507,7 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
     },
     {
       fileSuffix: 'lv8',
+      name: 'Cruce de Magma',
       minLevel: 8,
       maxLevel: 8,
       canvasWidth: 672,
@@ -507,6 +516,7 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
     },
     {
       fileSuffix: 'lv9',
+      name: 'Puentes del Cráter',
       minLevel: 9,
       maxLevel: 9,
       canvasWidth: 704,
@@ -515,6 +525,7 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
     },
     {
       fileSuffix: 'lv10',
+      name: 'Santuario del Volcán',
       minLevel: 10,
       maxLevel: 10,
       canvasWidth: 768,
