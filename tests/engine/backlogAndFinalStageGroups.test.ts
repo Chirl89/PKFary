@@ -7,8 +7,6 @@ import {
   addPokemonAndRoute,
   assignPokemonToBreeding,
   BREEDING_CYCLE_SECONDS,
-  buyEggFromShop,
-  createEggShopState,
   createPokemonInstance,
   createSeededRng,
   evaluateGroupBreedingAttention,
@@ -117,7 +115,6 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
       money: 5000,
       pokemon: pairs,
     };
-    state = { ...state, eggShop: createEggShopState(state, rng) };
 
     for (const mon of pairs) {
       const res = assignPokemonToBreeding(state, mon.uid);
@@ -129,15 +126,6 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     const tick = processBreedingTick(state, BREEDING_CYCLE_SECONDS.normal + 10, rng);
     expect(tick.eggsCreated).toHaveLength(3);
     expect(tick.state.eggs).toHaveLength(3);
-
-    // La incubadora de Tienda va aparte y admite exactamente 1 huevo a la vez
-    const firstOffer = tick.state.eggShop!.offers[0];
-    const secondOffer = tick.state.eggShop!.offers[1];
-    const buy1 = buyEggFromShop(tick.state, firstOffer.id, rng);
-    expect(buy1.ok).toBe(true);
-    if (!buy1.ok) return;
-    const buy2 = buyEggFromShop(buy1.state, secondOffer.id, rng);
-    expect(buy2.ok).toBe(false);
 
     // Migración de save antiguo con 4 reproductores en un grupo -> conserva 2 (pareja) y pasa 2 al PC
     const legacyMons = [

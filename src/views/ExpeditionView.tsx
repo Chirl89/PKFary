@@ -81,6 +81,11 @@ export function ExpeditionView({
         session={activeExpedition}
         onAction={(action, ballId) => store.performSafariAction(action, ballId)}
         onNextEncounter={store.nextExpeditionEncounter}
+        onRepeatZone={(options) => {
+          const zoneId = activeExpedition.zoneId;
+          store.exitExpedition();
+          store.startExpedition(zoneId, options);
+        }}
         onExit={store.exitExpedition}
       />
     );

@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.70.0`
+* **Versión Activa:** `0.71.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-28`
@@ -81,13 +81,18 @@
 | 67.0 | Ajuste de Felicidad sin Hábitats Activos (Opción A) y Arte Lucha/Psíquico | Eliminación de los `15` pts por hábitats activos en la Felicidad del Safari (ya aportan variedad de arquetipos especialistas) redistribuyéndolos en `30` Población / `40` Variedad / `20` Calidad genética / `10` Especiales (`0/100` en Safari vacío e invariancia al abrir hábitats vacíos), actualización del modal HUD y tests, más Zonas de Cría dedicadas `lucha.webp` y `psiquico.webp` (`12/18`) | Gemini 4 Carbon / Hydrogen | implementado |
 | 68.0 | Cierre `18/18` Zonas de Cría Dedicadas SoulSilver | Generación 1-a-1, recorte `480×160` WebP, calibración en `DEDICATED_BREEDING_ZONES` y blindaje `18/18` en `habitatAssets.test.ts` de las 6 Zonas de Cría restantes (`hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`), completando el 100 % de los biomas de cría | Gemini 4 Neon / Image Generator | implementado |
 | 69.0 | Hábitats Progresivos `Nv. 1` (Bicho y Planta + Regla Oficial `18 × 10`) | Fijación de la regla oficial `18 × 10` idéntica a `fuego` para los 18 hábitats, generación SoulSilver `768×384` WebP + máscaras conexas `24×12` (`384×192`, `minLevel: 1, maxLevel: 1`) de `bicho_lv1` (*Rincón de los Insectos*) y `planta_lv1` (*Claro Esmeralda*), y recolocación de `planta_t1` a `Nv. 4` (`512×256`, *Senda Esmeralda*); `agua_lv1`..`veneno_lv1` pasan al Paso 70 por cuota `HTTP 429` | Gemini 4 Neon / Image Generator | implementado |
-| 70.0 | Hábitats Progresivos `Nv. 1` (Lote 2: Agua, Normal, Volador, Veneno, Tierra, Roca) | Generación SoulSilver `768×384` WebP + máscaras conexas `24×12` (`384×192`, `minLevel: 1, maxLevel: 1`) de los 6 siguientes hábitats `Nv. 1` (`agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`) | Gemini 4 Neon / Image Generator | pendiente |
-| 71.0 | Hábitats Progresivos `Nv. 1` (Lotes restantes: Eléctrico → Dragón) | Continuación y cierre `18/18` de los mapas `Nv. 1` (`electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`) en lotes de 5–6 según cuota | Gemini 4 Neon / Image Generator | pendiente |
-| 72.0 | Visitantes Especiales / Tarjeta Diaria o Siguiente Prioridad de Gameplay *(+ ronda `Nv. 2`)* | Diseño e implementación de visitantes especiales con tarjeta diaria / eventos temáticos (diferidos desde Paso 62) o siguiente prioridad de gameplay acordada con Carlos, iniciando la ronda de mapas `Nv. 2` (`416×208`) | Claude Sonnet 5.5 | pendiente |
+| 70.0 | Resumen de Expedición, QoL de Captura/Cría/PC y Limpieza de Código Muerto | Historial y tarjeta resumen HGSS al cerrar expedición con botón *Repetir zona*, badges tácticos (`Comiendo`/`Enfadado`) en `CaptureScene`, equipado en 1 clic de piedra evolutiva faltante en `BreedingZoneDetail`, limpieza de filtros redundantes (`Evolución`) en `PcHubView` y eliminación de módulos muertos heredados del Paso 11 (`GardenView`, `gardenEngine`, `recipes`, `eggShopEngine`) manteniendo compatibilidad `saveVersion: 2` | Claude Sonnet 5.5 | implementado |
+| 71.0 | Hábitats Progresivos `Nv. 1` (Lote 2: Agua, Normal, Volador, Veneno, Tierra, Roca) | Generación SoulSilver `768×384` WebP + máscaras conexas `24×12` (`384×192`, `minLevel: 1, maxLevel: 1`) de los 6 siguientes hábitats `Nv. 1` (`agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`) | Gemini 4 Neon / Image Generator | pendiente |
+| 72.0 | Hábitats Progresivos `Nv. 1` (Lotes restantes: Eléctrico → Dragón) | Continuación y cierre `18/18` de los mapas `Nv. 1` (`electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`) en lotes de 5–6 según cuota | Gemini 4 Neon / Image Generator | pendiente |
 
 ---
 
-## 2. Bitácora de Siguientes Pasos
+## 2. Bitácora de Siguientes Pasos y Backlog
+
+### Backlog de Gameplay y Experiencia (aprobado para pasos posteriores)
+1. **Visitantes Especiales / Encargos Diarios y economía de PE:** Tarjeta diaria HGSS con entrenadores VIP y encargos alcanzables según regiones desbloqueadas que otorguen `PE` directos y `₽`, resolviendo el cuello de botella inicial de `PE` para la Tienda Especial (`Lazo Destino`, `Piedra Eterna`, etc.).
+2. **Hitos y Medallas de Progresión de SafariDex:** Metas intermedias claras (`10 / 25 / 50 / 100…` especies descubiertas, `100 %` de zona, primer Perfecto, primer Shiny, hábitats abiertos) con recompensas únicas (`PE`, `₽`, pases gratis).
+3. **Audio retro HGSS ligero (Web Audio procedural):** Efectos chiptune/DS 100 % offline sin MP3 (clic de menú, Safari Ball, captura, destello Shiny, eclosión y evolución) con botón de silencio rápido.
 
 ### Cola Continua de Arte SoulSilver (1–2 assets por paso, al cierre en verde)
 1. ~~**Cerrar Fuego `10/10`:**~~ Completado (`fuego_lv10` integrado en Paso 59.0).
@@ -96,6 +101,6 @@
    - **Ronda `Nv. 1` (`3/18` hechos: `fuego`, `bicho`, `planta` → 15 pendientes):** `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`.
    - **Rondas siguientes:** todos los `Nv. 2` (`17`), luego `Nv. 3` (`17`), `Nv. 4` (`16`), `Nv. 5` (`17`), `Nv. 6` (`17`), `Nv. 8` (`17`), `Nv. 9` (`17`) y `Nv. 10` (`17`) hasta completar `18 × 10`.
 
-### Estado Actual (`v0.70.0`)
-* **Estado:** `70` hitos (`Paso 0.0` → `Paso 69.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 21 suites / 156 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
-* **Próximo paso planificado:** **Paso 70.0** (*Hábitats Progresivos `Nv. 1` — Lote 2: Agua, Normal, Volador, Veneno, Tierra, Roca*). Ejecutar `siguiente paso` o `"procede"` para abrir `paso-70`.
+### Estado Actual (`v0.71.0`)
+* **Estado:** `71` hitos (`Paso 0.0` → `Paso 70.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 20 suites / 153 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
+* **Próximo paso planificado:** **Paso 71.0** (*Hábitats Progresivos `Nv. 1` — Lote 2: Agua, Normal, Volador, Veneno, Tierra, Roca*) o cualquier prioridad del Backlog acordada con Carlos. Ejecutar `siguiente paso` o `"procede"` para abrir `paso-71`.

@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getHabitatDisplayName } from '../data/habitats';
 import { getBreedingItemById } from '../data/items';
-import { CROP_MAP, RECIPE_MAP } from '../data/recipes';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   advanceExpeditionEncounter,
@@ -10,20 +9,14 @@ import {
   assignPokemonToBreeding,
   assignPokemonToBreedingZone,
   assignPokemonToHabitat,
-  buyEggFromShop,
   buyHabitatBreedingZone,
   buyHabitatIncubator,
   buyShopItem,
   chooseEvolutionBranch,
   clearBreedingZone,
-  craftRecipe,
-  createEggShopState,
   createPokemonInstance,
   DITTO_SPECIES_ID,
-  ensureEggShopState,
   executeBulkSendPcToHabitats,
-  harvestAllReadyPlots,
-  harvestPlot,
   isPerfectPokemon,
   KANTO_STARTER_CHOICES,
   markSpeciesSeen,
@@ -33,8 +26,6 @@ import {
   movePokemonToEvaluation,
   movePokemonToPc,
   performSafariAction,
-  plantCrop,
-  refreshEggShop,
   releasePokemon,
   replaceBreederInBreedingZone,
   replaceBreederInGroup,
@@ -47,7 +38,6 @@ import {
   STARTER_INITIAL_LEVEL,
   startExpedition,
   syncHabitatCapacitiesToCurve,
-  unlockGardenPlot,
   unlockHabitat,
   updateBreedingZoneOptions,
   updateGlobalBreedingSettings,
@@ -55,10 +45,6 @@ import {
   updateSpeciesBreedingConfig,
   upgradeHabitat,
   vacateBreedingZone,
-  applyGlobalFeast,
-  applyHabitatFood,
-  applyIncubatorTonic,
-  applySafariCandyOnHabitat,
   type ActionResult,
   type ExpeditionSession,
   type KantoStarterSpeciesId,
@@ -81,8 +67,6 @@ import {
 import type {
   BreedingZoneItemId,
   BreedingZoneSettings,
-  CraftableItemId,
-  CropId,
   HabitatId,
   ImportSaveResult,
   SaveRepository,
@@ -225,15 +209,10 @@ export function createStarterSaveState(
     rng,
   );
 
-  const starterState: SaveState = {
+  return {
     ...base,
     pokemon: [starter, ditto],
     discoveredSpeciesIds: [choice.speciesId, DITTO_SPECIES_ID],
-  };
-
-  return {
-    ...starterState,
-    eggShop: createEggShopState(starterState),
   };
 }
 
@@ -276,7 +255,7 @@ export function createPlayableInitialSaveState(): SaveState {
 
   const starters = [butterfreeMale, butterfreeFemale, caterpie];
 
-  const starterState: SaveState = {
+  return {
     ...base,
     pokemon: starters,
     discoveredSpeciesIds: [10, 12],
@@ -287,11 +266,6 @@ export function createPlayableInitialSaveState(): SaveState {
         pokemonUids: starters.map((p) => p.uid),
       },
     },
-  };
-
-  return {
-    ...starterState,
-    eggShop: createEggShopState(starterState),
   };
 }
 
@@ -340,10 +314,7 @@ export class GameStore {
           migrateSpeciesConfigsToFinalStage(loaded),
         ),
       );
-      initialState = {
-        ...migrated,
-        eggShop: ensureEggShopState(migrated),
-      };
+      initialState = migrated;
       const elapsedSeconds = this.computeElapsedSecondsSince(loaded.updatedAt);
       if (elapsedSeconds >= 2) {
         const tickResult = simulateTick(initialState, elapsedSeconds);
@@ -709,138 +680,6 @@ export class GameStore {
     return this.applyEngineResult(moveHabitatOrder(this.snapshot.state, habitatId, delta));
   };
 
-  unlockGardenPlot = (plotId: number): boolean => {
-    return this.applyEngineResult(
-      unlockGardenPlot(this.snapshot.state, plotId),
-      `¡Parcela #${plotId + 1} del huerto desbloqueada!`,
-    );
-  };
-
-  plantCrop = (plotId: number, cropId: CropId): boolean => {
-    const crop = CROP_MAP[cropId];
-    return this.applyEngineResult(
-      plantCrop(this.snapshot.state, plotId, cropId),
-      crop ? `${crop.icon} ${crop.name} plantado en parcela #${plotId + 1}.` : 'Cultivo plantado.',
-    );
-  };
-
-  harvestPlot = (plotId: number): boolean => {
-    const result = harvestPlot(this.snapshot.state, plotId);
-    if (!result.ok) {
-      return this.applyEngineResult(result);
-    }
-    const summary = Object.entries(result.harvested)
-      .map(([id, qty]) => {
-        const crop = CROP_MAP[id as CropId];
-        return `${crop.icon} +${qty} ${crop.name}`;
-      })
-      .join(', ');
-    return this.applyEngineResult(
-      { ok: true, state: result.state },
-      `Cosechado: ${summary}.`,
-    );
-  };
-
-  harvestAllPlots = (): boolean => {
-    const result = harvestAllReadyPlots(this.snapshot.state);
-    if (!result.ok) {
-      return this.applyEngineResult(result);
-    }
-    const summary = Object.entries(result.harvested)
-      .map(([id, qty]) => {
-        const crop = CROP_MAP[id as CropId];
-        return `${crop.icon} +${qty}`;
-      })
-      .join(' · ');
-    return this.applyEngineResult(
-      { ok: true, state: result.state },
-      `¡Cosecha completa! ${summary}`,
-    );
-  };
-
-  craftRecipe = (recipeId: CraftableItemId): boolean => {
-    const recipe = RECIPE_MAP[recipeId];
-    return this.applyEngineResult(
-      craftRecipe(this.snapshot.state, recipeId),
-      recipe
-        ? `Fabricado: ${recipe.icon} +${recipe.outputQty} ${recipe.name}.`
-        : 'Objeto fabricado.',
-    );
-  };
-
-  applyHabitatFood = (habitatId: HabitatId): boolean => {
-    return this.applyEngineResult(
-      applyHabitatFood(this.snapshot.state, habitatId),
-      '🧁 Pokécubo Safari activado (+35 % ingresos durante 10 min).',
-    );
-  };
-
-  applyGlobalFeast = (): boolean => {
-    return this.applyEngineResult(
-      applyGlobalFeast(this.snapshot.state),
-      '🍱 ¡Festín Gourmet activado! (+25 % ingresos y +10 satisfacción).',
-    );
-  };
-
-  applyIncubatorTonic = (): boolean => {
-    const result = applyIncubatorTonic(this.snapshot.state);
-    if (!result.ok) {
-      return this.applyEngineResult(result);
-    }
-
-    const stamped: SaveState = {
-      ...result.state,
-      updatedAt: new Date().toISOString(),
-    };
-    this.repository.save(stamped);
-    this.dirtySinceLastSave = false;
-    this.lastTickAtMs = Date.now();
-
-    const nowIso = new Date().toISOString();
-    const newHatches: RecentHatchEvent[] = result.hatched.map((record) => {
-      const species = getSpeciesById(record.pokemon.speciesId);
-      return {
-        id: record.eggUid,
-        timestamp: nowIso,
-        speciesId: record.pokemon.speciesId,
-        speciesName: species?.name ?? `#${record.pokemon.speciesId}`,
-        isShiny: record.pokemon.isShiny,
-        outcome: record.outcome,
-      };
-    });
-
-    const mergedHatches =
-      newHatches.length > 0
-        ? [...newHatches.reverse(), ...this.snapshot.recentHatches].slice(
-            0,
-            MAX_RECENT_HATCHES,
-          )
-        : this.snapshot.recentHatches;
-
-    this.snapshot = {
-      ...this.snapshot,
-      state: stamped,
-      recentHatches: mergedHatches,
-      feedback: {
-        kind: 'ok',
-        text:
-          newHatches.length > 0
-            ? `🧪 Tónico aplicado: ¡${newHatches.length} huevo(s) eclosionado(s)!`
-            : '🧪 Tónico Incubador aplicado (-2 min a los huevos activos).',
-      },
-    };
-    this.emitMutation('debounced', 'incubator_tonic');
-    this.emit();
-    return true;
-  };
-
-  applySafariCandyOnHabitat = (habitatId: HabitatId): boolean => {
-    return this.applyEngineResult(
-      applySafariCandyOnHabitat(this.snapshot.state, habitatId),
-      '🍬 Caramelo Safari usado (+2 niveles a los Pokémon del hábitat).',
-    );
-  };
-
   startExpedition = (zoneId: string, options?: StartExpeditionOptions): boolean => {
     const result = startExpedition(this.snapshot.state, zoneId, undefined, options);
     if (!result.ok) {
@@ -1189,13 +1028,6 @@ export class GameStore {
     );
   };
 
-  buyEggFromShop = (offerId: string): boolean => {
-    return this.applyEngineResult(
-      buyEggFromShop(this.snapshot.state, offerId),
-      '🥚 ¡Huevo comprado y colocado en la incubadora de tienda!',
-    );
-  };
-
   buyShopItem = (itemId: BreedingZoneItemId): boolean => {
     const item = getBreedingItemById(itemId);
     const result = buyShopItem(this.snapshot.state, itemId);
@@ -1325,13 +1157,6 @@ export class GameStore {
     return true;
   };
 
-  refreshEggShop = (): boolean => {
-    return this.applyEngineResult(
-      refreshEggShop(this.snapshot.state),
-      '🔄 Tienda de Huevos renovada con nuevas existencias.',
-    );
-  };
-
   exportJson = (): string => {
     return this.repository.exportJson(this.snapshot.state);
   };
@@ -1347,15 +1172,11 @@ export class GameStore {
       return result;
     }
 
-    const migrated = migrateEconomyScaleToCurrent(
+    const nextState: SaveState = migrateEconomyScaleToCurrent(
       syncHabitatCapacitiesToCurve(
         migrateSpeciesConfigsToFinalStage(result.state),
       ),
     );
-    const nextState: SaveState = {
-      ...migrated,
-      eggShop: ensureEggShopState(migrated),
-    };
     this.repository.save(nextState);
     this.lastTickAtMs = Date.now();
     this.dirtySinceLastSave = false;
@@ -1456,15 +1277,11 @@ export class GameStore {
   };
 
   replaceStateFromCloud = (remoteState: SaveState): void => {
-    const migrated = migrateEconomyScaleToCurrent(
+    let nextState: SaveState = migrateEconomyScaleToCurrent(
       syncHabitatCapacitiesToCurve(
         migrateSpeciesConfigsToFinalStage(remoteState),
       ),
     );
-    let nextState: SaveState = {
-      ...migrated,
-      eggShop: ensureEggShopState(migrated),
-    };
     let offlineSummary: OfflineSummary | null = null;
     let recentHatches: RecentHatchEvent[] = [];
     let visitorReports: StoredVisitorReport[] = [];

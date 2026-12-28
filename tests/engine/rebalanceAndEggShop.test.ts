@@ -11,7 +11,6 @@ import {
   BOTH_SHINY_PARENTS_CHANCE,
   BREEDING_CYCLE_SECONDS,
   BREEDING_PRODUCTION_RATIO,
-  buyEggFromShop,
   calculateHabitatOccupancyPressure,
   calculateSafariEconomySnapshot,
   calculateVisitorArchetypeWeights,
@@ -21,12 +20,9 @@ import {
   calculateVisitorOccupancyFactor,
   canStartExpedition,
   createEggFromParents,
-  createEggShopState,
   createPokemonInstance,
   createSeededRng,
   ECONOMY_SCALE,
-  EGG_SHOP_MANUAL_REFRESH_COST,
-  EGG_SHOP_SIZE,
   getBreedingShinyChance,
   getEligibleVisitorArchetypes,
   getSecondsForNextLevel,
@@ -40,7 +36,6 @@ import {
   pickVisitorArchetype,
   processEconomyTick,
   processExpeditionPassTick,
-  refreshEggShop,
   STARTER_EXPEDITION_MAX_PASSES,
   STARTER_EXPEDITION_PASS_RECHARGE_SECONDS,
   startExpedition,
@@ -234,44 +229,6 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(imported.state.habitats.bicho.recentVisitorCaptures).toHaveLength(10);
     expect(imported.state.habitats.bicho.topVisitorCaptures?.[0].id).toBe('cap_tie_pe');
     expect(imported.state.habitats.agua.topVisitorCaptures).toBeUndefined();
-  });
-
-  it('Tienda de Huevos estilo PokéFarm Q genera ofertas, permite comprar y renovar', () => {
-    const rng = createSeededRng(808);
-    let state: SaveState = {
-      ...createInitialSaveState(),
-      money: 50_000,
-      discoveredSpeciesIds: [10],
-    };
-    state = {
-      ...state,
-      eggShop: createEggShopState(state, rng),
-    };
-
-    expect(state.eggShop?.offers).toHaveLength(EGG_SHOP_SIZE);
-    const firstOffer = state.eggShop!.offers[0];
-
-    const buyRes = buyEggFromShop(state, firstOffer.id, rng);
-    expect(buyRes.ok).toBe(true);
-    if (!buyRes.ok) return;
-    state = buyRes.state;
-
-    expect(state.eggs).toHaveLength(1);
-    expect(state.eggs[0].source).toBe('shop');
-    expect(state.eggs[0].speciesId).toBe(firstOffer.speciesId);
-    expect(state.money).toBe(50_000 - firstOffer.priceMoney);
-    expect(state.eggShop!.offers[0].purchased).toBe(true);
-
-    // No se puede volver a comprar el mismo huevo
-    expect(buyEggFromShop(state, firstOffer.id, rng).ok).toBe(false);
-
-    // Renovar tienda cuesta EGG_SHOP_MANUAL_REFRESH_COST y regenera ofertas sin comprar
-    const moneyBeforeRefresh = state.money;
-    const refRes = refreshEggShop(state, rng);
-    expect(refRes.ok).toBe(true);
-    if (!refRes.ok) return;
-    expect(refRes.state.money).toBe(moneyBeforeRefresh - EGG_SHOP_MANUAL_REFRESH_COST);
-    expect(refRes.state.eggShop?.offers.every((o) => !o.purchased)).toBe(true);
   });
 
   it('sin costes pasivos, en escala ×10 Butterfree perfecto shiny nunca supera 120 ₽, distingue niveles y cada evolución suma +10 ₽', () => {

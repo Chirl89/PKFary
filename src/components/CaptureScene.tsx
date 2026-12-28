@@ -7,13 +7,16 @@ import {
   calculateFleeChance,
   getCompatibleHabitatIds,
   getPokemonGroupId,
+  getStarterExpeditionPasses,
   POKEBALL_SPECS,
   type EncounterRarity,
   type ExpeditionSession,
   type PokeballId,
   type SafariAction,
+  type StartExpeditionOptions,
 } from '../engine';
 import type { SaveState } from '../types';
+import { formatMoney } from '../utils/formatters';
 import { getSafariBallSpriteUrl } from '../utils/sprites';
 import { BattlePokemonSprite } from './BattlePokemonSprite';
 import {
@@ -22,7 +25,9 @@ import {
   MudIcon,
   RunBootIcon,
   SparkleIcon,
+  TicketIcon,
 } from './PixelIcons';
+import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
 import { TypeIcon } from './TypeIcon';
 
@@ -31,6 +36,7 @@ interface CaptureSceneProps {
   session: ExpeditionSession;
   onAction: (action: SafariAction, ballId?: PokeballId) => boolean | void;
   onNextEncounter: () => void;
+  onRepeatZone?: (options: StartExpeditionOptions) => void;
   onExit: () => void;
 }
 
@@ -160,6 +166,7 @@ export function CaptureScene({
   session,
   onAction,
   onNextEncounter,
+  onRepeatZone,
   onExit,
 }: CaptureSceneProps) {
   const zone = getExpeditionZoneById(session.zoneId);
@@ -529,6 +536,24 @@ export function CaptureScene({
                   {species.isRegionalForm && (
                     <span className="rounded border border-cyan-400/40 bg-cyan-950/70 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
                       Regional
+                    </span>
+                  )}
+                  {encounter.fleeStage < 0 && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded border border-sky-400/50 bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200"
+                      title="Ha comido cebo: menor probabilidad de huida y captura algo más difícil"
+                    >
+                      <BaitIcon size={11} />
+                      Comiendo
+                    </span>
+                  )}
+                  {encounter.catchStage > 0 && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded border border-orange-400/55 bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-200"
+                      title="Está enfadado por el lodo: más fácil de capturar pero mayor riesgo de huida"
+                    >
+                      <MudIcon size={11} />
+                      Enfadado
                     </span>
                   )}
                 </div>
@@ -940,7 +965,7 @@ export function CaptureScene({
                     Cebo
                   </span>
                   <span className="mt-0.5 text-[11px] font-bold text-amber-100/95">
-                    Baja huida · baja captura
+                    -Huida · -Captura
                   </span>
                 </button>
 
@@ -955,7 +980,7 @@ export function CaptureScene({
                     Lodo
                   </span>
                   <span className="mt-0.5 text-[11px] font-bold text-orange-100/95">
-                    Sube captura · sube huida
+                    +Captura · +Huida
                   </span>
                 </button>
 
@@ -974,30 +999,179 @@ export function CaptureScene({
                   </span>
                 </button>
               </div>
-            ) : (
+            ) : !session.finished ? (
               <div className="flex flex-col gap-2 sm:flex-row">
-                {!session.finished ? (
-                  <button
-                    type="button"
-                    onClick={onNextEncounter}
-                    className="hgss-touch-btn hgss-touch-safari min-h-14 flex-1 px-4 text-sm font-black tracking-wide uppercase"
-                  >
-                    <span className="hgss-pixel-shadow">
-                      Siguiente encuentro ({session.encountersRemaining} restantes) →
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onExit}
-                    className="hgss-touch-btn hgss-touch-safari min-h-14 flex-1 px-4 text-sm font-black tracking-wide uppercase"
-                  >
-                    <span className="hgss-pixel-shadow">
-                      Finalizar expedición ({session.caughtCount} capturados)
-                    </span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={onNextEncounter}
+                  className="hgss-touch-btn hgss-touch-safari min-h-14 flex-1 px-4 text-sm font-black tracking-wide uppercase"
+                >
+                  <span className="hgss-pixel-shadow">
+                    Siguiente encuentro ({session.encountersRemaining} restantes) →
+                  </span>
+                </button>
               </div>
+            ) : (
+              (() => {
+                const history = session.encounterHistory ?? [];
+                const newDexCount = history.filter((item) => item.wasNewDex).length;
+                const ballsUsed = Math.max(0, session.totalBalls - session.ballsRemaining);
+                const starterPasses = getStarterExpeditionPasses(state);
+                const canAffordMoney = Boolean(zone && state.money >= zone.entryCost);
+
+                return (
+                  <div className="space-y-3">
+                    <div className="hgss-window p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="hgss-pixel-shadow text-xs font-black tracking-wide text-amber-300 uppercase">
+                          Resumen de expedición · {zone?.name ?? session.zoneId}
+                        </h3>
+                        <span className="text-[11px] font-bold text-slate-300">
+                          Safari Balls usadas: {ballsUsed}/{session.totalBalls}
+                        </span>
+                      </div>
+
+                      <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1.5">
+                          <div className="text-base font-black text-emerald-300">
+                            {session.caughtCount}
+                          </div>
+                          <div className="text-[10px] font-semibold text-slate-300">
+                            Capturados
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-1.5">
+                          <div className="text-base font-black text-amber-300">
+                            {newDexCount}
+                          </div>
+                          <div className="text-[10px] font-semibold text-slate-300">
+                            Nuevos Dex
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1.5">
+                          <div className="text-base font-black text-rose-300">
+                            {session.fledCount}
+                          </div>
+                          <div className="text-[10px] font-semibold text-slate-300">
+                            Huidos
+                          </div>
+                        </div>
+                      </div>
+
+                      {history.length > 0 && (
+                        <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+                          {history.map((entry, idx) => (
+                            <div
+                              key={`${entry.uid}-${idx}`}
+                              className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-xs ${
+                                entry.outcome === 'caught'
+                                  ? 'border-emerald-500/35 bg-emerald-950/35'
+                                  : 'border-slate-700/70 bg-slate-900/70'
+                              }`}
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                {entry.slug && (
+                                  <PokemonSprite
+                                    slug={entry.slug}
+                                    name={entry.speciesName}
+                                    isShiny={entry.isShiny}
+                                    size={32}
+                                  />
+                                )}
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1 truncate font-bold text-white">
+                                    <span className="truncate">{entry.speciesName}</span>
+                                    {entry.gender === 'M' && (
+                                      <span className="text-sky-400">♂</span>
+                                    )}
+                                    {entry.gender === 'F' && (
+                                      <span className="text-pink-400">♀</span>
+                                    )}
+                                    <span className="text-[10px] font-semibold text-slate-400">
+                                      Nv.{entry.level}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                                    {entry.isShiny && (
+                                      <span className="rounded bg-amber-400 px-1 font-black text-slate-950">
+                                        SHINY
+                                      </span>
+                                    )}
+                                    {entry.wasNewDex && (
+                                      <span className="rounded border border-amber-400/50 bg-amber-500/20 px-1 font-bold text-amber-200">
+                                        Nuevo
+                                      </span>
+                                    )}
+                                    {entry.ballsThrown > 0 && (
+                                      <span className="text-slate-400">
+                                        {entry.ballsThrown} ball{entry.ballsThrown === 1 ? '' : 's'}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <span
+                                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                  entry.outcome === 'caught'
+                                    ? 'bg-emerald-500/25 text-emerald-200'
+                                    : entry.outcome === 'fled'
+                                      ? 'bg-rose-500/20 text-rose-200'
+                                      : 'bg-slate-800 text-slate-300'
+                                }`}
+                              >
+                                {entry.outcome === 'caught'
+                                  ? entry.caughtOutcome === 'habitat'
+                                    ? 'Atrapado · Hábitat'
+                                    : entry.caughtOutcome === 'released'
+                                      ? 'Atrapado · Liberado'
+                                      : 'Atrapado · PC'
+                                  : entry.outcome === 'fled'
+                                    ? 'Huyó'
+                                    : 'Retirado'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      {onRepeatZone && zone && starterPasses > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onRepeatZone({ useFreePass: true })}
+                          className="hgss-touch-btn hgss-touch-bait flex min-h-12 flex-1 items-center justify-center gap-1.5 px-3 text-xs font-black tracking-wide uppercase"
+                        >
+                          <TicketIcon size={16} />
+                          <span className="hgss-pixel-shadow">
+                            Repetir con pase ({starterPasses})
+                          </span>
+                        </button>
+                      )}
+                      {onRepeatZone && zone && (
+                        <button
+                          type="button"
+                          disabled={!canAffordMoney}
+                          onClick={() => onRepeatZone({ useFreePass: false })}
+                          className="hgss-touch-btn hgss-touch-safari min-h-12 flex-1 px-3 text-xs font-black tracking-wide uppercase disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <span className="hgss-pixel-shadow">
+                            Repetir zona ({formatMoney(zone.entryCost)})
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={onExit}
+                        className="hgss-btn hgss-btn-steel min-h-12 px-4 text-xs font-black tracking-wide uppercase"
+                      >
+                        Volver al mapa
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
             )}
           </div>
         </div>

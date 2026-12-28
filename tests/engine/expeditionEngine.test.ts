@@ -645,4 +645,50 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     expect(assignPokemonToHabitat(state, 'unique_ditto', 'normal').ok).toBe(false);
     expect(releasePokemon(state, 'unique_ditto').ok).toBe(false);
   });
+
+  it('registra encounterHistory (capturados, nuevos en Dex, retirados y balls lanzadas) para el resumen de expedición', () => {
+    const rng = createSeededRng(7001);
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 5_000,
+      discoveredSpeciesIds: [],
+    };
+    const started = startExpedition(state, 'kanto-bosque-verde', rng);
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+
+    state = started.state;
+    let session = started.session;
+    expect(session.encounterHistory).toEqual([]);
+
+    // 1. Retirarse del primer encuentro registra outcome = 'escaped' con 0 balls
+    const firstId = session.currentEncounter!.speciesId;
+    const fleeRes = performSafariAction(state, session, 'flee', { rng });
+    expect(fleeRes.ok).toBe(true);
+    if (!fleeRes.ok) return;
+    state = fleeRes.state;
+    session = fleeRes.session;
+    expect(session.encounterHistory).toHaveLength(1);
+    expect(session.encounterHistory[0].speciesId).toBe(firstId);
+    expect(session.encounterHistory[0].outcome).toBe('escaped');
+    expect(session.encounterHistory[0].ballsThrown).toBe(0);
+    expect(session.encounterHistory[0].wasNewDex).toBe(false);
+
+    // 2. Avanzar al siguiente encuentro y capturar con RNG determinista 0.0 -> registra 'caught' y wasNewDex = true
+    session = advanceExpeditionEncounter(session, rng, state);
+    const secondId = session.currentEncounter!.speciesId;
+    const guaranteedCatchRng = { next: () => 0.0 };
+    const catchRes = performSafariAction(state, session, 'throw_ball', {
+      rng: guaranteedCatchRng,
+    });
+    expect(catchRes.ok).toBe(true);
+    if (!catchRes.ok) return;
+    expect(catchRes.session.encounterHistory).toHaveLength(2);
+    const caughtEntry = catchRes.session.encounterHistory[1];
+    expect(caughtEntry.speciesId).toBe(secondId);
+    expect(caughtEntry.outcome).toBe('caught');
+    expect(caughtEntry.wasNewDex).toBe(true);
+    expect(caughtEntry.ballsThrown).toBe(1);
+    expect(caughtEntry.caughtOutcome).toBeDefined();
+  });
 });
