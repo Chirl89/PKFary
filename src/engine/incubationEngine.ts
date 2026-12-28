@@ -6,6 +6,7 @@ import {
   enforceAutoReleaseForBreedingZone,
   findBreedingZone,
   getHabitatBreedingZones,
+  resolveEffectiveZoneSettings,
 } from './breedingZoneEngine';
 import { MAX_SHOP_INCUBATORS } from './constants';
 import {
@@ -145,7 +146,12 @@ export function processIncubationTick(
           },
         };
         let outcome: NewPokemonRouteOutcome = 'evaluation';
-        if (targetZone.autoReplaceBreeders) {
+        const effectiveTargetSettings = resolveEffectiveZoneSettings(
+          stateWithQueued,
+          egg.habitatId,
+          targetZone,
+        ).settings;
+        if (effectiveTargetSettings.autoReplaceBreeders) {
           stateWithQueued = applyAutoReplaceBreedersForZone(
             stateWithQueued,
             egg.habitatId,
@@ -157,7 +163,10 @@ export function processIncubationTick(
           egg.habitatId,
           egg.breedingZoneId,
         );
-        if (zoneAfterReplace?.autoRelease) {
+        const effectiveAfterReplace = zoneAfterReplace
+          ? resolveEffectiveZoneSettings(stateWithQueued, egg.habitatId, zoneAfterReplace).settings
+          : null;
+        if (effectiveAfterReplace?.autoRelease) {
           const swept = enforceAutoReleaseForBreedingZone(
             stateWithQueued,
             egg.habitatId,

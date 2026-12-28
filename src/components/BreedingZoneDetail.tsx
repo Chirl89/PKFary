@@ -13,6 +13,7 @@ import {
   getOwnedItemCount,
   getPokemonExposureWarning,
   getPokemonGroupId,
+  getSpeciesEvolutionGuide,
   getStarterExpeditionPasses,
   getUnlockedItems,
   getZoneEquippedEvolutionItemId,
@@ -25,6 +26,7 @@ import {
   isSpeciesCompatibleWithHabitat,
   MATE_SEARCH_PE_COST,
   MAX_BACKLOG_PER_GROUP,
+  resolveEffectiveZoneSettings,
   type PokemonExposureWarning,
   type StartExpeditionOptions,
 } from '../engine';
@@ -243,6 +245,10 @@ export function BreedingZoneDetail({
   } | null>(null);
 
   const habitatConfig = HABITAT_MAP[habitatId];
+  const { settings: effectiveSettings, source: effectiveSettingsSource } = useMemo(
+    () => resolveEffectiveZoneSettings(state, habitatId, zone),
+    [state, habitatId, zone],
+  );
   const status = useMemo(
     () => evaluateBreedingZoneStatus(state, habitatId, zone),
     [state, habitatId, zone],
@@ -530,11 +536,58 @@ export function BreedingZoneDetail({
 
         <IvGrid ivs={mon.ivs} />
 
-        {isGrowing && (
-          <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-200">
-            🌱 Creciendo protegido (1× XP) para evolucionar y criar
-          </div>
-        )}
+        {isGrowing &&
+          (() => {
+            const evoGuide = getSpeciesEvolutionGuide(
+              mon.speciesId,
+              state.discoveredSpeciesIds,
+              state.seenSpeciesIds,
+            );
+            const activeZoneEvo = getZoneEvolutionPreview(
+              mon.speciesId,
+              habitatId,
+              equippedEvolutionItemId,
+              state.discoveredSpeciesIds,
+              mon.gender,
+            );
+            const needsItemNotEquipped =
+              evoGuide.length > 0 &&
+              evoGuide.every((e) => e.methodKind === 'item') &&
+              !activeZoneEvo;
+
+            return (
+              <div
+                className={`space-y-1 rounded-lg border px-2.5 py-1.5 text-[10px] ${
+                  needsItemNotEquipped
+                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-100'
+                    : 'border-sky-500/30 bg-sky-500/10 text-sky-200'
+                }`}
+              >
+                <div className="font-semibold">
+                  {needsItemNotEquipped
+                    ? '⚠️ Falta objeto evolutivo en el Slot Evolutivo para evolucionar'
+                    : '🌱 Creciendo protegido (1× XP) para evolucionar y criar'}
+                </div>
+                {evoGuide.length > 0 && (
+                  <ul className="space-y-0.5 text-[10px] opacity-95">
+                    {evoGuide.map((entry) => (
+                      <li
+                        key={`${mon.uid}-evo-${entry.targetSpeciesId}-${entry.methodLabel}`}
+                        className="flex flex-wrap items-center justify-between gap-1"
+                      >
+                        <span>
+                          → <strong>{entry.isRevealed ? entry.targetName : '???'}</strong>
+                        </span>
+                        <span className="rounded bg-slate-950/60 px-1.5 py-0.5 font-semibold">
+                          {entry.methodLabel}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })()}
 
         {slotUpgrade && (
           <button
@@ -671,8 +724,8 @@ export function BreedingZoneDetail({
             className="min-h-10 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-200 hover:border-emerald-400/60"
           >
             ⚙️ Opciones
-            {zone.autoRelease ? ' · Auto ✓' : ''}
-            {zone.autoReplaceBreeders ? ' · 🔄' : ''}
+            {effectiveSettings.autoRelease ? ' · Auto ✓' : ''}
+            {effectiveSettings.autoReplaceBreeders ? ' · 🔄' : ''}
           </button>
         </div>
       </div>
@@ -756,7 +809,7 @@ export function BreedingZoneDetail({
       </div>
 
       {/* Aviso si está activa la espera de última etapa evolutiva pero falta la piedra/objeto */}
-      {zone.autoRelease && zone.autoReleaseFinalStageOnly && missingEvoItemWarning && (
+      {effectiveSettings.autoRelease && effectiveSettings.autoReleaseFinalStageOnly && missingEvoItemWarning && (
         <div className="rounded-2xl border border-amber-400/45 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
           ⚠️ <strong>Falta objeto evolutivo:</strong> {missingEvoItemWarning.message}
         </div>
@@ -1044,7 +1097,29 @@ export function BreedingZoneDetail({
               </button>
             </div>
 
-            <div className="max-h-[65dvh] space-y-3 overflow-y-auto pr-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/35 bg-indigo-950/30 px-3 py-2 text-[11px]">
+              <span className="font-semibold text-indigo-200">
+                Origen:{' '}
+                <strong className="text-white">
+                  {effectiveSettingsSource === 'zone'
+                    ? 'Personalizado en esta zona'
+                    : effectiveSettingsSource === 'habitat'
+                      ? `Heredado de ${getHabitatDisplayName(habitatId, state.habitats[habitatId].level)}`
+                      : 'Heredado de Global'}
+                </strong>
+              </span>
+              {effectiveSettingsSource === 'zone' && (
+                <button
+                  type="button"
+                  onClick={() => store.resetBreedingZoneOptionsToInherited(habitatId, zone.id)}
+                  className="rounded-lg border border-indigo-400/50 bg-slate-900 px-2 py-1 text-[10px] font-bold text-indigo-200 hover:bg-indigo-500/20"
+                >
+                  Restablecer a heredado
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-[60dvh] space-y-3 overflow-y-auto pr-1 text-xs">
               <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
                 <div>
                   <div className="font-bold text-white">Suelta automática al hábitat</div>
@@ -1055,7 +1130,7 @@ export function BreedingZoneDetail({
                 </div>
                 <input
                   type="checkbox"
-                  checked={zone.autoRelease}
+                  checked={effectiveSettings.autoRelease}
                   onChange={(e) =>
                     store.updateBreedingZoneOptions(habitatId, zone.id, {
                       autoRelease: e.target.checked,
@@ -1075,8 +1150,8 @@ export function BreedingZoneDetail({
                 </div>
                 <input
                   type="checkbox"
-                  checked={zone.autoReleaseKeepUpgrades !== false}
-                  disabled={!zone.autoRelease}
+                  checked={effectiveSettings.autoReleaseKeepUpgrades}
+                  disabled={!effectiveSettings.autoRelease}
                   onChange={(e) =>
                     store.updateBreedingZoneOptions(habitatId, zone.id, {
                       autoReleaseKeepUpgrades: e.target.checked,
@@ -1102,7 +1177,7 @@ export function BreedingZoneDetail({
                   </div>
                   <input
                     type="checkbox"
-                    checked={Boolean(zone.autoReplaceBreeders)}
+                    checked={effectiveSettings.autoReplaceBreeders}
                     onChange={(e) =>
                       store.updateBreedingZoneOptions(habitatId, zone.id, {
                         autoReplaceBreeders: e.target.checked,
@@ -1111,10 +1186,10 @@ export function BreedingZoneDetail({
                     className="mt-1 h-5 w-5 shrink-0 accent-amber-400"
                   />
                 </label>
-                {zone.autoReplaceBreeders &&
-                  zone.autoRelease &&
-                  zone.autoReleaseKeepUpgrades === false &&
-                  !zone.autoReleaseFinalStageOnly && (
+                {effectiveSettings.autoReplaceBreeders &&
+                  effectiveSettings.autoRelease &&
+                  !effectiveSettings.autoReleaseKeepUpgrades &&
+                  !effectiveSettings.autoReleaseFinalStageOnly && (
                     <p className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
                       ℹ️ Con «Guardar mejores en cola» y «Esperar última etapa» desactivados, las
                       crías pre-evolucionadas saldrán al hábitat antes de evolucionar y no llegarán
@@ -1134,8 +1209,8 @@ export function BreedingZoneDetail({
                   </div>
                   <input
                     type="checkbox"
-                    checked={zone.autoReleaseFinalStageOnly}
-                    disabled={!zone.autoRelease}
+                    checked={effectiveSettings.autoReleaseFinalStageOnly}
+                    disabled={!effectiveSettings.autoRelease}
                     onChange={(e) =>
                       store.updateBreedingZoneOptions(habitatId, zone.id, {
                         autoReleaseFinalStageOnly: e.target.checked,
@@ -1160,8 +1235,8 @@ export function BreedingZoneDetail({
                 </div>
                 <input
                   type="checkbox"
-                  checked={zone.autoReleaseShinies}
-                  disabled={!zone.autoRelease}
+                  checked={effectiveSettings.autoReleaseShinies}
+                  disabled={!effectiveSettings.autoRelease}
                   onChange={(e) =>
                     store.updateBreedingZoneOptions(habitatId, zone.id, {
                       autoReleaseShinies: e.target.checked,

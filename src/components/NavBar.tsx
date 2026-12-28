@@ -4,6 +4,7 @@ import { ActionPrompt } from './ActionPrompt';
 import {
   AlertIcon,
   CompassMapIcon,
+  EggNestIcon,
   PcBoxIcon,
   PokeMartIcon,
   SafariBallIcon,
@@ -37,6 +38,12 @@ export function NavBar({
       label: 'Hábitats',
       shortLabel: 'Hábitats',
       renderIcon: (size) => <SafariBallIcon size={size} />,
+    },
+    {
+      id: 'breeding',
+      label: 'Zonas de Cría',
+      shortLabel: 'Cría',
+      renderIcon: (size) => <EggNestIcon size={size} />,
       attentionCount: habitatsAttentionCount,
     },
     {
@@ -112,7 +119,7 @@ export function NavBar({
         aria-label="Navegación móvil"
         className="hgss-bottom-bar fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1.5 px-2 py-1.5">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-1.5 py-1.5">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (

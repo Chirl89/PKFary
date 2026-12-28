@@ -5,6 +5,7 @@ import { CROP_MAP, RECIPE_MAP } from '../data/recipes';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   advanceExpeditionEncounter,
+  assignFamilyToBreedingZone,
   assignGroupToBreedingZone,
   assignPokemonToBreeding,
   assignPokemonToBreedingZone,
@@ -20,6 +21,7 @@ import {
   createPokemonInstance,
   DITTO_SPECIES_ID,
   ensureEggShopState,
+  executeBulkSendPcToHabitats,
   harvestAllReadyPlots,
   harvestPlot,
   isPerfectPokemon,
@@ -36,8 +38,10 @@ import {
   releasePokemon,
   replaceBreederInBreedingZone,
   replaceBreederInGroup,
+  resetBreedingZoneOptionsToInherited,
   rollReasonableStarterIvs,
   setBreedingZoneEquippedItem,
+  type AssignFamilyToZoneOptions,
   type BreedingZoneItemSlot,
   simulateTick,
   STARTER_INITIAL_LEVEL,
@@ -46,8 +50,11 @@ import {
   unlockGardenPlot,
   unlockHabitat,
   updateBreedingZoneOptions,
+  updateGlobalBreedingSettings,
+  updateHabitatBreedingSettingsOverride,
   updateSpeciesBreedingConfig,
   upgradeHabitat,
+  vacateBreedingZone,
   applyGlobalFeast,
   applyHabitatFood,
   applyIncubatorTonic,
@@ -73,7 +80,7 @@ import {
 } from '../persistence/localSaveRepository';
 import type {
   BreedingZoneItemId,
-  BreedingZoneState,
+  BreedingZoneSettings,
   CraftableItemId,
   CropId,
   HabitatId,
@@ -1036,19 +1043,86 @@ export class GameStore {
   updateBreedingZoneOptions = (
     habitatId: HabitatId,
     zoneId: string,
-    patch: Partial<
-      Pick<
-        BreedingZoneState,
-        | 'autoRelease'
-        | 'autoReleaseShinies'
-        | 'autoReleaseFinalStageOnly'
-        | 'autoReleaseKeepUpgrades'
-        | 'autoReplaceBreeders'
-      >
-    >,
+    patch: Partial<BreedingZoneSettings>,
   ): boolean => {
     return this.applyEngineResult(
       updateBreedingZoneOptions(this.snapshot.state, habitatId, zoneId, patch),
+    );
+  };
+
+  resetBreedingZoneOptionsToInherited = (habitatId: HabitatId, zoneId: string): boolean => {
+    return this.applyEngineResult(
+      resetBreedingZoneOptionsToInherited(this.snapshot.state, habitatId, zoneId),
+      'Ajustes de la Zona de Cría restablecidos a los heredados.',
+    );
+  };
+
+  updateGlobalBreedingSettings = (patch: Partial<BreedingZoneSettings>): void => {
+    const nextState = updateGlobalBreedingSettings(this.snapshot.state, patch);
+    this.applyEngineResult({ ok: true, state: nextState }, 'Ajustes globales de cría actualizados.');
+  };
+
+  updateHabitatBreedingSettingsOverride = (
+    habitatId: HabitatId,
+    overridePatch: Partial<BreedingZoneSettings> | null,
+  ): void => {
+    const nextState = updateHabitatBreedingSettingsOverride(
+      this.snapshot.state,
+      habitatId,
+      overridePatch,
+    );
+    const habName = getHabitatDisplayName(habitatId, this.snapshot.state.habitats[habitatId].level);
+    this.applyEngineResult(
+      { ok: true, state: nextState },
+      overridePatch === null
+        ? `${habName} vuelve a heredar los ajustes globales de cría.`
+        : `Ajustes de cría personalizados para ${habName}.`,
+    );
+  };
+
+  vacateBreedingZone = (habitatId: HabitatId, zoneId: string): boolean => {
+    return this.applyEngineResult(
+      vacateBreedingZone(this.snapshot.state, habitatId, zoneId),
+      'Zona de Cría liberada; sus Pokémon volvieron al PC y sus objetos a la mochila.',
+    );
+  };
+
+  assignFamilyToBreedingZone = (
+    habitatId: HabitatId,
+    zoneId: string,
+    groupId: number,
+    options: AssignFamilyToZoneOptions,
+  ): boolean => {
+    const res = assignFamilyToBreedingZone(
+      this.snapshot.state,
+      habitatId,
+      zoneId,
+      groupId,
+      options,
+    );
+    if (!res.ok) {
+      return this.applyEngineResult(res);
+    }
+    const sp = getSpeciesById(groupId);
+    const parts: string[] = [
+      `${res.state.assignedBreeders} en pareja`,
+      ...(res.state.assignedQueue > 0 ? [`${res.state.assignedQueue} a cola`] : []),
+      ...(res.state.sentToHabitat > 0 ? [`${res.state.sentToHabitat} al hábitat`] : []),
+    ];
+    return this.applyEngineResult(
+      { ok: true, state: res.state.state },
+      `${sp?.name ?? 'Familia'} asignada a Zona de Cría (${parts.join(' · ')}).`,
+    );
+  };
+
+  executeBulkSendPcToHabitats = (approvedSpecialUids: readonly string[] = []): boolean => {
+    const res = executeBulkSendPcToHabitats(this.snapshot.state, approvedSpecialUids);
+    if (!res.ok) {
+      return this.applyEngineResult(res);
+    }
+    return this.applyEngineResult(
+      { ok: true, state: res.state.state },
+      `Enviados ${res.state.movedCount} Pokémon excedentes del PC a hábitats compatibles.`,
     );
   };
 

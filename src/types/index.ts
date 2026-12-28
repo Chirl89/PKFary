@@ -149,6 +149,14 @@ export interface HabitatCaptureRecord {
   specialPointsEarned: number;
 }
 
+export interface BreedingZoneSettings {
+  autoRelease: boolean;
+  autoReleaseShinies: boolean;
+  autoReleaseFinalStageOnly: boolean;
+  autoReleaseKeepUpgrades: boolean;
+  autoReplaceBreeders: boolean;
+}
+
 export interface BreedingZoneState {
   id: string;
   /** Grupo de especie asignado a esta Zona de Cría (etapa final o base sin rama), o `null` si está libre. */
@@ -163,6 +171,8 @@ export interface BreedingZoneState {
   affinityEstablished: boolean;
   /** Clave ordenada de UIDs de la pareja que estableció afinidad. */
   affinityPairKey?: string;
+  /** Si es `true`, esta zona usa sus propios ajustes; si es `false`, hereda de Hábitat → Global. */
+  useCustomSettings?: boolean;
   /** Opciones de autosuelta locales de esta Zona de Cría (destino = propio hábitat + fallback). */
   autoRelease: boolean;
   autoReleaseShinies: boolean;
@@ -187,6 +197,8 @@ export interface HabitatState {
   pokemonUids: string[];
   /** Zonas de Cría compradas/activas en este hábitat (Nv. 1 empieza con 1). */
   breedingZones?: BreedingZoneState[];
+  /** Override opcional en bloque de ajustes de cría para las zonas heredadas de este hábitat. */
+  breedingSettingsOverride?: BreedingZoneSettings | null;
   /** Número de incubadoras compradas/activas en este hábitat (Nv. 1 empieza con 2). */
   incubatorCount?: number;
   /** 10 últimas capturas de visitantes en este hábitat (más reciente primero). */
@@ -364,6 +376,8 @@ export interface SaveState {
   unlockedItems?: BreedingZoneItemId[];
   /** Cantidad de unidades permanentes compradas por objeto (1 unidad = 1 Zona de Cría a la vez). */
   ownedZoneItems?: Partial<Record<BreedingZoneItemId, number>>;
+  /** Ajustes globales por defecto de las Zonas de Cría (heredados por Hábitat → Zona). */
+  globalBreedingSettings?: BreedingZoneSettings;
 }
 
 export type ImportSaveResult =

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import {
+  getGlobalBreedingSettings,
   getOrderedGlobalBreedingZones,
   type GlobalBreedingZoneEntry,
   type StartExpeditionOptions,
@@ -8,6 +9,7 @@ import {
 import type { GameStore } from '../store/gameStore';
 import type { HabitatId, SaveState } from '../types';
 import { AssignPcToZoneModal } from './AssignPcToZoneModal';
+import { BreedingSettingsEditor } from './BreedingSettingsEditor';
 import { BreedingZoneCard } from './BreedingZoneCard';
 import { BreedingZoneDetail } from './BreedingZoneDetail';
 import { TypeIcon } from './TypeIcon';
@@ -18,15 +20,19 @@ interface AllBreedingZonesPanelProps {
   state: SaveState;
   store: GameStore;
   hasActiveExpedition: boolean;
+  initialTarget?: { habitatId: HabitatId; zoneId: string } | null;
+  onConsumeInitialTarget?: () => void;
   onStartMateSearch: (zoneId: string, options: StartExpeditionOptions) => boolean;
   onGoToActiveExpedition: () => void;
-  onBackToHabitat: () => void;
+  onBackToHabitat?: () => void;
 }
 
 export function AllBreedingZonesPanel({
   state,
   store,
   hasActiveExpedition,
+  initialTarget = null,
+  onConsumeInitialTarget,
   onStartMateSearch,
   onGoToActiveExpedition,
   onBackToHabitat,
@@ -35,12 +41,19 @@ export function AllBreedingZonesPanel({
   const [selectedTarget, setSelectedTarget] = useState<{
     habitatId: HabitatId;
     zoneId: string;
-  } | null>(null);
+  } | null>(() => initialTarget);
   const [assigningTarget, setAssigningTarget] = useState<{
     habitatId: HabitatId;
     zoneId: string;
   } | null>(null);
   const [showAllEmptyInAllView, setShowAllEmptyInAllView] = useState(false);
+  const [globalSettingsOpen, setGlobalSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!initialTarget) return;
+    setSelectedTarget(initialTarget);
+    onConsumeInitialTarget?.();
+  }, [initialTarget, onConsumeInitialTarget]);
 
   const orderedEntries = useMemo(() => getOrderedGlobalBreedingZones(state), [state]);
 
@@ -149,14 +162,49 @@ export function AllBreedingZonesPanel({
               {emptyEntries.length} vacías
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onBackToHabitat}
-            className="hgss-btn hgss-btn-steel min-h-9 px-3 text-xs font-bold"
-          >
-            ← Volver al hábitat
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setGlobalSettingsOpen((prev) => !prev)}
+              className={`hgss-btn min-h-9 px-3 text-xs font-bold ${
+                globalSettingsOpen ? 'hgss-btn-safari' : 'hgss-btn-steel'
+              }`}
+            >
+              ⚙️ Ajustes globales
+            </button>
+            {onBackToHabitat && (
+              <button
+                type="button"
+                onClick={onBackToHabitat}
+                className="hgss-btn hgss-btn-steel min-h-9 px-3 text-xs font-bold"
+              >
+                ← Volver al hábitat
+              </button>
+            )}
+          </div>
         </div>
+
+        {globalSettingsOpen && (
+          <div className="space-y-2 rounded-xl border border-indigo-500/35 bg-slate-950/85 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-indigo-200">
+                Ajustes Globales de Cría (heredados por defecto)
+              </div>
+              <button
+                type="button"
+                onClick={() => setGlobalSettingsOpen(false)}
+                className="rounded-lg px-2 py-0.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+            <BreedingSettingsEditor
+              settings={getGlobalBreedingSettings(state)}
+              onChange={(patch) => store.updateGlobalBreedingSettings(patch)}
+              compact
+            />
+          </div>
+        )}
 
         {/* Filtros rápidos */}
         <div className="flex flex-wrap items-center gap-1.5">

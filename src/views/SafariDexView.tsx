@@ -6,7 +6,11 @@ import {
   type RegionId,
 } from '../data/regions';
 import { SPECIES_LIST } from '../data/speciesCatalog';
-import { getSpeciesEvolutionGuide } from '../engine';
+import {
+  getObtainableMissingDexEntries,
+  getSpeciesEvolutionGuide,
+  type ObtainableMissingDexEntry,
+} from '../engine';
 import { POKEMON_TYPES, type PokemonType } from '../types';
 import { formatSpeciesNumber } from '../utils/formatters';
 import { PokemonSprite } from '../components/PokemonSprite';
@@ -14,6 +18,7 @@ import { TypeBadge } from '../components/TypeBadge';
 
 type QuickFilter =
   | 'all'
+  | 'obtainable'
   | 'caught'
   | 'seen_only'
   | 'legendary'
@@ -59,7 +64,28 @@ export function SafariDexView({
     [selectedRegion, discoveredSpeciesIds],
   );
 
+  const obtainableMissingEntries = useMemo(
+    () => getObtainableMissingDexEntries(discoveredSpeciesIds, seenSpeciesIds),
+    [discoveredSpeciesIds, seenSpeciesIds],
+  );
+
+  const filteredObtainableMissing = useMemo<ObtainableMissingDexEntry[]>(() => {
+    if (quickFilter !== 'all' && quickFilter !== 'obtainable') return [];
+    if (selectedType !== 'ALL') return []; // No filtrar `?` por tipo para no revelar spoilers de tipo
+    const q = search.trim().toLowerCase();
+    return obtainableMissingEntries.filter((entry) => {
+      if (selectedRegion !== 'ALL' && entry.regionId !== selectedRegion) return false;
+      if (!q) return true;
+      return (
+        entry.sourceSpeciesName.toLowerCase().includes(q) ||
+        entry.hintLabel.toLowerCase().includes(q) ||
+        String(entry.speciesId).includes(q)
+      );
+    });
+  }, [obtainableMissingEntries, quickFilter, selectedType, selectedRegion, search]);
+
   const filteredSpecies = useMemo(() => {
+    if (quickFilter === 'obtainable') return [];
     const q = search.trim().toLowerCase();
     return SPECIES_LIST.filter((species) => {
       // Nunca mostrar especies no vistas ni capturadas (cero spoilers)
@@ -150,6 +176,7 @@ export function SafariDexView({
             {(
               [
                 ['all', 'Todos'],
+                ['obtainable', `Obtenibles ? (${obtainableMissingEntries.length})`],
                 ['caught', 'Capturados'],
                 ['seen_only', 'Solo vistos'],
                 ['legendary', 'Legendarios'],
@@ -213,7 +240,52 @@ export function SafariDexView({
         </div>
       </div>
 
-      {visibleSpecies.length === 0 ? (
+      {filteredObtainableMissing.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-xs font-extrabold tracking-wide text-amber-300 uppercase">
+            ❓ Obtenibles por evolución o cría ({filteredObtainableMissing.length})
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredObtainableMissing.map((entry) => (
+              <article
+                key={`missing-${entry.speciesId}`}
+                className="flex flex-col gap-2 rounded-2xl border border-dashed border-amber-400/45 bg-slate-900/75 p-3.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <div
+                      aria-hidden="true"
+                      className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-slate-950 font-mono text-2xl font-black text-amber-300"
+                    >
+                      ?
+                    </div>
+                    <div>
+                      <span className="font-mono text-xs text-slate-400">
+                        {formatSpeciesNumber(entry.speciesId)}
+                      </span>
+                      <h3 className="text-sm font-bold text-slate-200">???</h3>
+                    </div>
+                  </div>
+                  <span
+                    className={`rounded-lg px-2 py-0.5 text-[10px] font-bold ${
+                      entry.kind === 'breeding'
+                        ? 'bg-indigo-500/20 text-indigo-200'
+                        : 'bg-amber-500/20 text-amber-200'
+                    }`}
+                  >
+                    {entry.kind === 'breeding' ? '🥚 Cría' : '✨ Evolución'}
+                  </span>
+                </div>
+                <p className="border-t border-slate-800/80 pt-2 text-[11px] leading-relaxed text-slate-300">
+                  {entry.hintLabel}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {visibleSpecies.length === 0 && filteredObtainableMissing.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-8 text-center">
           <p className="text-sm font-semibold text-slate-300">
             No hay especies registradas que coincidan con este filtro.
