@@ -13,7 +13,9 @@ import {
 import {
   formatDuration,
   formatMoney,
+  formatMoneyCompact,
   formatSpecialPoints,
+  formatSpecialPointsCompact,
 } from '../utils/formatters';
 import {
   CloudSyncIcon,
@@ -79,8 +81,8 @@ export function SafariHeader({
 
   return (
     <header className="hgss-header-bar sticky top-0 z-30">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
-        <div className="flex items-center gap-2.5">
+      <div className="mx-auto flex max-w-6xl flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:flex-wrap sm:gap-2 sm:px-4 sm:py-2">
+        <div className="hidden items-center gap-2.5 sm:flex">
           <SafariBallIcon size={28} />
           <div className="leading-tight">
             <div className="flex items-center gap-1.5">
@@ -102,20 +104,23 @@ export function SafariHeader({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          {/* Tira HUD unificada: Saldo | PE | Felicidad (en lugar de 3 cajitas sueltas) */}
-          <div className="hgss-hud-strip flex items-center divide-x divide-slate-700/80">
+        <div className="flex min-w-0 flex-1 flex-nowrap items-center justify-between gap-1.5 sm:flex-none sm:justify-end sm:gap-2">
+          {/* Tira HUD unificada: Saldo | PE | Felicidad (1 línea compacta en móvil) */}
+          <div className="hgss-hud-strip flex min-w-0 items-center divide-x divide-slate-700/80">
             <div
-              className="flex items-center gap-1.5 px-2.5 py-1"
+              className="flex items-center gap-1 px-2 py-1 sm:gap-1.5 sm:px-2.5"
               aria-label="Saldo del Safari"
-              title="Ingresos por tasa de entrada (10–200 ₽ según variedad) y capturas de visitantes (sin costes pasivos)"
+              title={`${formatMoney(money)} · Ingresos por tasa de entrada (10–200 ₽ según variedad) y capturas de visitantes`}
             >
-              <PokeDollarIcon size={15} />
+              <PokeDollarIcon size={14} />
               <div className="text-right leading-tight">
-                <div className="hgss-pixel-shadow font-mono text-xs font-extrabold text-amber-300 sm:text-sm">
+                <div className="hgss-pixel-shadow whitespace-nowrap font-mono text-xs font-extrabold text-amber-300 sm:hidden">
+                  {formatMoneyCompact(money)}
+                </div>
+                <div className="hgss-pixel-shadow hidden whitespace-nowrap font-mono text-sm font-extrabold text-amber-300 sm:block">
                   {formatMoney(money)}
                 </div>
-                <div className="text-[10px] font-semibold text-emerald-300">
+                <div className="hidden text-[10px] font-semibold text-emerald-300 sm:block">
                   {economy.totalExhibited > 0
                     ? `Entrada ${formatMoney(economy.visitorEntryFee)}`
                     : 'Sin visitas'}
@@ -124,11 +129,14 @@ export function SafariHeader({
             </div>
 
             <div
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
-              title="Puntos Especiales generados por Shinies y Legendarios"
+              className="flex items-center gap-1 px-2 py-1 text-xs sm:gap-1.5 sm:px-2.5 sm:py-1.5"
+              title={`${formatSpecialPoints(specialPoints)} Puntos Especiales`}
             >
-              <StarPeIcon size={14} />
-              <span className="hgss-pixel-shadow font-mono font-extrabold text-fuchsia-200">
+              <StarPeIcon size={13} />
+              <span className="hgss-pixel-shadow whitespace-nowrap font-mono font-extrabold text-fuchsia-200 sm:hidden">
+                {formatSpecialPointsCompact(specialPoints)}
+              </span>
+              <span className="hgss-pixel-shadow hidden whitespace-nowrap font-mono font-extrabold text-fuchsia-200 sm:inline">
                 {formatSpecialPoints(specialPoints)}
               </span>
             </div>
@@ -136,11 +144,11 @@ export function SafariHeader({
             <button
               type="button"
               onClick={() => setShowSatisfactionInfo((prev) => !prev)}
-              className="flex min-h-10 items-center gap-1.5 px-2.5 py-1 text-xs transition hover:bg-slate-800/70"
+              className="flex min-h-10 items-center gap-1 px-2 py-1 text-xs transition hover:bg-slate-800/70 sm:gap-1.5 sm:px-2.5"
               aria-label="Ver desglose de felicidad y visitas"
               title={`Felicidad del Safari (objetivo: ${Math.round(economy.targetSatisfaction)}/100). Pulsa para ver el desglose.`}
             >
-              <HappinessHeartIcon size={15} tone={satisfactionTone} />
+              <HappinessHeartIcon size={14} tone={satisfactionTone} />
               <span className={`font-mono font-extrabold ${satisfactionColor}`}>
                 {roundedSatisfaction}
               </span>
@@ -148,59 +156,76 @@ export function SafariHeader({
             </button>
           </div>
 
-          {pendingEvolutionsCount > 0 && (
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            {pendingEvolutionsCount > 0 && (
+              <button
+                type="button"
+                onClick={onGoToPendingEvolutions}
+                className="hgss-btn hgss-btn-gold flex min-h-10 items-center gap-1 px-2 text-xs font-extrabold sm:min-h-11 sm:gap-1.5 sm:px-2.5"
+                title={`${pendingEvolutionsCount} evolución(es) ramificada(s) pendiente(s)`}
+              >
+                <SparkleIcon size={14} />
+                <span className="hidden sm:inline">Evolución</span>
+                <span className="rounded border border-[#0c121d] bg-[#141c2b] px-1 py-0.5 font-mono text-[10px] font-bold text-amber-300 sm:px-1.5">
+                  {pendingEvolutionsCount}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={onGoToPendingEvolutions}
-              className="hgss-btn hgss-btn-gold flex min-h-11 items-center gap-1.5 px-2.5 text-xs font-extrabold"
+              onClick={onOpenVisitorReport}
+              aria-label="Abrir reporte de visitantes"
+              title="Reporte de visitantes"
+              className="hgss-btn hgss-btn-steel relative flex min-h-10 min-w-10 items-center justify-center sm:min-h-11 sm:min-w-11"
             >
-              <SparkleIcon size={14} />
-              <span className="hidden sm:inline">Evolución</span>
-              <span className="rounded border border-[#0c121d] bg-[#141c2b] px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                {pendingEvolutionsCount}
-              </span>
+              <TicketIcon size={17} />
+              {unreadVisitorReportsCount > 0 && (
+                <span
+                  className="absolute top-1 right-1 h-2 w-2 rounded-xs border border-[#0c121d] bg-emerald-400 sm:h-2.5 sm:w-2.5"
+                  aria-hidden="true"
+                />
+              )}
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={onOpenVisitorReport}
-            aria-label="Abrir reporte de visitantes"
-            title="Reporte de visitantes"
-            className="hgss-btn hgss-btn-steel relative flex min-h-11 min-w-11 items-center justify-center"
-          >
-            <TicketIcon size={18} />
-            {unreadVisitorReportsCount > 0 && (
-              <span
-                className="absolute top-1 right-1 h-2.5 w-2.5 rounded-xs border border-[#0c121d] bg-emerald-400"
-                aria-hidden="true"
-              />
+            {cloudIndicator && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                title={cloudIndicator.title}
+                aria-label={cloudIndicator.title}
+                className="hgss-btn hgss-btn-steel hidden min-h-11 items-center justify-center gap-1 px-2 text-xs font-extrabold sm:flex"
+              >
+                <CloudSyncIcon size={16} />
+                {cloudIndicator.badge && (
+                  <span className={cloudIndicator.color}>{cloudIndicator.badge}</span>
+                )}
+              </button>
             )}
-          </button>
 
-          {cloudIndicator && (
             <button
               type="button"
               onClick={onOpenSettings}
-              title={cloudIndicator.title}
-              aria-label={cloudIndicator.title}
-              className="hgss-btn hgss-btn-steel flex min-h-11 items-center justify-center gap-1 px-2 text-xs font-extrabold"
+              aria-label="Ajustes y guardado"
+              title={cloudIndicator ? `Ajustes · ${cloudIndicator.title}` : 'Ajustes y guardado'}
+              className="hgss-btn hgss-btn-steel relative flex min-h-10 min-w-10 items-center justify-center sm:min-h-11 sm:min-w-11"
             >
-              <CloudSyncIcon size={16} />
-              {cloudIndicator.badge && (
-                <span className={cloudIndicator.color}>{cloudIndicator.badge}</span>
-              )}
+              <GearIcon size={17} />
+              {!isOnline ? (
+                <span
+                  className="absolute top-0.5 right-0.5 h-2 w-2 rounded-xs border border-[#0c121d] bg-amber-400 sm:hidden"
+                  aria-hidden="true"
+                />
+              ) : cloudIndicator?.badge ? (
+                <span
+                  className={`absolute -top-0.5 -right-0.5 rounded-xs border border-[#0c121d] bg-[#141c2b] px-0.5 text-[9px] leading-tight font-extrabold sm:hidden ${cloudIndicator.color}`}
+                  aria-hidden="true"
+                >
+                  {cloudIndicator.badge}
+                </span>
+              ) : null}
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Ajustes y guardado"
-            className="hgss-btn hgss-btn-steel flex min-h-11 min-w-11 items-center justify-center"
-          >
-            <GearIcon size={18} />
-          </button>
+          </div>
         </div>
       </div>
 

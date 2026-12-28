@@ -1,9 +1,9 @@
-# Paso 58.0 — Completar Escalera Visual de Fuego (`Nv. 9, 10`) y Resto de Biomas + Zonas de Cría SoulSilver
+# Paso 58.0 — Rediseño Móvil iOS, Fix Sticky Safe-Area y Navegación Rápida de Hábitats (+ micro-lote arte)
 
-* **Estado:** Pendiente (hereda `fuego_lv9` y `fuego_lv10` desde Paso 57 tras `HTTP 503 UNAVAILABLE` en `gemini-nano-banana-3`; listo para revisión con `siguiente paso` y ejecución por micro-lotes tras `"procede"`)
+* **Estado:** Implementado y congelado (`v0.59.0`, `main`; `fuego_lv9.webp` completado cerrando Fuego `9/10`, `fuego_lv10` pospuesto a Paso 59.0 por `HTTP 503`)
 * **Rama prevista:** `paso-58` (desde `main` `v0.58.0`)
-* **Nivel de Complejidad:** Media-Alta (generación secuencial 1 a 1 respetando capacidad/cuota de `image-generator`, conversión `768×384` / `480×160` WebP y calibración visual de máscaras `24×12` y límites de corral)
-* **Modelo de IA Sugerido:** **Claude Sonnet 5.5 / Gemini 4 Neon + Image Generator**
+* **Nivel de Complejidad:** Media (refactor responsive iOS Safari PWA + navegación rápida de 18 hábitats + micro-lote de 2 mapas SoulSilver con máscaras `24×12`)
+* **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (con `image-generator` para el micro-lote final)
 
 ---
 
@@ -11,40 +11,40 @@
 
 ### Contexto
 PKFary está en `v0.58.0` (`main`, `eslint` 0/0, `vitest` 139/139, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
-Tras los Pasos **54.0** y **57.0**, el hábitat de **Fuego** tiene **`8/10` niveles completos** con progresión estricta verificada en `tests/data/habitatAssets.test.ts`:
-- `Nv. 1` → `fuego_lv1.webp` (`384×192`, `52` casillas)
-- `Nv. 2` → `fuego_lv2.webp` (`416×208`, `89` casillas)
-- `Nv. 3` → `fuego_lv3.webp` (`448×224`, `100` casillas)
-- `Nv. 4` → `fuego_t1.webp` (`512×256`, `106` casillas)
-- `Nv. 5` → `fuego_lv5.webp` (`544×272`, `125` casillas)
-- `Nv. 6` → `fuego_lv6.webp` (`576×288`, `132` casillas — *Plaza volcánica*, sustituyendo `fuego_t2.webp`)
-- `Nv. 7` → `fuego.webp` (`640×320`, `142` casillas — base)
-- `Nv. 8` → `fuego_lv8.webp` (`672×336`, `156` casillas — *Cruce de magma*)
-- `Nv. 9` y `Nv. 10` → pendientes (actualmente hacen fallback limpio al mapa base `640×320`).
+En iOS Safari PWA (plataforma prioritaria donde Carlos juega mayoritariamente), se han detectado 3 problemas reales de usabilidad en pantalla:
+1. **Bug de cabecera `sticky` bajo Dynamic Island/notch:** `body` aplica `padding-top: env(safe-area-inset-top)` en `src/index.css` mientras `<header className="hgss-header-bar sticky top-0 z-30">` en `src/components/SafariHeader.tsx` sube hasta `y = 0` al hacer scroll, metiéndose detrás de la barra de estado de iOS.
+2. **Desbordamiento y exceso de altura del header en móvil:** Con cifras grandes de dinero (ej. `1.173.236 ₽`), el `flex-wrap` de `SafariHeader.tsx` empuja el botón `⚙️` a una tercera línea (~160 px de cabecera fija).
+3. **Navegación lenta y títulos repetidos en `HabitatsView.tsx`:** En `< lg`, el nombre del hábitat (ej. *Caldera Volcánica Nv.8*) aparece repetido 3 veces (desplegable, tarjeta intermedia y cartel del mapa), y cambiar entre los 18 hábitats obliga a abrir un desplegable largo con scroll vertical.
 
-Además, la infraestructura de **Zonas de Cría SoulSilver dedicadas (`public/breeding/<type>.webp`, `480×160`)** está operativa y validada en Fuego (`public/breeding/fuego.webp`, `DEDICATED_BREEDING_ZONES` en `src/components/breedingZoneBackdrop.ts`, caché Workbox `pkfary-breeding-hgss-v1`).
+Además, a partir de este paso se mantiene una **cola continua de arte SoulSilver** (máx. 1–2 assets por paso tras validar la funcionalidad en verde, sin bloquear el paso si `image-generator` devuelve `503`/`429`).
 
 ---
 
 ### Objetivo del Paso 58.0
 
-#### Bloque A — Cerrar Fuego `10/10` (Prioritario — solo 2 imágenes)
-Generar, convertir a `768×384` WebP y calibrar con máscara conexa `24×12` los **2 últimos escalones de Fuego**:
+#### Bloque A — Fix `sticky` Safe-Area y Header Móvil de 1 Sola Línea
+- **`src/index.css`:** Mover `padding-top: env(safe-area-inset-top)` de `body` a `.hgss-header-bar` para que el fondo oscuro de la cabecera cubra siempre la zona superior de iOS y el contenido no se desplace nunca al hacer scroll.
+- **`src/utils/formatters.ts`:** Añadir formateador compacto para móvil (`formatMoneyCompact`, ej. `1,17M ₽` a partir de `100.000 ₽`, manteniendo `formatMoney` completo en escritorio y modales).
+- **`src/components/SafariHeader.tsx`:**
+  - En móvil (`< sm`): cabecera compacta de **1 sola línea fija (`flex-nowrap`)**, sin título/versión repetido ni `Entrada X ₽` (que ya vive en el modal de `♥ Felicidad y Visitantes`), mostrando `[₽ compacto | PE | ♥]` + `[🎫]` + `[⚙️ con indicador ☁️ integrado]` con áreas táctiles cómodas (`≥ 40–44px`) y 0 saltos de línea incluso en 375 px de ancho.
+  - En escritorio (`sm+`): conservar la barra completa con logo, versión, saldo completo, entrada y botones separados.
 
-| Nv. | Canvas lógico | Casillas objetivo | Trabajo pendiente |
-| :-: | :-: | :-: | :--- |
-| **`9`** | **`704×352`** | **`~166–174`** (`> 156`) | **Generar `fuego_lv9.webp` (*Puentes del cráter*):** gran terraza volcánica central con canales de lava estrechos en los flancos izquierdo/derecho cruzados por puentes de piedra y braseros en los accesos |
-| **`10`** | **`768×384`** | **`~180–196`** (`> lv9`) | **Generar `fuego_lv10.webp` (*Santuario del Volcán*):** mapa panorámico a escala nativa `1:1` con gran arena central despejada, ríos de magma perimetrales estrechos, puente y monolitos volcánicos |
+#### Bloque B — Navegación Rápida de Hábitats en iOS y Simplificación de `HabitatsView.tsx`
+- En móvil/tablet (`< lg`), eliminar el bloque redundante de título `Hábitats (18)` + desplegable largo + tarjeta intermedia con nombre repetido:
+  - Sustituir por una **barra táctil compacta de 1 fila**: botón `◀` (hábitat desbloqueado anterior) + selector central `[TypeIcon] Fuego Nv.8 · 7/80 ▾` (abre modal/sheet con **cuadrícula visual `3×6`** de los 18 hábitats mostrando `TypeIcon`, `Nv.`, ocupación/estado lleno, badge `⚠️` de cría, precio si bloqueado y controles `Ordenar` / `Solo activos`) + botón `▶` (siguiente hábitat desbloqueado).
+  - Integrar el acceso a **`🧬 Cría (2/2) · 🥚 2/4`** (con `⚠️` si requiere atención) en una franja compacta inmediatamente encima del mapa sin repetir el nombre del hábitat (que ya está en el cartel del mapa).
+- Mantener intacto el panel lateral `2×9` en PC (`lg+`).
 
-#### Bloque B — Arranque de Zonas de Cría SoulSilver (`480×160`) y Resto de Biomas (Si hay capacidad disponible)
-- Si tras cerrar `fuego_lv9` y `fuego_lv10` queda margen de capacidad, generar el primer micro-lote de 1–2 **Zonas de Cría SoulSilver dedicadas (`public/breeding/<type>.webp`, `480×160`)** empezando por `planta` y `agua` (siguiendo la plantilla validada de Fuego: corral central ~76 % en 1/4 nido + 3/4 patio + márgenes laterales temáticos ~12 % a cada lado).
-- Confirmar con Carlos antes de pasar al resto de los 17 tipos si sus escaleras de hábitat usarán 3–4 mapas clave (`Nv. 1`, `Nv. 4`, `Nv. 7`, `Nv. 10`) para cuidar el tope `maxEntries: 200` de Workbox en iOS PWA.
+#### Bloque C — Micro-lote de Arte SoulSilver (Solo tras `lint`/`test`/`build` en verde)
+- Intentar generar de forma estrictamente secuencial (1 sola llamada por imagen, sin reintentos ante `503`/`429`) los 2 últimos escalones de **Fuego**:
+  1. `public/habitats/fuego_lv9.webp` (*Puentes del cráter*, `704×352`, `~166–174` casillas `> 156`).
+  2. `public/habitats/fuego_lv10.webp` (*Santuario del Volcán*, `768×384`, `~180–196` casillas `> lv9`).
+- Calibrar máscaras conexas `24×12` en `src/data/habitatCollisions.ts` y actualizar `tests/data/habitatAssets.test.ts`.
+- Si `image-generator` falla con `503`/`429`, dejarlo anotado para el micro-lote del Paso 59.0 sin bloquear este paso.
 
 ---
 
-### Reglas y Lecciones Obligatorias
-- **Generación estrictamente secuencial (1 a 1) y 1 sola llamada por imagen:** indicar explícitamente al `image-generator` *"Generate ONE single image, do NOT run a second refinement generation"* para evitar duplicar llamadas ante picos `HTTP 503 UNAVAILABLE` o cuota rodante `HTTP 429`. Nunca hacer bucles de reintento ante `503`.
-- **Referencia única de estilo:** pasar solo `public/habitats/fuego.webp` pidiendo una silueta y trazado 100 % nuevos.
-- **Conversión en Windows:** usar `py` (Python Launcher, no `python`) con Pillow para recortar `2:1` exacto (`768×384` WebP) y generar rejilla `24×12` en `scratch/` para calibración visual.
-- **Tests y verificación:** actualizar `src/data/habitatCollisions.ts` y `tests/data/habitatAssets.test.ts` (incluyendo progresión estricta `lv1 < lv2 < lv3 < t1 < lv5 < lv6 < base < lv8 < lv9 < lv10`) y validar con `npm.cmd run lint`, `npx.cmd vitest run --no-file-parallelism` y `npm.cmd run build`.
-- **No tocar:** `src/engine/` ni `saveVersion: 2`.
+### Reglas y Validación
+- No tocar `src/engine/` ni `saveVersion: 2`.
+- Mantener `npm.cmd run lint`, `npx.cmd vitest run --no-file-parallelism` y `npm.cmd run build` en verde.
+- Entregar Guía de Pruebas verificando iOS viewport (`375×812` / `390×844` con `1.173.236 ₽`) y escritorio (`lg+`).
