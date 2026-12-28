@@ -1591,3 +1591,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 59 queda cerrado y fusionado en `main` en `v0.60.0` (`eslint` 0/0, `vitest` 140/140 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 60.0** (`pasos/paso_60.md`).
+
+
+
+---
+
+## [v0.61.0] - Paso 60.0: Iconos Pixel-Art HGSS en Expediciones
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituidos todos los emojis genéricos de **Expediciones** (9 regiones, 72 zonas icónicas y badges `🔒`, `♛`, `🎟️`, `✨`) por iconos SVG pixel-art `16×16` (`crispEdges`) coherentes con el lenguaje visual Nintendo DS HeartGold/SoulSilver del resto de la aplicación.
+- Reordenado `PLAN_DE_ACCION.md` desplazando los pasos pendientes (`60→61`, `61→62`, `62→63`, `63→64`) para mantener la continuidad sin tocar motor ni `saveVersion: 2`.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo SVG pixel-art (`src/components/ExpeditionIcons.tsx`, `src/components/PixelIcons.tsx`):**
+  - Creados `RegionEmblemIcon` (9 emblemas regionales derivados directamente de `RegionId`) y `ExpeditionZoneIcon` (14 arquetipos de terreno/lugar: `forest`, `meadow`, `cave`, `mountain`, `volcano`, `water`, `ice`, `desert`, `ruins`, `tower`, `power`, `flower`, `dragon`, `mystic`), manteniendo cero spoilers de tipos de fauna en tarjetas.
+  - Añadidos `LockIcon` y `CrownIcon` en `PixelIcons.tsx` reutilizando además `TicketIcon` y `SparkleIcon`.
+- **Datos y UI (`src/data/expeditions.ts`, `src/data/regions.ts`, `src/views/ExpeditionView.tsx`, `src/components/ExpeditionDetailModal.tsx`, `src/components/SpeciesDetailSheet.tsx`):**
+  - Definido `ExpeditionZoneIconId` en `src/data/expeditions.ts` para conservar la dirección de dependencias limpia (`components -> data`) y tipadas las `72/72` zonas; retirado el campo emoji `icon` de `RegionConfig`.
+
+### 3. Resultado Operativo
+- El Paso 60 queda cerrado y fusionado en `main` en `v0.61.0` (`eslint` 0/0, `vitest` 140/140 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 61.0** (`pasos/paso_61.md`).

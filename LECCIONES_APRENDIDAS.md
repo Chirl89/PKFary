@@ -568,3 +568,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente en la revisión técnica previa al `"procede"`.
   - *Causa técnica:* Acoplamiento de la tarjeta de zona y del modal `assignablePcGroups` dentro de `HabitatBreedingPanel.tsx`.
   - *Solución Definitiva Comprobada:* Extraer `BreedingZoneCard.tsx` (con `showHabitatBadge` usando siempre el `<TypeIcon />` oficial actual en su píldora `accentColor`, nunca emojis genéricos) y `AssignPcToZoneModal.tsx` como piezas compartidas; modelar `habitatSubView` en `HabitatsView` con `'safari' | 'breeding' | 'global_breeding'` para que cualquier selección de hábitat (`2×9`, `3×6`, `◀`/`▶`) salga limpiamente de la Vista Global; y colapsar el bloque `Vacías` en el filtro `Todas` cuando supera `6` zonas manteniendo siempre el filtro `Vacías` desplegado.
+
+
+
+* **Iconografía pixel-art vectorial por arquetipo en Expediciones y dirección de dependencias `components -> data` (Paso 60):**
+  - *Problema:* Las 9 regiones y 72 zonas de expedición usaban 40 emojis genéricos del sistema operativo que rompían la estética HGSS; además, usar `TypeIcon` habría roto la regla sin spoilers de tipos del Paso 43 y generar 72 imágenes WebP habría inflado la caché PWA para iconos de `36×36 px`.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el diseño previo al `"procede"` (y corregida al vuelo la exportación de `ExpeditionZoneIconId` para no importar desde `src/components/` dentro de `src/data/`).
+  - *Causa técnica:* Mezclar iconografía dependiente de la fuente emoji del SO con un sistema visual pixel-art `crispEdges`.
+  - *Solución Definitiva Comprobada:* Definir `ExpeditionZoneIconId` (14 arquetipos de terreno/escenario) en `src/data/expeditions.ts`, derivar los 9 emblemas regionales directamente de `RegionId` en `src/components/ExpeditionIcons.tsx` con SVG `16×16` (`shapeRendering="crispEdges"`), y complementar con `LockIcon` y `CrownIcon` en `PixelIcons.tsx` (0 KB en precaché PWA y 100 % nítido en Retina/iOS).

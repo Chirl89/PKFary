@@ -10,6 +10,13 @@ import {
 } from '../engine';
 import type { SaveState, Species } from '../types';
 import { formatMoney } from '../utils/formatters';
+import { ExpeditionZoneIcon } from './ExpeditionIcons';
+import {
+  CrownIcon,
+  LockIcon,
+  SparkleIcon,
+  TicketIcon,
+} from './PixelIcons';
 import { PokemonSprite } from './PokemonSprite';
 
 interface ExpeditionDetailModalProps {
@@ -155,11 +162,11 @@ export function ExpeditionDetailModal({
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-800 px-4 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10"
               style={{ backgroundColor: `${zone.accentColor}26` }}
               aria-hidden="true"
             >
-              {zone.icon}
+              <ExpeditionZoneIcon icon={zone.icon} size={28} />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -197,8 +204,9 @@ export function ExpeditionDetailModal({
           </p>
 
           {!regionUnlocked && lockReason && (
-            <div className="rounded-xl border border-amber-500/35 bg-amber-950/30 px-3.5 py-2.5 text-xs font-medium text-amber-200">
-              🔒 {lockReason}
+            <div className="flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-950/30 px-3.5 py-2.5 text-xs font-medium text-amber-200">
+              <LockIcon size={14} />
+              <span>{lockReason}</span>
             </div>
           )}
 
@@ -220,15 +228,18 @@ export function ExpeditionDetailModal({
             </div>
             {poolData.totalLegendariesCount > 0 && (
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                   poolData.pendingLegendariesCount > 0
                     ? 'bg-fuchsia-500/20 text-fuchsia-200'
                     : 'bg-emerald-500/15 text-emerald-300'
                 }`}
               >
-                {poolData.pendingLegendariesCount > 0
-                  ? `♛ ${poolData.pendingLegendariesCount}/${poolData.totalLegendariesCount} Legendarios pendientes`
-                  : `♛ ${poolData.totalLegendariesCount}/${poolData.totalLegendariesCount} capturados`}
+                <CrownIcon size={11} />
+                <span>
+                  {poolData.pendingLegendariesCount > 0
+                    ? `${poolData.pendingLegendariesCount}/${poolData.totalLegendariesCount} Legendarios pendientes`
+                    : `${poolData.totalLegendariesCount}/${poolData.totalLegendariesCount} capturados`}
+                </span>
               </span>
             )}
           </div>
@@ -276,10 +287,9 @@ export function ExpeditionDetailModal({
                               <div className="truncate text-xs font-semibold text-slate-500">
                                 Desconocido
                               </div>
-                              <div className="text-[10px] text-slate-600">
-                                {bucket.key === 'legendaries'
-                                  ? '♛ Sin avistar'
-                                  : 'Sin avistar'}
+                              <div className="flex items-center gap-1 text-[10px] text-slate-600">
+                                {bucket.key === 'legendaries' && <CrownIcon size={10} />}
+                                <span>Sin avistar</span>
                               </div>
                             </div>
                           </div>
@@ -303,17 +313,24 @@ export function ExpeditionDetailModal({
                               {sp.name}
                             </div>
                             <div
-                              className={`text-[10px] font-semibold ${
+                              className={`flex items-center gap-1 text-[10px] font-semibold ${
                                 isCaught ? 'text-emerald-300' : 'text-amber-300'
                               }`}
                             >
-                              {isCaught
-                                ? sp.isDitto
-                                  ? '✓ Capturado (único)'
-                                  : sp.isLegendary
-                                    ? '♛ Capturado'
-                                    : '✓ Capturado'
-                                : '👁️ Visto'}
+                              {isCaught ? (
+                                sp.isDitto ? (
+                                  '✓ Capturado (único)'
+                                ) : sp.isLegendary ? (
+                                  <>
+                                    <CrownIcon size={10} />
+                                    <span>Capturado</span>
+                                  </>
+                                ) : (
+                                  '✓ Capturado'
+                                )
+                              ) : (
+                                'Visto'
+                              )}
                             </div>
                           </div>
                         </div>
@@ -332,8 +349,11 @@ export function ExpeditionDetailModal({
             legendariesUnlocked &&
             poolData.pendingLegendariesCount > 0 && (
               <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-fuchsia-500/35 bg-fuchsia-950/25 px-3 py-2 text-xs">
-                <span className="font-semibold text-fuchsia-200">
-                  ✨ Radar Legendario ({LEGENDARY_RADAR_PE_COST} PE · ×5 aparición)
+                <span className="inline-flex items-center gap-1.5 font-semibold text-fuchsia-200">
+                  <SparkleIcon size={14} />
+                  <span>
+                    Radar Legendario ({LEGENDARY_RADAR_PE_COST} PE · ×5 aparición)
+                  </span>
                 </span>
                 <input
                   type="checkbox"
@@ -356,15 +376,18 @@ export function ExpeditionDetailModal({
                     useFreePass: true,
                   })
                 }
-                className={`min-h-11 w-full rounded-xl px-3 text-xs font-bold transition ${
+                className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${
                   freePassCheck.ok
                     ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
                     : 'cursor-not-allowed bg-slate-800 text-slate-400'
                 }`}
               >
-                {effectiveRadar
-                  ? `🎟️ Pase (${starterPasses}/${STARTER_EXPEDITION_MAX_PASSES}) + ${LEGENDARY_RADAR_PE_COST} PE`
-                  : `🎟️ Pase gratis (${starterPasses}/${STARTER_EXPEDITION_MAX_PASSES})`}
+                <TicketIcon size={14} />
+                <span>
+                  {effectiveRadar
+                    ? `Pase (${starterPasses}/${STARTER_EXPEDITION_MAX_PASSES}) + ${LEGENDARY_RADAR_PE_COST} PE`
+                    : `Pase gratis (${starterPasses}/${STARTER_EXPEDITION_MAX_PASSES})`}
+                </span>
               </button>
 
               <button
@@ -398,21 +421,26 @@ export function ExpeditionDetailModal({
                   useFreePass: false,
                 })
               }
-              className={`min-h-11 w-full rounded-xl px-4 text-xs font-bold transition ${
+              className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${
                 paidCheck.ok
                   ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
                   : 'cursor-not-allowed bg-slate-800 text-slate-400'
               }`}
             >
-              {!regionUnlocked
-                ? '🔒 Región bloqueada'
-                : poolData.totalCount === 0
-                  ? 'Sin especies en este bioma'
-                  : !paidCheck.ok
-                    ? paidCheck.error
-                    : `Explorar (${formatMoney(zone.entryCost)}${
-                        effectiveRadar ? ` + ${LEGENDARY_RADAR_PE_COST} PE` : ''
-                      })`}
+              {!regionUnlocked ? (
+                <>
+                  <LockIcon size={14} />
+                  <span>Región bloqueada</span>
+                </>
+              ) : poolData.totalCount === 0 ? (
+                'Sin especies en este bioma'
+              ) : !paidCheck.ok ? (
+                paidCheck.error
+              ) : (
+                `Explorar (${formatMoney(zone.entryCost)}${
+                  effectiveRadar ? ` + ${LEGENDARY_RADAR_PE_COST} PE` : ''
+                })`
+              )}
             </button>
           )}
         </div>

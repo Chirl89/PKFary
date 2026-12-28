@@ -16,7 +16,6 @@ export interface RegionConfig {
   id: RegionId;
   name: string;
   generationLabel: string;
-  icon: string;
   accentColor: string;
   order: number;
   minId: number;
@@ -37,7 +36,6 @@ export const REGIONS: readonly RegionConfig[] = [
     id: 'kanto',
     name: 'Kanto',
     generationLabel: 'Gen I',
-    icon: '🍃',
     accentColor: '#22c55e',
     order: 0,
     minId: 1,
@@ -50,7 +48,6 @@ export const REGIONS: readonly RegionConfig[] = [
     id: 'johto',
     name: 'Johto',
     generationLabel: 'Gen II',
-    icon: '🔔',
     accentColor: '#f59e0b',
     order: 1,
     minId: 152,
@@ -63,7 +60,6 @@ export const REGIONS: readonly RegionConfig[] = [
     id: 'hoenn',
     name: 'Hoenn',
     generationLabel: 'Gen III',
-    icon: '🌊',
     accentColor: '#0ea5e9',
     order: 2,
     minId: 252,
@@ -76,7 +72,6 @@ export const REGIONS: readonly RegionConfig[] = [
     id: 'sinnoh',
     name: 'Sinnoh',
     generationLabel: 'Gen IV',
-    icon: '🏔️',
     accentColor: '#6366f1',
     order: 3,
     minId: 387,
@@ -89,7 +84,6 @@ export const REGIONS: readonly RegionConfig[] = [
     id: 'teselia',
     name: 'Teselia',
     generationLabel: 'Gen V',
-    icon: '⚡',
     accentColor: '#eab308',
     order: 4,
     minId: 544,
@@ -102,7 +96,6 @@ export const REGIONS: readonly RegionConfig[] = [
     id: 'kalos',
     name: 'Kalos',
     generationLabel: 'Gen VI',
-    icon: '✨',
     accentColor: '#ec4899',
     order: 5,
     minId: 700,
@@ -115,7 +108,6 @@ export const REGIONS: readonly RegionConfig[] = [
     id: 'alola',
     name: 'Alola',
     generationLabel: 'Gen VII',
-    icon: '🌺',
     accentColor: '#f97316',
     order: 6,
     minId: 772,
@@ -129,7 +121,6 @@ export const REGIONS: readonly RegionConfig[] = [
     id: 'galar',
     name: 'Galar y Hisui',
     generationLabel: 'Gen VIII',
-    icon: '🛡️',
     accentColor: '#8b5cf6',
     order: 7,
     minId: 860,
@@ -143,7 +134,6 @@ export const REGIONS: readonly RegionConfig[] = [
     id: 'paldea',
     name: 'Paldea',
     generationLabel: 'Gen IX',
-    icon: '💎',
     accentColor: '#14b8a6',
     order: 8,
     minId: 956,

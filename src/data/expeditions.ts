@@ -13,12 +13,28 @@ export interface ExpeditionRarityWeights {
   special: number;
 }
 
+export type ExpeditionZoneIconId =
+  | 'forest'
+  | 'meadow'
+  | 'cave'
+  | 'mountain'
+  | 'volcano'
+  | 'water'
+  | 'ice'
+  | 'desert'
+  | 'ruins'
+  | 'tower'
+  | 'power'
+  | 'flower'
+  | 'dragon'
+  | 'mystic';
+
 export interface ExpeditionZone {
   id: string;
   regionId: RegionId;
   name: string;
   zoneLabel: string;
-  icon: string;
+  icon: ExpeditionZoneIconId;
   accentColor: string;
   description: string;
   entryCost: number;
@@ -35,7 +51,7 @@ interface RawZoneDef {
   id: string;
   regionId: RegionId;
   zoneLabel: string;
-  icon: string;
+  icon: ExpeditionZoneIconId;
   accentColor: string;
   description: string;
   costMultiplier: number;
@@ -79,7 +95,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kanto-bosque-verde',
     regionId: 'kanto',
     zoneLabel: 'Bosque Verde',
-    icon: '🌲',
+    icon: 'forest',
     accentColor: '#22c55e',
     description:
       'Frondoso bosque inicial de Kanto, repleto de insectos y pequeños Pokémon salvajes.',
@@ -91,7 +107,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kanto-mt-moon',
     regionId: 'kanto',
     zoneLabel: 'Mt. Moon y Túnel Roca',
-    icon: '🪨',
+    icon: 'cave',
     accentColor: '#a8a29e',
     description:
       'Grutas lunares y galerías subterráneas llenas de recovecos por explorar.',
@@ -102,7 +118,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kanto-central-energia',
     regionId: 'kanto',
     zoneLabel: 'Central de Energía',
-    icon: '⚡',
+    icon: 'power',
     accentColor: '#eab308',
     description:
       'Instalación industrial abandonada que aún conserva una intensa actividad.',
@@ -113,7 +129,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kanto-torre-pokemon',
     regionId: 'kanto',
     zoneLabel: 'Torre Pokémon y Mansión',
-    icon: '👻',
+    icon: 'tower',
     accentColor: '#a855f7',
     description:
       'De Pueblo Lavanda a la Mansión de Isla Canela: pasillos silenciosos y estancias en ruinas.',
@@ -124,7 +140,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kanto-islas-espuma',
     regionId: 'kanto',
     zoneLabel: 'Islas Espuma y Costa',
-    icon: '🌊',
+    icon: 'water',
     accentColor: '#38bdf8',
     description:
       'Cavernas costeras y corrientes marinas en los confines meridionales de Kanto.',
@@ -135,7 +151,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kanto-zona-safari',
     regionId: 'kanto',
     zoneLabel: 'Zona Safari de Kanto',
-    icon: '🦁',
+    icon: 'meadow',
     accentColor: '#84cc16',
     description:
       'Reserva clásica de Ciudad Fucsia con praderas, lagunas y fauna variada.',
@@ -146,7 +162,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kanto-calle-victoria',
     regionId: 'kanto',
     zoneLabel: 'Calle Victoria',
-    icon: '🌋',
+    icon: 'mountain',
     accentColor: '#f97316',
     description:
       'Paso montañoso hacia la Meseta Añil, territorio de grandes desafíos.',
@@ -158,7 +174,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kanto-cueva-celeste',
     regionId: 'kanto',
     zoneLabel: 'Cueva Celeste',
-    icon: '🔮',
+    icon: 'mystic',
     accentColor: '#c084fc',
     description:
       'Laberinto profundo reservado a los exploradores más experimentados de Kanto.',
@@ -174,7 +190,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'johto-bosque-encinar',
     regionId: 'johto',
     zoneLabel: 'Bosque Encinar',
-    icon: '🍃',
+    icon: 'forest',
     accentColor: '#22c55e',
     description:
       'Antiguo santuario forestal envuelto en tranquilidad en el corazón de Johto.',
@@ -185,7 +201,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'johto-parque-nacional',
     regionId: 'johto',
     zoneLabel: 'Parque Nacional y Praderas',
-    icon: '🌼',
+    icon: 'meadow',
     accentColor: '#84cc16',
     description:
       'Praderas abiertas entre Ciudad Trigal y la Granja Mu-Mu de ambiente sereno.',
@@ -196,7 +212,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'johto-ruinas-alfa',
     regionId: 'johto',
     zoneLabel: 'Ruinas Alfa y Cueva Unión',
-    icon: '🏛️',
+    icon: 'ruins',
     accentColor: '#a8a29e',
     description:
       'Templos milenarios y cavernas conectadas repletas de inscripciones antiguas.',
@@ -207,7 +223,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'johto-torre-quemada',
     regionId: 'johto',
     zoneLabel: 'Torre Quemada',
-    icon: '🔥',
+    icon: 'volcano',
     accentColor: '#f97316',
     description:
       'Ruinas calcinadas de Ciudad Iris cargadas de historia y leyendas.',
@@ -218,7 +234,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'johto-islas-remolino',
     regionId: 'johto',
     zoneLabel: 'Islas Remolino y Costa',
-    icon: '🌊',
+    icon: 'water',
     accentColor: '#0ea5e9',
     description:
       'Archipiélago azotado por fuertes corrientes marinas en la costa de Johto.',
@@ -229,7 +245,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'johto-ruta-helada',
     regionId: 'johto',
     zoneLabel: 'Ruta Helada',
-    icon: '❄️',
+    icon: 'ice',
     accentColor: '#38bdf8',
     description:
       'Pasadizo glaciar entre montañas camino a Ciudad Endrino.',
@@ -240,7 +256,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'johto-torre-campana',
     regionId: 'johto',
     zoneLabel: 'Torre Campana y Monte Mortero',
-    icon: '🔔',
+    icon: 'tower',
     accentColor: '#f59e0b',
     description:
       'Cumbres sagradas y grutas de montaña que dominan el horizonte de Johto.',
@@ -252,7 +268,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'johto-monte-plateado',
     regionId: 'johto',
     zoneLabel: 'Monte Plateado',
-    icon: '🏔️',
+    icon: 'mountain',
     accentColor: '#94a3b8',
     description:
       'Cumbre escarpada reservada a campeones en la frontera de la región.',
@@ -268,7 +284,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'hoenn-bosque-petalia',
     regionId: 'hoenn',
     zoneLabel: 'Bosque Petalia y Rutas Verdes',
-    icon: '🌲',
+    icon: 'forest',
     accentColor: '#22c55e',
     description:
       'Senderos frondosos y claros soleados en el oeste de Hoenn.',
@@ -279,7 +295,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'hoenn-cueva-granito',
     regionId: 'hoenn',
     zoneLabel: 'Cueva Granito y Túnel Fervergal',
-    icon: '🪨',
+    icon: 'cave',
     accentColor: '#a8a29e',
     description:
       'Cuevas minerales de Azuliza y pasos subterráneos cercanos a Malvalona.',
@@ -290,7 +306,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'hoenn-senda-ignea',
     regionId: 'hoenn',
     zoneLabel: 'Senda Ígnea y Desierto',
-    icon: '🏜️',
+    icon: 'desert',
     accentColor: '#f97316',
     description:
       'Laderas escarpadas del Monte Cenizo y extensas tormentas de arena.',
@@ -301,7 +317,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'hoenn-cascada-meteoro',
     regionId: 'hoenn',
     zoneLabel: 'Cascada Meteoro y Ruta 119',
-    icon: '☄️',
+    icon: 'mystic',
     accentColor: '#6366f1',
     description:
       'Selvas lluviosas y cavernas ocultas tras grandes saltos de agua.',
@@ -312,7 +328,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'hoenn-monte-pirico',
     regionId: 'hoenn',
     zoneLabel: 'Monte Pírico',
-    icon: '👻',
+    icon: 'tower',
     accentColor: '#a855f7',
     description:
       'Cima envuelta en niebla sagrada donde el silencio domina los senderos.',
@@ -323,7 +339,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'hoenn-mar-hoenn',
     regionId: 'hoenn',
     zoneLabel: 'Mar de Hoenn y Fosa Abisal',
-    icon: '🌊',
+    icon: 'water',
     accentColor: '#0ea5e9',
     description:
       'Extensas rutas marítimas y fosas profundas al este de Hoenn.',
@@ -334,7 +350,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'hoenn-cueva-cardumen',
     regionId: 'hoenn',
     zoneLabel: 'Cueva Cardumen y Algaria',
-    icon: '❄️',
+    icon: 'ice',
     accentColor: '#38bdf8',
     description:
       'Cavernas de marea cambiante y cielos abiertos junto a Algaria.',
@@ -346,7 +362,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'hoenn-pilar-celeste',
     regionId: 'hoenn',
     zoneLabel: 'Pilar Celeste',
-    icon: '🐉',
+    icon: 'dragon',
     accentColor: '#10b981',
     description:
       'Torre ancestral que se alza sobre el mar hasta tocar las nubes.',
@@ -362,7 +378,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'sinnoh-bosque-vetusto',
     regionId: 'sinnoh',
     zoneLabel: 'Bosque Vetusto y Aromaflor',
-    icon: '🌳',
+    icon: 'forest',
     accentColor: '#22c55e',
     description:
       'Bosques densos y campos florales en la zona occidental de Sinnoh.',
@@ -373,7 +389,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'sinnoh-vieja-mansion',
     regionId: 'sinnoh',
     zoneLabel: 'Vieja Mansión y Valle Eólico',
-    icon: '👻',
+    icon: 'tower',
     accentColor: '#8b5cf6',
     description:
       'Colinas azotadas por el viento y una vieja mansión abandonada.',
@@ -384,7 +400,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'sinnoh-gran-pantano',
     regionId: 'sinnoh',
     zoneLabel: 'Gran Pantano y Lago Valor',
-    icon: '🐊',
+    icon: 'water',
     accentColor: '#0ea5e9',
     description:
       'Humedales de Ciudad Pradera y aguas tranquilas de uno de los grandes lagos.',
@@ -395,7 +411,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'sinnoh-cueva-extravio',
     regionId: 'sinnoh',
     zoneLabel: 'Cueva Extravío y Mina Pirita',
-    icon: '🪨',
+    icon: 'cave',
     accentColor: '#d97706',
     description:
       'Galerías subterráneas y antiguas excavaciones mineras de Sinnoh.',
@@ -406,7 +422,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'sinnoh-isla-hierro',
     regionId: 'sinnoh',
     zoneLabel: 'Isla Hierro y Monte Dura',
-    icon: '🌋',
+    icon: 'volcano',
     accentColor: '#ef4444',
     description:
       'Islas minerales y terrenos abruptos en el extremo norte de la región.',
@@ -417,7 +433,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'sinnoh-templo-puntaneva',
     regionId: 'sinnoh',
     zoneLabel: 'Templo Puntaneva',
-    icon: '❄️',
+    icon: 'ice',
     accentColor: '#38bdf8',
     description:
       'Páramos nevados y un templo ancestral al norte de Sinnoh.',
@@ -428,7 +444,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'sinnoh-mundo-distorsion',
     regionId: 'sinnoh',
     zoneLabel: 'Cueva Retorno y Mundo Distorsión',
-    icon: '🌀',
+    icon: 'mystic',
     accentColor: '#7c3aed',
     description:
       'Caverna misteriosa que conecta con un plano fuera de la realidad.',
@@ -440,7 +456,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'sinnoh-columna-lanza',
     regionId: 'sinnoh',
     zoneLabel: 'Columna Lanza y Sala del Origen',
-    icon: '✨',
+    icon: 'ruins',
     accentColor: '#eab308',
     description:
       'Cúspide ancestral del Monte Corona envuelta en una energía sobrecogedora.',
@@ -456,7 +472,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'teselia-bosque-azulejo',
     regionId: 'teselia',
     zoneLabel: 'Bosque Azulejo y Solar Sueños',
-    icon: '🌿',
+    icon: 'forest',
     accentColor: '#22c55e',
     description:
       'Arboleda extensa y ruinas tranquilas junto a Ciudad Esmalte.',
@@ -467,7 +483,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'teselia-zona-desierto',
     regionId: 'teselia',
     zoneLabel: 'Zona Desierto y Castillo Ancestral',
-    icon: '🏜️',
+    icon: 'desert',
     accentColor: '#f59e0b',
     description:
       'Dunas interminables y ruinas antiguas semienterradas por la arena.',
@@ -478,7 +494,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'teselia-cueva-electrorroca',
     regionId: 'teselia',
     zoneLabel: 'Cueva Electrorroca',
-    icon: '⚡',
+    icon: 'power',
     accentColor: '#eab308',
     description:
       'Caverna subterránea llena de rocas suspendidas y campos magnéticos.',
@@ -489,7 +505,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'teselia-torre-cielos',
     regionId: 'teselia',
     zoneLabel: 'Torre de los Cielos y Ruta 5',
-    icon: '🕯️',
+    icon: 'tower',
     accentColor: '#a855f7',
     description:
       'Rutas cercanas a Ciudad Mayólica y una torre silenciosa mirando al cielo.',
@@ -500,7 +516,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'teselia-bahia-arenisca',
     regionId: 'teselia',
     zoneLabel: 'Bahía Arenisca y Pantano Teja',
-    icon: '🌊',
+    icon: 'water',
     accentColor: '#0ea5e9',
     description:
       'Aguas costeras del este y marismas extensas en el corazón de Teselia.',
@@ -511,7 +527,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'teselia-monte-tuerca',
     regionId: 'teselia',
     zoneLabel: 'Monte Tuerca y Cueva Loza',
-    icon: '❄️',
+    icon: 'ice',
     accentColor: '#38bdf8',
     description:
       'Montaña escarpada y túneles mineros recorridos por vientos fríos.',
@@ -522,7 +538,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'teselia-torre-duodraco',
     regionId: 'teselia',
     zoneLabel: 'Torre Duodraco y Boquete Gigante',
-    icon: '🐉',
+    icon: 'dragon',
     accentColor: '#6366f1',
     description:
       'Antigua torre monumental y un enorme cráter natural al norte de Teselia.',
@@ -534,7 +550,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'teselia-palacio-n',
     regionId: 'teselia',
     zoneLabel: 'Palacio de N y Calle Victoria',
-    icon: '👑',
+    icon: 'ruins',
     accentColor: '#f43f5e',
     description:
       'Fortaleza final al término de la Calle Victoria de Teselia.',
@@ -550,7 +566,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kalos-bosque-novarte',
     regionId: 'kalos',
     zoneLabel: 'Bosque de Novarte y Ruta 4',
-    icon: '🦋',
+    icon: 'flower',
     accentColor: '#22c55e',
     description:
       'Paseos arbolados y jardines florales en el sur de Kalos.',
@@ -561,7 +577,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kalos-palacio-cenit',
     regionId: 'kalos',
     zoneLabel: 'Palacio Cénit y Ruta 6',
-    icon: '🏰',
+    icon: 'ruins',
     accentColor: '#ec4899',
     description:
       'Jardines señoriales y senderos cuidados alrededor del antiguo palacio.',
@@ -572,7 +588,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kalos-gruta-brillante',
     regionId: 'kalos',
     zoneLabel: 'Gruta Brillante y Ruta 9',
-    icon: '💎',
+    icon: 'cave',
     accentColor: '#f59e0b',
     description:
       'Sendero costero escarpado y gruta tapizada de minerales brillantes.',
@@ -583,7 +599,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kalos-bahia-azul',
     regionId: 'kalos',
     zoneLabel: 'Bahía Azul y Costa de Kalos',
-    icon: '🌊',
+    icon: 'water',
     accentColor: '#0ea5e9',
     description:
       'Aguas cristalinas y acantilados abiertos al oeste de Kalos.',
@@ -594,7 +610,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kalos-cueva-reflejos',
     regionId: 'kalos',
     zoneLabel: 'Cueva Reflejos y Romantis',
-    icon: '🪞',
+    icon: 'mystic',
     accentColor: '#a855f7',
     description:
       'Gruta de paredes reflectantes y prados húmedos alrededor de Romantis.',
@@ -605,7 +621,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kalos-bosque-extraviado',
     regionId: 'kalos',
     zoneLabel: 'Bosque Extraviado y Ruta 14',
-    icon: '🎃',
+    icon: 'tower',
     accentColor: '#9333ea',
     description:
       'Bosque brumoso y senderos pantanosos donde es fácil perder el rumbo.',
@@ -616,7 +632,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kalos-gruta-helada',
     regionId: 'kalos',
     zoneLabel: 'Gruta Helada y Calle Victoria',
-    icon: '❄️',
+    icon: 'ice',
     accentColor: '#38bdf8',
     description:
       'Cavernas gélidas cerca de Ciudad Fractal y pasos de alta montaña.',
@@ -628,7 +644,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'kalos-cueva-desenlace',
     regionId: 'kalos',
     zoneLabel: 'Cueva Desenlace y Guarida',
-    icon: '✨',
+    icon: 'dragon',
     accentColor: '#14b8a6',
     description:
       'Profundidades ocultas donde confluye la energía natural de Kalos.',
@@ -644,7 +660,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'alola-melemele',
     regionId: 'alola',
     zoneLabel: 'Colina Dequilate y Melemele',
-    icon: '🌺',
+    icon: 'flower',
     accentColor: '#22c55e',
     description:
       'Senderos soleados y colinas verdes en la primera isla del archipiélago.',
@@ -655,7 +671,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'alola-jungla-umbria',
     regionId: 'alola',
     zoneLabel: 'Jungla Umbría y Área Volcánica',
-    icon: '🌋',
+    icon: 'volcano',
     accentColor: '#f97316',
     description:
       'Selva tropical frondosa y laderas escarpadas en la isla de Akala.',
@@ -666,7 +682,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'alola-colina-saltagua',
     regionId: 'alola',
     zoneLabel: 'Colina Saltagua y Playas',
-    icon: '🌊',
+    icon: 'water',
     accentColor: '#0ea5e9',
     description:
       'Arrecifes, playas de arena blanca y lagunas costeras del archipiélago.',
@@ -677,7 +693,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'alola-monte-hokulani',
     regionId: 'alola',
     zoneLabel: 'Monte Hokulani y Supermercado',
-    icon: '⚡',
+    icon: 'power',
     accentColor: '#eab308',
     description:
       'Cumbre observatorio de Ula-Ula y alrededores abandonados junto a la costa.',
@@ -688,7 +704,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'alola-monte-lanakila',
     regionId: 'alola',
     zoneLabel: 'Monte Lanakila',
-    icon: '❄️',
+    icon: 'ice',
     accentColor: '#38bdf8',
     description:
       'Pico más alto de Alola cubierto por nieve perpetua y vientos helados.',
@@ -699,7 +715,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'alola-canon-poni',
     regionId: 'alola',
     zoneLabel: 'Cañón de Poni',
-    icon: '🐉',
+    icon: 'dragon',
     accentColor: '#d97706',
     description:
       'Desfiladero monumental de piedra tallado por antiguas corrientes.',
@@ -710,7 +726,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'alola-altar-sol-luna',
     regionId: 'alola',
     zoneLabel: 'Altar del Sol y de la Luna',
-    icon: '☀️',
+    icon: 'ruins',
     accentColor: '#f59e0b',
     description:
       'Santuario ancestral en lo alto de la isla bajo un cielo despejado.',
@@ -722,7 +738,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'alola-ultraespacio',
     regionId: 'alola',
     zoneLabel: 'Ultraespacio',
-    icon: '🌌',
+    icon: 'mystic',
     accentColor: '#a855f7',
     description:
       'Dimensión inexplorada más allá de los portales dimensionales.',
@@ -738,7 +754,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'galar-bosque-oniria',
     regionId: 'galar',
     zoneLabel: 'Bosque Oniria y Rutas Verdes',
-    icon: '🌲',
+    icon: 'forest',
     accentColor: '#22c55e',
     description:
       'Bosque brumoso junto a Pueblo Yarda rodeado de rutas verdes.',
@@ -749,7 +765,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'galar-area-silvestre',
     regionId: 'galar',
     zoneLabel: 'Área Silvestre y Mina de Galar',
-    icon: '⛰️',
+    icon: 'mountain',
     accentColor: '#f59e0b',
     description:
       'Inmensa planicie central y antiguas minas en el corazón de Galar.',
@@ -760,7 +776,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'galar-bosque-lumirinto',
     regionId: 'galar',
     zoneLabel: 'Bosque Lumirinto',
-    icon: '🍄',
+    icon: 'flower',
     accentColor: '#ec4899',
     description:
       'Selva bioluminiscente iluminada por setas y flora resplandeciente.',
@@ -771,7 +787,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'galar-isla-armadura',
     regionId: 'galar',
     zoneLabel: 'Isla de la Armadura y Costa',
-    icon: '🌊',
+    icon: 'water',
     accentColor: '#0ea5e9',
     description:
       'Costas abiertas y senderos insulares en torno al Dojo Maestro.',
@@ -782,7 +798,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'galar-nieves-corona',
     regionId: 'galar',
     zoneLabel: 'Nieves de la Corona',
-    icon: '❄️',
+    icon: 'ice',
     accentColor: '#38bdf8',
     description:
       'Tundra helada y valles nevados en el extremo sur de Galar.',
@@ -793,7 +809,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'galar-ruinas-corona',
     regionId: 'galar',
     zoneLabel: 'Ruinas de la Corona y Fósiles',
-    icon: '🏛️',
+    icon: 'ruins',
     accentColor: '#a8a29e',
     description:
       'Templos antiguos y restos arqueológicos dispersos por la tundra.',
@@ -804,7 +820,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'galar-pradera-obsidiana',
     regionId: 'galar',
     zoneLabel: 'Tierras de Hisui',
-    icon: '🗻',
+    icon: 'meadow',
     accentColor: '#14b8a6',
     description:
       'Praderas salvajes y tundras remotas de una era ancestral.',
@@ -816,7 +832,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'galar-torre-puntera',
     regionId: 'galar',
     zoneLabel: 'Torre Puntera y Lago del Enfado',
-    icon: '🐉',
+    icon: 'dragon',
     accentColor: '#8b5cf6',
     description:
       'Epicentro de energía desbordante en las alturas de Galar.',
@@ -832,7 +848,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'paldea-sendero-cajon',
     regionId: 'paldea',
     zoneLabel: 'Sendero de Cajón y Praderas',
-    icon: '🌻',
+    icon: 'meadow',
     accentColor: '#22c55e',
     description:
       'Caminos soleados y amplias praderas en el sur de Paldea.',
@@ -843,7 +859,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'paldea-desierto-rostiz',
     regionId: 'paldea',
     zoneLabel: 'Desierto Rostiz y Mina Este',
-    icon: '🏜️',
+    icon: 'desert',
     accentColor: '#f97316',
     description:
       'Áridas dunas y barrancos minerales en la zona oriental de la región.',
@@ -854,7 +870,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'paldea-bosque-estrellado',
     regionId: 'paldea',
     zoneLabel: 'Bosque Estrellado y Ruinas',
-    icon: '🍄',
+    icon: 'flower',
     accentColor: '#a855f7',
     description:
       'Arboledas silenciosas y santuarios antiguos ocultos entre la vegetación.',
@@ -865,7 +881,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'paldea-lago-cazola',
     regionId: 'paldea',
     zoneLabel: 'Lago Cazola y Mar de Paldea',
-    icon: '🌊',
+    icon: 'water',
     accentColor: '#0ea5e9',
     description:
       'Gran lago interior y extensas costas abiertas alrededor de Paldea.',
@@ -876,7 +892,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'paldea-sierra-napada',
     regionId: 'paldea',
     zoneLabel: 'Sierra Napada',
-    icon: '❄️',
+    icon: 'ice',
     accentColor: '#38bdf8',
     description:
       'Cordillera nevada que domina el norte de Paldea.',
@@ -887,7 +903,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'paldea-noroteo',
     regionId: 'paldea',
     zoneLabel: 'Comarca de Noroteo',
-    icon: '👹',
+    icon: 'ruins',
     accentColor: '#10b981',
     description:
       'Tierras tradicionales rodeadas de arrozales, montañas y santuarios.',
@@ -899,7 +915,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'paldea-area-cero-pasado',
     regionId: 'paldea',
     zoneLabel: 'Área Cero · Estrato Pasado',
-    icon: '🦖',
+    icon: 'volcano',
     accentColor: '#ef4444',
     description:
       'Abismo profundo del Gran Cráter envuelto en brumas ancestrales.',
@@ -911,7 +927,7 @@ const RAW_ZONES: readonly RawZoneDef[] = [
     id: 'paldea-area-cero-futuro',
     regionId: 'paldea',
     zoneLabel: 'Área Cero · Estrato Futuro',
-    icon: '🤖',
+    icon: 'mystic',
     accentColor: '#06b6d4',
     description:
       'Cavernas cristalinas en lo más hondo del Gran Cráter de Paldea.',
