@@ -615,3 +615,12 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente durante el debate técnico previo al `"procede"`.
   - *Causa técnica:* Competencia por la esquina superior derecha del canvas, escalado lineal de plazas hasta `100` y sobre-ingeniería innecesaria en `SaveState`.
   - *Solución Definitiva Comprobada:* Agrupar `↻` y `↑` dentro de un único contenedor `flex` en `top-2.5 right-2.5` de `HabitatScene.tsx`; extraer los 5 popups (`Mejora`, `Ocupación`, `Variedad`, `Especiales` con `+PE` y `Capturas`) en `src/components/HabitatModals.tsx` usando una única ranura destacada **`+ Alojar en hueco libre (N plazas)`** que conmuta in-place a compatibles; y mostrar en la 4.ª tarjeta el acumulado directo en `₽` de `recentVisitorCaptures` (`saveVersion: 2` intacto).
+
+
+
+
+* **Separación de Incubadoras (Popup HGSS) y Zonas de Cría en tarjetas inferiores compactas sin reintroducir scroll (Paso 66):**
+  - *Problema:* Sustituir el botón superior de `Zonas de Cría` en `HabitatsView` incrustando directamente los paneles desplegados de Incubadoras (hasta `24` huecos en `Nv. 10`) y Zonas de Cría (hasta `12` zonas) debajo de las 4 métricas habría revertido la limpieza sin scroll del Paso 65, especialmente en móvil iOS.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"` (Opción A vs. Opción B).
+  - *Causa técnica:* Mezclar el acceso rápido a dos sub-sistemas distintos (`Incubadoras` y `Zonas de Cría`) en una sola barra superior o desplegar ambos bloques completos en la pantalla principal del hábitat.
+  - *Solución Definitiva Comprobada:* Eliminar por completo la barra superior de `HabitatsView` y añadir una fila de **2 tarjetas compactas HGSS** (`grid-cols-2`) debajo de las 4 métricas: `🥚 Incubadoras` abre `HabitatIncubatorsModal` (con huevos ordenados por tiempo restante y `+ Incubadora`) y `🧬 Zonas de Cría` (con badge `⚠️`) abre `HabitatBreedingPanel` simplificado sin incubadoras duplicadas ni props muertas.

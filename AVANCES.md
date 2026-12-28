@@ -1769,3 +1769,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 65 queda cerrado y fusionado en `main` en `v0.66.0` (`eslint` 0/0, `vitest` 148/148 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 66.0** (`pasos/paso_66.md`).
+
+
+
+
+---
+
+## [v0.67.0] - Paso 66.0: Tarjetas Inferiores de Incubadoras y Zonas de Cría en Hábitats y Arte Roca/Eléctrico
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (incluye micro-lote de arte SoulSilver `2/2`: `breeding/roca.webp` y `breeding/electrico.webp`)
+
+### 1. Qué se ha hecho
+- Eliminada la barra/botón superior de `🧬 Zonas de Cría` encima de `HabitatScene` en la pestaña **Hábitats** (`HabitatsView.tsx`), dejando el mapa directamente al principio tanto en móvil como en PC, y retiradas las props huérfanas `initialBreedingTarget` / `onConsumeBreedingTarget`.
+- Añadidas debajo de las 4 métricas (`Ocupación`, `Variedad`, `Especiales`, `Capturas (10)`) **2 tarjetas compactas HGSS** (`grid-cols-2`) que mantienen 0 scroll vertical incluso en `Nv. 10`:
+  1. **`🥚 Incubadoras`:** muestra `X / Y` activas y la cuenta atrás del próximo huevo (o disponibilidad/coste de la siguiente incubadora), abriendo el nuevo popup HGSS `HabitatIncubatorsModal` (huevos ordenados por menor tiempo restante, barras de progreso, huecos libres y botón `+ Incubadora`).
+  2. **`🧬 Zonas de Cría`:** muestra `X / Y` ocupadas y badge `⚠️ N` (con borde ámbar) cuando hay avisos en el hábitat, abriendo `HabitatBreedingPanel` simplificado (centrado exclusivamente en las Zonas de Cría con retorno limpio `← Volver a {Hábitat}`, sin incubadoras duplicadas).
+- Completado el **micro-lote de arte SoulSilver (`2/2`)**: generados, recortados a `480×160` WebP e integrados `public/breeding/roca.webp` (`25,6 KB`) y `public/breeding/electrico.webp` (`27,1 KB`) en `DEDICATED_BREEDING_ZONES` (`10/18` Zonas de Cría dedicadas).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **UI y Modales (`src/views/HabitatsView.tsx`, `src/components/HabitatModals.tsx`, `src/components/HabitatBreedingPanel.tsx`):**
+  - Añadido `HabitatIncubatorsModal` en `HabitatModals.tsx` con `data-focus-scope="modal"` y cierre por `Escape`/backdrop; eliminado el bloque duplicado de incubadoras de `HabitatBreedingPanel.tsx` y añadido `onBack` directo a la vista del hábitat; al cambiar de hábitat se resetea `habitatSubView` a `'safari'`.
+- **Arte y Tests (`public/breeding/roca.webp`, `public/breeding/electrico.webp`, `src/components/breedingZoneBackdrop.ts`, `tests/data/habitatAssets.test.ts`):**
+  - Registro en `DEDICATED_BREEDING_ZONES` y verificación automática de dimensiones `480×160` y límites seguros de corral en `148/148` tests Vitest (`saveVersion: 2` intacto).
+
+### 3. Resultado Operativo
+- El Paso 66 queda cerrado y fusionado en `main` en `v0.67.0` (`eslint` 0/0, `vitest` 148/148 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 67.0** (`pasos/paso_67.md`).

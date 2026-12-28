@@ -4,8 +4,12 @@ import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateIvPercent,
   calculateVisitorCaptureReward,
+  getHabitatBreedingEggs,
   getHabitatCapacityForLevel,
+  getHabitatIncubatorCount,
   getHabitatUpgradeCost,
+  getMaxIncubatorsForLevel,
+  getNextIncubatorCost,
   getPokemonExposureWarning,
   getPokemonGroupId,
   isPerfectPokemon,
@@ -23,8 +27,9 @@ import type {
   PokemonInstance,
   SaveState,
 } from '../types';
-import { formatMoney } from '../utils/formatters';
+import { formatDuration, formatMoney } from '../utils/formatters';
 import { getMaxVisibleHabitatPokemon } from '../utils/habitatShowcase';
+import { EggGraphic } from './EggGraphic';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
 import { TypeIcon } from './TypeIcon';
@@ -1032,6 +1037,163 @@ export function HabitatCapturesModal({
               })}
             </ul>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 6. Popup de Incubadoras del Hábitat                                        */
+/* -------------------------------------------------------------------------- */
+
+interface HabitatIncubatorsModalProps {
+  state: SaveState;
+  store: GameStore;
+  habitatConfig: HabitatConfig;
+  habitatState: HabitatState;
+  onClose: () => void;
+}
+
+export function HabitatIncubatorsModal({
+  state,
+  store,
+  habitatConfig,
+  habitatState,
+  onClose,
+}: HabitatIncubatorsModalProps) {
+  useEscapeToClose(onClose);
+
+  const habitatName = getHabitatDisplayName(habitatConfig.id, habitatState.level);
+  const incubatorCount = getHabitatIncubatorCount(habitatState);
+  const maxIncubators = getMaxIncubatorsForLevel(habitatState.level);
+  const nextIncubatorCost = getNextIncubatorCost(habitatState);
+  const canAffordNext = nextIncubatorCost !== null && state.money >= nextIncubatorCost;
+
+  const eggs = useMemo(
+    () =>
+      [...getHabitatBreedingEggs(state, habitatConfig.id)].sort(
+        (a, b) => a.ticksRemaining - b.ticksRemaining,
+      ),
+    [state, habitatConfig.id],
+  );
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0a0f18]/80 p-2 sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        data-focus-scope="modal"
+        className="hgss-window flex max-h-[86dvh] w-full max-w-lg flex-col overflow-hidden p-3.5 sm:p-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-slate-700/80 pb-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+              style={{ backgroundColor: `${habitatConfig.accentColor}28` }}
+            >
+              <TypeIcon type={habitatConfig.type} size={20} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="hgss-pixel-shadow truncate text-sm font-extrabold text-white">
+                🥚 Incubadoras · {habitatConfig.type}
+              </h3>
+              <p className="truncate text-[11px] text-slate-400">
+                {habitatName} · {eggs.length}/{incubatorCount} activas (máx. {maxIncubators} en Nv.
+                {habitatState.level})
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Cerrar incubadoras"
+            onClick={onClose}
+            className="hgss-btn hgss-btn-steel flex min-h-9 min-w-9 shrink-0 items-center justify-center text-xs font-extrabold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/75 px-3 py-2">
+          <span className="text-[11px] text-slate-300">
+            Plazas de incubación:{' '}
+            <strong className="text-white">
+              {incubatorCount}/{maxIncubators}
+            </strong>
+          </span>
+          {nextIncubatorCost !== null ? (
+            <button
+              type="button"
+              disabled={!canAffordNext}
+              onClick={() => store.buyHabitatIncubator(habitatConfig.id)}
+              className="min-h-9 rounded-xl bg-indigo-500 px-3 text-xs font-bold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+            >
+              + Incubadora ({formatMoney(nextIncubatorCost)})
+            </button>
+          ) : (
+            <span className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-slate-400">
+              Máx. Nv.{habitatState.level}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3 flex-1 overflow-y-auto pr-0.5">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {Array.from({ length: incubatorCount }, (_, idx) => {
+              const egg = eggs[idx];
+              if (!egg) {
+                return (
+                  <div
+                    key={`empty-inc-${idx}`}
+                    className="flex min-h-24 flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-950/50 p-2 text-center text-[11px] text-slate-500"
+                  >
+                    <span className="text-lg opacity-40">🥚</span>
+                    <span>Libre</span>
+                  </div>
+                );
+              }
+              const sp = getSpeciesById(egg.speciesId);
+              const pct =
+                egg.totalTicks > 0
+                  ? Math.max(
+                      0,
+                      Math.min(
+                        100,
+                        Math.round(((egg.totalTicks - egg.ticksRemaining) / egg.totalTicks) * 100),
+                      ),
+                    )
+                  : 100;
+              return (
+                <div
+                  key={egg.uid}
+                  className="flex flex-col items-center justify-between gap-1.5 rounded-xl border border-indigo-500/35 bg-indigo-950/25 p-2.5 text-center"
+                >
+                  <EggGraphic
+                    primaryType={sp?.types[0] ?? habitatConfig.type}
+                    secondaryType={sp?.types[1] ?? null}
+                    speciesId={egg.speciesId}
+                    size={44}
+                  />
+                  <div className="w-full min-w-0">
+                    <div className="truncate text-[11px] font-bold text-white">
+                      {sp?.name ?? `#${egg.speciesId}`}
+                    </div>
+                    <div className="font-mono text-[10px] font-semibold text-indigo-300">
+                      {formatDuration(Math.ceil(egg.ticksRemaining))}
+                    </div>
+                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className="h-full bg-indigo-400 transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
