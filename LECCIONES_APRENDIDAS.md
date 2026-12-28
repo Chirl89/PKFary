@@ -624,3 +624,13 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"` (Opción A vs. Opción B).
   - *Causa técnica:* Mezclar el acceso rápido a dos sub-sistemas distintos (`Incubadoras` y `Zonas de Cría`) en una sola barra superior o desplegar ambos bloques completos en la pantalla principal del hábitat.
   - *Solución Definitiva Comprobada:* Eliminar por completo la barra superior de `HabitatsView` y añadir una fila de **2 tarjetas compactas HGSS** (`grid-cols-2`) debajo de las 4 métricas: `🥚 Incubadoras` abre `HabitatIncubatorsModal` (con huevos ordenados por tiempo restante y `+ Incubadora`) y `🧬 Zonas de Cría` (con badge `⚠️`) abre `HabitatBreedingPanel` simplificado sin incubadoras duplicadas ni props muertas.
+
+
+
+
+
+* **Desacoplo de hábitats activos respecto a la Felicidad del Safari (Paso 67):**
+  - *Problema:* Otorgar hasta `+15` puntos de felicidad solo por desbloquear hábitats permitía inflar la felicidad con hábitats completamente vacíos (`> 0/100` sin ningún Pokémon exhibido) y duplicaba la recompensa que los hábitats ya dan al habilitar arquetipos especialistas de visitantes.
+  - *Intento preliminar / fallo:* En Paso 29 se introdujeron `15` pts por hábitat desbloqueado para compensar el antiguo cálculo relativo por ocupación.
+  - *Causa técnica:* Mezclar infraestructura desbloqueada con satisfacción real de visitantes por los Pokémon exhibidos.
+  - *Solución Definitiva Comprobada:* Eliminar `SATISFACTION_HABITATS_CAP` y `habitats` de `SatisfactionBreakdown`, repartiendo los `100` puntos exclusivamente entre Pokémon exhibidos (`30` Población + `40` Variedad + `20` Calidad genética + `10` Especiales), logrando `0/100` exactos con el Safari vacío e invariancia al desbloquear hábitats vacíos.

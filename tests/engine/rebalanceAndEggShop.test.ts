@@ -594,16 +594,18 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
       if (r.ok) state = r.state;
     }
 
+    // Safari vacío = 0/100 de felicidad (hábitats activos no regalan puntos)
+    const emptySnapshot = calculateSafariEconomySnapshot(createInitialSaveState());
+    expect(emptySnapshot.targetSatisfaction).toBe(0);
+
     const beforeUnlock = calculateSafariEconomySnapshot(state);
-    // Desbloquear un nuevo hábitat vacío SUBE la felicidad global (nunca penaliza)
+    // Desbloquear un nuevo hábitat vacío NO altera la felicidad global (ni penaliza ni regala puntos)
     const uFuego = unlockHabitat(state, 'fuego');
     expect(uFuego.ok).toBe(true);
     if (!uFuego.ok) return;
     const afterUnlock = calculateSafariEconomySnapshot(uFuego.state);
-    expect(afterUnlock.targetSatisfaction).toBeGreaterThan(beforeUnlock.targetSatisfaction);
-    expect(afterUnlock.satisfactionBreakdown.habitats).toBeGreaterThan(
-      beforeUnlock.satisfactionBreakdown.habitats,
-    );
+    expect(afterUnlock.targetSatisfaction).toBe(beforeUnlock.targetSatisfaction);
+    expect(afterUnlock.satisfactionBreakdown).toEqual(beforeUnlock.satisfactionBreakdown);
 
     // Ocupación global: 4 Pokémon repartidos en 12 plazas desbloqueadas (6 Bicho + 6 Fuego) = 4/12
     expect(calculateHabitatOccupancyPressure(uFuego.state.habitats)).toBeCloseTo(4 / 12, 4);

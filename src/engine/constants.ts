@@ -409,7 +409,6 @@ export const MIN_VISITOR_ARRIVAL_SECONDS = 180;
 /** Alias retrocompatible del umbral de progreso de visita. */
 export const VISITOR_CAPTURE_THRESHOLD = VISITOR_ARRIVAL_BASE_SECONDS;
 /** Techos globales absolutos para el cálculo de Felicidad del Safari (0..100). */
-export const SATISFACTION_HABITATS_CAP = 18;
 export const SATISFACTION_POPULATION_CAP = 1000;
 export const SATISFACTION_VARIETY_CAP = 1000;
 export const SATISFACTION_SPECIALS_CAP = 50;

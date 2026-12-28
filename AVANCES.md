@@ -1794,3 +1794,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 66 queda cerrado y fusionado en `main` en `v0.67.0` (`eslint` 0/0, `vitest` 148/148 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 67.0** (`pasos/paso_67.md`).
+
+
+
+
+---
+
+## [v0.68.0] - Paso 67.0: Ajuste de Felicidad sin Hábitats Activos (Opción A) y Arte Lucha/Psíquico
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (incluye micro-lote de arte SoulSilver `2/2`: `breeding/lucha.webp` y `breeding/psiquico.webp`)
+
+### 1. Qué se ha hecho
+- Retirado el sumando de **Hábitats activos** (`15` pts) de la fórmula de Felicidad del Safari (`SatisfactionBreakdown`), ya que los hábitats activos cumplen su papel aportando variedad de arquetipos especialistas de entrenadores y no deben inflar la felicidad estando vacíos.
+- Redistribuidos los `100` puntos de Felicidad según la **Opción A**:
+  - **Población exhibida (`0..1000`):** `30` pts *(+5)*
+  - **Variedad global (`0..1000` esp.):** `40` pts *(+5)*
+  - **Calidad genética media (IVs y ★):** `20` pts *(+5)*
+  - **Especiales (`✨` y `♛`):** `10` pts *(sin cambios)*
+- Actualizado el modal de desglose de Felicidad en `SafariHeader.tsx` (4 filas limpias con sus nuevos topes) y los tests en `rebalanceAndEggShop.test.ts` (validando `0/100` en Safari vacío e invariancia al desbloquear hábitats vacíos).
+- Completado el **micro-lote de arte SoulSilver (`2/2`)**: generados, recortados a `480×160` WebP e integrados `public/breeding/lucha.webp` (`27,4 KB`) y `public/breeding/psiquico.webp` (`26,9 KB`) en `DEDICATED_BREEDING_ZONES` (`12/18` Zonas de Cría dedicadas).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor y UI (`src/engine/constants.ts`, `src/engine/economyEngine.ts`, `src/components/SafariHeader.tsx`, `tests/engine/rebalanceAndEggShop.test.ts`):**
+  - Eliminada `SATISFACTION_HABITATS_CAP` y el campo `habitats` de `SatisfactionBreakdown`; actualizados pesos a `30/40/20/10` sin cambios en `saveVersion: 2`.
+- **Arte y Tests (`public/breeding/lucha.webp`, `public/breeding/psiquico.webp`, `src/components/breedingZoneBackdrop.ts`, `tests/data/habitatAssets.test.ts`):**
+  - Registro en `DEDICATED_BREEDING_ZONES` y verificación automática de dimensiones `480×160` y límites seguros de corral en `148/148` tests Vitest.
+
+### 3. Resultado Operativo
+- El Paso 67 queda cerrado y fusionado en `main` en `v0.68.0` (`eslint` 0/0, `vitest` 148/148 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 68.0** (`pasos/paso_68.md`).
