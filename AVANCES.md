@@ -1692,3 +1692,23 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 63 queda cerrado y fusionado en `main` en `v0.64.0` (`eslint` 0/0, `vitest` 142/142 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 64.0** (`pasos/paso_64.md`).
+
+
+
+---
+
+## [v0.64.1] - Ajuste Móvil iOS y Nombres Propios de Mapas por Nivel (Fuego 1–10)
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (iteración de pulido previa al **Paso 64.0**)
+
+### 1. Qué se ha hecho
+- Simplificado el botón central del selector de hábitats en móvil iOS (`HabitatsView.tsx`) dejando únicamente `[Icono] + [Tipo]` (y `🔒` si está bloqueado) más `▾` (y `⚠️N` solo si hay avisos en otros hábitats), eliminando `Nv.X`, `ocupación/capacidad`, coste y `X/18` redundantes para evitar truncados como `"F..."`.
+- Añadidos los 10 nombres propios de la escalera visual de **Fuego** (`Nv. 1` *Rincón Volcánico* → `Nv. 7` *Caldera Volcánica* → `Nv. 10` *Santuario del Volcán*) y propagados a toda la UI y mensajes del juego mediante `getHabitatDisplayName(habitatId, level)` con fallback automático al nombre base del bioma.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo y variantes (`src/data/habitatCollisions.ts`, `src/data/habitats.ts`):** Añadido `name?: string` a `HabitatVisualVariant` en los 9 escalones de Fuego (`lv1..lv10`, con `Nv. 7` usando *Caldera Volcánica*) y exportado `getHabitatDisplayName()`.
+- **UI y Motor (`HabitatScene.tsx`, `HabitatsView.tsx`, `HabitatBreedingPanel.tsx`, `AllBreedingZonesPanel.tsx`, `BreedingZoneCard.tsx`, `BreedingZoneDetail.tsx`, `AssignPcToZoneModal.tsx`, `SpeciesDetailSheet.tsx`, `ShopView.tsx`, `CaptureScene.tsx`, `NewGameStarterModal.tsx`, `constants.ts`, `habitatEngine.ts`, `breedingZoneEngine.ts`, `shopEngine.ts`, `gameStore.ts`):** Sustituido el nombre estático `config.name` por `getHabitatDisplayName(habitatId, level)` en todos los contextos vinculados al nivel real del hábitat.
+- **Tests (`tests/data/habitatAssets.test.ts`):** Añadido test de los 10 nombres de Fuego y fallback por defecto (**143/143** tests Vitest en verde).
+
+### 3. Resultado Operativo
+- Iteración cerrada e integrada en `main` en `v0.64.1` (`eslint` 0/0, `vitest` 143/143 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado sigue siendo el **Paso 64.0** (`pasos/paso_64.md`).

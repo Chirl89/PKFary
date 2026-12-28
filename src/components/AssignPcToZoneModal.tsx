@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   getHabitatEvolutionPreview,
@@ -93,7 +93,7 @@ export function AssignPcToZoneModal({
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
           {assignablePcGroups.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-400">
-              No tienes Pokémon compatibles en el PC para {config.name}.
+              No tienes Pokémon compatibles en el PC para {getHabitatDisplayName(habitatId, state.habitats[habitatId].level)}.
             </p>
           ) : (
             assignablePcGroups.map((entry) => {

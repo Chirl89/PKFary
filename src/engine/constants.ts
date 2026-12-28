@@ -42,7 +42,7 @@ export const KANTO_STARTER_CHOICES: readonly KantoStarterChoice[] = [
   {
     speciesId: 4,
     habitatId: 'fuego',
-    tagline: 'Ágil y ofensivo · Desbloquea la Caldera Volcánica',
+    tagline: 'Ágil y ofensivo · Desbloquea el Rincón Volcánico',
   },
   {
     speciesId: 7,

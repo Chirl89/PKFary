@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import {
   getOrderedGlobalBreedingZones,
   type GlobalBreedingZoneEntry,
@@ -97,7 +97,7 @@ export function AllBreedingZonesPanel({
           <span
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
             style={{ backgroundColor: `${habitatConfig.accentColor}28` }}
-            title={`${habitatConfig.name} (${habitatConfig.type})`}
+            title={`${getHabitatDisplayName(entry.habitatId, state.habitats[entry.habitatId].level)} (${habitatConfig.type})`}
           >
             <TypeIcon type={habitatConfig.type} size={18} />
           </span>

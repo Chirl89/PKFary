@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.64.0`
+* **Versión Activa:** `0.64.1`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-28`
@@ -86,6 +86,6 @@
 2. **14 Zonas de Cría dedicadas restantes (`public/breeding/<type>.webp`, `480×160`):** `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon` *(completadas: `fuego`, `bicho`, `planta`, `agua`)*.
 3. **Hábitats progresivos por nivel (mismo orden de tipos):** primero todos los `Nv. 1`, luego todos los `Nv. 2`, y así sucesivamente hasta completar `18 × 10`.
 
-### Estado Actual (`v0.64.0`)
-* **Estado:** `64` hitos (`Paso 0.0` → `Paso 63.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 142/142, `tsc -b && vite build` PWA 77 entradas en verde).
+### Estado Actual (`v0.64.1`)
+* **Estado:** `64` hitos (`Paso 0.0` → `Paso 63.0` + ajuste `v0.64.1` de etiqueta móvil iOS y nombres propios por nivel en Fuego) implementados e integrados en `main` (`eslint` 0/0, `vitest` 143/143, `tsc -b && vite build` PWA 77 entradas en verde).
 * **Próximo paso planificado:** **Paso 64.0** (*Settings Globales/Hábitat y Flujo PC ↔ Cría ↔ SafariDex + micro-lote `breeding/normal` y `breeding/volador`*). Ejecutar `siguiente paso` o `"procede"` para abrir `paso-64`.

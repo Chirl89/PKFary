@@ -1,5 +1,5 @@
 import { BREEDING_SHOP_ITEMS, getBreedingItemById } from '../data/items';
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import type { BreedingZoneItemId, HabitatId, SaveState } from '../types';
 import {
   getHabitatBreedingZones,
@@ -197,7 +197,7 @@ export function setBreedingZoneEquippedItem(
     return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
   }
   if (!habitat.unlocked) {
-    return { ok: false, error: `Desbloquea primero ${config.name}.` };
+    return { ok: false, error: `Desbloquea primero ${getHabitatDisplayName(habitatId, habitat.level)}.` };
   }
 
   const zones = getHabitatBreedingZones(habitat);

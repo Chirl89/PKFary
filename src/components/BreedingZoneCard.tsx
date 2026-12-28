@@ -1,4 +1,4 @@
-import { HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById } from '../data/items';
 import {
   evaluateBreedingZoneStatus,
@@ -71,7 +71,7 @@ export function BreedingZoneCard({
                 <span
                   className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
                   style={{ backgroundColor: `${habitatConfig.accentColor}28` }}
-                  title={`${habitatConfig.name} (${habitatConfig.type})`}
+                  title={`${getHabitatDisplayName(habitatId, state.habitats[habitatId].level)} (${habitatConfig.type})`}
                 >
                   <TypeIcon type={habitatConfig.type} size={16} />
                 </span>

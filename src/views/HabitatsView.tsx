@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { HABITATS, HABITAT_MAP } from '../data/habitats';
+import { getHabitatDisplayName, HABITATS, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateIvPercent,
@@ -159,6 +159,7 @@ export function HabitatsView({
 
   const selectedConfig = HABITAT_MAP[selectedHabitatId];
   const selectedState = state.habitats[selectedHabitatId];
+  const selectedHabitatName = getHabitatDisplayName(selectedHabitatId, selectedState.level);
   const selectedMetrics = economy.byHabitat[selectedHabitatId];
 
   const pokemonByUid = useMemo(
@@ -281,10 +282,6 @@ export function HabitatsView({
         {/* Barra rápida de navegación en móvil/tablet (< lg) */}
         <div className="lg:hidden">
           {(() => {
-            const isSelectedFull =
-              selectedState.unlocked &&
-              selectedState.pokemonUids.length >= selectedState.capacity;
-            const isSelectedAffordable = !selectedState.unlocked && state.money >= nextUnlockCost;
             const selectedAttention = breedingAttentionByHabitat[selectedHabitatId] ?? 0;
             const otherAttention = Math.max(0, totalBreedingAttention - selectedAttention);
 
@@ -313,42 +310,19 @@ export function HabitatsView({
                     >
                       <TypeIcon type={selectedConfig.type} size={20} />
                     </span>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-extrabold text-white">
-                          {selectedConfig.type}
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-sm font-extrabold text-white">
+                        {selectedConfig.type}
+                      </span>
+                      {!selectedState.unlocked && (
+                        <span className="shrink-0 text-[11px] text-slate-400" aria-label="Bloqueado">
+                          🔒
                         </span>
-                        {selectedState.unlocked ? (
-                          <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                            Nv.{selectedState.level}
-                          </span>
-                        ) : (
-                          <span className="shrink-0 text-[11px] text-slate-400" aria-label="Bloqueado">
-                            🔒
-                          </span>
-                        )}
-                        {selectedState.unlocked ? (
-                          <span
-                            className={`shrink-0 font-mono text-[11px] font-bold ${
-                              isSelectedFull ? 'text-amber-300' : 'text-slate-300'
-                            }`}
-                          >
-                            {selectedState.pokemonUids.length}/{selectedState.capacity}
-                          </span>
-                        ) : (
-                          <span
-                            className={`truncate font-mono text-[11px] font-bold ${
-                              isSelectedAffordable ? 'text-emerald-300' : 'text-slate-400'
-                            }`}
-                          >
-                            {formatMoneyCompact(nextUnlockCost)}
-                          </span>
-                        )}
-                      </div>
+                      )}
                     </div>
                   </div>
 
-                  <span className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-800 px-1.5 py-1 text-[11px] font-bold text-slate-200">
+                  <span className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-slate-200">
                     {otherAttention > 0 && (
                       <span
                         className="rounded border border-amber-400/70 bg-slate-950 px-1 py-0.5 text-[9px] leading-none font-extrabold text-amber-300"
@@ -357,9 +331,6 @@ export function HabitatsView({
                         ⚠️{otherAttention}
                       </span>
                     )}
-                    <span className="text-[10px] text-slate-400">
-                      {economy.unlockedHabitatsCount}/18
-                    </span>
                     <span>▾</span>
                   </span>
                 </button>
@@ -655,7 +626,7 @@ export function HabitatsView({
               return (
                 <div
                   key={habitat.id}
-                  title={`${habitat.name} (${habitat.type})`}
+                  title={`${getHabitatDisplayName(habitat.id, hState.level)} (${habitat.type})`}
                   className={`flex min-h-12 flex-col justify-between gap-1.5 rounded-xl border px-2 py-1.5 text-left transition ${
                     isSelected
                       ? 'border-emerald-400 bg-slate-800/95 shadow-sm ring-1 ring-emerald-400/30'
@@ -705,7 +676,7 @@ export function HabitatsView({
                 key={habitat.id}
                 type="button"
                 onClick={() => handleSelectHabitat(habitat.id)}
-                title={`${habitat.name} (${habitat.type})${
+                title={`${getHabitatDisplayName(habitat.id, hState.level)} (${habitat.type})${
                   attentionCount > 0 ? ` · ⚠️ ${attentionCount} zona(s) requieren atención` : ''
                 }`}
                 className={`flex min-h-12 items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition ${
@@ -804,7 +775,7 @@ export function HabitatsView({
           <div className="flex items-center justify-between gap-2 lg:rounded-2xl lg:border lg:border-slate-800 lg:bg-slate-900/80 lg:p-2">
             <div className="hidden items-center gap-2 px-1 lg:flex">
               <TypeIcon type={selectedConfig.type} size={20} />
-              <span className="text-xs font-bold text-white">{selectedConfig.name}</span>
+              <span className="text-xs font-bold text-white">{selectedHabitatName}</span>
               <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                 Nv.{selectedState.level}
               </span>
@@ -819,7 +790,7 @@ export function HabitatsView({
                   }}
                   className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-200 transition hover:border-emerald-400/60 hover:text-white lg:w-auto"
                 >
-                  ← Volver a {selectedConfig.name}
+                  ← Volver a {selectedHabitatName}
                 </button>
               ) : (
                 <button
@@ -938,7 +909,7 @@ export function HabitatsView({
             <div className="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-white">
-                  Alojados en {selectedConfig.name}
+                  Alojados en {selectedHabitatName}
                 </h3>
                 <TypeBadge type={selectedConfig.type} />
               </div>
@@ -1162,11 +1133,11 @@ export function HabitatsView({
                     </span>
                   </div>
                   <p className="mt-0.5 text-[11px] text-slate-400">
-                    En {selectedConfig.name} · PC y Cría están protegidos
+                    En {selectedHabitatName} · PC y Cría están protegidos
                   </p>
                   {recentCaptures.length === 0 ? (
                     <p className="mt-2.5 text-xs text-slate-400">
-                      Cuando los visitantes capturen ejemplares en {selectedConfig.name}, verás
+                      Cuando los visitantes capturen ejemplares en {selectedHabitatName}, verás
                       aquí las 10 últimas capturas.
                       {housedPokemon.length > 0 && (
                         <>
@@ -1222,12 +1193,12 @@ export function HabitatsView({
                     </span>
                   </div>
                   <p className="mt-0.5 text-[11px] text-slate-400">
-                    Récord histórico en {selectedConfig.name}
+                    Récord histórico en {selectedHabitatName}
                   </p>
                   {topCaptures.length === 0 ? (
                     <p className="mt-2.5 text-xs text-slate-400">
                       Aquí se guardará el ranking histórico con las 10 capturas mejor pagadas
-                      de {selectedConfig.name}.
+                      de {selectedHabitatName}.
                     </p>
                   ) : (
                     <ul className="mt-2.5 space-y-1.5">
@@ -1292,7 +1263,7 @@ export function HabitatsView({
               </span>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-bold text-white">{selectedConfig.name}</h3>
+                  <h3 className="text-lg font-bold text-white">{selectedHabitatName}</h3>
                   <TypeBadge type={selectedConfig.type} />
                 </div>
                 <p className="mt-1 text-xs text-slate-300">{selectedConfig.description}</p>

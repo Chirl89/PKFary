@@ -8,6 +8,7 @@ import {
   hasIllustratedHabitatMap,
   resolveHabitatVisualVariant,
 } from '../data/habitatCollisions';
+import { getHabitatDisplayName } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import { calculateVisitorCaptureReward } from '../engine';
 import type { HabitatConfig, PokemonInstance } from '../types';
@@ -127,6 +128,7 @@ export function HabitatScene({
   const maxVisible = getMaxVisibleHabitatPokemon(level, capacity);
   const visualVariant = resolveHabitatVisualVariant(habitat.id, level);
   const variantSuffix = visualVariant?.fileSuffix ?? null;
+  const habitatDisplayName = getHabitatDisplayName(habitat.id, level);
   const { width: canvasWidth, height: canvasHeight } = getHabitatCanvasDimensions(
     habitat.id,
     level,
@@ -535,7 +537,7 @@ export function HabitatScene({
         onMouseMove={handleCanvasMove}
         onMouseLeave={() => setHoveredInfo(null)}
         role="img"
-        aria-label={`Ruta ${habitat.name} con ${visiblePokemon.length} Pokémon paseando`}
+        aria-label={`Ruta ${habitatDisplayName} con ${visiblePokemon.length} Pokémon paseando`}
         className={`pixel-sprite block h-full w-full ${
           hoveredInfo ? 'cursor-pointer' : 'cursor-default'
         }`}
@@ -553,7 +555,7 @@ export function HabitatScene({
           className="drop-shadow-[0_1px_0_rgba(0,0,0,0.5)]"
         />
         <span className="text-[11px] font-extrabold tracking-wide text-[#fff8e7] drop-shadow-[0_1px_0_#4a280e] sm:text-xs">
-          {habitat.name}
+          {habitatDisplayName}
         </span>
         <span className="rounded bg-[#4e2d12]/70 px-1 py-0.5 text-[10px] font-bold text-[#fde68a]">
           Nv.{level}

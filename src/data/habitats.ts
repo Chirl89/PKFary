@@ -1,4 +1,5 @@
 import type { HabitatConfig, HabitatId, PokemonType } from '../types';
+import { resolveHabitatVisualVariant } from './habitatCollisions';
 
 export const HABITATS: readonly HabitatConfig[] = [
   {
@@ -226,3 +227,13 @@ export const HABITAT_MAP: Readonly<Record<HabitatId, HabitatConfig>> = Object.fr
 export const HABITAT_BY_TYPE: Readonly<Record<PokemonType, HabitatConfig>> = Object.fromEntries(
   HABITATS.map((h) => [h.type, h]),
 ) as Record<PokemonType, HabitatConfig>;
+
+/**
+ * Devuelve el nombre propio del mapa para el hábitat y nivel indicados
+ * (p. ej. en Fuego: Nv. 1 "Rincón Volcánico" → Nv. 10 "Santuario del Volcán"),
+ * haciendo fallback al nombre base del bioma cuando no hay variante con nombre propio.
+ */
+export function getHabitatDisplayName(habitatId: HabitatId, level?: number): string {
+  const variant = resolveHabitatVisualVariant(habitatId, level);
+  return variant?.name ?? HABITAT_MAP[habitatId].name;
+}
