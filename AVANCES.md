@@ -1857,3 +1857,21 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 68 queda cerrado y fusionado en `main` en `v0.69.0` (`eslint` 0/0, `vitest` 21 suites / 155 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 69.0** (`pasos/paso_69.md`).
+
+
+---
+
+## [v0.69.1] - Acceso Toggle de Zonas de Cría en Cabecera (4 Pestañas) y Estado «Sin criar»
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (ajuste UX transversal sobre `v0.69.0`, rama `fix-0.69.1-header-breeding`)
+
+### 1. Qué se ha hecho
+- Reubicado el acceso global a **Todas las Zonas de Cría** en la esquina superior derecha de `SafariHeader` (mismo tamaño que los botones de utilidad, icono `EggNestIcon` a la izquierda del reporte de visitantes `🎫`, con badge ámbar de avisos y comportamiento **toggle** que regresa a la última pestaña visitada), devolviendo `NavBar` a **4 pestañas** (`Hábitats`, `Explorar`, `PC`, `Tienda`) tanto en móvil (`grid-cols-4`) como en escritorio.
+- Añadido el nuevo estado **`Sin criar`** (`bucket: 'inactive'`) en la vista global de Zonas de Cría (`AllBreedingZonesPanel`, `getOrderedGlobalBreedingZones`) con filtro rápido propio y orden `⚠️ Atención → Activas → Sin criar → Vacías`, separando las zonas sin pareja válida (un solo progenitor, sin reproductores o progenitores aún sin evolucionar) y mostrando chips claros en `BreedingZoneCard` (`🌱 Creciendo`, `Falta ♀`/`Falta ♂`/`Falta Ditto`, `Sin reproductores`).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Cabecera y navegación (`src/components/SafariHeader.tsx`, `src/components/NavBar.tsx`, `src/input/types.ts`, `src/App.tsx`, `tests/e2e/pkfary.spec.ts`):** `MAIN_TAB_ORDER` reducido a 4 pestañas, gestión de `lastNonBreedingTab` para toggle + `B`/`Esc` + `LB`/`RB` sin índices rotos y ajuste de padding móvil en el HUD para `375 px`.
+- **Motor y vista de Zonas de Cría (`src/engine/breedingZoneEngine.ts`, `src/components/AllBreedingZonesPanel.tsx`, `src/components/BreedingZoneCard.tsx`, `tests/engine/breedingEngine.test.ts`):** Ampliado `GlobalBreedingZoneBucket` con `'inactive'` cuando `!status.needsAttention && !status.hasValidPair`, añadido filtro y bloque `Sin criar`, chips por motivo en tarjeta y test unitario específico (`156/156` tests Vitest).
+
+### 3. Resultado Operativo
+- Ajuste `v0.69.1` integrado en `main` (`eslint` 0/0, `vitest` 21 suites / 156 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). Siguiente hito planificado: **Paso 69.0** (`pasos/paso_69.md`).

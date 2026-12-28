@@ -2491,7 +2491,7 @@ export function getTotalBreedingAttentionCount(state: SaveState): number {
   return total;
 }
 
-export type GlobalBreedingZoneBucket = 'attention' | 'active' | 'empty';
+export type GlobalBreedingZoneBucket = 'attention' | 'active' | 'inactive' | 'empty';
 
 export interface GlobalBreedingZoneEntry {
   habitatId: HabitatId;
@@ -2505,14 +2505,16 @@ export interface GlobalBreedingZoneEntry {
 const GLOBAL_BREEDING_BUCKET_ORDER: Readonly<Record<GlobalBreedingZoneBucket, number>> = {
   attention: 0,
   active: 1,
-  empty: 2,
+  inactive: 2,
+  empty: 3,
 };
 
 /**
- * Devuelve todas las Zonas de Cría de los hábitats desbloqueados ordenadas en 3 bloques:
+ * Devuelve todas las Zonas de Cría de los hábitats desbloqueados ordenadas en 4 bloques:
  * 1. Ocupadas que requieren atención (`status.needsAttention`)
- * 2. Ocupadas activas sin avisos
- * 3. Vacías (`zone.groupId === null`)
+ * 2. Ocupadas activas con pareja válida sin avisos (`status.hasValidPair`)
+ * 3. Ocupadas sin criar (`!status.hasValidPair`: 1 solo progenitor, 0 progenitores o pre-evoluciones creciendo)
+ * 4. Vacías (`zone.groupId === null`)
  * Dentro de cada bloque se respeta el orden personalizado de hábitats (`getOrderedUnlockedHabitatIds`)
  * y después el índice de zona dentro de cada hábitat.
  */
@@ -2528,7 +2530,13 @@ export function getOrderedGlobalBreedingZones(state: SaveState): GlobalBreedingZ
     zones.forEach((zone, zoneIndex) => {
       const status = evaluateBreedingZoneStatus(state, habitatId, zone);
       const bucket: GlobalBreedingZoneBucket =
-        zone.groupId === null ? 'empty' : status.needsAttention ? 'attention' : 'active';
+        zone.groupId === null
+          ? 'empty'
+          : status.needsAttention
+            ? 'attention'
+            : status.hasValidPair
+              ? 'active'
+              : 'inactive';
       entries.push({
         habitatId,
         habitatOrderIndex,

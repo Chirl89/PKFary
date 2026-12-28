@@ -14,7 +14,7 @@ import { BreedingZoneCard } from './BreedingZoneCard';
 import { BreedingZoneDetail } from './BreedingZoneDetail';
 import { TypeIcon } from './TypeIcon';
 
-type GlobalBreedingFilter = 'all' | 'attention' | 'active' | 'empty';
+type GlobalBreedingFilter = 'all' | 'attention' | 'active' | 'inactive' | 'empty';
 
 interface AllBreedingZonesPanelProps {
   state: SaveState;
@@ -63,6 +63,10 @@ export function AllBreedingZonesPanel({
   );
   const activeEntries = useMemo(
     () => orderedEntries.filter((e) => e.bucket === 'active'),
+    [orderedEntries],
+  );
+  const inactiveEntries = useMemo(
+    () => orderedEntries.filter((e) => e.bucket === 'inactive'),
     [orderedEntries],
   );
   const emptyEntries = useMemo(
@@ -159,7 +163,7 @@ export function AllBreedingZonesPanel({
             </h2>
             <p className="text-[11px] text-slate-400">
               ⚠️ {attentionEntries.length} con atención · {activeEntries.length} activas ·{' '}
-              {emptyEntries.length} vacías
+              {inactiveEntries.length} sin criar · {emptyEntries.length} vacías
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -213,11 +217,13 @@ export function AllBreedingZonesPanel({
               { id: 'all', label: `Todas (${orderedEntries.length})` },
               { id: 'attention', label: `⚠️ Atención (${attentionEntries.length})` },
               { id: 'active', label: `Activas (${activeEntries.length})` },
+              { id: 'inactive', label: `Sin criar (${inactiveEntries.length})` },
               { id: 'empty', label: `Vacías (${emptyEntries.length})` },
             ] as const
           ).map((tab) => {
             const isActive = filter === tab.id;
             const isAttentionTab = tab.id === 'attention' && attentionEntries.length > 0;
+            const isInactiveTab = tab.id === 'inactive';
             return (
               <button
                 key={tab.id}
@@ -227,7 +233,9 @@ export function AllBreedingZonesPanel({
                   isActive
                     ? isAttentionTab
                       ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                      : 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                      : isInactiveTab
+                        ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                        : 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
                     : isAttentionTab
                       ? 'border-amber-400/50 bg-slate-950/90 text-amber-300 hover:border-amber-300'
                       : 'border-slate-800 bg-slate-950/75 text-slate-300 hover:border-slate-700 hover:text-white'
@@ -258,6 +266,15 @@ export function AllBreedingZonesPanel({
                 Activas ({activeEntries.length})
               </h3>
               {renderOccupiedGrid(activeEntries)}
+            </section>
+          )}
+
+          {inactiveEntries.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-sky-300">
+                Sin criar ({inactiveEntries.length})
+              </h3>
+              {renderOccupiedGrid(inactiveEntries)}
             </section>
           )}
 
@@ -309,6 +326,18 @@ export function AllBreedingZonesPanel({
             </div>
           ) : (
             renderOccupiedGrid(activeEntries)
+          )}
+        </section>
+      )}
+
+      {filter === 'inactive' && (
+        <section className="space-y-2">
+          {inactiveEntries.length === 0 ? (
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 text-center text-xs text-slate-400">
+              No hay zonas de cría sin pareja lista ni progenitores creciendo en este momento.
+            </div>
+          ) : (
+            renderOccupiedGrid(inactiveEntries)
           )}
         </section>
       )}

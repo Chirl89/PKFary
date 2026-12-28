@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.69.0`
+* **Versión Activa:** `0.69.1`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-28`
@@ -91,6 +91,6 @@
 2. ~~**18/18 Zonas de Cría dedicadas (`public/breeding/<type>.webp`, `480×160`):**~~ Completado al 100 % en Paso 68.0 (`fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`).
 3. **Hábitats progresivos por nivel (`768×384` WebP + máscara conexa `24×12`, mismo orden de tipos):** primero todos los `Nv. 1` restantes (`bicho`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon` — `fuego` ya está `10/10` y `planta` tiene `t1`), luego todos los `Nv. 2`, y así sucesivamente hasta completar `18 × 10`.
 
-### Estado Actual (`v0.69.0`)
-* **Estado:** `69` hitos (`Paso 0.0` → `Paso 68.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 21 suites / 155 tests, `tsc -b && vite build` PWA 77 entradas en verde).
+### Estado Actual (`v0.69.1`)
+* **Estado:** `69` hitos (`Paso 0.0` → `Paso 68.0`) + ajuste `v0.69.1` implementados e integrados en `main` (`eslint` 0/0, `vitest` 21 suites / 156 tests, `tsc -b && vite build` PWA 77 entradas en verde).
 * **Próximo paso planificado:** **Paso 69.0** (*Visitantes Especiales / siguiente prioridad + inicio de mapas progresivos `Nv. 1`*). Ejecutar `siguiente paso` o `"procede"` para abrir `paso-69`.
