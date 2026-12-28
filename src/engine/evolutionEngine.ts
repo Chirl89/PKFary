@@ -55,6 +55,7 @@ import {
   resolveEffectiveZoneSettings,
 } from './breedingZoneEngine';
 import {
+  drainPendingAutoReleaseToHabitats,
   enforceAutoReleaseForGroup,
   getPokemonGroupId,
   getSpeciesBreedingConfig,
@@ -179,7 +180,7 @@ function ensureHabitatCompatibilityAfterEvolution(
   const habitatId = evolvedPokemon.habitatId;
   const habitat = state.habitats[habitatId];
 
-  return {
+  const nextState: SaveState = {
     ...state,
     habitats: {
       ...state.habitats,
@@ -194,6 +195,8 @@ function ensureHabitatCompatibilityAfterEvolution(
         : p,
     ),
   };
+
+  return drainPendingAutoReleaseToHabitats(nextState, [habitatId]);
 }
 
 export function chooseEvolutionBranch(
@@ -229,16 +232,75 @@ export function chooseEvolutionBranch(
 
   nextState = ensureHabitatCompatibilityAfterEvolution(nextState, evolved);
 
-  const targetSpecies = getSpeciesById(evolved.speciesId);
   const evolvedAfterCheck = nextState.pokemon.find((p) => p.uid === evolved.uid);
   if (
-    targetSpecies?.isFinalStage &&
     evolvedAfterCheck &&
-    (evolvedAfterCheck.location === 'pc' || evolvedAfterCheck.location === 'evaluation')
+    evolvedAfterCheck.habitatId &&
+    evolvedAfterCheck.breedingZoneId &&
+    (evolvedAfterCheck.location === 'breeding' || evolvedAfterCheck.location === 'evaluation')
   ) {
-    const groupId = getPokemonGroupId(evolvedAfterCheck);
-    if (getSpeciesBreedingConfig(nextState, groupId).autoRelease) {
-      nextState = enforceAutoReleaseForGroup(nextState, groupId).state;
+    const zone = findBreedingZone(
+      nextState,
+      evolvedAfterCheck.habitatId,
+      evolvedAfterCheck.breedingZoneId,
+    );
+    const nextSingleFinal = resolveSingleFinalStageId(evolvedAfterCheck.speciesId);
+    if (
+      zone &&
+      zone.groupId !== null &&
+      nextSingleFinal !== null &&
+      (zone.groupId === pokemon.speciesId || isUnbranchedPreEvoGroup(zone.groupId))
+    ) {
+      const hab = nextState.habitats[evolvedAfterCheck.habitatId];
+      nextState = {
+        ...nextState,
+        habitats: {
+          ...nextState.habitats,
+          [evolvedAfterCheck.habitatId]: {
+            ...hab,
+            breedingZones: getHabitatBreedingZones(hab).map((z) =>
+              z.id === zone.id ? { ...z, groupId: nextSingleFinal } : z,
+            ),
+          },
+        },
+      };
+    }
+  }
+
+  const targetSpecies = getSpeciesById(evolved.speciesId);
+  const refreshed = nextState.pokemon.find((p) => p.uid === evolved.uid);
+  if (refreshed) {
+    if (refreshed.location === 'evaluation' && refreshed.habitatId && refreshed.breedingZoneId) {
+      const zoneBefore = findBreedingZone(nextState, refreshed.habitatId, refreshed.breedingZoneId);
+      const effBefore = zoneBefore
+        ? resolveEffectiveZoneSettings(nextState, refreshed.habitatId, zoneBefore).settings
+        : null;
+      if (effBefore?.autoReplaceBreeders) {
+        nextState = applyAutoReplaceBreedersForZone(
+          nextState,
+          refreshed.habitatId,
+          refreshed.breedingZoneId,
+        ).state;
+      }
+      const zoneAfter = findBreedingZone(nextState, refreshed.habitatId, refreshed.breedingZoneId);
+      const effAfter = zoneAfter
+        ? resolveEffectiveZoneSettings(nextState, refreshed.habitatId, zoneAfter).settings
+        : null;
+      if (effAfter?.autoRelease) {
+        nextState = enforceAutoReleaseForBreedingZone(
+          nextState,
+          refreshed.habitatId,
+          refreshed.breedingZoneId,
+        ).state;
+      }
+    } else if (
+      targetSpecies?.isFinalStage &&
+      (refreshed.location === 'pc' || refreshed.location === 'evaluation')
+    ) {
+      const groupId = getPokemonGroupId(refreshed);
+      if (getSpeciesBreedingConfig(nextState, groupId).autoRelease) {
+        nextState = enforceAutoReleaseForGroup(nextState, groupId).state;
+      }
     }
   }
 

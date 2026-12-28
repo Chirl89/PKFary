@@ -91,7 +91,7 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [feedback, store]);
 
-  const handleTabPrev = useCallback(() => {
+  const hasAnyModalOpen = useCallback(() => {
     if (
       starterModalOpen ||
       offlineModalOpen ||
@@ -100,12 +100,9 @@ export function App() {
       selectedFamilyId !== null ||
       expeditionModalOpen
     ) {
-      return;
+      return true;
     }
-    setActiveTab((prev) => {
-      const idx = MAIN_TAB_ORDER.indexOf(prev);
-      return MAIN_TAB_ORDER[(idx - 1 + MAIN_TAB_ORDER.length) % MAIN_TAB_ORDER.length];
-    });
+    return document.querySelector('[data-focus-scope="modal"]') !== null;
   }, [
     starterModalOpen,
     offlineModalOpen,
@@ -115,29 +112,25 @@ export function App() {
     expeditionModalOpen,
   ]);
 
+  const handleTabPrev = useCallback(() => {
+    if (hasAnyModalOpen()) {
+      return;
+    }
+    setActiveTab((prev) => {
+      const idx = MAIN_TAB_ORDER.indexOf(prev);
+      return MAIN_TAB_ORDER[(idx - 1 + MAIN_TAB_ORDER.length) % MAIN_TAB_ORDER.length];
+    });
+  }, [hasAnyModalOpen]);
+
   const handleTabNext = useCallback(() => {
-    if (
-      starterModalOpen ||
-      offlineModalOpen ||
-      settingsOpen ||
-      visitorReportOpen ||
-      selectedFamilyId !== null ||
-      expeditionModalOpen
-    ) {
+    if (hasAnyModalOpen()) {
       return;
     }
     setActiveTab((prev) => {
       const idx = MAIN_TAB_ORDER.indexOf(prev);
       return MAIN_TAB_ORDER[(idx + 1) % MAIN_TAB_ORDER.length];
     });
-  }, [
-    starterModalOpen,
-    offlineModalOpen,
-    visitorReportOpen,
-    selectedFamilyId,
-    settingsOpen,
-    expeditionModalOpen,
-  ]);
+  }, [hasAnyModalOpen]);
 
   const handleCancel = useCallback(() => {
     if (starterModalOpen) {
@@ -166,6 +159,19 @@ export function App() {
       setSelectedExpeditionZoneId(null);
       return;
     }
+    const childModals = document.querySelectorAll<HTMLElement>('[data-focus-scope="modal"]');
+    if (childModals.length > 0) {
+      const topModal = childModals[childModals.length - 1];
+      const closeBtn = topModal.querySelector<HTMLElement>(
+        '[data-modal-close], button[aria-label*="Cerrar" i]',
+      );
+      if (closeBtn) {
+        closeBtn.click();
+      } else {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      }
+      return;
+    }
     if (activeTab === 'expeditions' && activeExpedition) {
       store.exitExpedition();
     }
@@ -188,7 +194,10 @@ export function App() {
       setVisitorReportOpen(false);
     } else if (settingsOpen) {
       setSettingsOpen(false);
-    } else if (selectedFamilyId === null) {
+    } else if (
+      selectedFamilyId === null &&
+      document.querySelector('[data-focus-scope="modal"]') === null
+    ) {
       setSettingsOpen(true);
     }
   }, [

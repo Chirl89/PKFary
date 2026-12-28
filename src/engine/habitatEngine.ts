@@ -840,7 +840,7 @@ export function areBreedersCompatible(
   if (speciesA.isDitto && speciesB.isDitto) return false;
   if (speciesA.isDitto || speciesB.isDitto) return true;
 
-  if (speciesA.id !== speciesB.id) return false;
+  if (!areSpeciesCrossBreedable(speciesA.id, speciesB.id)) return false;
 
   return (
     (parentA.gender === 'M' && parentB.gender === 'F') ||
@@ -1817,13 +1817,16 @@ export function drainPendingAutoReleaseToHabitats(
     if (!mon.pendingAutoRelease) continue;
     if (mon.location !== 'pc' && mon.location !== 'evaluation') continue;
     const groupId = getPokemonGroupId(mon);
-    const hasZoneAutoRelease = Boolean(
-      mon.habitatId &&
-        mon.breedingZoneId &&
-        state.habitats[mon.habitatId]?.breedingZones?.some(
-          (z) => z.id === mon.breedingZoneId && z.autoRelease,
-        ),
-    );
+    const hasZoneAutoRelease = (() => {
+      if (!mon.habitatId || !mon.breedingZoneId) return false;
+      const hab = state.habitats[mon.habitatId];
+      const zone = hab?.breedingZones?.find((z) => z.id === mon.breedingZoneId);
+      if (!zone) return false;
+      if (zone.useCustomSettings) return Boolean(zone.autoRelease);
+      if (hab?.breedingSettingsOverride) return Boolean(hab.breedingSettingsOverride.autoRelease);
+      if (state.globalBreedingSettings) return Boolean(state.globalBreedingSettings.autoRelease);
+      return Boolean(zone.autoRelease);
+    })();
     const config = getSpeciesBreedingConfig(state, groupId);
     if (!config.autoRelease && !hasZoneAutoRelease) continue;
     const list = queuesByGroup.get(groupId) ?? [];

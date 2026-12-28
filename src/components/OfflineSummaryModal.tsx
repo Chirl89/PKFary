@@ -172,7 +172,7 @@ export function OfflineSummaryModal({
           </div>
         </div>
 
-        <div className="shrink-0 border-t border-slate-800 px-4 py-3">
+        <div className="shrink-0 border-t border-slate-800 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={onClose}

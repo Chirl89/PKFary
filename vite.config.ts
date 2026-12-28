@@ -23,8 +23,8 @@ export default defineConfig({
         name: 'PKFary — Zona Safari Pokémon',
         short_name: 'PKFary',
         description: 'Gestión de Zona Safari Pokémon, cría genética, hábitats y expediciones basado en ChirlGold.',
-        theme_color: '#0f172a',
-        background_color: '#0f172a',
+        theme_color: '#202731',
+        background_color: '#202731',
         display: 'standalone',
         orientation: 'any',
         start_url: basePath,
@@ -72,7 +72,7 @@ export default defineConfig({
             urlPattern: /\/breeding\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'pkfary-breeding-hgss-v1',
+              cacheName: 'pkfary-breeding-hgss-v2',
               expiration: {
                 maxEntries: 40,
                 maxAgeSeconds: 60 * 60 * 24 * 90,

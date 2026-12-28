@@ -198,6 +198,11 @@ export class FirebaseCloudSaveRepository implements CloudSaveRepository {
 
     const data = snap.data();
     const remoteSaveVersion = typeof data.saveVersion === 'number' ? data.saveVersion : 0;
+    if (remoteSaveVersion > CURRENT_SAVE_VERSION) {
+      throw new Error(
+        `La partida en la nube usa una versión más reciente (v${remoteSaveVersion}). Actualiza PKFary antes de sincronizar.`,
+      );
+    }
     if (remoteSaveVersion < CURRENT_SAVE_VERSION) {
       // Partidas antiguas (< v2) se descartan limpiamente para iniciar en el esquema actual
       return null;
@@ -205,7 +210,9 @@ export class FirebaseCloudSaveRepository implements CloudSaveRepository {
     const payloadJson = typeof data.payloadJson === 'string' ? data.payloadJson : '';
     const parsed = importSaveJson(payloadJson);
     if (!parsed.ok) {
-      return null;
+      throw new Error(
+        `No se pudo leer la partida de la nube (${parsed.error}). Sincronización detenida para proteger tus datos.`,
+      );
     }
 
     return {
@@ -228,7 +235,7 @@ export class FirebaseCloudSaveRepository implements CloudSaveRepository {
       appVersion: APP_VERSION,
       updatedAt,
     };
-    const payloadJson = exportSaveJson(normalized, { preserveUpdatedAt: true });
+    const payloadJson = exportSaveJson(normalized, { preserveUpdatedAt: true, compact: true });
 
     if (payloadJson.length > 800_000) {
       throw new Error('La partida supera el tamaño máximo seguro para Firestore (800 KB).');

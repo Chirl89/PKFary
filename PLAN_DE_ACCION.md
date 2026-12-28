@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.68.0`
+* **Versión Activa:** `0.68.1`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-28`
@@ -90,6 +90,6 @@
 2. **6 Zonas de Cría dedicadas restantes (`public/breeding/<type>.webp`, `480×160`):** `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon` *(completadas `12/18`: `fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`)*.
 3. **Hábitats progresivos por nivel (mismo orden de tipos):** primero todos los `Nv. 1`, luego todos los `Nv. 2`, y así sucesivamente hasta completar `18 × 10`.
 
-### Estado Actual (`v0.68.0`)
-* **Estado:** `68` hitos (`Paso 0.0` → `Paso 67.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 148/148, `tsc -b && vite build` PWA 77 entradas en verde).
+### Estado Actual (`v0.68.1`)
+* **Estado:** `68` hitos (`Paso 0.0` → `Paso 67.0`) + auditoría técnica integral `v0.68.1` implementados e integrados en `main` (`eslint` 0/0, `vitest` 155/155, `tsc -b && vite build` PWA 77 entradas en verde).
 * **Próximo paso planificado:** **Paso 68.0** (*Visitantes Especiales / siguiente prioridad + micro-lote `breeding/hielo` y `breeding/fantasma`*). Ejecutar `siguiente paso` o `"procede"` para abrir `paso-68`.

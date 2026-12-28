@@ -634,3 +634,12 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* En Paso 29 se introdujeron `15` pts por hábitat desbloqueado para compensar el antiguo cálculo relativo por ocupación.
   - *Causa técnica:* Mezclar infraestructura desbloqueada con satisfacción real de visitantes por los Pokémon exhibidos.
   - *Solución Definitiva Comprobada:* Eliminar `SATISFACTION_HABITATS_CAP` y `habitats` de `SatisfactionBreakdown`, repartiendo los `100` puntos exclusivamente entre Pokémon exhibidos (`30` Población + `40` Variedad + `20` Calidad genética + `10` Especiales), logrando `0/100` exactos con el Safari vacío e invariancia al desbloquear hábitats vacíos.
+
+
+
+
+
+* **Auditoría integral `v0.68.1`: herencia en cascada, `pull()` destructivo en Cloud Sync y modales hijos con Gamepad:**
+  - *Problema:* (1) `drainPendingAutoReleaseToHabitats` leía `z.autoRelease` en crudo ignorando overrides de Global/Hábitat; (2) `areBreedersCompatible` exigía `speciesA.id === speciesB.id` rompiendo el estado visual de parejas cruzadas; (3) `FirebaseCloudSaveRepository.pull()` devolvía `null` también en versiones futuras (`> v2`) o JSON corrupto, haciendo que `useCloudSync` sobrescribiera la nube; (4) `App.tsx` solo bloqueaba `LB`/`RB` y cerraba con `B`/`Esc` los 6 modales raíz, rompiendo 13+ modales hijos; y (5) `exportSaveJson` con `null, 2` inflaba un 40–60 % el tamaño guardado en `localStorage` y Firestore.
+  - *Causa técnica:* Refactorizaciones incrementales de Pasos 44–67 dejaron puntos secundarios leyendo campos locales v1/v2 sin pasar por la cascada ni por el árbol DOM de `[data-focus-scope="modal"]`.
+  - *Solución Definitiva Comprobada:* Resolver siempre la cascada completa (`Zona → Hábitat → Global`), usar `areSpeciesCrossBreedable` en `areBreedersCompatible`, lanzar excepción explícita en `pull()` para versiones futuras o payloads corruptos (reservando `null` solo para nube vacía o `< v2`), usar `compact: true` en persistencia automática, detectar cualquier modal hijo mediante `[data-focus-scope="modal"]` en `App.tsx`, y blindar todos los casos con `tests/engine/auditRegressions.test.ts` (155/155 tests).

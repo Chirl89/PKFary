@@ -1822,3 +1822,22 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 67 queda cerrado y fusionado en `main` en `v0.68.0` (`eslint` 0/0, `vitest` 148/148 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 68.0** (`pasos/paso_68.md`).
+
+
+
+
+
+---
+
+## [v0.68.1] - Auditoría Integral de Motor, Cloud Sync, UI/Gamepad y Tests
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (mantenimiento correctivo transversal sobre `v0.68.0`, rama `fix-0.68.1-auditoria`)
+
+### 1. Qué se ha hecho
+- Auditoría exhaustiva de todo el código fuente (`src/engine/`, `src/persistence/`, `src/store/`, `src/hooks/`, `src/views/`, `src/components/`, `vite.config.ts` y `tests/`) corrigiendo **8 bugs críticos y 11 medios** sin alterar `saveVersion: 2`:
+  - **Motor de simulación:** drenaje de `pendingAutoRelease` respetando la cascada heredada (`Zona → Hábitat → Global`), cría cruzada en `areBreedersCompatible` / `evaluateBreedingZoneStatus`, eliminación del doble conteo de Shinies pre-evolucionados en `waiting_evolution`, habilitación de Legendarios en `getBreedingTargetsForPokemon` (pueden criar con Ditto sin problema) con protección universal contra autosuelta del **último macho, última hembra o último ejemplar sin género** (igual para todas las especies), actualización v2 de `chooseEvolutionBranch`, conservación del remanente `dt` al poner huevos, preservación de objetos equipados en `replaceBreederInBreedingZone`, no-op al reasignar el mismo slot en `assignPokemonToBreedingZone`, proyección ★ a etapa final en `calculateVisitorCaptureReward` y hora simulada por sub-paso en `simulateTick` (Cosmoem).
+  - **Cloud Sync y Persistencia:** `FirebaseCloudSaveRepository.pull()` lanza error en versiones futuras (`> v2`) o JSON corrupto evitando sobrescrituras destructivas en Firestore; serialización compacta (`compact: true`) en `localStorage` y Firestore (~40–60 % menos tamaño); `persistNow({ passive: true })` en `tickLive` y `handleVisibilityResume`, limpieza de `visitorReports` al cargar desde la nube y guarda `syncInFlightRef` antes de resetear `reconciledRef`.
+  - **UI, Modales/Gamepad, iOS y Tests:** bloqueo centralizado de `LB`/`RB` (`[`/`]`) y cierre `B`/`Esc` para los 13+ modales hijos con `[data-focus-scope="modal"]`, pausa de RAF en segundo plano en `BreedingZoneScene`, `"Pareja ✓"` por grupo evolutivo real en `CaptureScene`, salto automático a `Cuenta y datos` ante conflictos cloud en `SettingsModal`, HTML/ARIA válido en `PcHubView`, `safe-area-inset` en modales iOS, `theme_color` `#202731`, `pkfary-breeding-hgss-v2`, `playwright.config.ts` multiplataforma, actualización de `tests/e2e/pkfary.spec.ts` a `v0.68` y 7 nuevos tests unitarios de regresión (`tests/engine/auditRegressions.test.ts`).
+
+### 2. Resultado Operativo
+- Auditoría `v0.68.1` fusionada en `main` (`eslint` 0/0, `vitest` 21 suites / 155 tests, `tsc -b && vite build` PWA 77 entradas en verde). Siguiente hito planificado: **Paso 68.0** (`pasos/paso_68.md`).

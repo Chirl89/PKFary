@@ -446,6 +446,7 @@ export function processBreedingTick(
         (m) => m.isShiny && !effectiveSettings.autoReleaseShinies,
       ).length;
       const waitingEvoCount = queueMons.filter((m) => {
+        if (m.isShiny && !effectiveSettings.autoReleaseShinies) return false;
         const sp = getSpeciesById(m.speciesId);
         return sp && !sp.isFinalStage;
       }).length;
@@ -527,12 +528,18 @@ export function processBreedingTick(
         habitatEggsCount += 1;
         zonesChanged = true;
 
+        const nextAffinityEstablished = !hasDitto;
+        const nextCycleCap = nextAffinityEstablished ? breedingDuration : fullCycleSeconds;
+        const leftoverProgress = Math.max(0, nextProgress - requiredSeconds);
+        const carriedProgress =
+          nextCycleCap > 1 ? Math.min(leftoverProgress, nextCycleCap - 1) : 0;
+
         return {
           ...zone,
-          breedingProgress: 0,
+          breedingProgress: carriedProgress,
           // Parejas naturales conservan la afinidad tras completar el primer ciclo; Ditto nunca.
-          affinityEstablished: !hasDitto,
-          affinityPairKey: !hasDitto ? pairKey : undefined,
+          affinityEstablished: nextAffinityEstablished,
+          affinityPairKey: nextAffinityEstablished ? pairKey : undefined,
         };
       }
 
