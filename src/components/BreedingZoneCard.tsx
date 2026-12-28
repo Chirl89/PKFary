@@ -7,6 +7,7 @@ import {
   getZoneEvolutionPreview,
   getZoneMissingEvolutionItemWarning,
   MAX_BACKLOG_PER_GROUP,
+  resolveEffectiveZoneSettings,
   type BreedingZoneStatus,
 } from '../engine';
 import type { BreedingZoneState, HabitatId, SaveState } from '../types';
@@ -33,6 +34,7 @@ export function BreedingZoneCard({
   onSelect,
 }: BreedingZoneCardProps) {
   const st = status ?? evaluateBreedingZoneStatus(state, habitatId, zone);
+  const effectiveSettings = resolveEffectiveZoneSettings(state, habitatId, zone).settings;
   const habitatConfig = HABITAT_MAP[habitatId];
   const sp = st.displaySpecies;
   const equippedEvoItemId = getZoneEquippedEvolutionItemId(zone);
@@ -40,7 +42,7 @@ export function BreedingZoneCard({
   const equippedEvoItem = getBreedingItemById(equippedEvoItemId);
   const equippedSpecialItem = getBreedingItemById(equippedSpecialItemId);
   const missingEvoWarning =
-    zone.autoRelease && zone.autoReleaseFinalStageOnly
+    effectiveSettings.autoRelease && effectiveSettings.autoReleaseFinalStageOnly
       ? getZoneMissingEvolutionItemWarning(zone, habitatId)
       : null;
   const evoPreview = sp
@@ -91,12 +93,12 @@ export function BreedingZoneCard({
                   🟣 Ditto
                 </span>
               )}
-              {zone.autoRelease && (
+              {effectiveSettings.autoRelease && (
                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] text-emerald-300">
                   Auto
                 </span>
               )}
-              {zone.autoReplaceBreeders && (
+              {effectiveSettings.autoReplaceBreeders && (
                 <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-200">
                   🔄 Auto-padres
                 </span>
