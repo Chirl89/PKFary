@@ -26,7 +26,7 @@ import {
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { HabitatCaptureRecord, HabitatId, PokemonInstance, SaveState } from '../types';
-import { formatMoney } from '../utils/formatters';
+import { formatMoney, formatMoneyCompact } from '../utils/formatters';
 import { HabitatBreedingPanel } from '../components/HabitatBreedingPanel';
 import { HabitatScene } from '../components/HabitatScene';
 import { PokemonSprite } from '../components/PokemonSprite';
@@ -122,6 +122,33 @@ export function HabitatsView({
     }
   };
 
+  useEffect(() => {
+    if (!isMobileDropdownOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMobileDropdownOpen(false);
+        setIsReordering(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMobileDropdownOpen]);
+
+  const cyclePoolIds = useMemo(() => {
+    if (state.habitats[selectedHabitatId]?.unlocked && unlockedOrderIds.length >= 2) {
+      return unlockedOrderIds;
+    }
+    return visibleHabitats.map((h) => h.id);
+  }, [selectedHabitatId, state.habitats, unlockedOrderIds, visibleHabitats]);
+
+  const handleCycleHabitat = (delta: -1 | 1) => {
+    if (cyclePoolIds.length < 2) return;
+    const currentIdx = cyclePoolIds.indexOf(selectedHabitatId);
+    const safeIdx = currentIdx >= 0 ? currentIdx : 0;
+    const nextIdx = (safeIdx + delta + cyclePoolIds.length) % cyclePoolIds.length;
+    setSelectedHabitatId(cyclePoolIds[nextIdx]);
+  };
+
   const selectedConfig = HABITAT_MAP[selectedHabitatId];
   const selectedState = state.habitats[selectedHabitatId];
   const selectedMetrics = economy.byHabitat[selectedHabitatId];
@@ -207,10 +234,10 @@ export function HabitatsView({
   }, [breedingAttentionByHabitat, selectedHabitatId, selectedState, state]);
 
   return (
-    <section className="space-y-4 lg:grid lg:grid-cols-[296px_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
-      {/* Selector de hábitats: desplegable en móvil/tablet y panel lateral 2×9 en PC */}
+    <section className="space-y-2.5 lg:grid lg:grid-cols-[296px_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
+      {/* Selector de hábitats: barra rápida + rejilla 3×6 en móvil/tablet y panel lateral 2×9 en PC */}
       <aside className="space-y-2 lg:hgss-plate lg:sticky lg:top-4 lg:p-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="hidden items-center justify-between gap-2 lg:flex">
           <div>
             <h2 className="hgss-pixel-shadow text-sm font-extrabold text-white">
               Hábitats ({visibleHabitats.length})
@@ -243,216 +270,309 @@ export function HabitatsView({
           </div>
         </div>
 
-        {/* Desplegable en móvil/tablet (< lg) */}
-        <div className="space-y-2 lg:hidden">
+        {/* Barra rápida de navegación en móvil/tablet (< lg) */}
+        <div className="lg:hidden">
           {(() => {
             const isSelectedFull =
               selectedState.unlocked &&
               selectedState.pokemonUids.length >= selectedState.capacity;
             const isSelectedAffordable = !selectedState.unlocked && state.money >= nextUnlockCost;
             const selectedAttention = breedingAttentionByHabitat[selectedHabitatId] ?? 0;
+            const otherAttention = Math.max(0, totalBreedingAttention - selectedAttention);
 
             return (
-              <button
-                type="button"
-                aria-expanded={isMobileDropdownOpen || reorderingActive}
-                onClick={() => setIsMobileDropdownOpen((prev) => !prev)}
-                className="flex min-h-14 w-full items-center justify-between gap-2.5 rounded-2xl border border-emerald-400/70 bg-slate-900/95 px-3 py-2 text-left shadow-sm transition hover:border-emerald-400"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                    style={{ backgroundColor: `${selectedConfig.accentColor}28` }}
-                  >
-                    <TypeIcon type={selectedConfig.type} size={24} />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-bold text-white">
-                        {selectedConfig.type}
-                      </span>
-                      {selectedState.unlocked ? (
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                          Nv.{selectedState.level}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={cyclePoolIds.length < 2}
+                  onClick={() => handleCycleHabitat(-1)}
+                  aria-label="Hábitat anterior"
+                  className="hgss-btn hgss-btn-steel flex min-h-11 min-w-10 shrink-0 items-center justify-center text-sm font-extrabold disabled:opacity-35"
+                >
+                  ◀
+                </button>
+
+                <button
+                  type="button"
+                  aria-expanded={isMobileDropdownOpen}
+                  onClick={() => setIsMobileDropdownOpen(true)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-emerald-400/70 bg-slate-900/95 px-2.5 py-1.5 text-left shadow-sm transition active:scale-[0.99]"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                      style={{ backgroundColor: `${selectedConfig.accentColor}28` }}
+                    >
+                      <TypeIcon type={selectedConfig.type} size={20} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-extrabold text-white">
+                          {selectedConfig.type}
                         </span>
-                      ) : (
-                        <span className="text-[11px] text-slate-400" aria-label="Bloqueado">
-                          🔒
-                        </span>
-                      )}
-                      {selectedAttention > 0 && (
-                        <span
-                          className="rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
-                          title={`${selectedAttention} zona(s) de cría requieren atención`}
-                          aria-label="Zona de cría requiere atención"
-                        >
-                          ⚠️ {selectedAttention}
-                        </span>
-                      )}
-                    </div>
-                    <div className="truncate text-xs text-slate-400">
-                      {selectedState.unlocked ? (
-                        <>
-                          <span className={isSelectedFull ? 'font-semibold text-amber-300' : undefined}>
+                        {selectedState.unlocked ? (
+                          <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                            Nv.{selectedState.level}
+                          </span>
+                        ) : (
+                          <span className="shrink-0 text-[11px] text-slate-400" aria-label="Bloqueado">
+                            🔒
+                          </span>
+                        )}
+                        {selectedState.unlocked ? (
+                          <span
+                            className={`shrink-0 font-mono text-[11px] font-bold ${
+                              isSelectedFull ? 'text-amber-300' : 'text-slate-300'
+                            }`}
+                          >
                             {selectedState.pokemonUids.length}/{selectedState.capacity}
                           </span>
-                          {` plazas · ${selectedConfig.name}`}
-                        </>
-                      ) : (
-                        <span className={isSelectedAffordable ? 'font-semibold text-emerald-300' : undefined}>
-                          Desbloquear · {formatMoney(nextUnlockCost)}
-                        </span>
-                      )}
+                        ) : (
+                          <span
+                            className={`truncate font-mono text-[11px] font-bold ${
+                              isSelectedAffordable ? 'text-emerald-300' : 'text-slate-400'
+                            }`}
+                          >
+                            {formatMoneyCompact(nextUnlockCost)}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <span className="flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-200">
-                  {totalBreedingAttention > selectedAttention && (
-                    <span
-                      className="rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
-                      title={`${totalBreedingAttention} zona(s) de cría con avisos en tus hábitats`}
-                    >
-                      ⚠️ {totalBreedingAttention}
+
+                  <span className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-800 px-1.5 py-1 text-[11px] font-bold text-slate-200">
+                    {otherAttention > 0 && (
+                      <span
+                        className="rounded border border-amber-400/70 bg-slate-950 px-1 py-0.5 text-[9px] leading-none font-extrabold text-amber-300"
+                        title={`${otherAttention} aviso(s) de cría en otros hábitats`}
+                      >
+                        ⚠️{otherAttention}
+                      </span>
+                    )}
+                    <span className="text-[10px] text-slate-400">
+                      {economy.unlockedHabitatsCount}/18
                     </span>
-                  )}
-                  <span>{isMobileDropdownOpen || reorderingActive ? '▴' : '▾'}</span>
-                </span>
-              </button>
+                    <span>▾</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={cyclePoolIds.length < 2}
+                  onClick={() => handleCycleHabitat(1)}
+                  aria-label="Siguiente hábitat"
+                  className="hgss-btn hgss-btn-steel flex min-h-11 min-w-10 shrink-0 items-center justify-center text-sm font-extrabold disabled:opacity-35"
+                >
+                  ▶
+                </button>
+              </div>
             );
           })()}
 
-          {(isMobileDropdownOpen || reorderingActive) && (
-            <div className="max-h-[58dvh] space-y-1.5 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950/95 p-2 shadow-xl">
-              {reorderingActive && (
-                <p className="px-1.5 pb-1 text-[11px] text-sky-300">
-                  Usa ↑ / ↓ para cambiar el orden de tus hábitats desbloqueados.
-                </p>
-              )}
-              {visibleHabitats.map((habitat) => {
-                const hState = state.habitats[habitat.id];
-                const isSelected = habitat.id === selectedHabitatId;
-                const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
-                const affordable = !hState.unlocked && state.money >= nextUnlockCost;
-                const attentionCount = breedingAttentionByHabitat[habitat.id] ?? 0;
-                const orderIdx = unlockedIndexById.get(habitat.id);
-                const canMoveUp = orderIdx !== undefined && orderIdx > 0;
-                const canMoveDown =
-                  orderIdx !== undefined && orderIdx < unlockedOrderIds.length - 1;
-
-                return (
-                  <div
-                    key={habitat.id}
-                    className={`flex items-center gap-2 rounded-xl border p-1.5 transition ${
-                      isSelected
-                        ? 'border-emerald-400 bg-slate-800/95 shadow-sm'
-                        : hState.unlocked
-                          ? attentionCount > 0
-                            ? 'border-amber-400/50 bg-slate-900/90'
-                            : 'border-slate-800 bg-slate-900/80'
-                          : affordable
-                            ? 'border-emerald-500/40 bg-slate-950/85'
-                            : 'border-slate-800/70 bg-slate-950/75 opacity-80'
-                    }`}
-                  >
+          {/* Modal de cuadrícula rápida 3×6 en móvil/tablet */}
+          {isMobileDropdownOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-end justify-center bg-[#0a0f18]/80 p-2 sm:items-center sm:p-4"
+              onClick={() => {
+                setIsMobileDropdownOpen(false);
+                setIsReordering(false);
+              }}
+            >
+              <div
+                data-focus-scope="modal"
+                className="hgss-window flex max-h-[84dvh] w-full max-w-md flex-col overflow-hidden p-3"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-slate-700/80 pb-2">
+                  <div>
+                    <h3 className="hgss-pixel-shadow text-sm font-extrabold text-white">
+                      Hábitats ({economy.unlockedHabitatsCount}/18)
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      {reorderingActive
+                        ? 'Usa ↑ / ↓ para ordenar tus hábitats activos'
+                        : 'Toca un hábitat para saltar al instante'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {canReorder && (
+                      <button
+                        type="button"
+                        onClick={() => setIsReordering((prev) => !prev)}
+                        className={`hgss-btn min-h-9 px-2 text-[11px] font-bold ${
+                          reorderingActive ? 'hgss-btn-gold' : 'hgss-btn-steel'
+                        }`}
+                      >
+                        {reorderingActive ? '✓ Listo' : '↕'}
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedHabitatId(habitat.id);
-                        if (!reorderingActive) {
-                          setIsMobileDropdownOpen(false);
-                        }
-                      }}
-                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-1 text-left"
+                      onClick={handleToggleOnlyUnlocked}
+                      className={`hgss-btn min-h-9 px-2 text-[11px] font-bold ${
+                        onlyUnlocked ? 'hgss-btn-safari' : 'hgss-btn-steel'
+                      }`}
                     >
-                      <span
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                        style={{ backgroundColor: `${habitat.accentColor}28` }}
-                      >
-                        <TypeIcon type={habitat.type} size={22} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-xs font-bold text-white">
-                            {habitat.type}
-                          </span>
-                          {hState.unlocked ? (
-                            <span className="rounded bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-emerald-300">
-                              Nv.{hState.level}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-slate-400" aria-label="Bloqueado">
-                              🔒
-                            </span>
-                          )}
-                          {attentionCount > 0 && (
-                            <span
-                              className="rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-amber-300"
-                              title={`${attentionCount} zona(s) de cría requieren atención`}
-                              aria-label="Zona de cría requiere atención"
-                            >
-                              ⚠️ {attentionCount}
-                            </span>
-                          )}
-                        </div>
-                        <div className="truncate text-[11px] text-slate-400">
-                          {hState.unlocked ? (
-                            <>
-                              <span className={isFull ? 'font-semibold text-amber-300' : undefined}>
-                                {hState.pokemonUids.length}/{hState.capacity}
-                              </span>
-                              {` plazas`}
-                            </>
-                          ) : (
-                            <span className="flex items-center gap-1">
-                              <span
-                                className={affordable ? 'font-semibold text-emerald-300' : undefined}
-                              >
-                                {formatMoney(nextUnlockCost)}
-                              </span>
-                              {(() => {
-                                const stats = lockedHabitatStatsById[habitat.id];
-                                const urgentCount = stats?.urgentSpeciesIds.length ?? 0;
-                                if (urgentCount === 0) return null;
-                                return (
-                                  <span
-                                    className="font-semibold text-amber-300"
-                                    title={`${urgentCount} especie(s) sin ningún hábitat abierto aún`}
-                                  >
-                                    · {urgentCount} pend.
-                                  </span>
-                                );
-                              })()}
-                            </span>
-                          )}
-                        </div>
-                      </div>
+                      {onlyUnlocked ? 'Activos' : 'Todos'}
                     </button>
-
-                    {reorderingActive && hState.unlocked && (
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={!canMoveUp}
-                          aria-label={`Subir ${habitat.type}`}
-                          onClick={() => store.moveHabitatOrder(habitat.id, -1)}
-                          className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-sm font-bold text-slate-200 hover:border-sky-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!canMoveDown}
-                          aria-label={`Bajar ${habitat.type}`}
-                          onClick={() => store.moveHabitatOrder(habitat.id, 1)}
-                          className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-sm font-bold text-slate-200 hover:border-sky-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          ↓
-                        </button>
-                      </div>
-                    )}
+                    <button
+                      type="button"
+                      aria-label="Cerrar selector de hábitats"
+                      onClick={() => {
+                        setIsMobileDropdownOpen(false);
+                        setIsReordering(false);
+                      }}
+                      className="hgss-btn hgss-btn-steel flex min-h-9 min-w-9 items-center justify-center text-xs font-extrabold"
+                    >
+                      ✕
+                    </button>
                   </div>
-                );
-              })}
+                </div>
+
+                <div className="mt-2.5 overflow-y-auto pr-0.5">
+                  {reorderingActive ? (
+                    <div className="space-y-1.5">
+                      {unlockedOrderIds.map((id, idx) => {
+                        const habitat = HABITAT_MAP[id];
+                        const hState = state.habitats[id];
+                        const isSelected = id === selectedHabitatId;
+                        return (
+                          <div
+                            key={id}
+                            className={`flex items-center gap-2 rounded-xl border p-1.5 ${
+                              isSelected
+                                ? 'border-emerald-400 bg-slate-800/95'
+                                : 'border-slate-800 bg-slate-900/90'
+                            }`}
+                          >
+                            <span
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                              style={{ backgroundColor: `${habitat.accentColor}28` }}
+                            >
+                              <TypeIcon type={habitat.type} size={20} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-xs font-bold text-white">
+                                #{idx + 1} · {habitat.type}
+                              </div>
+                              <div className="text-[10px] text-slate-400">
+                                Nv.{hState.level} · {hState.pokemonUids.length}/{hState.capacity}
+                              </div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                aria-label={`Subir ${habitat.type}`}
+                                onClick={() => store.moveHabitatOrder(id, -1)}
+                                className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-950 text-sm font-bold text-slate-200 disabled:opacity-30"
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === unlockedOrderIds.length - 1}
+                                aria-label={`Bajar ${habitat.type}`}
+                                onClick={() => store.moveHabitatOrder(id, 1)}
+                                className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-950 text-sm font-bold text-slate-200 disabled:opacity-30"
+                              >
+                                ↓
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {visibleHabitats.map((habitat) => {
+                        const hState = state.habitats[habitat.id];
+                        const isSelected = habitat.id === selectedHabitatId;
+                        const isFull =
+                          hState.unlocked && hState.pokemonUids.length >= hState.capacity;
+                        const affordable = !hState.unlocked && state.money >= nextUnlockCost;
+                        const attentionCount = breedingAttentionByHabitat[habitat.id] ?? 0;
+                        const urgentCount = !hState.unlocked
+                          ? (lockedHabitatStatsById[habitat.id]?.urgentSpeciesIds.length ?? 0)
+                          : 0;
+
+                        return (
+                          <button
+                            key={habitat.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedHabitatId(habitat.id);
+                              setIsMobileDropdownOpen(false);
+                            }}
+                            className={`relative flex min-h-[70px] flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center transition active:scale-[0.98] ${
+                              isSelected
+                                ? 'border-emerald-400 bg-slate-800/95 ring-1 ring-emerald-400/40'
+                                : hState.unlocked
+                                  ? attentionCount > 0
+                                    ? 'border-amber-400/60 bg-slate-900/95'
+                                    : 'border-slate-800 bg-slate-900/85'
+                                  : affordable
+                                    ? 'border-emerald-500/45 bg-slate-950/85'
+                                    : 'border-slate-800/70 bg-slate-950/65 opacity-75'
+                            }`}
+                          >
+                            {attentionCount > 0 && (
+                              <span
+                                className="absolute top-1 right-1 rounded border border-amber-400/70 bg-slate-950 px-1 py-0.5 text-[9px] leading-none font-extrabold text-amber-300"
+                                aria-label={`${attentionCount} aviso(s) de cría`}
+                              >
+                                ⚠️{attentionCount > 1 ? attentionCount : ''}
+                              </span>
+                            )}
+                            {!hState.unlocked && urgentCount > 0 && (
+                              <span
+                                className="absolute top-1 right-1 rounded bg-amber-500/20 px-1 py-0.5 text-[9px] leading-none font-bold text-amber-300"
+                                title={`${urgentCount} especie(s) sin hábitat abierto`}
+                              >
+                                {urgentCount}
+                              </span>
+                            )}
+
+                            <div className="flex items-center gap-1">
+                              <span
+                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+                                style={{ backgroundColor: `${habitat.accentColor}28` }}
+                              >
+                                <TypeIcon type={habitat.type} size={17} />
+                              </span>
+                              <span className="truncate text-[11px] font-extrabold text-white">
+                                {habitat.type}
+                              </span>
+                            </div>
+
+                            {hState.unlocked ? (
+                              <div className="flex items-center gap-1 text-[10px]">
+                                <span className="font-bold text-emerald-300">Nv.{hState.level}</span>
+                                <span className="text-slate-600">·</span>
+                                <span
+                                  className={`font-mono font-semibold ${
+                                    isFull ? 'text-amber-300' : 'text-slate-300'
+                                  }`}
+                                >
+                                  {hState.pokemonUids.length}/{hState.capacity}
+                                </span>
+                              </div>
+                            ) : (
+                              <div
+                                className={`truncate font-mono text-[10px] font-semibold ${
+                                  affordable ? 'text-emerald-300' : 'text-slate-400'
+                                }`}
+                              >
+                                🔒 {formatMoneyCompact(nextUnlockCost)}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -609,17 +729,17 @@ export function HabitatsView({
       {/* Detalle del hábitat seleccionado */}
       <div className="min-w-0">
       {selectedState.unlocked ? (
-        <div className="space-y-4">
-          {/* Selector de subvista dentro del área: Vista Safari vs. Zonas de Cría */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 p-2">
-            <div className="flex items-center gap-2 px-1">
+        <div className="space-y-3 sm:space-y-4">
+          {/* Selector de subvista dentro del área: compacto en móvil (sin repetir título) y completo en PC */}
+          <div className="flex items-center justify-between gap-2 lg:rounded-2xl lg:border lg:border-slate-800 lg:bg-slate-900/80 lg:p-2">
+            <div className="hidden items-center gap-2 px-1 lg:flex">
               <TypeIcon type={selectedConfig.type} size={20} />
               <span className="text-xs font-bold text-white">{selectedConfig.name}</span>
               <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                 Nv.{selectedState.level}
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex w-full items-center gap-1.5 lg:w-auto">
               {habitatSubView === 'breeding' ? (
                 <button
                   type="button"
@@ -627,15 +747,15 @@ export function HabitatsView({
                     setPendingZoneTarget(null);
                     setHabitatSubView('safari');
                   }}
-                  className="min-h-10 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-200 transition hover:border-emerald-400/60 hover:text-white"
+                  className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-bold text-slate-200 transition hover:border-emerald-400/60 hover:text-white lg:w-auto"
                 >
-                  ← Volver al hábitat
+                  ← Volver a {selectedConfig.name}
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setHabitatSubView('breeding')}
-                  className={`relative inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                  className={`relative inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition lg:w-auto ${
                     selectedBreedingMeta?.hasAttention
                       ? 'border-amber-400/75 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25'
                       : 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/25 hover:text-white'

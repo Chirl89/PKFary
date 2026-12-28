@@ -402,6 +402,21 @@ const FUEGO_LV8_MASK: readonly string[] = [
   '000000000000000000000000',
 ];
 
+const FUEGO_LV9_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000011111111110000000',
+  '000011111111111111110000',
+  '000011111111111111110000',
+  '000001111111111111100000',
+  '111111111111111111111111',
+  '111111111111111111111111',
+  '000001111111111111100000',
+  '000011111111111111110000',
+  '000011111111111111110000',
+  '000000111111111111110000',
+  '000000000000000000000000',
+];
+
 const PLANTA_T1_MASK: readonly string[] = [
   '000000000000000000000000',
   '000000000000000000000000',
@@ -474,6 +489,14 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
       canvasWidth: 672,
       canvasHeight: 336,
       mask: FUEGO_LV8_MASK,
+    },
+    {
+      fileSuffix: 'lv9',
+      minLevel: 9,
+      maxLevel: 9,
+      canvasWidth: 704,
+      canvasHeight: 352,
+      mask: FUEGO_LV9_MASK,
     },
   ],
   planta: [

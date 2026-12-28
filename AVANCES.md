@@ -1541,3 +1541,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 57 queda cerrado y fusionado en `main` en `v0.58.0` (`eslint` 0/0, `vitest` 139/139 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 58.0** (`pasos/paso_58.md`).
+
+
+---
+
+## [v0.59.0] - Paso 58.0: Rediseño Móvil iOS, Fix Sticky Safe-Area, Navegación Rápida de Hábitats y `fuego_lv9`
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (`fuego_lv10` pasa al micro-lote del **Paso 59.0** tras `HTTP 503 UNAVAILABLE` en `gemini-nano-banana-3`)
+
+### 1. Qué se ha hecho
+- Corregido el desplazamiento de la barra superior al hacer scroll en iOS Safari PWA y compactado el encabezado móvil a **1 sola línea fija** sin saltos de botón con cifras grandes (`1,17M ₽`).
+- Rediseñada la navegación de hábitats en móvil/tablet (`< lg`) eliminando títulos repetidos y el desplegable largo: nueva barra táctil **`◀` / selector central / `▶`** + modal de **cuadrícula visual `3×6`** con los 18 hábitats accesibles en 1 toque y botón de Zonas de Cría integrado, ganando ~180–200 px verticales.
+- Generado y calibrado **`public/habitats/fuego_lv9.webp`** (*Puentes del cráter*, `704×352`, `59,9 KB`, **`164` casillas** conexas), llevando la escalera visual de **Fuego a `9/10`**.
+- Reorganizado `PLAN_DE_ACCION.md` (`Pasos 58.0 → 62.0`) con la **Cola Continua de Arte SoulSilver** por micro-lotes al cierre de cada paso.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Fix `sticky` Safe-Area y Header 1 línea (`src/index.css`, `src/utils/formatters.ts`, `src/components/SafariHeader.tsx`):**
+  - Movido `padding-top: env(safe-area-inset-top)` de `body` a `.hgss-header-bar` para que el fondo de la cabecera cubra la zona superior de iOS y el contenido nunca suba bajo la Dynamic Island al hacer scroll.
+  - Añadidos `formatMoneyCompact()` (`1,17M ₽` desde `100k`) y `formatSpecialPointsCompact()` (`12,4k` desde `10k`); en `< sm` la tira HUD y botones (`🎫`, `⚙️` con insignia `☁️` integrada) permanecen en `flex-nowrap` sin wrap.
+- **Navegación Rápida de Hábitats (`src/views/HabitatsView.tsx`):**
+  - En `< lg`: flechas `◀`/`▶` ciclando hábitats activos, botón central que abre modal `3×6` (`data-focus-scope="modal"`, cierre con `Escape`, filtros `Activos/Todos` y modo `↕` de reordenación en lista táctil `↑`/`↓`), y sub-barra compacta sin repetir el nombre del hábitat (conservando el panel lateral `2×9` en `lg+`).
+- **Arte `fuego_lv9` (`public/habitats/fuego_lv9.webp`, `src/data/habitatCollisions.ts`, `tests/data/habitatAssets.test.ts`):**
+  - Añadida `FUEGO_LV9_MASK` (`164` casillas, evitando lava y 4 braseros) y validada progresión estricta `lv1 (52) < lv2 (89) < lv3 (100) < t1 (106) < lv5 (125) < lv6 (132) < base (142) < lv8 (156) < lv9 (164)` (**139/139** en Vitest).
+
+### 3. Resultado Operativo
+- El Paso 58 queda cerrado y fusionado en `main` en `v0.59.0` (`eslint` 0/0, `vitest` 139/139 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 59.0** (`pasos/paso_59.md`).

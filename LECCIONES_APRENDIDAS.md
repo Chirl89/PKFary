@@ -553,3 +553,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Lanzar `python` en lugar de `py` y no restringir explícitamente a una única generación por llamada al `image-generator`.
   - *Causa técnica:* Alias de Windows Apps sobre `python.exe` y reintentos/refinamientos implícitos del subagente sobre un backend con capacidad justa.
   - *Solución Definitiva Comprobada:* Usar siempre `py` (Python Launcher) en Windows para scripts de procesamiento Pillow, e incluir explícitamente en el prompt del `image-generator` *"Generate ONE single image (do NOT run a second refinement generation)"*, integrando y cerrando en `main` cada micro-lote completado si aparece `HTTP 503`.
+
+
+* **Desplazamiento del header `sticky top-0` bajo Dynamic Island y wrap de botones en iOS Safari PWA (Paso 58):**
+  - *Problema:* En iOS Safari PWA, al hacer scroll vertical la cabecera `sticky top-0` subía ~59 px metiéndose detrás de la hora/Dynamic Island; además, con cifras de saldo de 7+ dígitos (`1.173.236 ₽`) el `flex-wrap` empujaba el botón `⚙️` a una tercera línea.
+  - *Intento preliminar / fallo:* Aplicar `padding-top: env(safe-area-inset-top)` en `body` combinándolo con `<header className="sticky top-0">` y `flex-wrap` compartido entre móvil y escritorio.
+  - *Causa técnica:* En `scrollY = 0` el header nace desplazado por el `padding-top` del `body`, pero al bajar `sticky top-0` lo pega a `y = 0` del viewport (debajo del notch/status bar).
+  - *Solución Definitiva Comprobada:* Mover `padding-top: env(safe-area-inset-top)` de `body` directamente a `.hgss-header-bar`, usar `flex-nowrap` + formateadores compactos (`formatMoneyCompact`, `formatSpecialPointsCompact`) en `< sm`, e integrar el indicador `☁️` sobre el botón `⚙️` en móvil para garantizar siempre 1 sola línea fija.

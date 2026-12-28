@@ -171,6 +171,8 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     expect(resolveHabitatVisualVariant('fuego', 7)).toBeNull();
     expect(resolveHabitatVisualVariant('fuego', 8)?.fileSuffix).toBe('lv8');
     expect(getHabitatCanvasDimensions('fuego', 8)).toEqual({ width: 672, height: 336 });
+    expect(resolveHabitatVisualVariant('fuego', 9)?.fileSuffix).toBe('lv9');
+    expect(getHabitatCanvasDimensions('fuego', 9)).toEqual({ width: 704, height: 352 });
     expect(resolveHabitatVisualVariant('fuego')).toBeNull();
     expect(resolveHabitatVisualVariant('planta', 1)?.fileSuffix).toBe('t1');
     expect(resolveHabitatVisualVariant('planta', 4)).toBeNull();
@@ -242,7 +244,7 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
       }
     }
 
-    // Progresión estricta de área caminable: lv1 < lv2 < lv3 < t1 < lv5 < lv6 < base < lv8 en Fuego y t1 < base en Planta
+    // Progresión estricta de área caminable: lv1 < lv2 < lv3 < t1 < lv5 < lv6 < base < lv8 < lv9 en Fuego y t1 < base en Planta
     const lv1 = getIllustratedCollisionMask('fuego', 'lv1')!;
     const lv2 = getIllustratedCollisionMask('fuego', 'lv2')!;
     const lv3 = getIllustratedCollisionMask('fuego', 'lv3')!;
@@ -251,6 +253,7 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     const lv6 = getIllustratedCollisionMask('fuego', 'lv6')!;
     const base = getIllustratedCollisionMask('fuego')!;
     const lv8 = getIllustratedCollisionMask('fuego', 'lv8')!;
+    const lv9 = getIllustratedCollisionMask('fuego', 'lv9')!;
     expect(lv1.walkable.length).toBeLessThan(lv2.walkable.length);
     expect(lv2.walkable.length).toBeLessThan(lv3.walkable.length);
     expect(lv3.walkable.length).toBeLessThan(t1.walkable.length);
@@ -258,6 +261,7 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     expect(lv5.walkable.length).toBeLessThan(lv6.walkable.length);
     expect(lv6.walkable.length).toBeLessThan(base.walkable.length);
     expect(base.walkable.length).toBeLessThan(lv8.walkable.length);
+    expect(lv8.walkable.length).toBeLessThan(lv9.walkable.length);
 
     const plantaT1 = getIllustratedCollisionMask('planta', 't1')!;
     const plantaBase = getIllustratedCollisionMask('planta')!;
