@@ -106,6 +106,9 @@ interface HabitatSceneProps {
   capacity?: number;
   pokemonList: PokemonInstance[];
   onSelectPokemon: (pokemon: PokemonInstance) => void;
+  canUpgrade?: boolean;
+  canAffordUpgrade?: boolean;
+  onOpenUpgrade?: () => void;
 }
 
 export function HabitatScene({
@@ -114,6 +117,9 @@ export function HabitatScene({
   capacity,
   pokemonList,
   onSelectPokemon,
+  canUpgrade = false,
+  canAffordUpgrade = false,
+  onOpenUpgrade,
 }: HabitatSceneProps) {
   const [pageOffset, setPageOffset] = useState(0);
   const [hoveredInfo, setHoveredInfo] = useState<string | null>(null);
@@ -563,19 +569,52 @@ export function HabitatScene({
         <span className="h-1.5 w-1.5 rounded-full bg-[#5a3518] shadow-[inset_0_1px_0_rgba(255,220,170,0.45)]" />
       </div>
 
-      {/* Control de rotación si hay más de `maxVisible` especies únicas */}
-      {totalPages > 1 && (
-        <button
-          type="button"
-          onClick={() => setPageOffset((p) => (p + 1) % totalPages)}
-          className="absolute top-2.5 right-2.5 z-10 flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-[#4e2d12] bg-[#8f5b28]/95 px-2.5 py-1 text-[11px] font-bold text-[#fff8e7] shadow-[0_2px_0_rgba(32,16,4,0.7)] transition hover:bg-[#a66c32]"
-          title={`Rotar los ${maxVisible} Pokémon visibles en la ruta`}
-        >
-          <span>
-            {visiblePokemon.length}/{uniqueSpeciesCount} esp.
-          </span>
-          <span aria-hidden="true">↻</span>
-        </button>
+      {/* Controles esquina superior derecha: rotación (si aplica) + mejora de área (↑) */}
+      {(totalPages > 1 || onOpenUpgrade) && (
+        <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+          {totalPages > 1 && (
+            <button
+              type="button"
+              onClick={() => setPageOffset((p) => (p + 1) % totalPages)}
+              className="flex min-h-9 items-center gap-1 rounded-lg border-2 border-[#4e2d12] bg-[#8f5b28]/95 px-2 py-1 text-[11px] font-bold text-[#fff8e7] shadow-[0_2px_0_rgba(32,16,4,0.7)] transition hover:bg-[#a66c32]"
+              title={`Rotar los ${maxVisible} Pokémon visibles en la ruta`}
+            >
+              <span>
+                {visiblePokemon.length}/{uniqueSpeciesCount}
+              </span>
+              <span aria-hidden="true">↻</span>
+            </button>
+          )}
+          {onOpenUpgrade && (
+            <button
+              type="button"
+              onClick={onOpenUpgrade}
+              aria-label={canUpgrade ? 'Mejorar área del hábitat' : 'Ver detalles de nivel máximo'}
+              title={
+                canUpgrade
+                  ? canAffordUpgrade
+                    ? 'Mejorar área del hábitat (disponible)'
+                    : 'Mejorar área del hábitat'
+                  : 'Nivel máximo alcanzado'
+              }
+              className={`flex min-h-9 items-center justify-center rounded-lg border-2 px-2.5 py-1 text-xs font-extrabold shadow-[0_2px_0_rgba(32,16,4,0.75)] transition active:translate-y-px ${
+                canUpgrade
+                  ? canAffordUpgrade
+                    ? 'border-[#14532d] bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 ring-1 ring-amber-200/70 hover:from-emerald-300 hover:to-emerald-500'
+                    : 'border-[#4e2d12] bg-gradient-to-b from-[#a66c32] to-[#7c4a1d] text-[#fff8e7] hover:from-[#ba7b3c] hover:to-[#8f5b28]'
+                  : 'border-[#4e2d12] bg-[#4e2d12]/90 text-[#fde68a] hover:bg-[#5e3717]'
+              }`}
+            >
+              {canUpgrade ? (
+                <span className="leading-none text-sm" aria-hidden="true">
+                  ↑
+                </span>
+              ) : (
+                <span className="text-[10px] tracking-wide">MAX</span>
+              )}
+            </button>
+          )}
+        </div>
       )}
 
       {/* Tooltip discreto al pasar el cursor por un Pokémon en PC */}
@@ -596,7 +635,7 @@ export function HabitatScene({
               Ruta sin Pokémon exhibidos
             </p>
             <p className="mt-0.5 max-w-xs text-[11px] text-amber-100/85">
-              Añade especies de tipo {habitat.type} desde el panel inferior o la Zona de Cría.
+              Pulsa en Ocupación para añadir especies de tipo {habitat.type} o usa la Zona de Cría.
             </p>
           </div>
         </div>

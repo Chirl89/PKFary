@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { getHabitatDisplayName, HABITATS, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
-  calculateIvPercent,
-  calculateVisitorCaptureReward,
   getHabitatBreedingAttentionCount,
   getHabitatBreedingEggs,
   getHabitatBreedingZones,
@@ -14,20 +12,25 @@ import {
   getNextHabitatUnlockCost,
   getOrderedHabitatIds,
   getOrderedUnlockedHabitatIds,
-  getPokemonExposureWarning,
   getPokemonGroupId,
   isPerfectPokemon,
   isSpeciesCompatibleWithHabitat,
   MAX_HABITAT_LEVEL,
   type LockedHabitatCompatibleStats,
-  type PokemonExposureWarning,
   type SafariEconomySnapshot,
   type StartExpeditionOptions,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
-import type { HabitatCaptureRecord, HabitatId, PokemonInstance, SaveState } from '../types';
+import type { HabitatId, PokemonInstance, SaveState } from '../types';
 import { formatMoney, formatMoneyCompact } from '../utils/formatters';
 import { HabitatBreedingPanel } from '../components/HabitatBreedingPanel';
+import {
+  HabitatCapturesModal,
+  HabitatOccupancyModal,
+  HabitatSpecialsModal,
+  HabitatUpgradeModal,
+  HabitatVarietyModal,
+} from '../components/HabitatModals';
 import { HabitatScene } from '../components/HabitatScene';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeBadge } from '../components/TypeBadge';
@@ -80,11 +83,9 @@ export function HabitatsView({
   }, [initialBreedingTarget, onConsumeBreedingTarget]);
   const [isMobileDropdownOpen, setIsMobileDropdownOpen] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
-  const [confirmHouse, setConfirmHouse] = useState<{
-    uid: string;
-    habitatId: HabitatId;
-    warning: PokemonExposureWarning;
-  } | null>(null);
+  const [activeModal, setActiveModal] = useState<
+    'upgrade' | 'occupancy' | 'variety' | 'specials' | 'captures' | null
+  >(null);
 
   const canReorder = unlockedOrderIds.length >= 2;
   const reorderingActive = isReordering && canReorder;
@@ -143,6 +144,7 @@ export function HabitatsView({
 
   const handleSelectHabitat = (id: HabitatId) => {
     setSelectedHabitatId(id);
+    setActiveModal(null);
   };
 
   const handleCycleHabitat = (delta: -1 | 1) => {
@@ -202,11 +204,20 @@ export function HabitatsView({
     : null;
   const upgradeCost = getHabitatUpgradeCost(selectedHabitatId, selectedState.level);
   const canAffordUpgrade = upgradeCost !== null && state.money >= upgradeCost;
-  const nextLevelCapacity =
-    selectedState.level < MAX_HABITAT_LEVEL
-      ? getHabitatCapacityForLevel(selectedState.level + 1)
-      : selectedState.capacity;
-  const nextCapacityGain = Math.max(0, nextLevelCapacity - selectedState.capacity);
+
+  const perfectCount = useMemo(
+    () => housedPokemon.filter((mon) => isPerfectPokemon(mon)).length,
+    [housedPokemon],
+  );
+
+  const last10CapturesMoney = useMemo(
+    () =>
+      (selectedState.recentVisitorCaptures ?? [])
+        .slice(0, 10)
+        .reduce((sum, cap) => sum + cap.moneyEarned, 0),
+    [selectedState.recentVisitorCaptures],
+  );
+  const last10CapturesCount = Math.min(10, selectedState.recentVisitorCaptures?.length ?? 0);
 
   const breedingAttentionByHabitat = useMemo(() => {
     const map = {} as Record<HabitatId, number>;
@@ -777,410 +788,138 @@ export function HabitatsView({
             level={selectedState.level}
             capacity={selectedState.capacity}
             pokemonList={housedPokemon}
+            canUpgrade={upgradeCost !== null}
+            canAffordUpgrade={canAffordUpgrade}
+            onOpenUpgrade={() => setActiveModal('upgrade')}
             onSelectPokemon={(mon) => {
               onInspectFamily(getPokemonGroupId(mon));
             }}
           />
 
-          {/* Métricas del hábitat */}
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
-              <div className="text-[11px] text-slate-400">Ocupación</div>
-              <div className="mt-0.5 text-sm font-bold text-white">
+          {/* 4 ventanas métricas interactivas del hábitat */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <button
+              type="button"
+              onClick={() => setActiveModal('occupancy')}
+              className="hgss-plate group flex flex-col items-start justify-between p-3 text-left transition hover:border-emerald-400/70 active:scale-[0.99]"
+            >
+              <div className="flex w-full items-center justify-between gap-1 text-[11px] text-slate-400">
+                <span>Ocupación</span>
+                <span className="text-slate-500 transition group-hover:text-emerald-300">›</span>
+              </div>
+              <div
+                className={`mt-0.5 text-sm font-bold ${
+                  selectedState.pokemonUids.length >= selectedState.capacity
+                    ? 'text-amber-300'
+                    : 'text-white'
+                }`}
+              >
                 {selectedState.pokemonUids.length} / {selectedState.capacity}
               </div>
-            </div>
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
-              <div className="text-[11px] text-slate-400">Variedad</div>
-              <div className="mt-0.5 text-sm font-bold text-sky-300">
-                {selectedMetrics.uniqueSpeciesCount} especies
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveModal('variety')}
+              className="hgss-plate group flex flex-col items-start justify-between p-3 text-left transition hover:border-sky-400/70 active:scale-[0.99]"
+            >
+              <div className="flex w-full items-center justify-between gap-1 text-[11px] text-slate-400">
+                <span>Variedad</span>
+                <span className="text-slate-500 transition group-hover:text-sky-300">›</span>
               </div>
-            </div>
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-3">
-              <div className="text-[11px] text-slate-400">Especiales</div>
+              <div className="mt-0.5 text-sm font-bold text-sky-300">
+                {selectedMetrics.uniqueSpeciesCount}{' '}
+                {selectedMetrics.uniqueSpeciesCount === 1 ? 'especie' : 'especies'}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveModal('specials')}
+              className="hgss-plate group flex flex-col items-start justify-between p-3 text-left transition hover:border-fuchsia-400/70 active:scale-[0.99]"
+            >
+              <div className="flex w-full items-center justify-between gap-1 text-[11px] text-slate-400">
+                <span>Especiales</span>
+                <span className="text-slate-500 transition group-hover:text-fuchsia-300">›</span>
+              </div>
               <div className="mt-0.5 text-sm font-bold text-amber-300">
                 ✨ {selectedMetrics.shinyCount} · ♛ {selectedMetrics.legendaryCount}
+                {perfectCount > 0 && (
+                  <span className="text-amber-200"> · ⭐ {perfectCount}</span>
+                )}
               </div>
-            </div>
-          </div>
+            </button>
 
-          {/* Mejora de área del hábitat */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-3.5">
-            <div className="space-y-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-white">
-                  Mejora de Área · Nivel {selectedState.level}/{MAX_HABITAT_LEVEL}
-                </span>
-                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  {selectedState.capacity} plazas
-                </span>
+            <button
+              type="button"
+              onClick={() => setActiveModal('captures')}
+              className="hgss-plate group flex flex-col items-start justify-between p-3 text-left transition hover:border-emerald-400/70 active:scale-[0.99]"
+            >
+              <div className="flex w-full items-center justify-between gap-1 text-[11px] text-slate-400">
+                <span>Capturas (10)</span>
+                <span className="text-slate-500 transition group-hover:text-emerald-300">›</span>
               </div>
-              <p className="text-[11px] text-slate-400">
-                {upgradeCost !== null
-                  ? `Siguiente nivel: +${nextCapacityGain} plazas (hasta ${nextLevelCapacity}) para alojar más variedad y atraer visitas más rápido.`
-                  : 'Este hábitat ha alcanzado su capacidad máxima de 100 plazas.'}
-              </p>
-            </div>
-
-            {upgradeCost !== null ? (
-              <button
-                type="button"
-                disabled={!canAffordUpgrade}
-                onClick={() => store.upgradeHabitat(selectedHabitatId)}
-                className="min-h-11 rounded-xl bg-emerald-500 px-4 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+              <div
+                className={`mt-0.5 font-mono text-sm font-bold ${
+                  last10CapturesCount > 0 ? 'text-emerald-300' : 'text-slate-400'
+                }`}
               >
-                Mejorar ({formatMoney(upgradeCost)})
-              </button>
-            ) : (
-              <span className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300">
-                Nivel Máximo
-              </span>
-            )}
+                {last10CapturesCount > 0 ? `+${formatMoneyCompact(last10CapturesMoney)}` : '0 ₽'}
+              </div>
+            </button>
           </div>
 
-          {/* Gestión rápida de ocupantes y compatibles */}
-          <div className="grid gap-4 xl:grid-cols-2">
-            <div className="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white">
-                  Alojados en {selectedHabitatName}
-                </h3>
-                <TypeBadge type={selectedConfig.type} />
-              </div>
+          {/* Modales de detalle del hábitat */}
+          {activeModal === 'upgrade' && (
+            <HabitatUpgradeModal
+              habitatConfig={selectedConfig}
+              habitatState={selectedState}
+              money={state.money}
+              onUpgrade={() => store.upgradeHabitat(selectedHabitatId)}
+              onClose={() => setActiveModal(null)}
+            />
+          )}
 
-              {housedPokemon.length === 0 ? (
-                <p className="text-xs text-slate-400">
-                  No hay Pokémon en este hábitat todavía.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {housedPokemon.map((mon) => {
-                    const sp = getSpeciesById(mon.speciesId);
-                    if (!sp) return null;
-                    return (
-                      <div
-                        key={mon.uid}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => onInspectFamily(getPokemonGroupId(mon))}
-                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                        >
-                          <PokemonSprite
-                            slug={sp.slug}
-                            name={sp.name}
-                            isShiny={mon.isShiny}
-                            size={44}
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-                              <span className="truncate">{sp.name}</span>
-                              {mon.gender && (
-                                <span
-                                  className={
-                                    mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'
-                                  }
-                                >
-                                  {mon.gender === 'M' ? '♂' : '♀'}
-                                </span>
-                              )}
-                              {isPerfectPokemon(mon) && (
-                                <span title="Perfecto (6×31 + Nat ★ + Hab ★)">⭐</span>
-                              )}
-                              {mon.isShiny && (
-                                <span className="text-amber-300" title="Shiny">
-                                  ✨
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-400">
-                              Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% ·{' '}
-                              {sp.isLegendary && <span className="text-fuchsia-300">♛ </span>}
-                              Captura{' '}
-                              <span className="font-semibold text-amber-300">
-                                {formatMoney(calculateVisitorCaptureReward(mon).money)}
-                              </span>
-                            </div>
-                          </div>
-                        </button>
+          {activeModal === 'occupancy' && (
+            <HabitatOccupancyModal
+              state={state}
+              store={store}
+              habitatConfig={selectedConfig}
+              habitatState={selectedState}
+              housedPokemon={housedPokemon}
+              compatibleAvailable={compatibleAvailable}
+              onInspectFamily={onInspectFamily}
+              onClose={() => setActiveModal(null)}
+            />
+          )}
 
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => store.moveToPc(mon.uid)}
-                            className="min-h-11 rounded-xl bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700"
-                          >
-                            A Reserva
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+          {activeModal === 'variety' && (
+            <HabitatVarietyModal
+              habitatConfig={selectedConfig}
+              habitatState={selectedState}
+              housedPokemon={housedPokemon}
+              onClose={() => setActiveModal(null)}
+            />
+          )}
 
-            <div className="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white">
-                  Disponibles compatibles ({compatibleAvailable.length})
-                </h3>
-                <span className="text-[11px] text-slate-400">Soporta doble tipo</span>
-              </div>
+          {activeModal === 'specials' && (
+            <HabitatSpecialsModal
+              habitatConfig={selectedConfig}
+              habitatState={selectedState}
+              housedPokemon={housedPokemon}
+              onInspectFamily={onInspectFamily}
+              onClose={() => setActiveModal(null)}
+            />
+          )}
 
-              {compatibleAvailable.length === 0 ? (
-                <p className="text-xs text-slate-400">
-                  No tienes otros Pokémon libres compatibles con tipo {selectedConfig.type} (los reproductores en Zona de Cría están protegidos).
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {compatibleAvailable.map((mon) => {
-                    const sp = getSpeciesById(mon.speciesId);
-                    if (!sp) return null;
-                    const isFull = selectedState.pokemonUids.length >= selectedState.capacity;
-                    const warning = getPokemonExposureWarning(state, mon.uid, 'habitat');
-                    const isConfirming =
-                      confirmHouse !== null &&
-                      confirmHouse.uid === mon.uid &&
-                      confirmHouse.habitatId === selectedHabitatId;
-
-                    return (
-                      <div
-                        key={mon.uid}
-                        className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <PokemonSprite
-                              slug={sp.slug}
-                              name={sp.name}
-                              isShiny={mon.isShiny}
-                              size={44}
-                            />
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-white">
-                                <span className="truncate">{sp.name}</span>
-                                {mon.gender && (
-                                  <span
-                                    className={
-                                      mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'
-                                    }
-                                  >
-                                    {mon.gender === 'M' ? '♂' : '♀'}
-                                  </span>
-                                )}
-                                {warning && (
-                                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
-                                    ⚠️ {warning.title}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex flex-wrap items-center gap-1 text-[11px] text-slate-400">
-                                <span>Nv.{mon.level}</span>
-                                <span>·</span>
-                                <span>IVs {calculateIvPercent(mon.ivs)}%</span>
-                                <span>·</span>
-                                <span>
-                                  {mon.location === 'habitat' && mon.habitatId
-                                    ? `En ${HABITAT_MAP[mon.habitatId].type}`
-                                    : 'Reserva'}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            disabled={isFull}
-                            onClick={() => {
-                              if (warning) {
-                                setConfirmHouse({
-                                  uid: mon.uid,
-                                  habitatId: selectedHabitatId,
-                                  warning,
-                                });
-                                return;
-                              }
-                              store.assignToHabitat(mon.uid, selectedHabitatId);
-                            }}
-                            className={`min-h-11 shrink-0 rounded-xl px-3 text-xs font-semibold transition ${
-                              isFull
-                                ? 'cursor-not-allowed bg-slate-800 text-slate-500'
-                                : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                            }`}
-                          >
-                            {isFull ? 'Lleno' : 'Alojar'}
-                          </button>
-                        </div>
-
-                        {isConfirming && (
-                          <div className="space-y-2 rounded-xl border border-amber-500/45 bg-amber-950/35 p-2.5">
-                            <p className="text-xs font-semibold text-amber-200">
-                              ⚠️ {confirmHouse.warning.message}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  store.assignToHabitat(mon.uid, selectedHabitatId);
-                                  setConfirmHouse(null);
-                                }}
-                                className="min-h-10 rounded-xl bg-amber-400 px-3 text-xs font-bold text-slate-950 hover:bg-amber-300"
-                              >
-                                Alojar igualmente
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmHouse(null)}
-                                className="min-h-10 rounded-xl bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700"
-                              >
-                                Cancelar
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-          {/* Registro de capturas de visitantes del hábitat dividido en 2: 10 últimas y Top 10 más caras */}
-          {(() => {
-            const recentCaptures: HabitatCaptureRecord[] =
-              selectedState.recentVisitorCaptures ?? [];
-            const topCaptures: HabitatCaptureRecord[] =
-              selectedState.topVisitorCaptures ?? [];
-
-            return (
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                {/* 10 últimas capturas de este hábitat */}
-                <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-white">
-                      🕒 10 últimas capturas
-                    </h3>
-                    <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
-                      {recentCaptures.length}/10
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    En {selectedHabitatName} · PC y Cría están protegidos
-                  </p>
-                  {recentCaptures.length === 0 ? (
-                    <p className="mt-2.5 text-xs text-slate-400">
-                      Cuando los visitantes capturen ejemplares en {selectedHabitatName}, verás
-                      aquí las 10 últimas capturas.
-                      {housedPokemon.length > 0 && (
-                        <>
-                          {' '}
-                          Valor estimado actual:{' '}
-                          <span className="font-semibold text-amber-300">
-                            {formatMoney(
-                              calculateVisitorCaptureReward(housedPokemon[0]).money,
-                            )}
-                          </span>
-                          .
-                        </>
-                      )}
-                    </p>
-                  ) : (
-                    <ul className="mt-2.5 space-y-1.5">
-                      {recentCaptures.slice(0, 10).map((cap) => {
-                        const sp = getSpeciesById(cap.speciesId);
-                        return (
-                          <li
-                            key={cap.id}
-                            className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/70 px-3 py-2 text-xs"
-                          >
-                            <span className="min-w-0 truncate font-semibold text-white">
-                              {sp?.name ?? `#${cap.speciesId}`} Nv.{cap.level}{' '}
-                              {cap.isShiny && (
-                                <span className="text-amber-300">✨ Shiny</span>
-                              )}
-                            </span>
-                            <span className="shrink-0 font-mono font-bold text-emerald-300">
-                              +{formatMoney(cap.moneyEarned)}
-                              {cap.specialPointsEarned > 0 && (
-                                <span className="ml-1.5 text-fuchsia-300">
-                                  +{cap.specialPointsEarned} PE
-                                </span>
-                              )}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-
-                {/* Top 10 capturas más caras de este hábitat */}
-                <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-white">
-                      💎 Top 10 más caras
-                    </h3>
-                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                      {topCaptures.length}/10
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    Récord histórico en {selectedHabitatName}
-                  </p>
-                  {topCaptures.length === 0 ? (
-                    <p className="mt-2.5 text-xs text-slate-400">
-                      Aquí se guardará el ranking histórico con las 10 capturas mejor pagadas
-                      de {selectedHabitatName}.
-                    </p>
-                  ) : (
-                    <ul className="mt-2.5 space-y-1.5">
-                      {topCaptures.slice(0, 10).map((cap, index) => {
-                        const sp = getSpeciesById(cap.speciesId);
-                        const rankClass =
-                          index === 0
-                            ? 'text-amber-300'
-                            : index === 1
-                              ? 'text-slate-200'
-                              : index === 2
-                                ? 'text-orange-300'
-                                : 'text-slate-500';
-                        return (
-                          <li
-                            key={cap.id}
-                            className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/70 px-3 py-2 text-xs"
-                          >
-                            <span className="flex min-w-0 items-center gap-2 font-semibold text-white">
-                              <span
-                                className={`w-5 shrink-0 font-mono text-[11px] font-bold ${rankClass}`}
-                              >
-                                #{index + 1}
-                              </span>
-                              <span className="truncate">
-                                {sp?.name ?? `#${cap.speciesId}`} Nv.{cap.level}{' '}
-                                {cap.isShiny && (
-                                  <span className="text-amber-300">✨ Shiny</span>
-                                )}
-                              </span>
-                            </span>
-                            <span className="shrink-0 font-mono font-bold text-amber-300">
-                              +{formatMoney(cap.moneyEarned)}
-                              {cap.specialPointsEarned > 0 && (
-                                <span className="ml-1.5 text-fuchsia-300">
-                                  +{cap.specialPointsEarned} PE
-                                </span>
-                              )}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
+          {activeModal === 'captures' && (
+            <HabitatCapturesModal
+              habitatConfig={selectedConfig}
+              habitatState={selectedState}
+              housedPokemon={housedPokemon}
+              onClose={() => setActiveModal(null)}
+            />
+          )}
             </>
           )}
         </div>
