@@ -1640,3 +1640,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 61 queda cerrado y fusionado en `main` en `v0.62.0` (`eslint` 0/0, `vitest` 141/141 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 62.0** (`pasos/paso_62.md`).
+
+
+
+---
+
+## [v0.63.0] - Paso 62.0: Rediseño de Visitantes (Arquetipos Estrictos y Afluencia Pausada)
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (micro-lote `breeding/planta` y `breeding/agua` pospuesto al **Paso 63.0** tras `HTTP 503 UNAVAILABLE` en `gemini-nano-banana-3`; visitantes especiales diferidos para futura mecánica de tarjeta diaria)
+
+### 1. Qué se ha hecho
+- Introducido un catálogo de **12 arquetipos clásicos HGSS** (`10` especialistas estrictos cubriendo los `18/18` tipos de hábitat + `2` generalistas *Turista* y *Entrenador Guay*), sin bonos ni multiplicadores económicos: los especialistas solo visitan sus hábitats afines y se marchan si se vacían aunque les sobren Safari Balls.
+- Implementada ponderación dinámica del sorteo de arquetipos: los generalistas mantienen peso bajo fijo (`1` cada uno), mientras cada especialista elegible escala desde base `5` según cantidad, rareza (`1.0` común → `3.0` Legendario), etapa evolutiva (`+0.2`/etapa) y Shiny (`+1.0`) en sus hábitats afines (`5 × (0.7 + sqrt(appeal) × 0.3)`), logrando exactamente `5/7` para *Cazabichos* cuando solo hay 1 común en *Bicho*.
+- Sustituido el acelerador global `×5` por `maxFillRatio` y el escalado lineal de población por una **curva de afluencia pausada por ocupación global**: base `30 min` (`1.800 s`, ~2 visitas/h al inicio), modulador suave de ocupación global (`0.65×` vacío → `1.0×` en `55 %` → `1.75×` al `100 %`), factor de población sublineal (`0.95 + sqrt(totalExhibited) × 0.04`) y suelo mínimo de **`3 min` (`180 s`)** en endgame.
+- Actualizados `VisitorReportModal.tsx` (nombre del arquetipo + `TypeIcon` de hábitats afines o `Todos`, placas `.hgss-plate` e iconos pixel-art retrocompatibles) y el texto explicativo del modal de felicidad/visitantes en `SafariHeader.tsx`.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo de Arquetipos (`src/data/visitorArchetypes.ts`):** Definidos `VisitorArchetypeId`, `VisitorArchetype`, `VISITOR_ARCHETYPES`, `VISITOR_ARCHETYPE_MAP` y `getVisitorArchetypeById()` cubriendo los 18 `HabitatId`.
+- **Motor Económico y Constantes (`src/engine/constants.ts`, `src/engine/economyEngine.ts`):**
+  - Añadidas `VISITOR_OCCUPANCY_MIN_FACTOR = 0.65`, `VISITOR_OCCUPANCY_MAX_FACTOR = 1.75`, `VISITOR_ARRIVAL_BASE_SECONDS = 1800` y `MIN_VISITOR_ARRIVAL_SECONDS = 180`.
+  - Implementadas `getEligibleVisitorArchetypes()`, `calculatePokemonArchetypeAppeal()`, `calculateVisitorArchetypeWeights()` y `pickVisitorArchetype()`.
+  - Filtrado estricto de `populated` por `allowedHabitatSet` dentro del bucle de visita de `processEconomyTick()` y persistencia retrocompatible de `archetypeId?`, `archetypeName?` y `allowedHabitats?` en `VisitorVisitReport` sin tocar `saveVersion: 2`.
+- **UI y Tests (`src/components/VisitorReportModal.tsx`, `src/components/SafariHeader.tsx`, `tests/engine/rebalanceAndEggShop.test.ts`, `tests/store/gameStore.test.ts`):**
+  - Suite completa verificada en **141/141 tests Vitest** en verde cubriendo cobertura `18/18`, restricción estricta por hábitat, reparto exacto `5/7`, ponderación por cantidad/rareza y nueva curva de ocupación global.
+
+### 3. Resultado Operativo
+- El Paso 62 queda cerrado y fusionado en `main` en `v0.63.0` (`eslint` 0/0, `vitest` 141/141 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 63.0** (`pasos/paso_63.md`).

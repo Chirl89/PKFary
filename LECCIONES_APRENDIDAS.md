@@ -584,3 +584,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
   - *Causa técnica:* Las Zonas de Cría ya encapsulan la regla completa de pertenencia familiar (incluyendo `areSpeciesCrossBreedable` y `baseStageId` compartido) en `canMemberBelongToZoneGroup()` dentro de `src/engine/breedingZoneEngine.ts`.
   - *Solución Definitiva Comprobada:* Exportar y reutilizar `canMemberBelongToZoneGroup(newborn, targetZone.groupId)` en `processIncubationTick()`; si no pertenece (zona vaciada o cambiada a otra familia), enrutar **Shinies y Legendarios directos al PC** protegidos y el resto directamente al primer hábitat desbloqueado compatible con hueco libre (priorizando `egg.habitatId`).
+
+
+
+* **Acelerador `×5` por `maxFillRatio`, cadencia endgame y ponderación de arquetipos de visitante (Paso 62):**
+  - *Problema:* (1) Calcular la presión de ocupación por `maxFillRatio` con acelerador `×5` y `populationFactor` lineal hacía que llenar un único hábitat pequeño (`6/6`) disparase la afluencia global de todo el Safari a minutos/segundos, vaciando hábitats e inflando el dinero; (2) incluso con ocupación global, usar `900 s` base y `0.35 × sqrt(pop)` dejaba `3m 48s` con solo `69` Pokémon (`~55` capturas/h) y `1m 30s` en endgame; y (3) pesos fijos entre arquetipos daban demasiada presencia a generalistas en early game e ignoraban la cantidad/rareza de Pokémon de cada bioma.
+  - *Intento preliminar / fallo:* Primera iteración de `paso-62` con `VISITOR_ARRIVAL_BASE_SECONDS = 900`, `0.35 × sqrt(pop)` y pesos planos `3/2/2`.
+  - *Causa técnica:* Subestimar el impacto acumulado de `10` Safari Balls / `6` encuentros por visita frente al ritmo de cría y al valor económico de Legendarios/Shinies en endgame.
+  - *Solución Definitiva Comprobada:* Ocupación global (`totalExhibited / totalUnlockedCapacity`) con modulador suave `0.65× → 1.0× (55 %) → 1.75×`, base `1.800 s` (`30 min`), `populationFactor = 0.95 + sqrt(totalExhibited) × 0.04` y suelo mínimo absoluto de `180 s` (`3 min`); especialistas estrictos (sin bonos económicos, se marchan si se vacían sus hábitats afines) con peso `5 × (0.7 + sqrt(appeal) × 0.3)` frente a generalistas con peso fijo `1` (`5/7` exacto con 1 común en un único hábitat).
