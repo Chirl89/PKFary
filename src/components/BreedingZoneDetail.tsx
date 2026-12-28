@@ -38,7 +38,7 @@ import type {
   PokemonInstance,
   SaveState,
 } from '../types';
-import { formatDuration } from '../utils/formatters';
+import { formatDuration, formatMoney } from '../utils/formatters';
 import { BreedingZoneScene } from './BreedingZoneScene';
 import { ItemIcon } from './ItemIcon';
 import { PokemonSprite } from './PokemonSprite';
@@ -809,11 +809,61 @@ export function BreedingZoneDetail({
       </div>
 
       {/* Aviso si está activa la espera de última etapa evolutiva pero falta la piedra/objeto */}
-      {effectiveSettings.autoRelease && effectiveSettings.autoReleaseFinalStageOnly && missingEvoItemWarning && (
-        <div className="rounded-2xl border border-amber-400/45 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
-          ⚠️ <strong>Falta objeto evolutivo:</strong> {missingEvoItemWarning.message}
-        </div>
-      )}
+      {effectiveSettings.autoRelease &&
+        effectiveSettings.autoReleaseFinalStageOnly &&
+        missingEvoItemWarning && (() => {
+          const quickEquipItems = missingEvoItemWarning.requiredItemIds
+            .map((itemId) => ({
+              itemId,
+              item: getBreedingItemById(itemId),
+              available: getAvailableItemCount(state, itemId),
+              owned: getOwnedItemCount(state, itemId),
+            }))
+            .filter((entry) => entry.item !== undefined);
+          const availableToEquip = quickEquipItems.filter((entry) => entry.available > 0);
+
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/45 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
+              <div className="min-w-0 flex-1">
+                <span>
+                  ⚠️ <strong>Falta objeto evolutivo:</strong> {missingEvoItemWarning.message}
+                </span>
+                {availableToEquip.length === 0 && quickEquipItems.length > 0 && (
+                  <p className="mt-1 text-[11px] text-amber-200/80">
+                    {quickEquipItems.some((e) => e.owned > 0)
+                      ? 'Todas tus unidades están en uso en otras Zonas de Cría (revisa Mochila o compra otra en 🏪 Tienda).'
+                      : `Disponible en 🏪 Tienda (${quickEquipItems
+                          .map((e) => `${e.item!.name}: ${formatMoney(e.item!.priceMoney)}`)
+                          .join(' · ')}).`}
+                  </p>
+                )}
+              </div>
+              {availableToEquip.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {availableToEquip.map(({ itemId, item, available }) => (
+                    <button
+                      key={itemId}
+                      type="button"
+                      onClick={() =>
+                        store.setBreedingZoneEquippedItem(
+                          habitatId,
+                          zone.id,
+                          itemId,
+                          'evolution',
+                        )
+                      }
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-amber-400 px-3 text-[11px] font-extrabold text-slate-950 transition hover:bg-amber-300"
+                      title={`Equipar ${item!.name} directamente desde la Mochila (${available} libre${available === 1 ? '' : 's'})`}
+                    >
+                      <ItemIcon itemId={itemId} size={16} />
+                      <span>Equipar {item!.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
       {/* Aviso de pareja natural disponible para sustituir a Ditto */}
       {status.hasNaturalMateAvailable && status.naturalMateCandidateUid && (

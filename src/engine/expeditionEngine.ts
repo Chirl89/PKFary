@@ -97,8 +97,25 @@ export interface WildEncounter {
   /** Modificador acumulado de huida (-3..+4). Cebo baja, Lodo sube. */
   fleeStage: number;
   turns: number;
+  ballsThrown?: number;
   status: 'active' | 'caught' | 'fled' | 'escaped';
   lastMessage: string;
+}
+
+export interface ExpeditionEncounterSummary {
+  uid: string;
+  speciesId: number;
+  speciesName: string;
+  slug: string;
+  level: number;
+  gender: PokemonGender;
+  isShiny: boolean;
+  isLegendary: boolean;
+  rarity: EncounterRarity;
+  wasNewDex: boolean;
+  outcome: 'caught' | 'fled' | 'escaped';
+  caughtOutcome?: NewPokemonRouteOutcome;
+  ballsThrown: number;
 }
 
 export interface MateSearchBoost {
@@ -128,6 +145,7 @@ export interface ExpeditionSession {
   currentEncounter: WildEncounter | null;
   caughtCount: number;
   fledCount: number;
+  encounterHistory: ExpeditionEncounterSummary[];
   log: string[];
   finished: boolean;
 }
@@ -755,6 +773,7 @@ export function generateWildEncounter(
     catchStage: 0,
     fleeStage: 0,
     turns: 0,
+    ballsThrown: 0,
     status: 'active',
     lastMessage: `${prefix}${species.name}${shinyTag}`,
   };
@@ -889,6 +908,7 @@ export function startExpedition(
     currentEncounter: firstEncounter,
     caughtCount: 0,
     fledCount: 0,
+    encounterHistory: [],
     log: [
       `Expedición iniciada en ${zone.name} (${zone.safariBalls} Safari Balls${radarNote}${mateNote}).`,
       species
@@ -977,6 +997,29 @@ export function performSafariAction(
   const speciesName = species?.name ?? `#${encounter.speciesId}`;
 
   const hasAnyBallsNow = session.ballsRemaining > 0;
+  const currentHistory = session.encounterHistory ?? [];
+  const prevBallsThrown = encounter.ballsThrown ?? 0;
+
+  const makeSummary = (
+    outcome: 'caught' | 'fled' | 'escaped',
+    ballsThrown: number,
+    caughtOutcome?: NewPokemonRouteOutcome,
+  ): ExpeditionEncounterSummary => ({
+    uid: encounter.uid,
+    speciesId: encounter.speciesId,
+    speciesName,
+    slug: species?.slug ?? '',
+    level: encounter.level,
+    gender: encounter.gender,
+    isShiny: encounter.isShiny,
+    isLegendary: Boolean(species?.isLegendary),
+    rarity: encounter.rarity,
+    wasNewDex:
+      outcome === 'caught' && !state.discoveredSpeciesIds.includes(encounter.speciesId),
+    outcome,
+    ...(caughtOutcome ? { caughtOutcome } : {}),
+    ballsThrown,
+  });
 
   if (action === 'flee') {
     const msg = `Te alejaste con cuidado de ${speciesName}.`;
@@ -991,6 +1034,10 @@ export function performSafariAction(
           status: 'escaped',
           lastMessage: msg,
         },
+        encounterHistory: [
+          ...currentHistory,
+          makeSummary('escaped', prevBallsThrown),
+        ],
         log: [msg, ...session.log].slice(0, 12),
         finished,
       },
@@ -1024,6 +1071,9 @@ export function performSafariAction(
           status: didFlee ? 'fled' : 'active',
           lastMessage: msg,
         },
+        encounterHistory: didFlee
+          ? [...currentHistory, makeSummary('fled', prevBallsThrown)]
+          : currentHistory,
         log: [msg, ...session.log].slice(0, 12),
         finished,
       },
@@ -1057,6 +1107,9 @@ export function performSafariAction(
           status: didFlee ? 'fled' : 'active',
           lastMessage: msg,
         },
+        encounterHistory: didFlee
+          ? [...currentHistory, makeSummary('fled', prevBallsThrown)]
+          : currentHistory,
         log: [msg, ...session.log].slice(0, 12),
         finished,
       },
@@ -1069,6 +1122,7 @@ export function performSafariAction(
     return { ok: false, error: 'No te quedan Safari Balls en esta expedición.' };
   }
   const ballsAfter = session.ballsRemaining - 1;
+  const ballsThrownNext = prevBallsThrown + 1;
   const hasBallsRemainingAfter = ballsAfter > 0;
   const catchChance = calculateCaptureChance(encounter, ballId);
 
@@ -1104,9 +1158,14 @@ export function performSafariAction(
         currentEncounter: {
           ...encounter,
           turns: encounter.turns + 1,
+          ballsThrown: ballsThrownNext,
           status: 'caught',
           lastMessage: msg,
         },
+        encounterHistory: [
+          ...currentHistory,
+          makeSummary('caught', ballsThrownNext, routed.outcome),
+        ],
         log: [msg, ...session.log].slice(0, 12),
         finished,
       },
@@ -1125,9 +1184,14 @@ export function performSafariAction(
         currentEncounter: {
           ...encounter,
           turns: encounter.turns + 1,
+          ballsThrown: ballsThrownNext,
           status: 'fled',
           lastMessage: msg,
         },
+        encounterHistory: [
+          ...currentHistory,
+          makeSummary('fled', ballsThrownNext),
+        ],
         log: [msg, ...session.log].slice(0, 12),
         finished: true,
       },
@@ -1152,9 +1216,13 @@ export function performSafariAction(
       currentEncounter: {
         ...encounter,
         turns: encounter.turns + 1,
+        ballsThrown: ballsThrownNext,
         status: didFlee ? 'fled' : 'active',
         lastMessage: msg,
       },
+      encounterHistory: didFlee
+        ? [...currentHistory, makeSummary('fled', ballsThrownNext)]
+        : currentHistory,
       log: [msg, ...session.log].slice(0, 12),
       finished,
     },

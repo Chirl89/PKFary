@@ -1897,3 +1897,21 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 69 queda cerrado y fusionado en `main` en `v0.70.0` (`eslint` 0/0, `vitest` 21 suites / 156 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 70.0** (`pasos/paso_70.md`).
+
+
+---
+
+## [v0.71.0] - Paso 70.0: Resumen de Expedición, QoL de Captura/Cría/PC y Limpieza de Código Muerto
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Resumen de Expedición y *Repetir zona*:** Añadido historial estructurado `encounterHistory` (capturados, nuevos en SafariDex, huidos, retirados, destino y Safari Balls lanzadas) en `expeditionEngine.ts` y tarjeta resumen HGSS al cerrar la expedición en `CaptureScene.tsx` / `ExpeditionView.tsx`, con botones directos **`Repetir con pase`** (si hay pases), **`Repetir zona (X ₽)`** y **`Volver al mapa`**.
+- **QoL de Captura, Zonas de Cría y PC:**
+  - Badges tácticos **`Comiendo`** / **`Enfadado`** en la placa del Pokémon salvaje y subtítulos compactos (`-Huida · -Captura` / `+Captura · +Huida`) en `CaptureScene.tsx`.
+  - Botón de **equipado en 1 clic (`Equipar [Objeto]`)** dentro del banner de piedra/objeto evolutivo faltante en `BreedingZoneDetail.tsx` cuando hay stock libre en Mochila (e indicación de precio en Tienda o unidades en uso en caso contrario).
+  - Limpieza del filtro redundante `Evolución` en la barra rápida de `PcHubView.tsx` (manteniendo el aviso superior de evoluciones ramificadas pendientes).
+- **Limpieza de código muerto (Paso 11) y Backlog:** Eliminados `GardenView.tsx`, `gardenEngine.ts`, `recipes.ts`, `eggShopEngine.ts`, `gardenEngine.test.ts` y sus métodos/inicializaciones huérfanas en `gameStore.ts` y `src/engine/index.ts`, preservando intactos los campos opcionales de `SaveState` (`saveVersion: 2`). Añadidos al Backlog de `PLAN_DE_ACCION.md`: Visitantes Especiales / Encargos Diarios + PE, Hitos de SafariDex y Audio retro HGSS.
+
+### 2. Resultado Operativo
+- El Paso 70 queda cerrado y fusionado en `main` en `v0.71.0` (`eslint` 0/0, `vitest` 20 suites / 153 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 71.0** (`pasos/paso_71.md`).

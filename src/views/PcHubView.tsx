@@ -35,8 +35,7 @@ type PcQuickFilter =
   | 'breeding'
   | 'no_pair'
   | 'perfect'
-  | 'shiny'
-  | 'pending';
+  | 'shiny';
 type PcSortOption = 'pokedex' | 'name' | 'score' | 'count';
 
 interface PcGroupSummary {
@@ -184,7 +183,6 @@ export function PcHubView({
       if (quickFilter === 'no_pair' && !g.missingPair) return false;
       if (quickFilter === 'perfect' && g.perfectCount === 0) return false;
       if (quickFilter === 'shiny' && !g.hasShiny) return false;
-      if (quickFilter === 'pending' && g.pendingEvoCount === 0) return false;
       if (!q) return true;
       return g.searchTokens.some((token) => token.includes(q));
     });
@@ -306,7 +304,6 @@ export function PcHubView({
                 ['no_pair', `Sin pareja${noPairCount > 0 ? ` (${noPairCount})` : ''}`],
                 ['perfect', `⭐ Perfectos${perfectGroupsCount > 0 ? ` (${perfectGroupsCount})` : ''}`],
                 ['shiny', '✨ Shiny'],
-                ['pending', 'Evolución'],
               ] as const
             ).map(([key, label]) => (
               <button
