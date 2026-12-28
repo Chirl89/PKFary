@@ -385,12 +385,15 @@ export const BASE_FLEE_BY_RARITY: Readonly<
   special: 0.28,
 };
 
-/** Intervalo base de llegada de un visitante al Safari (15 min base, modulado por felicidad, población y ocupación). */
-export const VISITOR_ARRIVAL_BASE_SECONDS = 900;
-/** Ocupación objetivo por hábitat del termostato de visitantes (55 %, rango 50–60 %). */
+/** Intervalo base de llegada de un visitante al Safari (30 min base, modulado por felicidad, población y ocupación global). */
+export const VISITOR_ARRIVAL_BASE_SECONDS = 1800;
+/** Ocupación global objetivo del modulador de visitantes (55 % = 1.0×). */
 export const VISITOR_TARGET_OCCUPANCY = 0.55;
-/** Suelo mínimo de intervalo entre visitantes (segundos) para estabilidad en endgame masivo. */
-export const MIN_VISITOR_ARRIVAL_SECONDS = 2;
+/** Modulador mínimo y máximo de afluencia por ocupación global (0.65× vacío → 1.0× en 55 % → 1.75× lleno). */
+export const VISITOR_OCCUPANCY_MIN_FACTOR = 0.65;
+export const VISITOR_OCCUPANCY_MAX_FACTOR = 1.75;
+/** Suelo mínimo de intervalo entre visitantes (3 min) para evitar saturación en endgame masivo. */
+export const MIN_VISITOR_ARRIVAL_SECONDS = 180;
 /** Alias retrocompatible del umbral de progreso de visita. */
 export const VISITOR_CAPTURE_THRESHOLD = VISITOR_ARRIVAL_BASE_SECONDS;
 /** Techos globales absolutos para el cálculo de Felicidad del Safari (0..100). */

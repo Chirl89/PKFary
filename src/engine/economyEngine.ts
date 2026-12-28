@@ -1,4 +1,9 @@
 import { getEvolutionStageIndex, getSpeciesById } from '../data/speciesCatalog';
+import {
+  VISITOR_ARCHETYPES,
+  type VisitorArchetype,
+  type VisitorArchetypeId,
+} from '../data/visitorArchetypes';
 import type {
   HabitatCaptureRecord,
   HabitatId,
@@ -24,6 +29,8 @@ import {
   VISITOR_ENTRY_FEE_MIN,
   VISITOR_ENTRY_FEE_VARIETY_CAP,
   VISITOR_MAX_ENCOUNTERS,
+  VISITOR_OCCUPANCY_MAX_FACTOR,
+  VISITOR_OCCUPANCY_MIN_FACTOR,
   VISITOR_SAFARI_BALLS,
   VISITOR_TARGET_OCCUPANCY,
 } from './constants';
@@ -149,6 +156,12 @@ export interface VisitorEncounterRecord {
 }
 
 export interface VisitorVisitReport {
+  /** Identificador del arquetipo de entrenador visitante (opcional por retrocompatibilidad). */
+  archetypeId?: VisitorArchetypeId;
+  /** Nombre legible del arquetipo (ej. "Cazabichos", "Turista"). */
+  archetypeName?: string;
+  /** Hábitats permitidos del visitante (`null` = generalista, todos los hábitats). */
+  allowedHabitats?: HabitatId[] | null;
   entryFee: number;
   capturesMoney: number;
   totalMoney: number;
@@ -158,6 +171,111 @@ export interface VisitorVisitReport {
   capturesCount: number;
   fledCount: number;
   encounters: VisitorEncounterRecord[];
+}
+
+/**
+ * Devuelve los arquetipos elegibles dada la colección de hábitats poblados:
+ * siempre incluye generalistas (`allowedHabitats === null`) y añade cada especialista
+ * que tenga al menos 1 hábitat afín poblado (evitando visitas vacías).
+ */
+export function getEligibleVisitorArchetypes(
+  populatedHabitatIds: ReadonlySet<HabitatId>,
+): VisitorArchetype[] {
+  return VISITOR_ARCHETYPES.filter((archetype) => {
+    if (archetype.allowedHabitats === null) return true;
+    return archetype.allowedHabitats.some((hid) => populatedHabitatIds.has(hid));
+  });
+}
+
+const ARCHETYPE_RARITY_APPEAL_POINTS: Readonly<Record<SpeciesAppearanceRarity, number>> = {
+  common: 1.0,
+  uncommon: 1.3,
+  rare: 1.7,
+  special: 2.0,
+  legendary: 3.0,
+};
+
+/**
+ * Calcula los puntos de atractivo que aporta un Pokémon exhibido para atraer
+ * visitantes especialistas de su hábitat (rareza, etapa evolutiva y Shiny).
+ */
+export function calculatePokemonArchetypeAppeal(pokemon: PokemonInstance): number {
+  const species = getSpeciesById(pokemon.speciesId);
+  if (!species) return 1.0;
+  const rarity = getSpeciesAppearanceRarity(species);
+  const rarityPoints = ARCHETYPE_RARITY_APPEAL_POINTS[rarity];
+  const evolutionPoints = getEvolutionStageIndex(species.id) * 0.2;
+  const shinyPoints = pokemon.isShiny ? 1.0 : 0;
+  return rarityPoints + evolutionPoints + shinyPoints;
+}
+
+export interface WeightedVisitorArchetype {
+  archetype: VisitorArchetype;
+  weight: number;
+}
+
+/**
+ * Calcula el peso efectivo de cada arquetipo elegible:
+ * - Generalistas (`allowedHabitats === null`): peso base fijo (`1`).
+ * - Especialistas: `baseWeight * (0.7 + sqrt(appealPoints) * 0.3)` sobre los Pokémon
+ *   exhibidos en sus hábitats afines (con 1 común = `5.0`, es decir `5/7` frente a los 2 generalistas).
+ */
+export function calculateVisitorArchetypeWeights(
+  populated: ReadonlyArray<{ id: HabitatId; uids: string[] }>,
+  pokemonMap: ReadonlyMap<string, PokemonInstance>,
+): WeightedVisitorArchetype[] {
+  const populatedIds = new Set<HabitatId>();
+  const appealByHabitat = new Map<HabitatId, number>();
+
+  for (const entry of populated) {
+    if (entry.uids.length === 0) continue;
+    populatedIds.add(entry.id);
+    let habitatAppeal = 0;
+    for (const uid of entry.uids) {
+      const mon = pokemonMap.get(uid);
+      habitatAppeal += mon ? calculatePokemonArchetypeAppeal(mon) : 1.0;
+    }
+    appealByHabitat.set(entry.id, habitatAppeal);
+  }
+
+  const eligible = getEligibleVisitorArchetypes(populatedIds);
+  return eligible.map((archetype) => {
+    if (archetype.allowedHabitats === null) {
+      return { archetype, weight: archetype.weight };
+    }
+    let totalAppeal = 0;
+    for (const hid of archetype.allowedHabitats) {
+      totalAppeal += appealByHabitat.get(hid) ?? 0;
+    }
+    const factor = 0.7 + Math.sqrt(Math.max(0, totalAppeal)) * 0.3;
+    return {
+      archetype,
+      weight: archetype.weight * factor,
+    };
+  });
+}
+
+/**
+ * Sortea un arquetipo de visitante ponderado por atractivo entre los elegibles.
+ */
+export function pickVisitorArchetype(
+  populated: ReadonlyArray<{ id: HabitatId; uids: string[] }>,
+  pokemonMap: ReadonlyMap<string, PokemonInstance>,
+  rng: Rng = defaultRng,
+): VisitorArchetype {
+  const weighted = calculateVisitorArchetypeWeights(populated, pokemonMap);
+  if (weighted.length === 0) {
+    return VISITOR_ARCHETYPES[0];
+  }
+  const totalWeight = weighted.reduce((sum, item) => sum + item.weight, 0);
+  let roll = rng.next() * totalWeight;
+  for (const item of weighted) {
+    roll -= item.weight;
+    if (roll < 0) {
+      return item.archetype;
+    }
+  }
+  return weighted[weighted.length - 1].archetype;
 }
 
 /**
@@ -378,47 +496,51 @@ export function calculateVisitorEntryFee(globalUniqueSpecies: number): number {
 }
 
 /**
- * Calcula la presión de ocupación (0..1) a partir del hábitat desbloqueado
- * y poblado más lleno (`maxFillRatio`), evitando que tener otros hábitats
- * con poca ocupación frene las llegadas mientras uno se satura.
+ * Calcula la ocupación global (0..1) sobre todos los hábitats desbloqueados
+ * (`totalExhibited / totalUnlockedCapacity`), evitando que llenar un único hábitat
+ * pequeño dispare artificialmente la afluencia de todo el Safari.
  */
 export function calculateHabitatOccupancyPressure(
   habitats: Record<HabitatId, HabitatState>,
 ): number {
-  let maxFillRatio = 0;
+  let totalExhibited = 0;
+  let totalCapacity = 0;
 
   for (const h of Object.values(habitats)) {
-    if (!h || !h.unlocked || h.capacity <= 0 || h.pokemonUids.length === 0) {
+    if (!h || !h.unlocked || h.capacity <= 0) {
       continue;
     }
-    const fill = Math.min(1, h.pokemonUids.length / h.capacity);
-    if (fill > maxFillRatio) {
-      maxFillRatio = fill;
-    }
+    totalExhibited += Math.min(h.capacity, h.pokemonUids.length);
+    totalCapacity += h.capacity;
   }
 
-  return maxFillRatio;
+  if (totalCapacity <= 0) return 0;
+  return Math.max(0, Math.min(1, totalExhibited / totalCapacity));
 }
 
 /**
- * Factor termostato centrado en el 55 % de ocupación (objetivo 50–60 % por hábitat):
- * - Por debajo del 55 % frena la llegada (`0.40×` → `1.0×`) para dejar que se pueblen.
- * - Por encima del 55 % acelera agresivamente (`1.0×` → `5.0×`) para drenar excedentes.
+ * Factor suave de ocupación global centrado en el 55 % (`1.0×`):
+ * - Por debajo del 55 % frena suavemente (`0.65×` → `1.0×`) sin congelar el early game.
+ * - Por encima del 55 % acelera de forma contenida (`1.0×` → `1.75×`) para drenar
+ *   excedentes sin disparar inflación.
  */
 export function calculateVisitorOccupancyFactor(occupancyPressure: number): number {
   const p = Math.max(0, Math.min(1, occupancyPressure));
   if (p <= VISITOR_TARGET_OCCUPANCY) {
-    return 0.4 + (p / VISITOR_TARGET_OCCUPANCY) * 0.6;
+    return (
+      VISITOR_OCCUPANCY_MIN_FACTOR +
+      (p / VISITOR_TARGET_OCCUPANCY) * (1.0 - VISITOR_OCCUPANCY_MIN_FACTOR)
+    );
   }
   const excess = (p - VISITOR_TARGET_OCCUPANCY) / (1 - VISITOR_TARGET_OCCUPANCY);
-  return 1.0 + Math.pow(excess, 1.4) * 4.0;
+  return 1.0 + Math.pow(excess, 1.2) * (VISITOR_OCCUPANCY_MAX_FACTOR - 1.0);
 }
 
 /**
  * Calcula el tiempo de espera actual entre visitantes en segundos, combinando:
  * - Felicidad global (`0.8×` en 0 → `1.4×` en 50 → `2.0×` en 100)
- * - Población exhibida (`0.5 + totalExhibited × 0.03`, escalado real por tamaño de parque)
- * - Termostato de ocupación centrado en el 55 % (`0.40×` vacío → `1.0×` en 55 % → `5.0×` lleno)
+ * - Población exhibida sublineal pausada (`0.95 + sqrt(totalExhibited) × 0.04`)
+ * - Modulador suave de ocupación global (`0.65×` vacío → `1.0×` en 55 % → `1.75×` lleno)
  */
 export function calculateVisitorArrivalIntervalSeconds(
   satisfaction: number,
@@ -427,7 +549,7 @@ export function calculateVisitorArrivalIntervalSeconds(
 ): number {
   const clampedSatisfaction = Math.max(0, Math.min(100, satisfaction));
   const satisfactionFactor = 0.8 + (clampedSatisfaction / 100) * 1.2;
-  const populationFactor = 0.5 + Math.max(0, totalExhibited) * 0.03;
+  const populationFactor = 0.95 + Math.sqrt(Math.max(0, totalExhibited)) * 0.04;
   const occupancyFactor = calculateVisitorOccupancyFactor(occupancyPressure);
   return Math.max(
     MIN_VISITOR_ARRIVAL_SECONDS,
@@ -771,15 +893,20 @@ export function processEconomyTick(
       visitorCaptureProgress -= VISITOR_ARRIVAL_BASE_SECONDS;
       totalVisitorsCount += 1;
 
-      // 1. Tasa de entrada fija según variedad de especies sueltas en el Safari (1..20 ₽)
+      // 1. Sortear arquetipo elegible ponderado por cantidad, rareza, evolución y shiny en sus hábitats afines
+      const archetype = pickVisitorArchetype(initialPopulated, pokemonMap, rng);
+      const allowedHabitatSet =
+        archetype.allowedHabitats === null ? null : new Set<HabitatId>(archetype.allowedHabitats);
+
+      // 2. Tasa de entrada fija según variedad de especies sueltas en el Safari (10..200 ₽)
       const uniqueCount = countUniqueExhibitedSpecies(initialPopulated, pokemonMap);
       const entryFee = calculateVisitorEntryFee(uniqueCount);
       nextMoney += entryFee;
       totalMoneyEarned += entryFee;
       totalEntryFeesEarned += entryFee;
 
-      // 2. El visitante entra con 10 Safari Balls para hasta 6 encuentros y prioriza siempre
-      //    el hábitat más lleno (mayor fillRatio), drenando primero las zonas saturadas.
+      // 3. El visitante entra con 10 Safari Balls para hasta 6 encuentros y solo visita sus
+      //    hábitats afines (priorizando el más lleno). Si se agotan, se marcha sin visitar otros.
       let ballsRemaining = VISITOR_SAFARI_BALLS;
       let ballsUsed = 0;
       let visitCapturesMoney = 0;
@@ -804,7 +931,11 @@ export function processEconomyTick(
           break;
         }
         const currentPokemonMap = new Map(nextPokemon.map((p) => [p.uid, p]));
-        const populated = getPopulatedHabitatsSorted(nextHabitats, currentPokemonMap);
+        const allPopulated = getPopulatedHabitatsSorted(nextHabitats, currentPokemonMap);
+        const populated =
+          allowedHabitatSet === null
+            ? allPopulated
+            : allPopulated.filter((entry) => allowedHabitatSet.has(entry.id));
         if (populated.length === 0) {
           break;
         }
@@ -953,6 +1084,9 @@ export function processEconomyTick(
       }
 
       visitorReports.push({
+        archetypeId: archetype.id,
+        archetypeName: archetype.name,
+        allowedHabitats: archetype.allowedHabitats ? [...archetype.allowedHabitats] : null,
         entryFee,
         capturesMoney: visitCapturesMoney,
         totalMoney: entryFee + visitCapturesMoney,

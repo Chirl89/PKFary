@@ -75,7 +75,7 @@ describe('GameStore (Paso 3)', () => {
   it('simula progreso offline sin mostrar popup si la ausencia es menor a 1 hora (< 3600 s)', () => {
     expect(OFFLINE_SUMMARY_MIN_SECONDS).toBe(3600);
     const repo = new LocalSaveRepository(createMemoryStorage());
-    const pastIso = new Date(Date.now() - 1_800_000).toISOString(); // 30 minutos
+    const pastIso = new Date(Date.now() - 2_700_000).toISOString(); // 45 minutos (< 1 h)
     const seeded: SaveState = {
       ...createPlayableInitialSaveState(),
       updatedAt: pastIso,
@@ -327,8 +327,8 @@ describe('GameStore (Paso 3)', () => {
     expect(repo.load()?.updatedAt).toBe(pastIso);
     expect(store.getSyncAnchorUpdatedAt()).toBe(pastIso);
 
-    // Al recibir una partida de la nube de hace 30 minutos, simula progreso pero NO abre popup (< 1 h)
-    const remoteShortIso = new Date(Date.now() - 1_800_000).toISOString();
+    // Al recibir una partida de la nube de hace 45 minutos, simula progreso pero NO abre popup (< 1 h)
+    const remoteShortIso = new Date(Date.now() - 2_700_000).toISOString();
     const remoteShortState: SaveState = {
       ...createPlayableInitialSaveState(),
       updatedAt: remoteShortIso,
