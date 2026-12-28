@@ -6,8 +6,11 @@ import {
   appendHabitatCaptureHistory,
   assignPokemonToBreeding,
   assignPokemonToHabitat,
+  BASE_CAPTURE_VALUE_BY_TIER,
   BASE_SHINY_CHANCE,
   BOTH_SHINY_PARENTS_CHANCE,
+  BREEDING_CYCLE_SECONDS,
+  BREEDING_PRODUCTION_RATIO,
   buyEggFromShop,
   calculateHabitatOccupancyPressure,
   calculateSafariEconomySnapshot,
@@ -28,6 +31,7 @@ import {
   getEligibleVisitorArchetypes,
   getSecondsForNextLevel,
   getStarterExpeditionPasses,
+  INCUBATION_SECONDS,
   MAX_HABITAT_CAPTURE_HISTORY,
   migrateEconomyScaleToCurrent,
   MIN_VISITOR_ARRIVAL_SECONDS,
@@ -49,7 +53,7 @@ import {
   VISITOR_OCCUPANCY_MIN_FACTOR,
   VISITOR_SAFARI_BALLS,
 } from '../../src/engine';
-import { getSpeciesById } from '../../src/data/speciesCatalog';
+import { getLineGrowthTier, getSpeciesById } from '../../src/data/speciesCatalog';
 import {
   createInitialSaveState,
   exportSaveJson,
@@ -307,9 +311,11 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     const scytherReward = calculateVisitorCaptureReward(scyther);
     const mewtwoReward = calculateVisitorCaptureReward(mewtwo);
 
-    expect(bfReward.money).toBeLessThanOrEqual(120);
-    expect(bfReward.money).toBeGreaterThanOrEqual(100);
-    expect(scytherReward.money).toBeGreaterThan(bfReward.money);
+    expect(bfReward.money).toBeLessThanOrEqual(130);
+    expect(bfReward.money).toBeGreaterThanOrEqual(110);
+    // Scyther (normal, 32 ₽ base) supera a un Butterfree equivalente, y Mewtwo supera con holgura a ambos
+    expect(scytherReward.money).toBeGreaterThan(35);
+    expect(mewtwoReward.money).toBeGreaterThan(bfReward.money * 5);
     expect(mewtwoReward.money).toBeGreaterThan(scytherReward.money * 10);
 
     // En escala ×10 el nivel sí marca diferencia visible en Butterfree (Nv.17 < Nv.58 < Nv.100)
@@ -841,5 +847,82 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(ecoNoVisitors.visitorsCount).toBe(0);
     expect(ecoNoVisitors.specialPointsEarned).toBe(0);
     expect(ecoNoVisitors.state.specialPoints).toBe(0);
+  });
+
+  it('Paso 63: unifica 5 niveles (fast/normal/slow/special/legendary), tiempos ×3 (40 % = ½ incubación) y curva de precios sin explosión cuadrática', () => {
+    // 1. Invariante 40 % cría = ½ incubación en los 5 niveles
+    for (const tier of ['fast', 'normal', 'slow', 'special', 'legendary'] as const) {
+      expect(BREEDING_CYCLE_SECONDS[tier] * BREEDING_PRODUCTION_RATIO).toBe(
+        INCUBATION_SECONDS[tier] / 2,
+      );
+    }
+    expect(INCUBATION_SECONDS.fast).toBe(900);
+    expect(INCUBATION_SECONDS.normal).toBe(1800);
+    expect(INCUBATION_SECONDS.slow).toBe(3600);
+    expect(INCUBATION_SECONDS.special).toBe(5400);
+    expect(INCUBATION_SECONDS.legendary).toBe(21_600);
+
+    // 2. Clasificación unificada de 5 niveles por BST final
+    expect(getLineGrowthTier(12)).toBe('fast'); // Butterfree (395)
+    expect(getLineGrowthTier(26)).toBe('normal'); // Raichu (485)
+    expect(getLineGrowthTier(10000)).toBe('normal'); // Raichu de Alola (485)
+    expect(getLineGrowthTier(4)).toBe('slow'); // Charmander -> Charizard (534)
+    expect(getLineGrowthTier(6)).toBe('slow'); // Charizard (534)
+    expect(getLineGrowthTier(147)).toBe('special'); // Dratini -> Dragonite (600)
+    expect(getLineGrowthTier(149)).toBe('special'); // Dragonite (600)
+    expect(getLineGrowthTier(132)).toBe('special'); // Ditto
+    expect(getLineGrowthTier(150)).toBe('legendary'); // Mewtwo
+
+    // 3. Precios base estrictamente crecientes y contenidos en Legendarios
+    expect(BASE_CAPTURE_VALUE_BY_TIER.fast).toBe(18);
+    expect(BASE_CAPTURE_VALUE_BY_TIER.normal).toBe(32);
+    expect(BASE_CAPTURE_VALUE_BY_TIER.slow).toBe(70);
+    expect(BASE_CAPTURE_VALUE_BY_TIER.special).toBe(140);
+    expect(BASE_CAPTURE_VALUE_BY_TIER.legendary).toBe(500);
+
+    const rng = createSeededRng(6301);
+    const ivs = { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 };
+    const raichuSp = getSpeciesById(26)!;
+    const raichuAlolaSp = getSpeciesById(10000)!;
+    const raichu = createPokemonInstance(
+      {
+        speciesId: 26,
+        level: 30,
+        ivs,
+        nature: 'Seria',
+        ability: raichuSp.bestAbilities[0],
+        isShiny: false,
+      },
+      rng,
+    );
+    const raichuAlola = createPokemonInstance(
+      {
+        speciesId: 10000,
+        level: 30,
+        ivs,
+        nature: 'Seria',
+        ability: raichuAlolaSp.bestAbilities[0],
+        isShiny: false,
+      },
+      rng,
+    );
+    expect(calculateVisitorCaptureReward(raichuAlola).money).toBe(
+      calculateVisitorCaptureReward(raichu).money,
+    );
+
+    const maxShinyMewtwo = createPokemonInstance(
+      {
+        speciesId: 150,
+        level: 100,
+        ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+        nature: getSpeciesById(150)!.bestNatures[0],
+        ability: getSpeciesById(150)!.bestAbilities[0],
+        isShiny: true,
+      },
+      rng,
+    );
+    // Antes llegaba a ~22.700 ₽; ahora queda contenido por debajo de 3.200 ₽
+    expect(calculateVisitorCaptureReward(maxShinyMewtwo).money).toBeLessThanOrEqual(3200);
+    expect(calculateVisitorCaptureReward(maxShinyMewtwo).money).toBeGreaterThanOrEqual(2500);
   });
 });

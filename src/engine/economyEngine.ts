@@ -1,10 +1,15 @@
-import { getEvolutionStageIndex, getSpeciesById } from '../data/speciesCatalog';
+import {
+  getEvolutionStageIndex,
+  getLineGrowthTier,
+  getSpeciesById,
+} from '../data/speciesCatalog';
 import {
   VISITOR_ARCHETYPES,
   type VisitorArchetype,
   type VisitorArchetypeId,
 } from '../data/visitorArchetypes';
 import type {
+  GrowthTier,
   HabitatCaptureRecord,
   HabitatId,
   HabitatState,
@@ -13,9 +18,9 @@ import type {
   Species,
 } from '../types';
 import {
+  BASE_CAPTURE_VALUE_BY_TIER,
   BASE_CATCH_BY_TIER,
   BASE_FLEE_BY_RARITY,
-  BREEDING_CYCLE_SECONDS,
   ECONOMY_SCALE,
   MAX_HABITAT_CAPTURE_HISTORY,
   MAX_IV_TOTAL,
@@ -51,28 +56,20 @@ export type SpeciesAppearanceRarity =
   | 'special'
   | 'legendary';
 
-/** Multiplicador fijo por rareza de aparición de la especie. */
-const APPEARANCE_RARITY_MULTIPLIER: Readonly<Record<SpeciesAppearanceRarity, number>> = {
-  common: 1.0,
-  uncommon: 2.2,
-  rare: 4.0,
-  special: 6.0,
-  legendary: 11.0,
+/** Mapa 1:1 del tier unificado de la línea evolutiva hacia su rareza de aparición/economía. */
+const GROWTH_TIER_TO_RARITY: Readonly<Record<GrowthTier, SpeciesAppearanceRarity>> = {
+  fast: 'common',
+  normal: 'uncommon',
+  slow: 'rare',
+  special: 'special',
+  legendary: 'legendary',
 };
 
 /**
  * Multiplicador económico adicional para formas regionales (`species.isRegionalForm`).
- * Fijado en `1.0` para mantener paridad de precio con sus contrapartes normales
- * sin perder el identificador ni alterar su rareza de aparición/huida.
+ * Fijado en `1.0` para mantener paridad total con sus contrapartes normales.
  */
 export const REGIONAL_FORM_VALUE_MULTIPLIER = 1.0;
-
-/**
- * Base fija para una especie común de cría rápida (`fast`).
- * Escalada ×10 (`16.5 ₽`) para evitar colapsos de redondeo entero en especies comunes
- * conservando intactas todas las proporciones de la economía.
- */
-const BASE_COMMON_FAST_CAPTURE_VALUE = 16.5;
 
 export interface HabitatEconomyMetrics {
   habitatId: HabitatId;
@@ -310,59 +307,28 @@ export function appendHabitatCaptureHistory(
 }
 
 /**
- * Clasifica la rareza de aparición propia de la especie usando su etapa base
- * (coherente con las tablas de encuentro de expediciones).
+ * Clasifica la rareza unificada de la especie en 5 niveles (`common` → `legendary`)
+ * a partir del tier de etapa final de su línea evolutiva (`getLineGrowthTier`),
+ * garantizando paridad transparente para formas regionales (ej. Raichu y Raichu de Alola).
  */
 export function getSpeciesAppearanceRarity(species: Species): SpeciesAppearanceRarity {
   if (species.isLegendary) return 'legendary';
-  if (species.isRegionalForm || species.isDitto) return 'special';
-
-  const baseSpecies = getSpeciesById(species.baseStageId) ?? species;
-  if (baseSpecies.isLegendary) return 'legendary';
-  if (baseSpecies.isRegionalForm || baseSpecies.isDitto) return 'special';
-  if (species.growthTier === 'special' || baseSpecies.stats.total >= 420) {
-    return 'rare';
-  }
-  if (species.growthTier === 'slow' || baseSpecies.stats.total >= 330) {
-    return 'uncommon';
-  }
-  return 'common';
-}
-
-/**
- * Clasifica la rareza económica base de la especie sin inflar las formas regionales
- * a `special` (se evalúan por `growthTier` y BST de etapa base, aplicando luego
- * `REGIONAL_FORM_VALUE_MULTIPLIER`).
- */
-function getSpeciesEconomicRarity(species: Species): SpeciesAppearanceRarity {
-  if (species.isLegendary) return 'legendary';
   if (species.isDitto) return 'special';
-
-  const baseSpecies = getSpeciesById(species.baseStageId) ?? species;
-  if (baseSpecies.isLegendary) return 'legendary';
-  if (baseSpecies.isDitto) return 'special';
-  if (species.growthTier === 'special' || baseSpecies.stats.total >= 420) {
-    return 'rare';
-  }
-  if (species.growthTier === 'slow' || baseSpecies.stats.total >= 330) {
-    return 'uncommon';
-  }
-  return 'common';
+  return GROWTH_TIER_TO_RARITY[getLineGrowthTier(species.id)];
 }
 
 /**
- * Valor base fijo de captura de la especie derivado de su rareza económica,
- * su tiempo de cría (`BREEDING_CYCLE_SECONDS`) y el multiplicador regional (`×1.0`).
+ * Valor base fijo de captura (₽) derivado directamente del nivel unificado de la línea
+ * (`BASE_CAPTURE_VALUE_BY_TIER[getLineGrowthTier]`) y el multiplicador regional (`×1.0`).
  */
 export function getSpeciesBaseCaptureValue(species: Species): number {
-  const rarity = getSpeciesEconomicRarity(species);
-  const rarityFactor = APPEARANCE_RARITY_MULTIPLIER[rarity];
+  const tier = species.isLegendary
+    ? 'legendary'
+    : species.isDitto
+      ? 'special'
+      : getLineGrowthTier(species.id);
   const regionalMultiplier = species.isRegionalForm ? REGIONAL_FORM_VALUE_MULTIPLIER : 1.0;
-  const breedingRatio =
-    BREEDING_CYCLE_SECONDS[species.growthTier] / BREEDING_CYCLE_SECONDS.fast;
-  const breedingTimeFactor = Math.pow(breedingRatio, 0.85);
-
-  return BASE_COMMON_FAST_CAPTURE_VALUE * rarityFactor * regionalMultiplier * breedingTimeFactor;
+  return BASE_CAPTURE_VALUE_BY_TIER[tier] * regionalMultiplier;
 }
 
 /**

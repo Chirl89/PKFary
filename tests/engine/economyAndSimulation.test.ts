@@ -184,22 +184,25 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
     expect(longRun.state.eggs.length).toBeLessThanOrEqual(6);
   });
 
-  it('mantiene paridad económica (×1) en formas regionales sintéticas sin alterar isRegionalForm ni su rareza de aparición/huida', () => {
+  it('mantiene paridad total (×1 y misma rareza) en formas regionales reales y sintéticas bajo los 5 niveles unificados', () => {
     expect(REGIONAL_FORM_VALUE_MULTIPLIER).toBe(1.0);
 
     const raichu = getSpeciesById(26)!;
-    const syntheticRegionalRaichu = { ...raichu, isRegionalForm: true };
+    const raichuAlola = getSpeciesById(10000)!;
     const goodra = getSpeciesById(756)!;
     const syntheticRegionalGoodra = { ...goodra, isRegionalForm: true };
     const ditto = getSpeciesById(132)!;
     const mewtwo = getSpeciesById(150)!;
 
-    expect(syntheticRegionalRaichu.isRegionalForm).toBe(true);
-    expect(getSpeciesAppearanceRarity(syntheticRegionalRaichu)).toBe('special');
+    expect(raichuAlola.isRegionalForm).toBe(true);
+    // Raichu y Raichu de Alola tienen exactamente la misma rareza y valor base
+    expect(getSpeciesAppearanceRarity(raichuAlola)).toBe(getSpeciesAppearanceRarity(raichu));
+    expect(getSpeciesAppearanceRarity(raichu)).toBe('uncommon');
+    expect(getSpeciesAppearanceRarity(goodra)).toBe('special');
     expect(getSpeciesAppearanceRarity(syntheticRegionalGoodra)).toBe('special');
 
     // Paridad exacta de valor base entre formas normales y regionales
-    expect(getSpeciesBaseCaptureValue(syntheticRegionalRaichu)).toBeCloseTo(
+    expect(getSpeciesBaseCaptureValue(raichuAlola)).toBeCloseTo(
       getSpeciesBaseCaptureValue(raichu),
       6,
     );
@@ -207,11 +210,11 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
       getSpeciesBaseCaptureValue(goodra),
       6,
     );
-    expect(getSpeciesBaseCaptureValue(syntheticRegionalGoodra)).toBeGreaterThan(
-      getSpeciesBaseCaptureValue(syntheticRegionalRaichu),
+    expect(getSpeciesBaseCaptureValue(goodra)).toBeGreaterThan(
+      getSpeciesBaseCaptureValue(raichu),
     );
 
-    // Ditto y Legendarios conservan sus multiplicadores especiales
+    // Ditto y Legendarios conservan sus escalones superiores sin explosión cuadrática
     expect(getSpeciesBaseCaptureValue(ditto)).toBeGreaterThan(
       getSpeciesBaseCaptureValue(raichu) * 3,
     );

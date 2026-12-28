@@ -338,20 +338,32 @@ export const BREEDING_AFFINITY_STAGES = 3;
  * - Primer huevo o pareja con Ditto: recorre el 100 % completo.
  */
 export const BREEDING_CYCLE_SECONDS: Readonly<Record<GrowthTier, number>> = {
-  fast: 375, // 225 s afinidad + 150 s cría (½ de 300 s)
-  normal: 750, // 450 s afinidad + 300 s cría (½ de 600 s)
-  slow: 1500, // 900 s afinidad + 600 s cría (½ de 1200 s)
-  special: 2250, // 1350 s afinidad + 900 s cría (½ de 1800 s)
-  legendary: 13_500, // 8100 s afinidad + 5400 s cría (½ de 10800 s)
+  fast: 1125, // 675 s afinidad + 450 s cría (½ de 900 s)
+  normal: 2250, // 1350 s afinidad + 900 s cría (½ de 1800 s)
+  slow: 4500, // 2700 s afinidad + 1800 s cría (½ de 3600 s)
+  special: 6750, // 4050 s afinidad + 2700 s cría (½ de 5400 s)
+  legendary: 27_000, // 16200 s afinidad + 10800 s cría (½ de 21600 s)
 };
 
-/** Tiempos de incubación ágiles en segundos (5 min fast → 3 h legendary). */
+/** Tiempos de incubación calibrados (15 min fast → 90 min special → 6 h legendary). */
 export const INCUBATION_SECONDS: Readonly<Record<GrowthTier, number>> = {
-  fast: 300,
-  normal: 600,
-  slow: 1200,
-  special: 1800,
-  legendary: 10_800,
+  fast: 900,
+  normal: 1800,
+  slow: 3600,
+  special: 5400,
+  legendary: 21_600,
+};
+
+/**
+ * Valor base fijo de captura (₽) por nivel unificado de la línea evolutiva (`getLineGrowthTier`),
+ * antes de aplicar multiplicadores de nivel, IVs, ★, Shiny y bono por etapa evolutiva (`+0/+10/+20 ₽`).
+ */
+export const BASE_CAPTURE_VALUE_BY_TIER: Readonly<Record<GrowthTier, number>> = {
+  fast: 18,
+  normal: 32,
+  slow: 70,
+  special: 140,
+  legendary: 500,
 };
 
 export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {

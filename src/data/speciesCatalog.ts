@@ -225,30 +225,6 @@ function computeReachableFinalStageIds(
   return Array.from(finals);
 }
 
-const GROWTH_TIER_RANK: Readonly<Record<GrowthTier, number>> = {
-  fast: 0,
-  normal: 1,
-  slow: 2,
-  special: 3,
-  legendary: 4,
-};
-
-const LINE_GROWTH_TIER_MAP: ReadonlyMap<number, GrowthTier> = new Map(
-  SPECIES_LIST.map((species) => {
-    if (species.isLegendary) return [species.id, 'legendary' as GrowthTier];
-    if (species.isDitto) return [species.id, 'special' as GrowthTier];
-    const finals = computeReachableFinalStageIds(species.id);
-    let bestTier: GrowthTier = species.growthTier;
-    for (const finalId of finals) {
-      const finalSp = SPECIES_BY_ID.get(finalId);
-      if (finalSp && GROWTH_TIER_RANK[finalSp.growthTier] > GROWTH_TIER_RANK[bestTier]) {
-        bestTier = finalSp.growthTier;
-      }
-    }
-    return [species.id, bestTier];
-  }),
-);
-
 const LINE_MAX_FINAL_BST_MAP: ReadonlyMap<number, number> = new Map(
   SPECIES_LIST.map((species) => {
     const finals = computeReachableFinalStageIds(species.id);
@@ -260,6 +236,26 @@ const LINE_MAX_FINAL_BST_MAP: ReadonlyMap<number, number> = new Map(
       }
     }
     return [species.id, maxBst];
+  }),
+);
+
+/**
+ * Clasificación unificada en 5 niveles basada en el BST de la etapa final más alta:
+ * - `fast` (Común): BST final < 435
+ * - `normal` (Poco común): 435 <= BST final < 520 (incl. formas regionales equivalentes)
+ * - `slow` (Raro): 520 <= BST final < 580 (Iniciales, Eeveeluciones, Snorlax, Lapras, etc.)
+ * - `special` (Especial): BST final >= 580 (Pseudo-legendarios 600, Paradojas élite) o Ditto
+ * - `legendary` (Legendario): Legendarios y Singulares
+ */
+const LINE_GROWTH_TIER_MAP: ReadonlyMap<number, GrowthTier> = new Map(
+  SPECIES_LIST.map((species) => {
+    if (species.isLegendary) return [species.id, 'legendary' as GrowthTier];
+    if (species.isDitto) return [species.id, 'special' as GrowthTier];
+    const maxBst = LINE_MAX_FINAL_BST_MAP.get(species.id) ?? species.stats.total;
+    if (maxBst >= 580) return [species.id, 'special' as GrowthTier];
+    if (maxBst >= 520) return [species.id, 'slow' as GrowthTier];
+    if (maxBst >= 435) return [species.id, 'normal' as GrowthTier];
+    return [species.id, 'fast' as GrowthTier];
   }),
 );
 

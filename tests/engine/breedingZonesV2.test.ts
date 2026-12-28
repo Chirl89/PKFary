@@ -102,13 +102,15 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     if (!r2.ok) return;
     state = r2.state;
 
-    // Butterfree es tier `fast`: ciclo completo = 375 s (225 s afinidad + 150 s cría = ½ de 300 s incubación)
-    expect(BREEDING_CYCLE_SECONDS.fast * BREEDING_PRODUCTION_RATIO).toBe(
-      INCUBATION_SECONDS.fast / 2,
-    );
+    // Butterfree es tier `fast`: ciclo completo = 1125 s (675 s afinidad + 450 s cría = ½ de 900 s incubación)
+    const fastCycle = BREEDING_CYCLE_SECONDS.fast;
+    const fastAffinity = fastCycle * BREEDING_AFFINITY_RATIO;
+    const fastProduction = fastCycle * BREEDING_PRODUCTION_RATIO;
+    expect(fastProduction).toBe(INCUBATION_SECONDS.fast / 2);
 
-    // A los 100 s debe estar en fase de Afinidad (etapa 2/3) sin huevo aún
-    const t1 = processBreedingTick(state, 100, rng);
+    // En mitad de la afinidad (~45 % del tramo) debe estar en fase de Afinidad (etapa 2/3) sin huevo aún
+    const partialAffinity = Math.round(fastAffinity * 0.45);
+    const t1 = processBreedingTick(state, partialAffinity, rng);
     expect(t1.eggsCreated).toHaveLength(0);
     const st1 = evaluateBreedingZoneStatus(
       t1.state,
@@ -118,20 +120,20 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(st1.phase).toBe('affinity');
     expect(st1.affinityStage).toBe(2);
 
-    // Con 275 s más (total 375 s) pone el 1.er huevo y consolida Afinidad
-    const t2 = processBreedingTick(t1.state, 275, rng);
+    // Completando el ciclo completo pone el 1.er huevo y consolida Afinidad
+    const t2 = processBreedingTick(t1.state, fastCycle - partialAffinity, rng);
     expect(t2.eggsCreated).toHaveLength(1);
     expect(getHabitatBreedingEggs(t2.state, 'bicho')).toHaveLength(1);
     const zoneAfterFirst = findBreedingZone(t2.state, 'bicho', zoneId)!;
     expect(zoneAfterFirst.affinityEstablished).toBe(true);
 
-    // Con afinidad ganada, el 2.º huevo sale en solo 150 s (40 % = ½ incubación) ocupando la 2.ª incubadora
-    const t3 = processBreedingTick(t2.state, 150, rng);
+    // Con afinidad ganada, el 2.º huevo sale en solo 40 % (= ½ incubación) ocupando la 2.ª incubadora
+    const t3 = processBreedingTick(t2.state, fastProduction, rng);
     expect(t3.eggsCreated).toHaveLength(1);
     expect(getHabitatBreedingEggs(t3.state, 'bicho')).toHaveLength(2);
 
-    // Con 2/2 incubadoras llenas en el hábitat, la cría se pausa aunque pasen 300 s
-    const tPaused = processBreedingTick(t3.state, 300, rng);
+    // Con 2/2 incubadoras llenas en el hábitat, la cría se pausa aunque pase tiempo extra
+    const tPaused = processBreedingTick(t3.state, fastProduction * 2, rng);
     expect(tPaused.eggsCreated).toHaveLength(0);
     const stPaused = evaluateBreedingZoneStatus(
       tPaused.state,
@@ -140,7 +142,7 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     );
     expect(stPaused.pauseReason).toBe('incubators_full');
 
-    // Al sustituir a la hembra por Ditto, la afinidad se reinicia y Ditto SIEMPRE tarda 375 s (nunca 150 s)
+    // Al sustituir a la hembra por Ditto, la afinidad se reinicia y Ditto SIEMPRE tarda el ciclo completo
     const hatched = processIncubationTick(tPaused.state, INCUBATION_SECONDS.fast, rng);
     expect(hatched.hatched).toHaveLength(2);
     const swapped = replaceBreederInBreedingZone(
@@ -153,12 +155,12 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(swapped.ok).toBe(true);
     if (!swapped.ok) return;
 
-    const dittoFirst = processBreedingTick(swapped.state, 375, rng);
+    const dittoFirst = processBreedingTick(swapped.state, fastCycle, rng);
     expect(dittoFirst.eggsCreated).toHaveLength(1);
     expect(findBreedingZone(dittoFirst.state, 'bicho', zoneId)!.affinityEstablished).toBe(false);
 
-    // En el 2.º huevo con Ditto, 150 s NO bastan (sigue necesitando 375 s)
-    const dittoSecondEarly = processBreedingTick(dittoFirst.state, 150, rng);
+    // En el 2.º huevo con Ditto, el 40 % NO basta (sigue necesitando el ciclo completo)
+    const dittoSecondEarly = processBreedingTick(dittoFirst.state, fastProduction, rng);
     expect(dittoSecondEarly.eggsCreated).toHaveLength(0);
   });
 
@@ -430,22 +432,22 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, male.uid, 'breeder') as { ok: true; state: SaveState }).state;
     state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, female.uid, 'breeder') as { ok: true; state: SaveState }).state;
 
-    const affinityDuration = BREEDING_CYCLE_SECONDS.fast * BREEDING_AFFINITY_RATIO; // 225 s
-    const breedingDuration = BREEDING_CYCLE_SECONDS.fast * BREEDING_PRODUCTION_RATIO; // 150 s
+    const affinityDuration = BREEDING_CYCLE_SECONDS.fast * BREEDING_AFFINITY_RATIO; // 675 s
+    const breedingDuration = BREEDING_CYCLE_SECONDS.fast * BREEDING_PRODUCTION_RATIO; // 450 s
 
-    // 1) A los 100 s con incubadoras llenas: NO pone huevo, pero la afinidad avanza (phase === 'affinity')
-    const t1 = processBreedingTick(state, 100, rng);
+    // 1) A los 200 s con incubadoras llenas: NO pone huevo, pero la afinidad avanza (phase === 'affinity')
+    const t1 = processBreedingTick(state, 200, rng);
     expect(t1.eggsCreated).toHaveLength(0);
     const z1 = findBreedingZone(t1.state, 'bicho', zoneId)!;
-    expect(z1.breedingProgress).toBe(100);
+    expect(z1.breedingProgress).toBe(200);
     expect(z1.affinityEstablished).toBe(false);
     const st1 = evaluateBreedingZoneStatus(t1.state, 'bicho', z1);
     expect(st1.phase).toBe('affinity');
     expect(st1.pauseReason).toBe('incubators_full');
-    expect(st1.secondsRemaining).toBe(affinityDuration - 100);
+    expect(st1.secondsRemaining).toBe(affinityDuration - 200);
 
-    // 2) Al pasar 200 s más (total 300 s > 225 s): consolida afinidad (true), NO pone huevo y pausa puesta en 0
-    const t2 = processBreedingTick(t1.state, 200, rng);
+    // 2) Al pasar el resto de la afinidad + margen: consolida afinidad (true), NO pone huevo y pausa puesta en 0
+    const t2 = processBreedingTick(t1.state, affinityDuration, rng);
     expect(t2.eggsCreated).toHaveLength(0);
     const z2 = findBreedingZone(t2.state, 'bicho', zoneId)!;
     expect(z2.affinityEstablished).toBe(true);
@@ -454,16 +456,16 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(st2.phase).toBe('paused');
     expect(st2.pauseReason).toBe('incubators_full');
 
-    // 3) Al liberarse las incubadoras, solo necesita el 40 % (150 s) para poner el primer huevo
+    // 3) Al liberarse las incubadoras, solo necesita el 40 % (450 s) para poner el primer huevo
     const freedState: SaveState = { ...t2.state, eggs: [] };
     const t3 = processBreedingTick(freedState, breedingDuration, rng);
     expect(t3.eggsCreated).toHaveLength(1);
 
-    // 4) Con Ditto e incubadoras llenas: avanza hasta affinityDuration (225 s) sin consolidar afinidad ni poner huevo
+    // 4) Con Ditto e incubadoras llenas: avanza hasta affinityDuration sin consolidar afinidad ni poner huevo
     const swapped = replaceBreederInBreedingZone(t2.state, 'bicho', zoneId, ditto.uid, female.uid);
     expect(swapped.ok).toBe(true);
     if (!swapped.ok) return;
-    const dittoTick = processBreedingTick(swapped.state, 400, rng);
+    const dittoTick = processBreedingTick(swapped.state, affinityDuration + 200, rng);
     expect(dittoTick.eggsCreated).toHaveLength(0);
     const zDitto = findBreedingZone(dittoTick.state, 'bicho', zoneId)!;
     expect(zDitto.affinityEstablished).toBe(false);
