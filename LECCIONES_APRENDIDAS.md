@@ -560,3 +560,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Aplicar `padding-top: env(safe-area-inset-top)` en `body` combinándolo con `<header className="sticky top-0">` y `flex-wrap` compartido entre móvil y escritorio.
   - *Causa técnica:* En `scrollY = 0` el header nace desplazado por el `padding-top` del `body`, pero al bajar `sticky top-0` lo pega a `y = 0` del viewport (debajo del notch/status bar).
   - *Solución Definitiva Comprobada:* Mover `padding-top: env(safe-area-inset-top)` de `body` directamente a `.hgss-header-bar`, usar `flex-nowrap` + formateadores compactos (`formatMoneyCompact`, `formatSpecialPointsCompact`) en `< sm`, e integrar el indicador `☁️` sobre el botón `⚙️` en móvil para garantizar siempre 1 sola línea fija.
+
+
+
+* **Extracción DRY de componentes de Zona de Cría y estado de navegación en Vista Global (Paso 59):**
+  - *Problema:* Al añadir una Vista Global de Zonas de Cría dentro de `HabitatsView`, duplicar el renderizado de tarjetas ocupadas y del modal de asignación desde PC entre `HabitatBreedingPanel` y `AllBreedingZonesPanel` crearía divergencias visuales (badges, `ItemIcon`, avisos `⚠️`, `TypeIcon`); además, dejar abiertas decenas de zonas vacías al final en endgame penalizaría el scroll en iOS.
+  - *Intento preliminar / fallo:* Evitado preventivamente en la revisión técnica previa al `"procede"`.
+  - *Causa técnica:* Acoplamiento de la tarjeta de zona y del modal `assignablePcGroups` dentro de `HabitatBreedingPanel.tsx`.
+  - *Solución Definitiva Comprobada:* Extraer `BreedingZoneCard.tsx` (con `showHabitatBadge` usando siempre el `<TypeIcon />` oficial actual en su píldora `accentColor`, nunca emojis genéricos) y `AssignPcToZoneModal.tsx` como piezas compartidas; modelar `habitatSubView` en `HabitatsView` con `'safari' | 'breeding' | 'global_breeding'` para que cualquier selección de hábitat (`2×9`, `3×6`, `◀`/`▶`) salga limpiamente de la Vista Global; y colapsar el bloque `Vacías` en el filtro `Todas` cuando supera `6` zonas manteniendo siempre el filtro `Vacías` desplegado.

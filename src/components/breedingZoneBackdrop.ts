@@ -21,6 +21,12 @@ export interface DedicatedBreedingZoneConfig {
  * Cuando existe arte dedicado, NO se dibujan vallas, nidos, marcos ni props procedurales encima.
  */
 export const DEDICATED_BREEDING_ZONES: Partial<Record<HabitatId, DedicatedBreedingZoneConfig>> = {
+  bicho: {
+    fenceX: 192,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 370, minY: 58, maxY: 128 },
+  },
   fuego: {
     fenceX: 194,
     nestCenterX: 141,

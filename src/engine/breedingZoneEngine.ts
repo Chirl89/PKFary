@@ -2177,3 +2177,64 @@ export function getTotalBreedingAttentionCount(state: SaveState): number {
   }
   return total;
 }
+
+export type GlobalBreedingZoneBucket = 'attention' | 'active' | 'empty';
+
+export interface GlobalBreedingZoneEntry {
+  habitatId: HabitatId;
+  habitatOrderIndex: number;
+  zone: BreedingZoneState;
+  zoneIndex: number;
+  status: BreedingZoneStatus;
+  bucket: GlobalBreedingZoneBucket;
+}
+
+const GLOBAL_BREEDING_BUCKET_ORDER: Readonly<Record<GlobalBreedingZoneBucket, number>> = {
+  attention: 0,
+  active: 1,
+  empty: 2,
+};
+
+/**
+ * Devuelve todas las Zonas de Cría de los hábitats desbloqueados ordenadas en 3 bloques:
+ * 1. Ocupadas que requieren atención (`status.needsAttention`)
+ * 2. Ocupadas activas sin avisos
+ * 3. Vacías (`zone.groupId === null`)
+ * Dentro de cada bloque se respeta el orden personalizado de hábitats (`getOrderedUnlockedHabitatIds`)
+ * y después el índice de zona dentro de cada hábitat.
+ */
+export function getOrderedGlobalBreedingZones(state: SaveState): GlobalBreedingZoneEntry[] {
+  const orderedUnlockedIds = getOrderedUnlockedHabitatIds(state);
+  const entries: GlobalBreedingZoneEntry[] = [];
+
+  orderedUnlockedIds.forEach((habitatId, habitatOrderIndex) => {
+    const habitat = state.habitats[habitatId];
+    if (!habitat || !habitat.unlocked) return;
+    const zones = getHabitatBreedingZones(habitat);
+
+    zones.forEach((zone, zoneIndex) => {
+      const status = evaluateBreedingZoneStatus(state, habitatId, zone);
+      const bucket: GlobalBreedingZoneBucket =
+        zone.groupId === null ? 'empty' : status.needsAttention ? 'attention' : 'active';
+      entries.push({
+        habitatId,
+        habitatOrderIndex,
+        zone,
+        zoneIndex,
+        status,
+        bucket,
+      });
+    });
+  });
+
+  entries.sort((a, b) => {
+    const bucketDiff = GLOBAL_BREEDING_BUCKET_ORDER[a.bucket] - GLOBAL_BREEDING_BUCKET_ORDER[b.bucket];
+    if (bucketDiff !== 0) return bucketDiff;
+    if (a.habitatOrderIndex !== b.habitatOrderIndex) {
+      return a.habitatOrderIndex - b.habitatOrderIndex;
+    }
+    return a.zoneIndex - b.zoneIndex;
+  });
+
+  return entries;
+}

@@ -1,9 +1,9 @@
-# Paso 59.0 — Crianza Gen 9 (IVs 3/5, Nat 20/20/60, Hab 40/40/20 y 40/60 Ditto), PE Solo Capturas y Huevos Huérfanos (+ micro-lote arte)
+# Paso 59.0 — Vista Global de Zonas de Cría (Opción A en Hábitats) (+ micro-lote arte)
 
-* **Estado:** Pendiente (listo para revisión con `siguiente paso` y ejecución en rama `paso-59` tras `"procede"`)
+* **Estado:** Implementado y congelado en `main` (`v0.60.0` — `eslint` 0/0, `vitest` 140/140, `tsc -b && vite build` PWA 77 entradas; micro-lote `fuego_lv10` 10/10 y `breeding/bicho.webp` completados)
 * **Rama prevista:** `paso-59` (desde `main` `v0.59.0`)
-* **Nivel de Complejidad:** Media-Alta (refactor de herencia genética en `breedingEngine.ts`, recalibrado de PE en `economyEngine.ts`, corrección de huevos huérfanos en `incubationEngine.ts` + actualización de textos de Tienda y suite Vitest + micro-lote de arte SoulSilver)
-* **Modelo de IA Sugerido:** **Claude Opus 5.5 / Claude Sonnet 5.5** (con `image-generator` para el micro-lote final)
+* **Nivel de Complejidad:** Baja-Media (helper puro de ordenación global en `src/engine/`, extracción de tarjeta compartida `BreedingZoneCard`, nueva sub-vista `AllBreedingZonesPanel` integrada en `HabitatsView` manteniendo 4 pestañas en `NavBar`, tests Vitest + micro-lote de arte SoulSilver)
+* **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (con `image-generator` para el micro-lote final)
 
 ---
 
@@ -11,45 +11,47 @@
 
 ### Contexto
 PKFary está en `v0.59.0` (`main`, `eslint` 0/0, `vitest` 139/139, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
-Carlos ha acordado ajustar tres pilares del motor de cría/incubación y de Puntos Especiales (`PE`), manteniendo **sin cambios** los costes actuales en `PE` (`5 PE` buscar pareja, `10 PE` Radar Legendario, `15–50 PE` objetos especiales de Tienda):
+Carlos ha pedido añadir (sin eliminar la vista actual por hábitat) una **Vista Global de todas las Zonas de Cría** accesible directamente desde **`Hábitats`** (**Opción A**, manteniendo intactas las 4 pestañas principales en `NavBar.tsx`), para revisar y atender todas las zonas de cría de un solo vistazo sin recorrer hábitat por hábitat.
 
-1. **Crianza estilo últimas generaciones (WikiDex) con herencia repartida:**
-   - **IVs (`src/engine/breedingEngine.ts` + `src/engine/constants.ts`):** sustituir el modelo actual `2+2+2` con deriva `±5` por herencia oficial Gen 6–9:
-     - Sin **Lazo Destino**: se heredan **3 IVs** al azar de entre las 6 estadísticas (cada estadística elegida toma el valor del progenitor A o del B al 50/50, sin repetir estadística); los **3 IVs restantes** se generan de forma totalmente aleatoria en `0..31`.
-     - Con **Lazo Destino** equipado en la Zona de Cría: se heredan **5 IVs** al azar entre ambos progenitores (50/50 por estadística elegida); el **1 IV restante** se genera aleatoriamente en `0..31`.
-   - **Naturaleza (`inheritNature`):**
-     - Sin **Piedra Eterna**: **`20 %` progenitor A / `20 %` progenitor B / `60 %` aleatoria** entre las 25 naturalezas (`40 %` total de heredar de los padres).
-     - Con **Piedra Eterna**: **`50 %` progenitor A / `50 %` progenitor B** (`0 %` aleatoria).
-   - **Habilidad (`inheritAbility`):** mantener el reparto exacto acordado con Carlos: **`40 %` progenitor A / `40 %` progenitor B / `20 %` aleatoria** (con mapeo por índice de slot entre etapa final y etapa base) y **`40 %` progenitor no-Ditto / `60 %` aleatoria** al criar con Ditto.
-   - Actualizar las descripciones de `Lazo Destino` y `Piedra Eterna` en `src/data/items.ts` para reflejar los porcentajes y reglas exactas.
+---
 
-2. **PE exclusivamente por capturas de visitantes (`src/engine/economyEngine.ts`):**
-   - Eliminar el PE pasivo por segundo (`specialPointsPerSec = 0` en hábitats).
-   - En `calculateVisitorCaptureReward(pokemon)`:
-     - **`+1 PE`** si es **Pokémon Perfecto** (`isPerfectPokemon(pokemon)` en lugar de `calculateGeneticScore >= 170`).
-     - **`+10 PE`** si es **Shiny** (`pokemon.isShiny`).
-     - **`+10 PE`** si es **Legendario** (`species.isLegendary`).
-     - Acumulativos: un **Legendario Shiny Perfecto** otorga exactamente **`21 PE`** (`10 + 10 + 1`).
-   - **NO** multiplicar ningún coste de PE en Tienda ni en Expediciones.
+### Alcance Funcional y Técnico
 
-3. **Huevos huérfanos directos al hábitat compatible (`src/engine/incubationEngine.ts`):**
-   - Bug actual: `if (targetZone && targetZone.groupId !== null)` no comprueba si la zona sigue ocupada por la **misma especie/familia** que puso el huevo; si la zona se vació va al PC, y si se puso otra especie distinta se cuela en la cola de esa otra especie.
-   - Comportamiento requerido: verificar que `targetZone.groupId === getPokemonGroupId(newborn)` (misma familia). Si la especie que puso el huevo ya fue retirada o sustituida de esa Zona de Cría, **enviar al recién nacido directamente a un hábitat compatible con hueco** (priorizando `egg.habitatId` si es compatible y tiene hueco; si no, otro hábitat compatible desbloqueado con hueco; y solo al PC si no hay ningún hábitat compatible con plaza libre).
+1. **Helper puro de ordenación global (`src/engine/breedingEngine.ts` + export en `src/engine/index.ts`):**
+   - Añadir `getOrderedGlobalBreedingZones(state: SaveState)` que recorra **solo los hábitats desbloqueados** en el orden personalizado del jugador (`getOrderedUnlockedHabitatIds(state)`) y recopile cada `(habitatId, zone, zoneIndex, status: BreedingZoneStatus)`.
+   - Ordenación determinista en **3 bloques**:
+     1. **Requieren atención** (`zone.groupId !== null && status.requiresAttention`) — ordenadas por el orden de hábitats (`habitatOrderIndex`) y luego por `zoneIndex`.
+     2. **Ocupadas sin atención** (`zone.groupId !== null && !status.requiresAttention`) — mismo orden (`habitatOrderIndex`, `zoneIndex`).
+     3. **Vacías** (`zone.groupId === null`) — al final, mismo orden (`habitatOrderIndex`, `zoneIndex`).
+
+2. **Tarjeta compartida (`src/components/BreedingZoneCard.tsx`):**
+   - Extraer la tarjeta de zona ocupada de `src/components/HabitatBreedingPanel.tsx` para evitar duplicación de badges, barras de afinidad/cría/incubación, `ItemIcon` de objetos equipados, avisos `⚠️` y previews evolutivos.
+   - Soportar prop opcional `showHabitatBadge?: boolean` que renderice el **simbolito de tipo del hábitat** (`<TypeIcon type={HABITAT_MAP[habitatId].type} ... />` con `title` del hábitat) en una esquina/cabecera limpia de la tarjeta.
+
+3. **Vista Global de Zonas de Cría (`src/components/AllBreedingZonesPanel.tsx`):**
+   - Muestra resumen rápido en cabecera (`⚠️ N con atención · M activas · K vacías`) y filtros rápidos opcionales (`Todas`, `⚠️ Atención`, `Activas`, `Vacías`), arrancando siempre en `Todas` con el orden de 3 bloques.
+   - **Tarjetas ocupadas:** usan `BreedingZoneCard` con `showHabitatBadge={true}`. Al pulsar una tarjeta, se abre `BreedingZoneDetail` **manteniendo el contexto de la Vista Global**, de forma que al pulsar `← Volver` el usuario regrese a la Vista Global para despachar las `⚠️` en cadena.
+   - **Tarjetas vacías (al final):** renderizado compacto (1 línea / botón táctil `≥ 44px` con `TypeIcon` del hábitat + nombre/número de zona `#X · Vacía` + `+ Asignar del PC`) para evitar scroll excesivo cuando haya decenas de huecos libres. Al pulsar, abre el modal de asignación de especies compatibles del PC filtrado a ese `habitatId`, permaneciendo en la Vista Global.
+
+4. **Integración Opción A en `src/views/HabitatsView.tsx`:**
+   - Mantener intacto `NavBar.tsx` (4 pestañas principales).
+   - Añadir acceso directo `🧬 Todas las Zonas` (con contador `⚠️ N` cuando `totalBreedingAttention > 0`):
+     - En **PC (`lg+`)**: botón destacado en la parte superior del panel lateral `2×9` (al pulsar, el área principal muestra `AllBreedingZonesPanel`; al pulsar cualquier hábitat del `2×9`, vuelve al hábitat seleccionado).
+     - En **móvil/tablet (`< lg`)**: botón compacto accesible en la barra rápida superior de `HabitatsView` (y/o cabecera del selector) para alternar en 1 toque entre el hábitat actual y la Vista Global, con estética HGSS coherente con el Paso 53 y 58.
 
 ---
 
 ### Micro-lote de Arte SoulSilver (Solo tras `lint`, `vitest` y `build` en verde)
 Siguiendo la cola continua de `PLAN_DE_ACCION.md` (estrictamente 1 a 1, 1 llamada por imagen, sin reintentos ante `503`/`429` y sin bloquear el paso):
 1. **`public/habitats/fuego_lv10.webp`** (*Santuario del Volcán*, `768×384`, `~180–196` casillas `> 164` de `lv9`) → cierra **Fuego `10/10`**.
-2. Si `fuego_lv10` sale bien y hay capacidad, iniciar la cola de **17 Zonas de Cría dedicadas (`480×160` WebP)** con **`public/breeding/bicho.webp`** (plantilla validada de `public/breeding/fuego.webp`: corral central ~76 % con 1/4 nido + 3/4 patio y márgenes laterales temáticos de bosque/troncos/telarañas ~12 % a cada lado).
+2. Si `fuego_lv10` sale bien y hay capacidad, iniciar la cola de **17 Zonas de Cría dedicadas (`480×160` WebP)** con **`public/breeding/bicho.webp`** (plantilla validada de `public/breeding/fuego.webp`).
 
 ---
 
 ### Reglas y Validación
 - No cambiar `saveVersion: 2`.
-- Actualizar tests unitarios existentes en `tests/engine/breedingEngine.test.ts`, `tests/engine/economyAndSimulation.test.ts`, `tests/engine/rebalanceAndEggShop.test.ts`, `tests/engine/incubationAndEvolution.test.ts` y añadir tests explícitos para:
-  - Herencia Gen 9 (`3` IVs sin Lazo / `5` IVs con Lazo + aleatorios `0..31`).
-  - Naturaleza `20/20/60` (`50/50` con Piedra Eterna) y Habilidad `40/40/20` (`40/60` Ditto).
-  - PE `0` pasivo y recompensas exactas `1 / 10 / 10 / 21`.
-  - Huevo huérfano (zona vaciada o cambiada a otra especie) enviado automáticamente a hábitat compatible.
+- Añadir tests unitarios en `tests/engine/breedingEngine.test.ts` verificando `getOrderedGlobalBreedingZones(state)`:
+  - Agrupación estricta en 3 bloques (`atención` → `activas sin atención` → `vacías`).
+  - Respeto estricto al orden personalizado de hábitats (`state.habitatOrder`) y desempate por índice de zona dentro de cada hábitat.
+  - Exclusión de hábitats bloqueados.
 - Validar con `npm.cmd run lint`, `npx.cmd vitest run --no-file-parallelism` y `npm.cmd run build`.
