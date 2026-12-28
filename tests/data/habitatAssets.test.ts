@@ -141,15 +141,15 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
 
     const fuegoLv1Url = getHabitatBackdropUrl('fuego', 'lv1');
     const fuegoT1Url = getHabitatBackdropUrl('fuego', 't1');
-    const fuegoT2Url = getHabitatBackdropUrl('fuego', 't2');
+    const fuegoLv6Url = getHabitatBackdropUrl('fuego', 'lv6');
     const fuegoBaseUrl = getHabitatBackdropUrl('fuego', null);
     expect(fuegoLv1Url).toContain(`/habitats/fuego_lv1.webp?v=${HABITAT_BACKDROP_VERSION}`);
     expect(fuegoT1Url).toContain(`/habitats/fuego_t1.webp?v=${HABITAT_BACKDROP_VERSION}`);
-    expect(fuegoT2Url).toContain(`/habitats/fuego_t2.webp?v=${HABITAT_BACKDROP_VERSION}`);
+    expect(fuegoLv6Url).toContain(`/habitats/fuego_lv6.webp?v=${HABITAT_BACKDROP_VERSION}`);
     expect(fuegoBaseUrl).toContain(`/habitats/fuego.webp?v=${HABITAT_BACKDROP_VERSION}`);
     expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoLv1Url)).toBe(true);
     expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoT1Url)).toBe(true);
-    expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoT2Url)).toBe(true);
+    expect(/\/habitats\/[a-z0-9_-]+\.(?:webp|png)(?:\?.*)?$/i.test(fuegoLv6Url)).toBe(true);
 
     const breedingUrl = getBreedingBackdropUrl('fuego');
     expect(breedingUrl).toContain(`/breeding/fuego.webp?v=${BREEDING_BACKDROP_VERSION}`);
@@ -166,8 +166,11 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     expect(resolveHabitatVisualVariant('fuego', 4)?.fileSuffix).toBe('t1');
     expect(resolveHabitatVisualVariant('fuego', 5)?.fileSuffix).toBe('lv5');
     expect(getHabitatCanvasDimensions('fuego', 5)).toEqual({ width: 544, height: 272 });
-    expect(resolveHabitatVisualVariant('fuego', 6)?.fileSuffix).toBe('t2');
+    expect(resolveHabitatVisualVariant('fuego', 6)?.fileSuffix).toBe('lv6');
+    expect(getHabitatCanvasDimensions('fuego', 6)).toEqual({ width: 576, height: 288 });
     expect(resolveHabitatVisualVariant('fuego', 7)).toBeNull();
+    expect(resolveHabitatVisualVariant('fuego', 8)?.fileSuffix).toBe('lv8');
+    expect(getHabitatCanvasDimensions('fuego', 8)).toEqual({ width: 672, height: 336 });
     expect(resolveHabitatVisualVariant('fuego')).toBeNull();
     expect(resolveHabitatVisualVariant('planta', 1)?.fileSuffix).toBe('t1');
     expect(resolveHabitatVisualVariant('planta', 4)).toBeNull();
@@ -239,20 +242,22 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
       }
     }
 
-    // Progresión estricta de área caminable: lv1 < lv2 < lv3 < t1 < lv5 < t2 < base en Fuego y t1 < base en Planta
+    // Progresión estricta de área caminable: lv1 < lv2 < lv3 < t1 < lv5 < lv6 < base < lv8 en Fuego y t1 < base en Planta
     const lv1 = getIllustratedCollisionMask('fuego', 'lv1')!;
     const lv2 = getIllustratedCollisionMask('fuego', 'lv2')!;
     const lv3 = getIllustratedCollisionMask('fuego', 'lv3')!;
     const t1 = getIllustratedCollisionMask('fuego', 't1')!;
     const lv5 = getIllustratedCollisionMask('fuego', 'lv5')!;
-    const t2 = getIllustratedCollisionMask('fuego', 't2')!;
+    const lv6 = getIllustratedCollisionMask('fuego', 'lv6')!;
     const base = getIllustratedCollisionMask('fuego')!;
+    const lv8 = getIllustratedCollisionMask('fuego', 'lv8')!;
     expect(lv1.walkable.length).toBeLessThan(lv2.walkable.length);
     expect(lv2.walkable.length).toBeLessThan(lv3.walkable.length);
     expect(lv3.walkable.length).toBeLessThan(t1.walkable.length);
     expect(t1.walkable.length).toBeLessThan(lv5.walkable.length);
-    expect(lv5.walkable.length).toBeLessThan(t2.walkable.length);
-    expect(t2.walkable.length).toBeLessThan(base.walkable.length);
+    expect(lv5.walkable.length).toBeLessThan(lv6.walkable.length);
+    expect(lv6.walkable.length).toBeLessThan(base.walkable.length);
+    expect(base.walkable.length).toBeLessThan(lv8.walkable.length);
 
     const plantaT1 = getIllustratedCollisionMask('planta', 't1')!;
     const plantaBase = getIllustratedCollisionMask('planta')!;
