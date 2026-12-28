@@ -365,3 +365,50 @@ export function RunBootIcon({ size = 18, className, style }: PixelIconProps) {
     </svg>
   );
 }
+
+/** Candado metálico pixel-art (sustituye 🔒 en zonas/regiones bloqueadas) */
+export function LockIcon({ size = 14, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Arco superior */}
+      <rect x="5" y="1" width="6" height="1" fill="#101820" />
+      <rect x="4" y="2" width="2" height="5" fill="#101820" />
+      <rect x="10" y="2" width="2" height="5" fill="#101820" />
+      <rect x="5" y="2" width="6" height="1" fill="#cbd5e1" />
+      <rect x="5" y="3" width="1" height="4" fill="#94a3b8" />
+      <rect x="10" y="3" width="1" height="4" fill="#94a3b8" />
+      {/* Cuerpo dorado */}
+      <rect x="2" y="6" width="12" height="9" fill="#101820" />
+      <rect x="3" y="7" width="10" height="7" fill="#e5a935" />
+      <rect x="3" y="7" width="10" height="2" fill="#fde073" />
+      <rect x="3" y="12" width="10" height="2" fill="#b87b16" />
+      {/* Cerradura */}
+      <rect x="7" y="9" width="2" height="2" fill="#101820" />
+      <rect x="7" y="11" width="2" height="2" fill="#291d08" />
+    </svg>
+  );
+}
+
+/** Corona pixel-art para Legendarios (sustituye ♛ en Expediciones) */
+export function CrownIcon({ size = 14, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Puntas */}
+      <rect x="1" y="4" width="2" height="2" fill="#101820" />
+      <rect x="7" y="2" width="2" height="3" fill="#101820" />
+      <rect x="13" y="4" width="2" height="2" fill="#101820" />
+      {/* Base contorno */}
+      <rect x="2" y="5" width="12" height="8" fill="#101820" />
+      {/* Cuerpo corona */}
+      <rect x="2" y="5" width="1" height="6" fill="#facc15" />
+      <rect x="7" y="3" width="2" height="8" fill="#facc15" />
+      <rect x="13" y="5" width="1" height="6" fill="#facc15" />
+      <rect x="3" y="7" width="10" height="5" fill="#eab308" />
+      <rect x="3" y="10" width="10" height="2" fill="#ca8a04" />
+      {/* Gemas */}
+      <rect x="4" y="8" width="2" height="2" fill="#e879f9" />
+      <rect x="7" y="7" width="2" height="2" fill="#ffffff" />
+      <rect x="10" y="8" width="2" height="2" fill="#e879f9" />
+    </svg>
+  );
+}

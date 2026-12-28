@@ -27,6 +27,7 @@ import {
 import type { GameStore } from '../store/gameStore';
 import type { HabitatId, PokemonInstance, SaveState } from '../types';
 import { formatMoney, formatSpeciesNumber } from '../utils/formatters';
+import { ExpeditionZoneIcon } from './ExpeditionIcons';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
 import { TypeIcon } from './TypeIcon';
@@ -780,8 +781,9 @@ export function SpeciesDetailSheet({
                     </h3>
                     <p className="mt-0.5 text-[11px] text-slate-300">
                       Zona recomendada:{' '}
-                      <strong className="text-white">
-                        {mateSearchInfo.zone.icon} {mateSearchInfo.zone.name}
+                      <strong className="inline-flex items-center gap-1 text-white">
+                        <ExpeditionZoneIcon icon={mateSearchInfo.zone.icon} size={14} />
+                        <span>{mateSearchInfo.zone.name}</span>
                       </strong>
                       {mateSearchInfo.isCapturedOriginZone ? ' (Zona de captura)' : ''} · Entrada:{' '}
                       <strong className="text-amber-300">

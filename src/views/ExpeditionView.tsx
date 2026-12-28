@@ -19,7 +19,16 @@ import type { GameStore } from '../store/gameStore';
 import type { SaveState } from '../types';
 import { formatDuration, formatMoney } from '../utils/formatters';
 import { CaptureScene } from '../components/CaptureScene';
-import { CompassMapIcon, TicketIcon } from '../components/PixelIcons';
+import {
+  ExpeditionZoneIcon,
+  RegionEmblemIcon,
+} from '../components/ExpeditionIcons';
+import {
+  CompassMapIcon,
+  CrownIcon,
+  LockIcon,
+  TicketIcon,
+} from '../components/PixelIcons';
 
 interface ExpeditionViewProps {
   state: SaveState;
@@ -127,10 +136,10 @@ export function ExpeditionView({
                 }`}
               >
                 <span
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-lg"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10"
                   style={{ backgroundColor: `${region.accentColor}26` }}
                 >
-                  {region.icon}
+                  <RegionEmblemIcon regionId={region.id} size={22} />
                 </span>
                 <div className="min-w-24">
                   <div className="flex items-center gap-1.5">
@@ -138,8 +147,8 @@ export function ExpeditionView({
                       {region.name}
                     </span>
                     {!unlocked ? (
-                      <span className="text-[10px] text-slate-400" aria-label="Bloqueada">
-                        🔒
+                      <span className="inline-flex items-center" aria-label="Bloqueada">
+                        <LockIcon size={12} />
                       </span>
                     ) : progress.completed ? (
                       <span className="rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-bold text-emerald-300">
@@ -166,10 +175,10 @@ export function ExpeditionView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-xl"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10"
               style={{ backgroundColor: `${selectedRegionEntry.region.accentColor}26` }}
             >
-              {selectedRegionEntry.region.icon}
+              <RegionEmblemIcon regionId={selectedRegionEntry.region.id} size={24} />
             </span>
             <div>
               <h3 className="text-sm font-bold text-white">
@@ -201,8 +210,9 @@ export function ExpeditionView({
         </div>
 
         {lockReason && (
-          <div className="mt-3 rounded-xl border border-amber-500/35 bg-amber-950/25 px-3.5 py-2.5 text-xs font-medium text-amber-200">
-            🔒 {lockReason}
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-950/25 px-3.5 py-2.5 text-xs font-medium text-amber-200">
+            <LockIcon size={14} />
+            <span>{lockReason}</span>
           </div>
         )}
       </div>
@@ -245,11 +255,11 @@ export function ExpeditionView({
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xl"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10"
                   style={{ backgroundColor: `${zone.accentColor}26` }}
                   aria-hidden="true"
                 >
-                  {zone.icon}
+                  <ExpeditionZoneIcon icon={zone.icon} size={22} />
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -257,8 +267,8 @@ export function ExpeditionView({
                       {zone.zoneLabel}
                     </h4>
                     {!selectedRegionEntry.unlocked && (
-                      <span className="text-[11px] text-amber-300" aria-label="Bloqueada">
-                        🔒
+                      <span className="inline-flex items-center" aria-label="Bloqueada">
+                        <LockIcon size={12} />
                       </span>
                     )}
                     {isCompleted && (
@@ -277,16 +287,18 @@ export function ExpeditionView({
                     </span>
                     {totalLegendaries > 0 && (
                       <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                           pendingLegendaries.length > 0
                             ? 'bg-fuchsia-500/20 text-fuchsia-200'
                             : 'bg-emerald-500/15 text-emerald-300'
                         }`}
                       >
-                        ♛{' '}
-                        {pendingLegendaries.length > 0
-                          ? `${pendingLegendaries.length}`
-                          : '✓'}
+                        <CrownIcon size={11} />
+                        <span>
+                          {pendingLegendaries.length > 0
+                            ? `${pendingLegendaries.length}`
+                            : '✓'}
+                        </span>
                       </span>
                     )}
                   </div>
