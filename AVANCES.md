@@ -1875,3 +1875,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - Ajuste `v0.69.1` integrado en `main` (`eslint` 0/0, `vitest` 21 suites / 156 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). Siguiente hito planificado: **Paso 69.0** (`pasos/paso_69.md`).
+
+
+---
+
+## [v0.70.0] - Paso 69.0: Hábitats Progresivos Nv. 1 (Bicho y Planta + Regla Oficial 18 × 10)
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Fijada oficialmente en `PLAN_DE_ACCION.md` la **regla `18 × 10` idéntica a `fuego`** para todos los hábitats (`Nv. 1` `384×192` → `Nv. 10` `768×384`, con nombre propio por nivel y máscara conexa `24×12`), retirando la excepción de `planta_t1.webp` como `Nv. 1`.
+- Generados 1 a 1 estilo Pokémon SoulSilver, recortados a `768×384` WebP e integrados los 2 primeros mapas `Nv. 1` nuevos (cerrando **`3/18`** junto a `fuego_lv1`):
+  - `public/habitats/bicho_lv1.webp` (`107,8 KB`) — ***Rincón de los Insectos*** (`384×192`, `minLevel: 1, maxLevel: 1`, `48` casillas caminables conexas).
+  - `public/habitats/planta_lv1.webp` (`108,9 KB`) — ***Claro Esmeralda*** (`384×192`, `minLevel: 1, maxLevel: 1`, `42` casillas caminables conexas).
+- Recolocado `planta_t1.webp` a **`Nv. 4`** (`minLevel: 4, maxLevel: 4`, `512×256`, ***Senda Esmeralda***, `73` casillas), replicando 1:1 la estructura de `fuego_t1.webp`.
+- Pospuestos `agua_lv1`..`veneno_lv1` al Paso 70.0 al agotarse temporalmente la cuota de `gemini-nano-banana-3` (`HTTP 429 RESOURCE_EXHAUSTED`, sin reintentos).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Colisiones y nombres por nivel (`src/data/habitatCollisions.ts`):** añadidas `BICHO_LV1_MASK` y `PLANTA_LV1_MASK` calibradas visualmente sobre rejilla `24×12`, registradas en `ILLUSTRATED_LEVEL_VARIANTS` con `canvasWidth: 384, canvasHeight: 192`, y actualizada la entrada `planta/t1` a `Nv. 4` (`512×256`).
+- **Tests (`tests/data/habitatAssets.test.ts`):** ampliadas las aserciones de resolución de variantes (`bicho` Nv. 1/2, `planta` Nv. 1/2/4/5), progresión estricta de casillas caminables (`bicho_lv1 < bicho`, `planta_lv1 < planta_t1 < planta`), conectividad BFS y `getHabitatDisplayName`.
+
+### 3. Resultado Operativo
+- El Paso 69 queda cerrado y fusionado en `main` en `v0.70.0` (`eslint` 0/0, `vitest` 21 suites / 156 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 70.0** (`pasos/paso_70.md`).

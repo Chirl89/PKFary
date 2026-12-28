@@ -176,8 +176,15 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     expect(resolveHabitatVisualVariant('fuego', 10)?.fileSuffix).toBe('lv10');
     expect(getHabitatCanvasDimensions('fuego', 10)).toEqual({ width: 768, height: 384 });
     expect(resolveHabitatVisualVariant('fuego')).toBeNull();
-    expect(resolveHabitatVisualVariant('planta', 1)?.fileSuffix).toBe('t1');
-    expect(resolveHabitatVisualVariant('planta', 4)).toBeNull();
+    expect(resolveHabitatVisualVariant('bicho', 1)?.fileSuffix).toBe('lv1');
+    expect(getHabitatCanvasDimensions('bicho', 1)).toEqual({ width: 384, height: 192 });
+    expect(resolveHabitatVisualVariant('bicho', 2)).toBeNull();
+    expect(resolveHabitatVisualVariant('planta', 1)?.fileSuffix).toBe('lv1');
+    expect(getHabitatCanvasDimensions('planta', 1)).toEqual({ width: 384, height: 192 });
+    expect(resolveHabitatVisualVariant('planta', 2)).toBeNull();
+    expect(resolveHabitatVisualVariant('planta', 4)?.fileSuffix).toBe('t1');
+    expect(getHabitatCanvasDimensions('planta', 4)).toEqual({ width: 512, height: 256 });
+    expect(resolveHabitatVisualVariant('planta', 5)).toBeNull();
     expect(resolveHabitatVisualVariant('agua', 1)).toBeNull();
 
     const baseHashes = new Set<string>();
@@ -267,8 +274,14 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     expect(lv8.walkable.length).toBeLessThan(lv9.walkable.length);
     expect(lv9.walkable.length).toBeLessThan(lv10.walkable.length);
 
+    const bichoLv1 = getIllustratedCollisionMask('bicho', 'lv1')!;
+    const bichoBase = getIllustratedCollisionMask('bicho')!;
+    expect(bichoLv1.walkable.length).toBeLessThan(bichoBase.walkable.length);
+
+    const plantaLv1 = getIllustratedCollisionMask('planta', 'lv1')!;
     const plantaT1 = getIllustratedCollisionMask('planta', 't1')!;
     const plantaBase = getIllustratedCollisionMask('planta')!;
+    expect(plantaLv1.walkable.length).toBeLessThan(plantaT1.walkable.length);
     expect(plantaT1.walkable.length).toBeLessThan(plantaBase.walkable.length);
   });
 
@@ -366,7 +379,11 @@ describe('Recorte SoulSilver 1:1 y temas diegéticos de Zona de Cría (18/18)', 
 
     // Sin nivel o en biomas sin nombre por nivel, usa el nombre base
     expect(getHabitatDisplayName('fuego')).toBe('Caldera Volcánica');
-    expect(getHabitatDisplayName('planta', 1)).toBe('Bosque Esmeralda');
+    expect(getHabitatDisplayName('bicho', 1)).toBe('Rincón de los Insectos');
+    expect(getHabitatDisplayName('bicho', 2)).toBe('Claro de los Insectos');
+    expect(getHabitatDisplayName('planta', 1)).toBe('Claro Esmeralda');
+    expect(getHabitatDisplayName('planta', 4)).toBe('Senda Esmeralda');
+    expect(getHabitatDisplayName('planta', 7)).toBe('Bosque Esmeralda');
     expect(getHabitatDisplayName('agua', 10)).toBe('Lago Cristalino');
   });
 });
