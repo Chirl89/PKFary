@@ -546,3 +546,10 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Asumir siempre `72 B` en `decode_nclr`, usar el índice `1348` de `forms_list.txt` para Basculin Raya Blanca, y apagar las animaciones de `CaptureScene` bajo `prefers-reduced-motion: reduce`.
   - *Causa técnica:* En `hg-engine` las formas adicionales desplazan algunos índices entre `pkm_names_dump.txt` y `a/0/0/4`, y Windows activa `prefers-reduced-motion: reduce` cuando se reducen efectos de escritorio.
   - *Solución Definitiva Comprobada:* Usar desencriptado LCG Gen 4 hacia delante (`seed = w[0]`, `0x41C64E6D` + `0x6073`), padding seguro en `decode_nclr` si `off + 2 > len(data)`, fallback `front_male -> front_female`, validación visual en hoja de contacto de las 27 formas regionales (`"550_hisui": 1198`), y mantener activas las animaciones de combate/captura ofreciendo en su lugar **toque en escena para saltar al instante** (persistiendo siempre el resultado en el motor antes de animar).
+
+
+* **Generación 1-a-1 sin refinamientos internos ante picos `HTTP 503` y uso de `py` en Windows (Paso 57):**
+  - *Problema:* El subagente `image-generator` intentó por iniciativa propia una 2.ª pasada de refinamiento tras generar `fuego_lv6`, consumiendo capacidad innecesaria justo cuando `gemini-nano-banana-3` sufría picos intermitentes de `HTTP 503 UNAVAILABLE`; además, invocar `python` directamente en Windows PowerShell dispara el alias de Microsoft Store.
+  - *Intento preliminar / fallo:* Lanzar `python` en lugar de `py` y no restringir explícitamente a una única generación por llamada al `image-generator`.
+  - *Causa técnica:* Alias de Windows Apps sobre `python.exe` y reintentos/refinamientos implícitos del subagente sobre un backend con capacidad justa.
+  - *Solución Definitiva Comprobada:* Usar siempre `py` (Python Launcher) en Windows para scripts de procesamiento Pillow, e incluir explícitamente en el prompt del `image-generator` *"Generate ONE single image (do NOT run a second refinement generation)"*, integrando y cerrando en `main` cada micro-lote completado si aparece `HTTP 503`.

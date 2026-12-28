@@ -1,6 +1,6 @@
 # Paso 57.0 — Completar Escalera Visual `Nv. 1–10` de Fuego (`Nv. 6, 8, 9, 10`) y Resto de Biomas + Zonas de Cría SoulSilver
 
-* **Estado:** Pendiente (aplazado desde Paso 56 por límite temporal de cuota de generación de imágenes; listo para revisión con `siguiente paso` y ejecución por micro-lotes tras `"procede"`)
+* **Estado:** Implementado y congelado en `v0.58.0` (`fuego_lv6` y `fuego_lv8` completados y fusionados en `main`; `fuego_lv9`, `fuego_lv10` y resto de biomas pasan al **Paso 58.0** por `HTTP 503 UNAVAILABLE` en `gemini-nano-banana-3`)
 * **Rama prevista:** `paso-57` (desde `main` `v0.57.0`)
 * **Nivel de Complejidad:** Media-Alta (generación secuencial controlada por micro-lotes respetando cuotas y capacidad de `image-generator`, conversión `768×384` / `480×160` WebP y calibración visual de máscaras `24×12` y límites de corral)
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5 / Gemini 4 Neon + Image Generator**

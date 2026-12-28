@@ -1519,3 +1519,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 56 queda cerrado y fusionado en `main` en `v0.57.0` (`eslint` 0/0, `vitest` 139/139 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 57.0** (`pasos/paso_57.md`).
+
+
+---
+
+## [v0.58.0] - Paso 57.0: Escalera Visual de Fuego (`Nv. 6` y `Nv. 8`) y Retirada de `fuego_t2`
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (`fuego_lv9`, `fuego_lv10` y resto de biomas/zonas de cría pasan al **Paso 58.0** tras `HTTP 503 UNAVAILABLE` en `gemini-nano-banana-3`)
+
+### 1. Qué se ha hecho
+- Generados, convertidos a `768×384` WebP y calibrados con máscaras conexas `24×12` dos nuevos escalones de la escalera visual `Nv. 1–10` de **Fuego**, elevando la cobertura a **`8/10` niveles únicos**:
+  - `public/habitats/fuego_lv6.webp` (`Nv. 6`, `576×288`, `132` casillas, `71,8 KB`): *Plaza volcánica* octogonal adoquinada con entrada inferior y 2 pozas de lava en los flancos izquierdo y derecho, sustituyendo y retirando el provisional `public/habitats/fuego_t2.webp`.
+  - `public/habitats/fuego_lv8.webp` (`Nv. 8`, `672×336`, `156` casillas, `59,3 KB`): *Cruce de magma* con calzada en cruz, plaza central y 4 pozas de lava en las esquinas.
+- Mantenido el fallback limpio al mapa base `fuego.webp` (`640×320`) para `Nv. 9` y `Nv. 10` hasta completarlos en el Paso 58.0.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Variantes y máscaras (`src/data/habitatCollisions.ts`):**
+  - Sustituida `FUEGO_T2_MASK` (`fileSuffix: 't2'`) por `FUEGO_LV6_MASK` (`fileSuffix: 'lv6'`, `576×288`, `132` casillas) y añadida `FUEGO_LV8_MASK` (`fileSuffix: 'lv8'`, `672×336`, `156` casillas) en `ILLUSTRATED_LEVEL_VARIANTS.fuego`.
+- **Tests (`tests/data/habitatAssets.test.ts`):**
+  - Actualizada la validación de URLs, dimensiones y progresión estricta de área caminable `lv1 (52) < lv2 (89) < lv3 (100) < t1 (106) < lv5 (125) < lv6 (132) < base (142) < lv8 (156)` (**139/139** en Vitest).
+
+### 3. Resultado Operativo
+- El Paso 57 queda cerrado y fusionado en `main` en `v0.58.0` (`eslint` 0/0, `vitest` 139/139 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 58.0** (`pasos/paso_58.md`).
