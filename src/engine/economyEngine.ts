@@ -42,8 +42,8 @@ import { getHabitatIncomeMultiplier } from './habitatEngine';
 import {
   calculateGeneticScore,
   calculateIvTotal,
-  isBestAbility,
-  isBestNature,
+  isBestAbilityForEvaluation,
+  isBestNatureForEvaluation,
   isPerfectPokemon,
 } from './pokemonFactory';
 import { defaultRng, pickRandom, type Rng } from './rng';
@@ -350,8 +350,8 @@ export function calculateVisitorCaptureReward(
   const levelMultiplier = 1 + (Math.min(pokemon.level, 100) / 100) * 0.5;
   const ivRatio = calculateIvTotal(pokemon.ivs) / MAX_IV_TOTAL;
   const ivMultiplier = 1 + ivRatio * 0.5;
-  const natureMultiplier = isBestNature(species, pokemon.nature) ? 1.15 : 1.0;
-  const abilityMultiplier = isBestAbility(species, pokemon.ability) ? 1.15 : 1.0;
+  const natureMultiplier = isBestNatureForEvaluation(pokemon) ? 1.15 : 1.0;
+  const abilityMultiplier = isBestAbilityForEvaluation(pokemon) ? 1.15 : 1.0;
   const shinyMultiplier = pokemon.isShiny ? 2.0 : 1.0;
 
   const rawMoney =

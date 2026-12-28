@@ -368,6 +368,7 @@ export function useCloudSync(
           void executePush();
         }
       } else if (document.visibilityState === 'visible') {
+        if (syncInFlightRef.current) return;
         reconciledRef.current = false;
         void runSync(true);
       }
@@ -380,7 +381,7 @@ export function useCloudSync(
     };
 
     const handleOnline = () => {
-      if (!hasConflictRef.current) {
+      if (!hasConflictRef.current && !syncInFlightRef.current) {
         reconciledRef.current = false;
         void runSync(true);
       }
@@ -388,6 +389,7 @@ export function useCloudSync(
 
     const handleFocus = () => {
       if (hasConflictRef.current || document.visibilityState !== 'visible') return;
+      if (syncInFlightRef.current) return;
       const now = Date.now();
       if (now - lastFocusSyncAtRef.current < FOCUS_SYNC_COOLDOWN_MS) return;
       lastFocusSyncAtRef.current = now;

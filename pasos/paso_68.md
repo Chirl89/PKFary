@@ -1,7 +1,7 @@
 # Paso 68.0 — Visitantes Especiales / Siguiente Prioridad de Gameplay (+ micro-lote arte)
 
 * **Estado:** Pendiente (listo para debate con Carlos con `siguiente paso` y ejecución en rama `paso-68` tras `"procede"`)
-* **Rama prevista:** `paso-68` (desde `main` `v0.68.0`)
+* **Rama prevista:** `paso-68` (desde `main` `v0.68.1`)
 * **Nivel de Complejidad:** Media-Alta (a concretar alcance exacto con Carlos antes de `"procede"`)
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (con `image-generator` para el micro-lote final)
 
@@ -10,7 +10,7 @@
 ## Prompt Autocontenido para el Siguiente Agente
 
 ### Contexto
-PKFary está en `v0.68.0` (`main`, `eslint` 0/0, `vitest` 148/148, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
+PKFary está en `v0.68.1` (`main`, `eslint` 0/0, `vitest` 155/155, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`, tras auditoría integral de motor, Cloud Sync, UI/Gamepad y tests).
 En el **Paso 67.0** se retiró el bloque de **Hábitats activos** (`15` pts) de la Felicidad del Safari en `src/engine/constants.ts`, `src/engine/economyEngine.ts` y `src/components/SafariHeader.tsx` (dado que los hábitats activos ya aportan variedad de entrenadores especialistas), redistribuyendo los `100` puntos en **`30` Población exhibida / `40` Variedad global / `20` Calidad genética media / `10` Especiales** (`0/100` en Safari vacío e invariancia al desbloquear hábitats vacíos).
 
 Además se integraron las Zonas de Cría dedicadas `public/breeding/lucha.webp` y `public/breeding/psiquico.webp` (`12/18` completadas: `fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`).

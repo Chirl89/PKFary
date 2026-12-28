@@ -914,6 +914,15 @@ export function assignPokemonToBreedingZone(
     }
   }
 
+  // No-op: si el Pokémon ya ocupa exactamente el mismo rol en esta misma Zona de Cría,
+  // evitamos desvincularlo y reiniciar afinidad/progreso innecesariamente.
+  if (
+    (role === 'breeder' && initialZone.breederUids.includes(pokemonUid)) ||
+    (role === 'queue' && initialZone.queueUids.includes(pokemonUid))
+  ) {
+    return { ok: true, state };
+  }
+
   // Si se mueve dentro de la MISMA Zona de Cría (pareja <-> cola), conservamos sus objetos equipados
   // incluso si era el último Pokémon de la zona (la zona no queda vacía).
   const isSameZone =
@@ -1128,10 +1137,14 @@ export function replaceBreederInBreedingZone(
     return { ok: false, error: 'Reproductor no encontrado.' };
   }
   const isReplacedDitto = Boolean(getSpeciesById(replaced.speciesId)?.isDitto);
+  const preservedGroupId = zone.groupId;
+  const preservedEvolutionItemId = zone.equippedEvolutionItemId;
+  const preservedSpecialItemId = zone.equippedSpecialItemId;
+  const preservedLegacyItemId = zone.equippedItemId;
 
   // 1. Retiramos al sustituido temporalmente al PC
   const detached = detachPokemonFromAllZonesAndHabitats(state, replacedUid);
-  const stateWithRetired: SaveState = {
+  let stateWithRetired: SaveState = {
     ...detached,
     pokemon: detached.pokemon.map((p) =>
       p.uid === replacedUid
@@ -1139,6 +1152,40 @@ export function replaceBreederInBreedingZone(
         : p,
     ),
   };
+
+  // Si al retirar al sustituido la zona se quedó momentáneamente vacía, restauramos su equipamiento
+  // (y `groupId` si el candidato no es Ditto solitario) para no desequipar objetos durante el swap.
+  const zoneAfterDetach = findBreedingZone(stateWithRetired, habitatId, zoneId);
+  const candidate = stateWithRetired.pokemon.find((p) => p.uid === candidateUid);
+  const candidateIsDitto = Boolean(candidate && getSpeciesById(candidate.speciesId)?.isDitto);
+  if (
+    zoneAfterDetach &&
+    zoneAfterDetach.groupId === null &&
+    preservedGroupId !== null &&
+    (!candidateIsDitto || zoneAfterDetach.breederUids.length > 0)
+  ) {
+    const habAfterDetach = stateWithRetired.habitats[habitatId];
+    stateWithRetired = {
+      ...stateWithRetired,
+      habitats: {
+        ...stateWithRetired.habitats,
+        [habitatId]: {
+          ...habAfterDetach,
+          breedingZones: getHabitatBreedingZones(habAfterDetach).map((z) =>
+            z.id === zoneId
+              ? {
+                  ...z,
+                  groupId: preservedGroupId,
+                  equippedEvolutionItemId: preservedEvolutionItemId ?? null,
+                  equippedSpecialItemId: preservedSpecialItemId ?? null,
+                  equippedItemId: preservedLegacyItemId ?? null,
+                }
+              : z,
+          ),
+        },
+      },
+    };
+  }
 
   // 2. Asignamos al candidato al slot de pareja
   const assignedRes = assignPokemonToBreedingZone(
@@ -1623,16 +1670,38 @@ export function enforceAutoReleaseForBreedingZone(
   // 1) Si `autoReleaseFinalStageOnly` está activo y no es etapa final.
   // 2) Espera automática de evolución en doble tipo: si aún no es compatible con `habitatId`
   //    y todavía puede evolucionar (ej. Charmander creciendo en Volador).
-  const toDisplace = surplus.filter((mon) => {
-    if (forceDisplaceSet.has(mon.uid)) return true;
-    const sp = getSpeciesById(mon.speciesId);
-    if (!sp) return false;
-    if (effectiveSettings.autoReleaseFinalStageOnly && !sp.isFinalStage) return false;
-    if (!isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId) && !sp.isFinalStage) {
-      return false;
+  // 3) Protección universal de último macho (`♂`), última hembra (`♀`) o último sin género
+  //    de su línea protegida (`breeding` / `pc` / `evaluation`), igual para todas las especies.
+  const protectedGenderCounts = new Map<string, number>();
+  for (const mon of state.pokemon) {
+    if (mon.location !== 'breeding' && mon.location !== 'pc' && mon.location !== 'evaluation') {
+      continue;
     }
-    return true;
-  });
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp || sp.isDitto) continue;
+    const key = `${getPokemonGroupId(mon)}:${mon.gender ?? 'none'}`;
+    protectedGenderCounts.set(key, (protectedGenderCounts.get(key) ?? 0) + 1);
+  }
+
+  const toDisplace: PokemonInstance[] = [];
+  for (const mon of surplus) {
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp) continue;
+    const genderKey = `${getPokemonGroupId(mon)}:${mon.gender ?? 'none'}`;
+    const remainingOfGender = protectedGenderCounts.get(genderKey) ?? 0;
+    if (remainingOfGender <= 1) {
+      // Último macho / última hembra / último ejemplar sin género: nunca se autosuelta.
+      continue;
+    }
+    if (!forceDisplaceSet.has(mon.uid)) {
+      if (effectiveSettings.autoReleaseFinalStageOnly && !sp.isFinalStage) continue;
+      if (!isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId) && !sp.isFinalStage) {
+        continue;
+      }
+    }
+    protectedGenderCounts.set(genderKey, remainingOfGender - 1);
+    toDisplace.push(mon);
+  }
 
   if (toDisplace.length === 0) {
     return {
@@ -1928,6 +1997,7 @@ export function evaluateBreedingZoneStatus(
   const incubatorCap = habitat ? getHabitatIncubatorCount(habitat) : INITIAL_INCUBATORS_PER_HABITAT;
   const untouchableCount = queue.filter((m) => m.isShiny && !effectiveSettings.autoReleaseShinies).length;
   const waitingEvoCount = queue.filter((m) => {
+    if (m.isShiny && !effectiveSettings.autoReleaseShinies) return false;
     const sp = getSpeciesById(m.speciesId);
     return sp && !sp.isFinalStage;
   }).length;
@@ -2252,7 +2322,7 @@ export function getBreedingTargetsForPokemon(
   options?: { excludeZoneId?: string },
 ): HabitatBreedingTargets[] {
   const sp = getSpeciesById(pokemon.speciesId);
-  if (!sp || sp.isLegendary) return [];
+  if (!sp) return [];
 
   const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
   const result: HabitatBreedingTargets[] = [];

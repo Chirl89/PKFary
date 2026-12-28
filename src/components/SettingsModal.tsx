@@ -39,7 +39,11 @@ export function SettingsModal({
   if (!isOpen) return null;
 
   const effectiveTab: SettingsTab =
-    activeTab === 'dev' && !import.meta.env.DEV ? 'breeding' : activeTab;
+    cloudSync.conflict
+      ? 'account'
+      : activeTab === 'dev' && !import.meta.env.DEV
+        ? 'breeding'
+        : activeTab;
 
   function handleExport() {
     const exported = store.exportJson();
@@ -82,8 +86,12 @@ export function SettingsModal({
       aria-modal="true"
       data-focus-scope="modal"
       aria-label="Ajustes y guardado"
+      onClick={onClose}
     >
-      <div className="hgss-window max-h-[88dvh] w-full max-w-lg overflow-y-auto p-5">
+      <div
+        className="hgss-window max-h-[88dvh] w-full max-w-lg overflow-y-auto p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
             <h2 className="text-base font-bold text-white">Ajustes y Guardado</h2>

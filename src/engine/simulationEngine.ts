@@ -44,6 +44,7 @@ export function simulateTick(
   initialState: SaveState,
   dtSeconds: number,
   rng: Rng = defaultRng,
+  nowMs?: number,
 ): TickResult {
   if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) {
     return {
@@ -67,8 +68,11 @@ export function simulateTick(
   const wasClamped = dtSeconds > MAX_OFFLINE_DT_SECONDS;
   const elapsedSeconds = Math.min(dtSeconds, MAX_OFFLINE_DT_SECONDS);
 
+  const endTimeMs = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  const simStartMs = endTimeMs - elapsedSeconds * 1000;
   let state = initialState;
   let remaining = elapsedSeconds;
+  let simulatedOffsetSeconds = 0;
   let moneyEarned = 0;
   let entryFeesEarned = 0;
   let visitorsCount = 0;
@@ -83,6 +87,7 @@ export function simulateTick(
   while (remaining > 0) {
     const step = Math.min(remaining, SIMULATION_STEP_SECONDS);
     remaining -= step;
+    simulatedOffsetSeconds += step;
 
     // 1. Economía (visitas, entradas y capturas con Safari Balls)
     const eco = processEconomyTick(state, step, rng);
@@ -118,7 +123,8 @@ export function simulateTick(
     }
 
     // 5. Subida orgánica de nivel con curva progresiva y evoluciones
-    const evo = processLevelingAndEvolutionTick(state, step, rng);
+    const stepHour = new Date(simStartMs + simulatedOffsetSeconds * 1000).getHours();
+    const evo = processLevelingAndEvolutionTick(state, step, rng, stepHour);
     state = evo.state;
     if (evo.evolved.length > 0) {
       evolved.push(...evo.evolved);

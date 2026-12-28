@@ -230,7 +230,7 @@ export function SafariHeader({
 
       {showSatisfactionInfo && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-[#0a0f18]/80 p-4 pt-16"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-[#0a0f18]/80 p-4 pt-[calc(4rem+env(safe-area-inset-top))]"
           onClick={() => setShowSatisfactionInfo(false)}
         >
           <div

@@ -260,9 +260,15 @@ export function BreedingZoneScene({
     syncStaticBackdrop();
 
     let rafId = 0;
+    let isStopped = false;
     let lastTime = performance.now();
 
     const frame = (now: number) => {
+      if (isStopped) return;
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
 
@@ -384,9 +390,29 @@ export function BreedingZoneScene({
       rafId = window.requestAnimationFrame(frame);
     };
 
-    rafId = window.requestAnimationFrame(frame);
+    const handleVisibility = () => {
+      if (isStopped) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(frame);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(frame);
+    }
     return () => {
-      window.cancelAnimationFrame(rafId);
+      isStopped = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
       // Liberar textura GPU del canvas auxiliar al desmontar (iOS Safari)
       staticCanvas.width = 0;
       staticCanvas.height = 0;

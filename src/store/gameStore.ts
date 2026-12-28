@@ -596,7 +596,7 @@ export class GameStore {
       result.evolved.length > 0 ||
       result.visitorCaptures.length > 0
     ) {
-      this.persistNow();
+      this.persistNow({ passive: true });
       this.emitMutation('debounced', 'live_event', false);
     }
 
@@ -656,7 +656,7 @@ export class GameStore {
     };
     this.dirtySinceLastSave = true;
     this.cloudDirty = true;
-    this.persistNow();
+    this.persistNow({ passive: true });
     this.emit();
   };
 
@@ -1467,8 +1467,8 @@ export class GameStore {
     };
     let offlineSummary: OfflineSummary | null = null;
     let recentHatches: RecentHatchEvent[] = [];
-    let visitorReports = this.snapshot.visitorReports;
-    let unreadVisitorReportsCount = this.snapshot.unreadVisitorReportsCount;
+    let visitorReports: StoredVisitorReport[] = [];
+    let unreadVisitorReportsCount = 0;
 
     const elapsedSeconds = this.computeElapsedSecondsSince(remoteState.updatedAt);
     if (elapsedSeconds >= 2) {

@@ -350,11 +350,17 @@ export function PcHubView({
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
           {filteredGroups.map((group) => (
-            <button
+            <article
               key={group.groupId}
-              type="button"
+              tabIndex={0}
               onClick={() => onSelectFamily(group.groupId)}
-              className={`flex flex-col rounded-2xl border p-2.5 text-left transition hover:bg-slate-900 sm:gap-3 sm:p-3.5 ${
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  onSelectFamily(group.groupId);
+                }
+              }}
+              className={`flex cursor-pointer flex-col rounded-2xl border p-2.5 text-left transition hover:bg-slate-900 sm:gap-3 sm:p-3.5 ${
                 group.pendingEvoCount > 0
                   ? 'border-fuchsia-500/50 bg-slate-900/90 hover:border-fuchsia-400'
                   : 'border-slate-800 bg-slate-900/80 hover:border-emerald-500/50'
@@ -417,24 +423,16 @@ export function PcHubView({
                     {group.habitatCount}
                   </span>
                   {group.pcCount > 0 && group.groupId !== 132 && (
-                    <span
-                      role="button"
-                      tabIndex={0}
+                    <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         setSendToBreedingGroupId(group.groupId);
                       }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setSendToBreedingGroupId(group.groupId);
-                        }
-                      }}
                       className="rounded border border-indigo-400/50 bg-indigo-500/20 px-1.5 py-0.5 text-[9px] font-bold text-indigo-200"
                     >
                       🧬 Cría
-                    </span>
+                    </button>
                   )}
                 </div>
               </div>
@@ -518,30 +516,22 @@ export function PcHubView({
                   </div>
                   <div className="flex items-center gap-1.5">
                     {group.pcCount > 0 && group.groupId !== 132 && (
-                      <span
-                        role="button"
-                        tabIndex={0}
+                      <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSendToBreedingGroupId(group.groupId);
                         }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setSendToBreedingGroupId(group.groupId);
-                          }
-                        }}
                         className="rounded-lg border border-indigo-400/50 bg-indigo-500/20 px-2 py-0.5 text-[10px] font-bold text-indigo-200 hover:bg-indigo-500/35"
                       >
                         🧬 A Cría
-                      </span>
+                      </button>
                     )}
                     <span className="font-semibold text-emerald-300">Ver →</span>
                   </div>
                 </div>
               </div>
-            </button>
+            </article>
           ))}
         </div>
       )}

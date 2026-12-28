@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { getExpeditionZoneById } from '../data/expeditions';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
-import { getSpeciesById } from '../data/speciesCatalog';
+import { getSpeciesById, getSpeciesGroupId } from '../data/speciesCatalog';
 import {
   calculateCaptureChance,
   calculateFleeChance,
   getCompatibleHabitatIds,
+  getPokemonGroupId,
   POKEBALL_SPECS,
   type EncounterRarity,
   type ExpeditionSession,
@@ -28,7 +29,7 @@ import { TypeIcon } from './TypeIcon';
 interface CaptureSceneProps {
   state: SaveState;
   session: ExpeditionSession;
-  onAction: (action: SafariAction, ballId?: PokeballId) => void;
+  onAction: (action: SafariAction, ballId?: PokeballId) => boolean | void;
   onNextEncounter: () => void;
   onExit: () => void;
 }
@@ -175,12 +176,11 @@ export function CaptureScene({
     ? state.discoveredSpeciesIds.includes(species.id)
     : false;
 
-  const ownedFamilyPokemon = species
-    ? state.pokemon.filter((mon) => {
-        const sp = getSpeciesById(mon.speciesId);
-        return sp?.baseStageId === species.baseStageId;
-      })
-    : [];
+  const encounterGroupId = species ? getSpeciesGroupId(species.id) : null;
+  const ownedFamilyPokemon =
+    species && encounterGroupId !== null
+      ? state.pokemon.filter((mon) => getPokemonGroupId(mon) === encounterGroupId)
+      : [];
   const hasOwnedMale = ownedFamilyPokemon.some((mon) => mon.gender === 'M');
   const hasOwnedFemale = ownedFamilyPokemon.some((mon) => mon.gender === 'F');
   const hasCompletePair = hasOwnedMale && hasOwnedFemale;
@@ -319,7 +319,10 @@ export function CaptureScene({
       encounterUid: encounter.uid,
       prevTurns: encounter.turns,
     });
-    onAction('throw_ball', effectiveBallId);
+    const ok = onAction('throw_ball', effectiveBallId);
+    if (ok === false) {
+      setPendingThrow(null);
+    }
   };
 
   const handleThrowItem = (kind: 'bait' | 'mud') => {
