@@ -25,7 +25,6 @@ import {
   MAX_HABITAT_CAPTURE_HISTORY,
   MAX_IV_TOTAL,
   MIN_VISITOR_ARRIVAL_SECONDS,
-  SATISFACTION_HABITATS_CAP,
   SATISFACTION_POPULATION_CAP,
   SATISFACTION_SPECIALS_CAP,
   SATISFACTION_VARIETY_CAP,
@@ -90,7 +89,6 @@ export interface HabitatEconomyMetrics {
 }
 
 export interface SatisfactionBreakdown {
-  habitats: number;
   population: number;
   variety: number;
   quality: number;
@@ -632,20 +630,16 @@ export function calculateSafariEconomySnapshot(
   }
 
   const globalUniqueSpecies = globalSpecies.size;
-  const habitatsScore = Math.min(
-    15,
-    Math.round((unlockedHabitatsCount / SATISFACTION_HABITATS_CAP) * 15 * 10) / 10,
-  );
   const populationScore =
     totalExhibited > 0
       ? Math.min(
-          25,
+          30,
           Math.round(
             Math.sqrt(
               Math.min(totalExhibited, SATISFACTION_POPULATION_CAP) /
                 SATISFACTION_POPULATION_CAP,
             ) *
-              25 *
+              30 *
               10,
           ) / 10,
         )
@@ -653,13 +647,13 @@ export function calculateSafariEconomySnapshot(
   const varietyScore =
     globalUniqueSpecies > 0
       ? Math.min(
-          35,
+          40,
           Math.round(
             Math.sqrt(
               Math.min(globalUniqueSpecies, SATISFACTION_VARIETY_CAP) /
                 SATISFACTION_VARIETY_CAP,
             ) *
-              35 *
+              40 *
               10,
           ) / 10,
         )
@@ -667,8 +661,8 @@ export function calculateSafariEconomySnapshot(
   const qualityScore =
     totalExhibited > 0
       ? Math.min(
-          15,
-          Math.round((totalGeneticScore / totalExhibited / 180) * 15 * 10) / 10,
+          20,
+          Math.round((totalGeneticScore / totalExhibited / 180) * 20 * 10) / 10,
         )
       : 0;
   const specialsWeighted = legendaryExhibited * 3 + shinyExhibited;
@@ -691,13 +685,12 @@ export function calculateSafariEconomySnapshot(
     Math.min(
       100,
       Math.round(
-        (habitatsScore + populationScore + varietyScore + qualityScore + specialsScore) * 10,
+        (populationScore + varietyScore + qualityScore + specialsScore) * 10,
       ) / 10,
     ),
   );
 
   const satisfactionBreakdown: SatisfactionBreakdown = {
-    habitats: habitatsScore,
     population: populationScore,
     variety: varietyScore,
     quality: qualityScore,

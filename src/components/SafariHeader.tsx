@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { APP_VERSION } from '../persistence/localSaveRepository';
 import type { CloudSyncStatus } from '../persistence/cloudSaveRepository';
 import {
-  SATISFACTION_HABITATS_CAP,
   SATISFACTION_POPULATION_CAP,
   SATISFACTION_VARIETY_CAP,
   VISITOR_ENTRY_FEE_MAX,
@@ -264,18 +263,10 @@ export function SafariHeader({
             <div className="space-y-1.5 text-xs">
                 <div className="flex items-center justify-between text-slate-300">
                   <span>
-                    Hábitats activos ({economy.unlockedHabitatsCount}/{SATISFACTION_HABITATS_CAP})
-                  </span>
-                  <span className="font-mono font-bold text-white">
-                    +{economy.satisfactionBreakdown.habitats.toFixed(1)} / 15
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-slate-300">
-                  <span>
                     Población exhibida ({economy.totalExhibited}/{SATISFACTION_POPULATION_CAP})
                   </span>
                   <span className="font-mono font-bold text-emerald-300">
-                    +{economy.satisfactionBreakdown.population.toFixed(1)} / 25
+                    +{economy.satisfactionBreakdown.population.toFixed(1)} / 30
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-300">
@@ -283,13 +274,13 @@ export function SafariHeader({
                     Variedad global ({economy.globalUniqueSpecies}/{SATISFACTION_VARIETY_CAP} esp.)
                   </span>
                   <span className="font-mono font-bold text-sky-300">
-                    +{economy.satisfactionBreakdown.variety.toFixed(1)} / 35
+                    +{economy.satisfactionBreakdown.variety.toFixed(1)} / 40
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-300">
                   <span>Calidad genética media (IVs y ★)</span>
                   <span className="font-mono font-bold text-amber-300">
-                    +{economy.satisfactionBreakdown.quality.toFixed(1)} / 15
+                    +{economy.satisfactionBreakdown.quality.toFixed(1)} / 20
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-300">
