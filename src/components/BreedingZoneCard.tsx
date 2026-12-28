@@ -1,6 +1,11 @@
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById } from '../data/items';
 import {
+  getCrossSpeciesBreedingPair,
+  getSpeciesById,
+  getSpeciesGenderMode,
+} from '../data/speciesCatalog';
+import {
   evaluateBreedingZoneStatus,
   getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
@@ -53,6 +58,26 @@ export function BreedingZoneCard({
         state.discoveredSpeciesIds,
       )
     : null;
+  const missingMateLabel = (() => {
+    if (st.hasValidPair) return null;
+    if (st.breeders.length === 0) return 'Sin reproductores';
+    if (st.breeders.length === 1) {
+      const solo = st.breeders[0];
+      const soloSp = getSpeciesById(solo.speciesId);
+      if (soloSp?.isDitto) return 'Falta pareja';
+      if (solo.gender === null) return 'Falta Ditto';
+      if (soloSp) {
+        const gm = getSpeciesGenderMode(soloSp);
+        const hasCrossPair =
+          getCrossSpeciesBreedingPair(zone.groupId ?? soloSp.id) !== undefined;
+        if ((gm === 'male_only' || gm === 'female_only') && !hasCrossPair) {
+          return 'Falta Ditto';
+        }
+      }
+      return solo.gender === 'M' ? 'Falta ♀' : 'Falta ♂';
+    }
+    return null;
+  })();
 
   return (
     <button
@@ -160,6 +185,16 @@ export function BreedingZoneCard({
         {st.canCompletePair && (
           <span className="rounded-md bg-emerald-500/20 px-1.5 py-0.5 font-semibold text-emerald-200">
             💞 Completa pareja
+          </span>
+        )}
+        {st.phase === 'growing' && (
+          <span className="rounded-md bg-sky-500/20 px-1.5 py-0.5 font-semibold text-sky-200">
+            🌱 Creciendo
+          </span>
+        )}
+        {missingMateLabel && (
+          <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 font-semibold text-sky-200">
+            {missingMateLabel}
           </span>
         )}
         {st.phase === 'paused' && (

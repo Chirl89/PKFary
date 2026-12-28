@@ -51,6 +51,7 @@ export function App() {
   const { mode, gamepadConnected } = useInputMode();
 
   const [activeTab, setActiveTab] = useState<MainTab>('habitats');
+  const [lastNonBreedingTab, setLastNonBreedingTab] = useState<MainTab>('habitats');
   const [pcSubTab, setPcSubTab] = useState<'storage' | 'dex'>('storage');
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
   const [selectedExpeditionZoneId, setSelectedExpeditionZoneId] = useState<string | null>(null);
@@ -112,25 +113,53 @@ export function App() {
     expeditionModalOpen,
   ]);
 
+  const selectMainTab = useCallback((tab: MainTab) => {
+    setActiveTab(tab);
+    if (tab !== 'breeding') {
+      setLastNonBreedingTab(tab);
+    }
+  }, []);
+
+  const handleToggleBreeding = useCallback(() => {
+    setActiveTab((prev) => {
+      if (prev === 'breeding') {
+        return lastNonBreedingTab;
+      }
+      setLastNonBreedingTab(prev);
+      return 'breeding';
+    });
+  }, [lastNonBreedingTab]);
+
   const handleTabPrev = useCallback(() => {
     if (hasAnyModalOpen()) {
       return;
     }
     setActiveTab((prev) => {
-      const idx = MAIN_TAB_ORDER.indexOf(prev);
-      return MAIN_TAB_ORDER[(idx - 1 + MAIN_TAB_ORDER.length) % MAIN_TAB_ORDER.length];
+      const baseIdx =
+        prev === 'breeding'
+          ? Math.max(0, MAIN_TAB_ORDER.indexOf(lastNonBreedingTab))
+          : MAIN_TAB_ORDER.indexOf(prev);
+      const next =
+        MAIN_TAB_ORDER[(baseIdx - 1 + MAIN_TAB_ORDER.length) % MAIN_TAB_ORDER.length];
+      setLastNonBreedingTab(next);
+      return next;
     });
-  }, [hasAnyModalOpen]);
+  }, [hasAnyModalOpen, lastNonBreedingTab]);
 
   const handleTabNext = useCallback(() => {
     if (hasAnyModalOpen()) {
       return;
     }
     setActiveTab((prev) => {
-      const idx = MAIN_TAB_ORDER.indexOf(prev);
-      return MAIN_TAB_ORDER[(idx + 1) % MAIN_TAB_ORDER.length];
+      const baseIdx =
+        prev === 'breeding'
+          ? Math.max(0, MAIN_TAB_ORDER.indexOf(lastNonBreedingTab))
+          : MAIN_TAB_ORDER.indexOf(prev);
+      const next = MAIN_TAB_ORDER[(baseIdx + 1) % MAIN_TAB_ORDER.length];
+      setLastNonBreedingTab(next);
+      return next;
     });
-  }, [hasAnyModalOpen]);
+  }, [hasAnyModalOpen, lastNonBreedingTab]);
 
   const handleCancel = useCallback(() => {
     if (starterModalOpen) {
@@ -172,6 +201,10 @@ export function App() {
       }
       return;
     }
+    if (activeTab === 'breeding') {
+      setActiveTab(lastNonBreedingTab);
+      return;
+    }
     if (activeTab === 'expeditions' && activeExpedition) {
       store.exitExpedition();
     }
@@ -179,6 +212,7 @@ export function App() {
     activeExpedition,
     activeTab,
     expeditionModalOpen,
+    lastNonBreedingTab,
     needsStarterSelection,
     offlineModalOpen,
     starterModalOpen,
@@ -215,10 +249,10 @@ export function App() {
       setNewGameModalOpen(false);
       setSelectedFamilyId(null);
       setSelectedExpeditionZoneId(null);
-      setActiveTab('habitats');
+      selectMainTab('habitats');
       setHabitatViewResetKey((k) => k + 1);
     },
-    [store],
+    [selectMainTab, store],
   );
 
   const handleRequestNewGame = useCallback(() => {
@@ -236,23 +270,31 @@ export function App() {
       const ok = store.startExpedition(zoneId, options);
       if (ok) {
         setSelectedFamilyId(null);
-        setActiveTab('expeditions');
+        selectMainTab('expeditions');
       }
       return ok;
     },
-    [store],
+    [selectMainTab, store],
   );
 
   const handleGoToActiveExpedition = useCallback(() => {
     setSelectedFamilyId(null);
-    setActiveTab('expeditions');
-  }, []);
+    selectMainTab('expeditions');
+  }, [selectMainTab]);
 
-  const handleNavigateToBreedingZone = useCallback((habitatId: HabitatId, zoneId: string) => {
-    setSelectedFamilyId(null);
-    setPendingBreedingTarget({ habitatId, zoneId });
-    setActiveTab('breeding');
-  }, []);
+  const handleNavigateToBreedingZone = useCallback(
+    (habitatId: HabitatId, zoneId: string) => {
+      setSelectedFamilyId(null);
+      setPendingBreedingTarget({ habitatId, zoneId });
+      setActiveTab((prev) => {
+        if (prev !== 'breeding') {
+          setLastNonBreedingTab(prev);
+        }
+        return 'breeding';
+      });
+    },
+    [],
+  );
 
   const handleConsumeBreedingTarget = useCallback(() => {
     setPendingBreedingTarget(null);
@@ -322,22 +364,24 @@ export function App() {
         satisfaction={state.satisfaction}
         economy={economy}
         pendingEvolutionsCount={pendingEvolutionsCount}
+        breedingAttentionCount={habitatsAttentionCount}
+        isBreedingOpen={activeTab === 'breeding'}
         unreadVisitorReportsCount={unreadVisitorReportsCount}
         isOnline={isOnline}
         cloudSyncStatus={cloudSync.status}
         cloudSignedIn={cloudSync.user !== null}
+        onToggleBreeding={handleToggleBreeding}
         onOpenVisitorReport={handleOpenVisitorReport}
         onOpenSettings={() => setSettingsOpen(true)}
         onGoToPendingEvolutions={() => {
           setPcSubTab('storage');
-          setActiveTab('pc');
+          selectMainTab('pc');
         }}
       />
 
       <NavBar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        habitatsAttentionCount={habitatsAttentionCount}
+        onSelectTab={selectMainTab}
         hasActiveExpedition={activeExpedition !== null}
       />
 

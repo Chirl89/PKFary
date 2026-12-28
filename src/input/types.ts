@@ -38,7 +38,6 @@ export type MainTab =
 
 export const MAIN_TAB_ORDER: readonly MainTab[] = [
   'habitats',
-  'breeding',
   'expeditions',
   'pc',
   'shop',

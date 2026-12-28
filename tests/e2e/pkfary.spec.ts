@@ -20,9 +20,12 @@ test.describe('PKFary — Flujo E2E principal (v0.68)', () => {
     // 2. Carga inicial en el hábitat Planta
     await expect(page.getByText(/Planta|Pradera/i).first()).toBeVisible();
 
-    // 3. Navegación por teclado (]) hacia Zonas de Cría y luego Explorar
-    await page.keyboard.press(']');
+    // 3. Acceso rápido a Todas las Zonas de Cría desde el header (toggle) y navegación por teclado (]) hacia Explorar
+    const breedingHeaderBtn = page.getByRole('button', { name: /Todas las Zonas de Cría/i });
+    await breedingHeaderBtn.click();
     await expect(page.getByText(/Zonas de Cría/i).first()).toBeVisible();
+    await breedingHeaderBtn.click();
+    await expect(page.getByText(/Planta|Pradera/i).first()).toBeVisible();
 
     await page.keyboard.press(']');
     await expect(page.getByText('Bosque Verde')).toBeVisible();

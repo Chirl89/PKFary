@@ -432,4 +432,70 @@ describe('BreedingEngine: genética Gen 9 (3/5 IVs, Nat 20/20/60, Hab 40/40/20),
       'empty:agua:1',
     ]);
   });
+
+  it('clasifica en bucket inactive (Sin criar) zonas con un solo progenitor o con pre-evoluciones sin evolucionar', () => {
+    const rng = createSeededRng(6901);
+
+    // - Bicho zona 0: Butterfree ♂ + ♀ (active)
+    // - Bicho zona 1: Caterpie ♂ + Caterpie ♀ (inactive, phase === 'growing')
+    // - Fuego zona 0: Charizard ♂ solo sin cola (inactive, phase === 'idle')
+    // - Fuego zona 1: vacía (empty)
+    const bfM = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_m2', level: 20 }, rng);
+    const bfF = createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'bf_f2', level: 20 }, rng);
+    const catM = createPokemonInstance({ speciesId: 10, gender: 'M', uid: 'cat_m2', level: 5 }, rng);
+    const catF = createPokemonInstance({ speciesId: 10, gender: 'F', uid: 'cat_f2', level: 5 }, rng);
+    const charSolo = createPokemonInstance({ speciesId: 6, gender: 'M', uid: 'char_solo', level: 40 }, rng);
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 500_000,
+      pokemon: [bfM, bfF, catM, catF, charSolo],
+    };
+
+    const uFuego = unlockHabitat(state, 'fuego');
+    expect(uFuego.ok).toBe(true);
+    if (!uFuego.ok) return;
+    state = {
+      ...uFuego.state,
+      habitats: {
+        ...uFuego.state.habitats,
+        bicho: { ...uFuego.state.habitats.bicho, level: 2 },
+        fuego: { ...uFuego.state.habitats.fuego, level: 2 },
+      },
+      habitatOrder: ['bicho', 'fuego'],
+    };
+
+    for (const hId of ['bicho', 'fuego'] as const) {
+      const bought = buyHabitatBreedingZone(state, hId);
+      expect(bought.ok).toBe(true);
+      if (!bought.ok) return;
+      state = bought.state;
+    }
+
+    const bichoZones = getHabitatBreedingZones(state.habitats.bicho);
+    const fuegoZones = getHabitatBreedingZones(state.habitats.fuego);
+
+    for (const [hId, zId, uid] of [
+      ['bicho', bichoZones[0].id, 'bf_m2'],
+      ['bicho', bichoZones[0].id, 'bf_f2'],
+      ['bicho', bichoZones[1].id, 'cat_m2'],
+      ['bicho', bichoZones[1].id, 'cat_f2'],
+      ['fuego', fuegoZones[0].id, 'char_solo'],
+    ] as const) {
+      const r = assignPokemonToBreedingZone(state, hId, zId, uid, 'breeder');
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      state = r.state;
+    }
+
+    const ordered = getOrderedGlobalBreedingZones(state);
+    expect(ordered.map((e) => `${e.bucket}:${e.habitatId}:${e.zoneIndex}`)).toEqual([
+      'active:bicho:0',
+      'inactive:bicho:1',
+      'inactive:fuego:0',
+      'empty:fuego:1',
+    ]);
+    expect(ordered[1].status.phase).toBe('growing');
+    expect(ordered[2].status.phase).toBe('idle');
+  });
 });

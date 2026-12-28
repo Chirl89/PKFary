@@ -2,9 +2,7 @@ import type { ReactNode } from 'react';
 import type { MainTab } from '../input';
 import { ActionPrompt } from './ActionPrompt';
 import {
-  AlertIcon,
   CompassMapIcon,
-  EggNestIcon,
   PcBoxIcon,
   PokeMartIcon,
   SafariBallIcon,
@@ -13,7 +11,6 @@ import {
 interface NavBarProps {
   activeTab: MainTab;
   onSelectTab: (tab: MainTab) => void;
-  habitatsAttentionCount: number;
   hasActiveExpedition: boolean;
 }
 
@@ -22,14 +19,12 @@ interface NavItem {
   label: string;
   shortLabel: string;
   renderIcon: (size: number) => ReactNode;
-  attentionCount?: number;
   activeDot?: boolean;
 }
 
 export function NavBar({
   activeTab,
   onSelectTab,
-  habitatsAttentionCount,
   hasActiveExpedition,
 }: NavBarProps) {
   const navItems: NavItem[] = [
@@ -38,13 +33,6 @@ export function NavBar({
       label: 'Hábitats',
       shortLabel: 'Hábitats',
       renderIcon: (size) => <SafariBallIcon size={size} />,
-    },
-    {
-      id: 'breeding',
-      label: 'Zonas de Cría',
-      shortLabel: 'Cría',
-      renderIcon: (size) => <EggNestIcon size={size} />,
-      attentionCount: habitatsAttentionCount,
     },
     {
       id: 'expeditions',
@@ -90,16 +78,6 @@ export function NavBar({
                 >
                   {item.renderIcon(18)}
                   <span>{item.label}</span>
-                  {item.attentionCount !== undefined && item.attentionCount > 0 && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded border border-amber-400/80 bg-[#141c2b] px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
-                      title={`${item.attentionCount} zona(s) de cría requieren atención`}
-                      aria-label={`${item.attentionCount} zona(s) de cría requieren atención`}
-                    >
-                      <AlertIcon size={12} />
-                      <span>{item.attentionCount}</span>
-                    </span>
-                  )}
                   {item.activeDot && (
                     <span
                       className="h-2.5 w-2.5 rounded-xs border border-[#0c121d] bg-amber-400"
@@ -119,7 +97,7 @@ export function NavBar({
         aria-label="Navegación móvil"
         className="hgss-bottom-bar fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-1.5 py-1.5">
+        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1.5 px-2 py-1.5">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -133,16 +111,6 @@ export function NavBar({
               >
                 {item.renderIcon(18)}
                 <span className="mt-0.5 truncate">{item.shortLabel}</span>
-                {item.attentionCount !== undefined && item.attentionCount > 0 && (
-                  <span
-                    className="absolute top-0.5 right-0.5 inline-flex items-center gap-0.5 rounded border border-amber-400/80 bg-[#141c2b] px-1 py-0.5 text-[9px] font-bold leading-none text-amber-300"
-                    title={`${item.attentionCount} zona(s) de cría requieren atención`}
-                    aria-label={`${item.attentionCount} zona(s) de cría requieren atención`}
-                  >
-                    <AlertIcon size={10} />
-                    <span>{item.attentionCount}</span>
-                  </span>
-                )}
                 {item.activeDot && (
                   <span
                     className="absolute top-1.5 right-2 h-2 w-2 rounded-xs border border-[#0c121d] bg-amber-400"

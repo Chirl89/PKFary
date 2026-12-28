@@ -18,6 +18,7 @@ import {
 } from '../utils/formatters';
 import {
   CloudSyncIcon,
+  EggNestIcon,
   GearIcon,
   HappinessHeartIcon,
   PokeDollarIcon,
@@ -33,10 +34,13 @@ interface SafariHeaderProps {
   satisfaction: number;
   economy: SafariEconomySnapshot;
   pendingEvolutionsCount: number;
+  breedingAttentionCount: number;
+  isBreedingOpen: boolean;
   unreadVisitorReportsCount: number;
   isOnline: boolean;
   cloudSyncStatus: CloudSyncStatus;
   cloudSignedIn: boolean;
+  onToggleBreeding: () => void;
   onOpenVisitorReport: () => void;
   onOpenSettings: () => void;
   onGoToPendingEvolutions: () => void;
@@ -48,10 +52,13 @@ export function SafariHeader({
   satisfaction,
   economy,
   pendingEvolutionsCount,
+  breedingAttentionCount,
+  isBreedingOpen,
   unreadVisitorReportsCount,
   isOnline,
   cloudSyncStatus,
   cloudSignedIn,
+  onToggleBreeding,
   onOpenVisitorReport,
   onOpenSettings,
   onGoToPendingEvolutions,
@@ -107,7 +114,7 @@ export function SafariHeader({
           {/* Tira HUD unificada: Saldo | PE | Felicidad (1 línea compacta en móvil) */}
           <div className="hgss-hud-strip flex min-w-0 items-center divide-x divide-slate-700/80">
             <div
-              className="flex items-center gap-1 px-2 py-1 sm:gap-1.5 sm:px-2.5"
+              className="flex items-center gap-1 px-1.5 py-1 sm:gap-1.5 sm:px-2.5"
               aria-label="Saldo del Safari"
               title={`${formatMoney(money)} · Ingresos por tasa de entrada (10–200 ₽ según variedad) y capturas de visitantes`}
             >
@@ -128,7 +135,7 @@ export function SafariHeader({
             </div>
 
             <div
-              className="flex items-center gap-1 px-2 py-1 text-xs sm:gap-1.5 sm:px-2.5 sm:py-1.5"
+              className="flex items-center gap-1 px-1.5 py-1 text-xs sm:gap-1.5 sm:px-2.5 sm:py-1.5"
               title={`${formatSpecialPoints(specialPoints)} Puntos Especiales`}
             >
               <StarPeIcon size={13} />
@@ -143,7 +150,7 @@ export function SafariHeader({
             <button
               type="button"
               onClick={() => setShowSatisfactionInfo((prev) => !prev)}
-              className="flex min-h-10 items-center gap-1 px-2 py-1 text-xs transition hover:bg-slate-800/70 sm:gap-1.5 sm:px-2.5"
+              className="flex min-h-10 items-center gap-1 px-1.5 py-1 text-xs transition hover:bg-slate-800/70 sm:gap-1.5 sm:px-2.5"
               aria-label="Ver desglose de felicidad y visitas"
               title={`Felicidad del Safari (objetivo: ${Math.round(economy.targetSatisfaction)}/100). Pulsa para ver el desglose.`}
             >
@@ -170,6 +177,31 @@ export function SafariHeader({
                 </span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={onToggleBreeding}
+              aria-label="Todas las Zonas de Cría"
+              aria-pressed={isBreedingOpen}
+              title={
+                breedingAttentionCount > 0
+                  ? `Todas las Zonas de Cría (${breedingAttentionCount} requieren atención)`
+                  : 'Todas las Zonas de Cría'
+              }
+              className={`hgss-btn relative flex min-h-10 min-w-10 items-center justify-center sm:min-h-11 sm:min-w-11 ${
+                isBreedingOpen ? 'hgss-btn-safari' : 'hgss-btn-steel'
+              }`}
+            >
+              <EggNestIcon size={17} />
+              {breedingAttentionCount > 0 && (
+                <span
+                  className="absolute -top-0.5 -right-0.5 rounded-xs border border-amber-400/80 bg-[#141c2b] px-1 text-[9px] leading-tight font-extrabold text-amber-300"
+                  aria-hidden="true"
+                >
+                  {breedingAttentionCount}
+                </span>
+              )}
+            </button>
 
             <button
               type="button"
