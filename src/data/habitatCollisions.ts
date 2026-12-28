@@ -434,6 +434,36 @@ const FUEGO_LV10_MASK: readonly string[] = [
   '000000000000000000000000',
 ];
 
+const BICHO_LV1_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000011110000000000',
+  '000000001111111100000000',
+  '000000001111111100000000',
+  '000000011111111110000000',
+  '000000001111111100000000',
+  '000000000111111000000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const PLANTA_LV1_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000001100000000000',
+  '000000001111111100000000',
+  '000000011111111100000000',
+  '000000001111111000000000',
+  '000000001111111000000000',
+  '000000000111110000000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
 const PLANTA_T1_MASK: readonly string[] = [
   '000000000000000000000000',
   '000000000000000000000000',
@@ -450,6 +480,17 @@ const PLANTA_T1_MASK: readonly string[] = [
 ];
 
 const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisualVariant[]>> = {
+  bicho: [
+    {
+      fileSuffix: 'lv1',
+      name: 'Rincón de los Insectos',
+      minLevel: 1,
+      maxLevel: 1,
+      canvasWidth: 384,
+      canvasHeight: 192,
+      mask: BICHO_LV1_MASK,
+    },
+  ],
   fuego: [
     {
       fileSuffix: 'lv1',
@@ -535,11 +576,21 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
   ],
   planta: [
     {
-      fileSuffix: 't1',
+      fileSuffix: 'lv1',
+      name: 'Claro Esmeralda',
       minLevel: 1,
-      maxLevel: 3,
-      canvasWidth: 640,
-      canvasHeight: 320,
+      maxLevel: 1,
+      canvasWidth: 384,
+      canvasHeight: 192,
+      mask: PLANTA_LV1_MASK,
+    },
+    {
+      fileSuffix: 't1',
+      name: 'Senda Esmeralda',
+      minLevel: 4,
+      maxLevel: 4,
+      canvasWidth: 512,
+      canvasHeight: 256,
       mask: PLANTA_T1_MASK,
     },
   ],
