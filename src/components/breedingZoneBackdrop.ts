@@ -51,6 +51,18 @@ export const DEDICATED_BREEDING_ZONES: Partial<Record<HabitatId, DedicatedBreedi
     breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
     queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
   },
+  tierra: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
+  },
+  veneno: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
+  },
   volador: {
     fenceX: 194,
     nestCenterX: 141,

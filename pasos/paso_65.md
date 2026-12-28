@@ -1,27 +1,14 @@
-# Paso 65.0 — Visitantes Especiales / Siguiente Prioridad de Gameplay (+ micro-lote arte)
+# Paso 65.0 — Rediseño Minimalista de Hábitats con Popups HGSS (+ micro-lote arte)
 
-* **Estado:** Pendiente (listo para debate con Carlos con `siguiente paso` y ejecución en rama `paso-65` tras `"procede"`)
-* **Rama prevista:** `paso-65` (desde `main` `v0.65.0`)
-* **Nivel de Complejidad:** Media-Alta (a concretar alcance exacto con Carlos antes de `"procede"`)
-* **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (con `image-generator` para el micro-lote final)
+* **Estado:** Implementado y congelado (`v0.66.0`, fusionado en `main`)
+* **Rama ejecutada:** `paso-65` (eliminada tras merge a `main`)
+* **Nivel de Complejidad:** Media
+* **Modelo de IA Utilizado:** Gemini Neon (Medium) + `image-generator`
 
 ---
 
-## Prompt Autocontenido para el Siguiente Agente
-
-### Contexto
-PKFary está en `v0.65.0` (`main`, `eslint` 0/0, `vitest` 148/148, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
-En el **Paso 64.0** se implementó la 5.ª pestaña principal **`Cría`** en 2.º lugar de `NavBar` (`EggNestIcon` + badge `⚠️`), la cascada de settings de cría en bloque (`Global → Hábitat → Zona`) con `SettingsModal` organizado en 3 pestañas (`Cría` / `Cuenta y datos` / `Dev` solo en desarrollo), tarjetas `?` sin spoilers en `SafariDexView` únicamente para especies obtenibles por evolución o cría, avisos de línea evolutiva no descubierta, flujo de asignación inteligente (`Solo uno` / `Mejor pareja` / `Completar con Ditto` + excedentes `PC`/`Cola`/`Hábitat` + desalojo confirmado), envío masivo seguro al hábitat con revisión individual de Shinies/Perfectos sobrantes, requisitos exactos de evolución en tarjetas de Zona de Cría (con alerta ámbar si falta objeto evolutivo) y las Zonas de Cría dedicadas `public/breeding/normal.webp` y `public/breeding/volador.webp` (`6/18` completadas: `fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`).
-
-### Objetivos Propuestos a Debatir con Carlos antes del `"procede"`
-1. **Candidato principal (diferido del Paso 62):** **Visitantes Especiales / Tarjeta Diaria** (arquetipos especiales de alto perfil o eventos diarios en el Safari, manteniendo equilibrio económico y estética HGSS) **o** cualquier prioridad nueva de gameplay/UX que Carlos prefiera abordar primero.
-2. **Micro-lote de Arte SoulSilver (solo tras `lint`, `vitest` y `build` en verde):**
-   Continuar la Cola Continua de Arte SoulSilver de `PLAN_DE_ACCION.md` (estrictamente 1 a 1, sin reintentos ante `503`/`429`, incluyendo *"Generate ONE single image (do NOT run a second refinement generation)"* y sin bloquear el paso):
-   1. **`public/breeding/veneno.webp`** (Zona de Cría dedicada Veneno, `480×160` WebP, usando `public/breeding/bicho.webp` como plantilla de composición).
-   2. Si responde bien y hay capacidad, **`public/breeding/tierra.webp`** (Zona de Cría dedicada Tierra, `480×160` WebP).
-      *(Registrar límites en `DEDICATED_BREEDING_ZONES` de `src/components/breedingZoneBackdrop.ts` y validar en `tests/data/habitatAssets.test.ts`.)*
-
-### Reglas y Validación
-- No cambiar `saveVersion: 2` salvo necesidad justificada y acordada.
-- No escribir ni modificar código antes de consensuar el alcance y los casos extremos con Carlos y recibir `"procede"`.
-- Validar al cierre con `npm.cmd run lint`, `npx.cmd vitest run --no-file-parallelism` y `npm.cmd run build`.
+## Resumen de lo Implementado
+1. **Botón compacto `↑` de Mejora de Área en `HabitatScene.tsx`:** agrupado con `↻` en `top-2.5 right-2.5`, resaltado si hay saldo suficiente y con indicador `MAX` en `Nv. 10`, abriendo `HabitatUpgradeModal` (plazas, visibles en ruta, topes de Zonas de Cría/Incubadoras y compra directa).
+2. **Limpieza vertical de `HabitatsView.tsx` + 4 ventanas métricas clicables:** eliminados todos los paneles inferiores y sustituidos por `Ocupación` (`HabitatOccupancyModal`: Alojados + ranura única de huecos libres → Disponibles compatibles con confirmación `⚠️`), `Variedad` (`HabitatVarietyModal`: 1 línea por especie en el hábitat con `×N`, sin datos de PC/Cría), `Especiales` (`HabitatSpecialsModal`: listado con aportación exacta `+PE` por Shiny/Legendario/Perfecto) y `Capturas (10)` (`HabitatCapturesModal`: acumulado en `₽` de las 10 últimas capturas en tarjeta y pestañas `10 últimas` / `Top 10 caras`).
+3. **Micro-lote de Arte SoulSilver (`2/2`):** integrados `public/breeding/veneno.webp` (`27,6 KB`) y `public/breeding/tierra.webp` (`23,8 KB`) en `480×160` WebP y registrados en `DEDICATED_BREEDING_ZONES` (`8/18` Zonas de Cría dedicadas).
+4. **Validación:** `eslint` `0/0`, `vitest` `148/148`, `tsc -b && vite build` PWA `77` entradas en verde, manteniendo `saveVersion: 2` intacto.

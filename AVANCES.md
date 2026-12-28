@@ -1743,3 +1743,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 64 queda cerrado y fusionado en `main` en `v0.65.0` (`eslint` 0/0, `vitest` 148/148 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 65.0** (`pasos/paso_65.md`).
+
+
+
+---
+
+## [v0.66.0] - Paso 65.0: Rediseño Minimalista de Hábitats con Popups HGSS y Arte Veneno/Tierra
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (incluye micro-lote de arte SoulSilver `2/2`: `breeding/veneno.webp` y `breeding/tierra.webp`)
+
+### 1. Qué se ha hecho
+- Rediseñada por completo la pestaña **Hábitats** para eliminar el scroll vertical innecesario en iOS y PC manteniendo acceso instantáneo a toda la gestión mediante popups HGSS (`.hgss-window`):
+  - Eliminada la tarjeta fija de *Mejora de Área* y sustituida por un botón compacto **`↑`** en la esquina superior derecha de `HabitatScene` (agrupado limpiamente con `↻` cuando hay varias páginas, resaltado cuando hay saldo suficiente y con badge `MAX` en `Nv. 10`), que abre el **Popup de Mejora de Área** con plazas, visibles en ruta y topes de cría/incubación.
+  - Eliminados todos los bloques inferiores (*Alojados*, *Disponibles compatibles*, *10 últimas* y *Top 10*) y sustituida la barra de 3 métricas por **4 ventanas métricas clicables** (`grid-cols-2 sm:grid-cols-4`):
+    1. **Ocupación (`X / Y`):** abre el popup de **Alojados** con botón `A PC` y una ranura destacada **`+ Alojar en hueco libre (N plazas)`** que conmuta dentro del mismo modal a **Disponibles compatibles** (con búsqueda rápida y confirmación de seguridad `⚠️` al exponer último ejemplar/género).
+    2. **Variedad (`N especies`):** abre el listado limpio de **1 línea por especie** alojada en el hábitat con su cantidad (`×N`), sin mezclar datos de PC ni Cría.
+    3. **Especiales (`✨ X · ♛ Y` + `⭐ Z` si hay perfectos):** abre el listado de especiales alojados mostrando la aportación exacta en **`+PE`** de cada ejemplar (`✨ +10`, `♛ +10`, `⭐ +1` y total).
+    4. **Capturas (10):** muestra en la tarjeta el acumulado en `₽` de las **10 últimas capturas** del hábitat y al pulsar abre el popup con pestañas **`🕒 10 últimas`** y **`💎 Top 10 caras`**.
+- Completado el **micro-lote de arte SoulSilver (`2/2`)**: generados, recortados a `480×160` WebP e integrados `public/breeding/veneno.webp` (`27,6 KB`) y `public/breeding/tierra.webp` (`23,8 KB`) en `DEDICATED_BREEDING_ZONES` (`8/18` Zonas de Cría dedicadas).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Modales extraídos (`src/components/HabitatModals.tsx`):** creados `HabitatUpgradeModal`, `HabitatOccupancyModal`, `HabitatVarietyModal`, `HabitatSpecialsModal` y `HabitatCapturesModal` con `data-focus-scope="modal"`, cierre por `Escape`/backdrop y estética HGSS, reduciendo `HabitatsView.tsx` en `~260` líneas sin alterar `saveVersion: 2`.
+- **Escena y vista (`src/components/HabitatScene.tsx`, `src/views/HabitatsView.tsx`):** integración de controles agrupados `↻` + `↑` en `top-2.5 right-2.5` y cierre automático del modal activo al cambiar de hábitat.
+- **Arte y Tests (`public/breeding/veneno.webp`, `public/breeding/tierra.webp`, `src/components/breedingZoneBackdrop.ts`, `tests/data/habitatAssets.test.ts`):** validación automática de dimensiones `480×160` y límites de corral en `148/148` tests Vitest.
+
+### 3. Resultado Operativo
+- El Paso 65 queda cerrado y fusionado en `main` en `v0.66.0` (`eslint` 0/0, `vitest` 148/148 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 66.0** (`pasos/paso_66.md`).
