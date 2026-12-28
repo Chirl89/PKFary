@@ -2,17 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { getSpeciesById } from '../../src/data/speciesCatalog';
 import {
   assignPokemonToBreeding,
+  assignPokemonToBreedingZone,
   BREEDING_CYCLE_SECONDS,
+  buyHabitatBreedingZone,
   canPairBreed,
   createEggFromParents,
   createPokemonInstance,
   createSeededRng,
+  getHabitatBreedingZones,
+  getOrderedGlobalBreedingZones,
   inheritAbility,
   inheritIvs,
   inheritNature,
   IV_KEYS,
   processBreedingTick,
   resolveInheritedBranchId,
+  unlockHabitat,
 } from '../../src/engine';
 import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
 import type { SaveState } from '../../src/types';
@@ -327,5 +332,129 @@ describe('BreedingEngine: genética 2+2+2, Ditto, ramas heredables y ciclos', ()
       expect(otherRate).toBeGreaterThan(0.26);
       expect(otherRate).toBeLessThan(0.34);
     }
+  });
+
+  it('ordena Zonas de Cría globales en 3 bloques (atención -> activas -> vacías), respetando habitatOrder y excluyendo bloqueados', () => {
+    const rng = createSeededRng(5901);
+
+    // Creamos ejemplares en etapa final:
+    // - Fuego: Charizard ♂ en pareja + Charizard ♀ en cola -> canCompletePair = needsAttention = true
+    // - Agua: Blastoise ♂ y ♀ en pareja completa (activa sin atención)
+    // - Bicho: Butterfree ♂ y ♀ (activa sin atención) en zona 0, y Beedrill ♂ + ♀ en cola en zona 1 (atención)
+    const charM = createPokemonInstance({ speciesId: 6, gender: 'M', uid: 'char_m', level: 40 }, rng);
+    const charF = createPokemonInstance({ speciesId: 6, gender: 'F', uid: 'char_f', level: 40 }, rng);
+    const sqM = createPokemonInstance({ speciesId: 9, gender: 'M', uid: 'sq_m', level: 40 }, rng);
+    const sqF = createPokemonInstance({ speciesId: 9, gender: 'F', uid: 'sq_f', level: 40 }, rng);
+    const bfM = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_m', level: 20 }, rng);
+    const bfF = createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'bf_f', level: 20 }, rng);
+    const catM = createPokemonInstance({ speciesId: 15, gender: 'M', uid: 'cat_m', level: 20 }, rng);
+    const catF = createPokemonInstance({ speciesId: 15, gender: 'F', uid: 'cat_f', level: 20 }, rng);
+
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 500_000,
+      pokemon: [charM, charF, sqM, sqF, bfM, bfF, catM, catF],
+    };
+
+    // Desbloqueamos Fuego y Agua (Bicho ya está desbloqueado; el resto permanecen bloqueados)
+    const uFuego = unlockHabitat(state, 'fuego');
+    expect(uFuego.ok).toBe(true);
+    if (!uFuego.ok) return;
+    state = uFuego.state;
+
+    const uAgua = unlockHabitat(state, 'agua');
+    expect(uAgua.ok).toBe(true);
+    if (!uAgua.ok) return;
+    state = uAgua.state;
+
+    // Subimos Bicho y Fuego a Nv. 2 para comprar 2.ª zona de cría (max 2 en Nv. 2)
+    state = {
+      ...state,
+      habitats: {
+        ...state.habitats,
+        bicho: { ...state.habitats.bicho, level: 2 },
+        fuego: { ...state.habitats.fuego, level: 2 },
+        agua: { ...state.habitats.agua, level: 2 },
+      },
+      // Orden personalizado: Agua primero, luego Fuego, luego Bicho
+      habitatOrder: ['agua', 'fuego', 'bicho'],
+    };
+
+    for (const hId of ['bicho', 'fuego', 'agua'] as const) {
+      const bought = buyHabitatBreedingZone(state, hId);
+      expect(bought.ok).toBe(true);
+      if (!bought.ok) return;
+      state = bought.state;
+    }
+
+    const aguaZones = getHabitatBreedingZones(state.habitats.agua);
+    const fuegoZones = getHabitatBreedingZones(state.habitats.fuego);
+    const bichoZones = getHabitatBreedingZones(state.habitats.bicho);
+
+    // Agua zona 0: Squirtle ♂ + ♀ (activa sin atención), Agua zona 1: vacía
+    const r1 = assignPokemonToBreedingZone(state, 'agua', aguaZones[0].id, 'sq_m', 'breeder');
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
+    const r2 = assignPokemonToBreedingZone(r1.state, 'agua', aguaZones[0].id, 'sq_f', 'breeder');
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    state = r2.state;
+
+    // Fuego zona 0: vacía; Fuego zona 1: Charmander ♂ en pareja + Charmander ♀ en cola -> atención (canCompletePair)
+    const r3 = assignPokemonToBreedingZone(state, 'fuego', fuegoZones[1].id, 'char_m', 'breeder');
+    expect(r3.ok).toBe(true);
+    if (!r3.ok) return;
+    const r3q = assignPokemonToBreedingZone(r3.state, 'fuego', fuegoZones[1].id, 'char_f', 'queue');
+    expect(r3q.ok).toBe(true);
+    if (!r3q.ok) return;
+    state = r3q.state;
+
+    // Bicho zona 0: Butterfree ♂ + ♀ (activa sin atención); Bicho zona 1: Caterpie ♂ + Caterpie ♀ en cola -> atención
+    const r4 = assignPokemonToBreedingZone(state, 'bicho', bichoZones[0].id, 'bf_m', 'breeder');
+    expect(r4.ok).toBe(true);
+    if (!r4.ok) return;
+    const r5 = assignPokemonToBreedingZone(r4.state, 'bicho', bichoZones[0].id, 'bf_f', 'breeder');
+    expect(r5.ok).toBe(true);
+    if (!r5.ok) return;
+    const r6 = assignPokemonToBreedingZone(r5.state, 'bicho', bichoZones[1].id, 'cat_m', 'breeder');
+    expect(r6.ok).toBe(true);
+    if (!r6.ok) return;
+    const r6q = assignPokemonToBreedingZone(r6.state, 'bicho', bichoZones[1].id, 'cat_f', 'queue');
+    expect(r6q.ok).toBe(true);
+    if (!r6q.ok) return;
+    state = r6q.state;
+
+    const ordered = getOrderedGlobalBreedingZones(state);
+
+    // Solo los 3 hábitats desbloqueados × 2 zonas = 6 entradas (ningún hábitat bloqueado)
+    expect(ordered).toHaveLength(6);
+    expect(ordered.every((e) => state.habitats[e.habitatId].unlocked)).toBe(true);
+
+    // Orden exacto esperado según habitatOrder = ['agua', 'fuego', 'bicho']:
+    // Bloque 1 (attention): fuego#1 -> bicho#1
+    // Bloque 2 (active):    agua#0  -> bicho#0
+    // Bloque 3 (empty):     agua#1  -> fuego#0
+    expect(ordered.map((e) => `${e.bucket}:${e.habitatId}:${e.zoneIndex}`)).toEqual([
+      'attention:fuego:1',
+      'attention:bicho:1',
+      'active:agua:0',
+      'active:bicho:0',
+      'empty:agua:1',
+      'empty:fuego:0',
+    ]);
+
+    // Si invertimos habitatOrder a ['bicho', 'fuego', 'agua'], cambia el orden dentro de cada bloque
+    const reversed = getOrderedGlobalBreedingZones({
+      ...state,
+      habitatOrder: ['bicho', 'fuego', 'agua'],
+    });
+    expect(reversed.map((e) => `${e.bucket}:${e.habitatId}:${e.zoneIndex}`)).toEqual([
+      'attention:bicho:1',
+      'attention:fuego:1',
+      'active:bicho:0',
+      'active:agua:0',
+      'empty:fuego:0',
+      'empty:agua:1',
+    ]);
   });
 });

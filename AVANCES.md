@@ -1566,3 +1566,28 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 58 queda cerrado y fusionado en `main` en `v0.59.0` (`eslint` 0/0, `vitest` 139/139 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 59.0** (`pasos/paso_59.md`).
+
+
+
+---
+
+## [v0.60.0] - Paso 59.0: Vista Global de Zonas de Cría (Opción A en Hábitats), `fuego_lv10` (10/10) y Zona de Cría `bicho`
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Añadida una **Vista Global de todas las Zonas de Cría** accesible directamente dentro de `Hábitats` (Opción A, manteniendo 4 pestañas limpias en `NavBar`) para revisar y despachar todas las zonas de cría de todos los hábitats desbloqueados desde una sola pantalla.
+- Ordenación determinista en **3 bloques** (`⚠️ Atención` → `Activas` → `Vacías` compactas/colapsables) respetando el orden personalizado de hábitats (`getOrderedUnlockedHabitatIds`), mostrando el **icono oficial actual del hábitat** (`TypeIcon` en su píldora `accentColor`) en cada tarjeta y conservando el retorno `← Volver` a la Vista Global desde `BreedingZoneDetail`.
+- Completado el **micro-lote de arte SoulSilver (`2/2`)**: generado y calibrado `public/habitats/fuego_lv10.webp` (*Santuario del Volcán*, `768×384`, `188` casillas conexas, cerrando **Fuego `10/10`**) y estrenada `public/breeding/bicho.webp` (`480×160` WebP) como segunda Zona de Cría dedicada tras `fuego.webp`.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor puro (`src/engine/breedingZoneEngine.ts`, `tests/engine/breedingEngine.test.ts`):**
+  - Añadido `getOrderedGlobalBreedingZones(state)` devolviendo `GlobalBreedingZoneEntry[]` en 3 buckets (`attention`, `active`, `empty`), desempatando por `habitatOrderIndex` y `zoneIndex` y excluyendo hábitats bloqueados, con test unitario dedicado (**140/140** en Vitest).
+- **Componentes compartidos y Vista Global (`src/components/BreedingZoneCard.tsx`, `src/components/AssignPcToZoneModal.tsx`, `src/components/AllBreedingZonesPanel.tsx`, `src/components/HabitatBreedingPanel.tsx`, `src/views/HabitatsView.tsx`):**
+  - Extraídas `BreedingZoneCard` (con `showHabitatBadge` usando `<TypeIcon />` + `accentColor`) y `AssignPcToZoneModal`, eliminando ~270 líneas duplicadas en `HabitatBreedingPanel`.
+  - Integrado acceso `🧬 Todas las Zonas` (con contador `⚠️ N` oscuro/ámbar) encima del `2×9` en PC (`lg+`) y botón compacto `🧬` en la barra rápida móvil (`< lg`), saliendo automáticamente al pulsar cualquier hábitat o `◀`/`▶`.
+- **Arte SoulSilver (`public/habitats/fuego_lv10.webp`, `public/breeding/bicho.webp`, `src/data/habitatCollisions.ts`, `src/components/breedingZoneBackdrop.ts`, `tests/data/habitatAssets.test.ts`):**
+  - Añadida `FUEGO_LV10_MASK` (`188` casillas, `768×384`, progresión estricta `52 < 89 < 100 < 106 < 125 < 132 < 142 < 156 < 164 < 188`) y límites de corral exactos para `DEDICATED_BREEDING_ZONES.bicho`.
+
+### 3. Resultado Operativo
+- El Paso 59 queda cerrado y fusionado en `main` en `v0.60.0` (`eslint` 0/0, `vitest` 140/140 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 60.0** (`pasos/paso_60.md`).
