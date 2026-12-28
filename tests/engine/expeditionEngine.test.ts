@@ -225,7 +225,7 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     expect(ecoAfter.visitorCaptures).toHaveLength(1);
     expect(ecoAfter.visitorCaptures[0].speciesId).toBe(151);
     expect(ecoAfter.state.habitats.psiquico.pokemonUids).toHaveLength(0);
-    expect(ecoAfter.specialPointsEarned).toBeGreaterThanOrEqual(20);
+    expect(ecoAfter.specialPointsEarned).toBeGreaterThanOrEqual(10);
   });
 
   it('ejecuta el bucle clásico Safari (Cebo, Lodo, Safari Ball y Huir) y enruta capturas al PC', () => {

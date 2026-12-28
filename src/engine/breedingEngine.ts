@@ -22,16 +22,17 @@ import {
 import {
   BASE_SHINY_CHANCE,
   BOTH_SHINY_PARENTS_CHANCE,
+  BREEDING_ABILITY_PARENT_INHERIT_CHANCE,
   BREEDING_AFFINITY_RATIO,
+  BREEDING_BASE_INHERITED_IVS,
   BREEDING_CYCLE_SECONDS,
-  BREEDING_PARENT_INHERIT_CHANCE,
+  BREEDING_NATURE_PARENT_INHERIT_CHANCE,
   BREEDING_PRODUCTION_RATIO,
-  DESTINY_KNOT_EXTRA_INHERITED_IVS,
+  DESTINY_KNOT_INHERITED_IVS,
   INCUBATION_SECONDS,
-  IV_INHERITED_PER_PARENT,
   IV_KEYS,
-  IV_VARIATION_CHANCE,
-  IV_VARIATION_MAX_DELTA,
+  IV_MAX,
+  IV_MIN,
   MAX_BACKLOG_PER_GROUP,
   ONE_SHINY_PARENT_CHANCE,
   OVAL_CHARM_INCUBATION_FACTOR,
@@ -120,51 +121,33 @@ export function findValidBreedingPairs(
   return pairs;
 }
 
-export interface VariedIvEntry {
-  stat: keyof Ivs;
-  baseParent: 'A' | 'B';
-  delta: number;
-}
-
 export interface InheritIvsResult {
   ivs: Ivs;
   fromParentA: (keyof Ivs)[];
   fromParentB: (keyof Ivs)[];
-  variedStats: VariedIvEntry[];
+  randomStats: (keyof Ivs)[];
 }
 
 /**
- * Herencia genética 2+2+2 IVs con probabilidad de deriva controlada:
- * - 2 stats heredados exactamente del progenitor A
- * - 2 stats heredados exactamente del progenitor B
- * - 2 stats variables: toman como base un progenitor al azar (50 % A / 50 % B)
- *   y mantienen ese valor (50 %), mejoran +1..+5 (25 %) o empeoran -1..-5 (25 %),
- *   siempre acotados en 0..31.
+ * Herencia genética de IVs estilo Gen 6–9 (WikiDex):
+ * - Sin Lazo Destino: se eligen 3 estadísticas al azar (sin repetir) y cada una hereda
+ *   el IV del progenitor A o del B al 50/50; las 3 restantes se generan aleatorias en 0..31.
+ * - Con Lazo Destino (`inheritedCount = 5`): se heredan 5 estadísticas al azar entre ambos
+ *   progenitores (50/50 por estadística) y la 1 restante se genera aleatoria en 0..31.
  */
 export function inheritIvs(
   parentAIvs: Ivs,
   parentBIvs: Ivs,
   rng: Rng = defaultRng,
-  extraInheritedFromParents: number = 0,
+  inheritedCount: number = BREEDING_BASE_INHERITED_IVS,
 ): InheritIvsResult {
+  const safeCount = Math.max(0, Math.min(IV_KEYS.length, Math.floor(inheritedCount)));
   const shuffledKeys = shuffle(rng, IV_KEYS);
-  const fromParentA = shuffledKeys.slice(0, IV_INHERITED_PER_PARENT);
-  const fromParentB = shuffledKeys.slice(
-    IV_INHERITED_PER_PARENT,
-    IV_INHERITED_PER_PARENT * 2,
-  );
-  const safeExtra = Math.max(
-    0,
-    Math.min(
-      IV_KEYS.length - IV_INHERITED_PER_PARENT * 2,
-      Math.floor(extraInheritedFromParents),
-    ),
-  );
-  const extraKeys = shuffledKeys.slice(
-    IV_INHERITED_PER_PARENT * 2,
-    IV_INHERITED_PER_PARENT * 2 + safeExtra,
-  );
-  const variableKeys = shuffledKeys.slice(IV_INHERITED_PER_PARENT * 2 + safeExtra);
+  const inheritedKeys = shuffledKeys.slice(0, safeCount);
+  const randomStats = shuffledKeys.slice(safeCount);
+
+  const fromParentA: (keyof Ivs)[] = [];
+  const fromParentB: (keyof Ivs)[] = [];
 
   const ivs: Ivs = {
     hp: 0,
@@ -175,13 +158,7 @@ export function inheritIvs(
     spe: 0,
   };
 
-  for (const key of fromParentA) {
-    ivs[key] = clampIv(parentAIvs[key]);
-  }
-  for (const key of fromParentB) {
-    ivs[key] = clampIv(parentBIvs[key]);
-  }
-  for (const key of extraKeys) {
+  for (const key of inheritedKeys) {
     if (rng.next() < 0.5) {
       ivs[key] = clampIv(parentAIvs[key]);
       fromParentA.push(key);
@@ -191,35 +168,22 @@ export function inheritIvs(
     }
   }
 
-  const variedStats: VariedIvEntry[] = [];
-
-  for (const key of variableKeys) {
-    const baseParent: 'A' | 'B' = rng.next() < 0.5 ? 'A' : 'B';
-    const baseValue = clampIv(baseParent === 'A' ? parentAIvs[key] : parentBIvs[key]);
-
-    let delta = 0;
-    if (rng.next() < IV_VARIATION_CHANCE) {
-      const magnitude = randomInt(rng, 1, IV_VARIATION_MAX_DELTA);
-      delta = rng.next() < 0.5 ? magnitude : -magnitude;
-    }
-
-    ivs[key] = clampIv(baseValue + delta);
-    variedStats.push({ stat: key, baseParent, delta });
+  for (const key of randomStats) {
+    ivs[key] = randomInt(rng, IV_MIN, IV_MAX);
   }
 
   return {
     ivs,
     fromParentA,
     fromParentB,
-    variedStats,
+    randomStats,
   };
 }
 
 /**
  * Herencia de naturaleza:
- * - 40 % del progenitor A
- * - 40 % del progenitor B
- * - 20 % aleatoria pura entre las 25 naturalezas
+ * - Sin Piedra Eterna: 20 % progenitor A / 20 % progenitor B / 60 % aleatoria pura (25 naturalezas).
+ * - Con Piedra Eterna: 50 % progenitor A / 50 % progenitor B (0 % aleatoria).
  */
 export function inheritNature(
   parentA: PokemonInstance,
@@ -233,11 +197,11 @@ export function inheritNature(
     return roll < 0.5 ? parentA.nature : parentB.nature;
   }
 
-  if (roll < BREEDING_PARENT_INHERIT_CHANCE) {
+  if (roll < BREEDING_NATURE_PARENT_INHERIT_CHANCE) {
     return parentA.nature;
   }
 
-  if (roll < BREEDING_PARENT_INHERIT_CHANCE * 2) {
+  if (roll < BREEDING_NATURE_PARENT_INHERIT_CHANCE * 2) {
     return parentB.nature;
   }
 
@@ -285,11 +249,11 @@ export function inheritAbility(
   const mappedB = mapParentAbilityToChild(parentB, childSpecies);
   const roll = rng.next();
 
-  if (roll < BREEDING_PARENT_INHERIT_CHANCE) {
+  if (roll < BREEDING_ABILITY_PARENT_INHERIT_CHANCE) {
     return mappedA ?? pickRandom(rng, childSpecies.abilities);
   }
 
-  if (roll < BREEDING_PARENT_INHERIT_CHANCE * 2) {
+  if (roll < BREEDING_ABILITY_PARENT_INHERIT_CHANCE * 2) {
     return mappedB ?? pickRandom(rng, childSpecies.abilities);
   }
 
@@ -384,9 +348,11 @@ export function createEggFromParents(
     gender = rollGender(baseSpecies, rng);
   }
 
-  const extraInheritedIvs =
-    equippedItemId === 'lazo_destino' ? DESTINY_KNOT_EXTRA_INHERITED_IVS : 0;
-  const { ivs } = inheritIvs(parentA.ivs, parentB.ivs, rng, extraInheritedIvs);
+  const inheritedIvsCount =
+    equippedItemId === 'lazo_destino'
+      ? DESTINY_KNOT_INHERITED_IVS
+      : BREEDING_BASE_INHERITED_IVS;
+  const { ivs } = inheritIvs(parentA.ivs, parentB.ivs, rng, inheritedIvsCount);
   const nature = inheritNature(parentA, parentB, rng, equippedItemId === 'piedra_eterna');
   const ability = inheritAbility(parentA, parentB, baseSpecies, rng);
 

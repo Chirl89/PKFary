@@ -283,7 +283,8 @@ export const ITEM_EVOLUTION_RULES: Readonly<
 export const LUCKY_EGG_XP_MULTIPLIER = 2;
 export const SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER = 1.5;
 export const OVAL_CHARM_INCUBATION_FACTOR = 0.75;
-export const DESTINY_KNOT_EXTRA_INHERITED_IVS = 1;
+export const BREEDING_BASE_INHERITED_IVS = 3;
+export const DESTINY_KNOT_INHERITED_IVS = 5;
 
 /** Factor de escala global de la economía en ₽ (10 = resolución ×10 respecto a v0.8–v0.34). */
 export const ECONOMY_SCALE = 10;
@@ -320,15 +321,10 @@ export const BASE_SHINY_CHANCE = 1 / 8192;
 export const ONE_SHINY_PARENT_CHANCE = 1 / 4096;
 export const BOTH_SHINY_PARENTS_CHANCE = 1 / 2048;
 
-/** Número de IVs heredados exactamente de cada progenitor (2 de A + 2 de B; los 2 restantes oscilan). */
-export const IV_INHERITED_PER_PARENT = 2;
-/** Probabilidad de que cada stat variable oscile respecto al progenitor base (50 % exacto / 25 % sube / 25 % baja). */
-export const IV_VARIATION_CHANCE = 0.5;
-/** Magnitud máxima de oscilación (±5 IVs) en los 2 stats variables. */
-export const IV_VARIATION_MAX_DELTA = 5;
-
-/** Probabilidad de heredar naturaleza/habilidad de cada progenitor (40 % A / 40 % B / 20 % aleatoria). */
-export const BREEDING_PARENT_INHERIT_CHANCE = 0.4;
+/** Probabilidad de heredar naturaleza de cada progenitor sin Piedra Eterna (20 % A / 20 % B / 60 % azar). */
+export const BREEDING_NATURE_PARENT_INHERIT_CHANCE = 0.2;
+/** Probabilidad de heredar habilidad de cada progenitor (40 % A / 40 % B / 20 % azar; 40/60 con Ditto). */
+export const BREEDING_ABILITY_PARENT_INHERIT_CHANCE = 0.4;
 
 /** Fracción del ciclo de cría dedicada a la Fase de Afinidad (60 % en 3 etapas) y a la Cría (40 %). */
 export const BREEDING_AFFINITY_RATIO = 0.6;

@@ -249,7 +249,7 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     priceSpecialPoints: 15,
     shortEffect: 'Naturaleza 50/50 de los padres (0 % azar)',
     description:
-      'Elimina el 20 % de naturaleza aleatoria al criar en esta zona: cada huevo hereda siempre la naturaleza del progenitor A (50 %) o del B (50 %).',
+      'Elimina el 60 % de naturaleza aleatoria al criar en esta zona: cada huevo hereda siempre la naturaleza del progenitor A (50 %) o del B (50 %).',
   },
   {
     id: 'huevo_suerte',
@@ -291,9 +291,9 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
     category: 'special',
     priceMoney: 30000,
     priceSpecialPoints: 50,
-    shortEffect: '5 IVs heredados + 1 variable (±5)',
+    shortEffect: '5 IVs heredados de los padres + 1 aleatorio',
     description:
-      'Mejora la herencia genética en esta zona: hereda 5 IVs exactos de los padres (2 de A, 2 de B y 1 al azar entre ambos) dejando solo 1 stat variable (±5).',
+      'Mejora la herencia genética en esta zona: hereda 5 IVs al azar entre ambos progenitores (en lugar de 3), dejando solo 1 estadística aleatoria (0–31).',
   },
 ] as const;
 

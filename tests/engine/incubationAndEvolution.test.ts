@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assignPokemonToBreedingZone,
   assignPokemonToHabitat,
   chooseEvolutionBranch,
   createPokemonInstance,
   createSeededRng,
   getEvaluationSpecies,
+  getHabitatBreedingZones,
   getPokemonGroupId,
   migrateSpeciesConfigsToFinalStage,
   processIncubationTick,
@@ -478,5 +480,152 @@ describe('IncubationEngine y EvolutionEngine', () => {
     const weedleScore = weedleAfter.level + (weedleAfter.xpProgress ?? 0);
     const bulbaScore = bulbaAfter.level + (bulbaAfter.xpProgress ?? 0);
     expect(weedleScore).toBeGreaterThan(bulbaScore + 1);
+  });
+
+  it('Paso 61: enruta huevos huérfanos al hábitat compatible, protege Shinies/Legendarios en PC y respeta cría cruzada', () => {
+    const rng = createSeededRng(6103);
+    let state = {
+      ...createInitialSaveState(),
+      money: 50_000,
+    };
+    const uVeneno = unlockHabitat(state, 'veneno');
+    expect(uVeneno.ok).toBe(true);
+    if (!uVeneno.ok) return;
+    state = uVeneno.state;
+
+    const [bichoZone] = getHabitatBreedingZones(state.habitats.bicho);
+    const [venenoZone] = getHabitatBreedingZones(state.habitats.veneno);
+
+    // 1. Zona vaciada (`groupId === null`): huevo huérfano normal de Caterpie (#10) va directo a hábitat Bicho
+    const orphanEmptyEgg: Egg = {
+      uid: 'egg_orphan_empty',
+      speciesId: 10,
+      ivs: { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 },
+      nature: 'Seria',
+      ability: 'Polvo Escudo',
+      gender: 'M',
+      isShiny: false,
+      ticksRemaining: 10,
+      totalTicks: 10,
+      source: 'breeding',
+      isLegendary: false,
+      habitatId: 'bicho',
+      breedingZoneId: bichoZone.id,
+    };
+    const resEmpty = processIncubationTick({ ...state, eggs: [orphanEmptyEgg] }, 20, rng);
+    expect(resEmpty.hatched).toHaveLength(1);
+    expect(resEmpty.hatched[0].outcome).toBe('habitat');
+    expect(resEmpty.hatched[0].pokemon.location).toBe('habitat');
+    expect(resEmpty.hatched[0].pokemon.habitatId).toBe('bicho');
+    expect(resEmpty.state.habitats.bicho.pokemonUids).toContain(resEmpty.hatched[0].pokemon.uid);
+
+    // 2. Zona ocupada por OTRA especie (Beedrill #15): huevo huérfano de Caterpie (#10) NO se cuela en la cola de Beedrill
+    const beedrillM = createPokemonInstance(
+      { speciesId: 15, gender: 'M', level: 20, uid: 'bee_m' },
+      rng,
+    );
+    let stateOtherSpecies = { ...state, pokemon: [beedrillM] };
+    const assignedBee = assignPokemonToBreedingZone(
+      stateOtherSpecies,
+      'bicho',
+      bichoZone.id,
+      'bee_m',
+      'breeder',
+    );
+    expect(assignedBee.ok).toBe(true);
+    if (!assignedBee.ok) return;
+    stateOtherSpecies = { ...assignedBee.state, eggs: [{ ...orphanEmptyEgg, uid: 'egg_orphan_diff' }] };
+
+    const resDiff = processIncubationTick(stateOtherSpecies, 20, rng);
+    expect(resDiff.hatched[0].outcome).toBe('habitat');
+    expect(resDiff.hatched[0].pokemon.habitatId).toBe('bicho');
+    const bichoZoneAfter = getHabitatBreedingZones(resDiff.state.habitats.bicho)[0];
+    expect(bichoZoneAfter.queueUids).toHaveLength(0);
+
+    // 3. Huevo huérfano Shiny y Legendario van directos al PC protegidos aunque haya hueco en el hábitat
+    const orphanShinyEgg: Egg = {
+      ...orphanEmptyEgg,
+      uid: 'egg_orphan_shiny',
+      isShiny: true,
+    };
+    const orphanLegEgg: Egg = {
+      ...orphanEmptyEgg,
+      uid: 'egg_orphan_leg',
+      speciesId: 150, // Mewtwo (Legendario)
+      isLegendary: true,
+    };
+    const resProtected = processIncubationTick(
+      { ...state, eggs: [orphanShinyEgg, orphanLegEgg] },
+      20,
+      rng,
+    );
+    expect(resProtected.hatched).toHaveLength(2);
+    for (const rec of resProtected.hatched) {
+      expect(rec.outcome).toBe('pc');
+      expect(rec.pokemon.location).toBe('pc');
+      expect(rec.pokemon.habitatId).toBeNull();
+    }
+    expect(resProtected.state.habitats.bicho.pokemonUids).toHaveLength(0);
+
+    // 4. Huevo huérfano normal con hábitat principal lleno usa fallback a 2.º hábitat compatible (Weedle Bicho/Veneno -> Veneno)
+    const fillers = Array.from({ length: 6 }, (_, i) =>
+      createPokemonInstance({ speciesId: 10, uid: `fill_${i}`, level: 5 }, rng),
+    );
+    let fullBichoState = { ...state, pokemon: fillers };
+    for (const f of fillers) {
+      const r = assignPokemonToHabitat(fullBichoState, f.uid, 'bicho');
+      if (r.ok) fullBichoState = r.state;
+    }
+    const orphanFallbackEgg: Egg = {
+      ...orphanEmptyEgg,
+      uid: 'egg_orphan_fallback',
+      speciesId: 13, // Weedle (Bicho/Veneno)
+      ability: 'Polvo Escudo',
+    };
+    const resFallback = processIncubationTick(
+      { ...fullBichoState, eggs: [orphanFallbackEgg] },
+      20,
+      rng,
+    );
+    expect(resFallback.hatched[0].outcome).toBe('habitat');
+    expect(resFallback.hatched[0].pokemon.habitatId).toBe('veneno');
+
+    // 5. Cría cruzada activa (Nidoking #34 en zona Veneno + huevo Nidoran♀ #29): SÍ entra en la cola de su zona
+    const nidoking = createPokemonInstance({ speciesId: 34, level: 40, uid: 'nido_k' }, rng);
+    const crossState = { ...state, pokemon: [nidoking] };
+    const assignedNido = assignPokemonToBreedingZone(
+      crossState,
+      'veneno',
+      venenoZone.id,
+      'nido_k',
+      'breeder',
+    );
+    expect(assignedNido.ok).toBe(true);
+    if (!assignedNido.ok) return;
+    const crossEgg: Egg = {
+      uid: 'egg_cross_nido',
+      speciesId: 29, // Nidoran♀ (grupo 31, pareja cruzada con 34)
+      ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+      nature: 'Firme',
+      ability: 'Punto Tóxico',
+      gender: 'F',
+      isShiny: false,
+      ticksRemaining: 10,
+      totalTicks: 10,
+      source: 'breeding',
+      isLegendary: false,
+      habitatId: 'veneno',
+      breedingZoneId: venenoZone.id,
+    };
+    const resCross = processIncubationTick(
+      { ...assignedNido.state, eggs: [crossEgg] },
+      20,
+      rng,
+    );
+    expect(resCross.hatched[0].outcome).toBe('evaluation');
+    expect(resCross.hatched[0].pokemon.location).toBe('evaluation');
+    expect(resCross.hatched[0].pokemon.breedingZoneId).toBe(venenoZone.id);
+    const venenoZoneAfter = getHabitatBreedingZones(resCross.state.habitats.veneno)[0];
+    expect(venenoZoneAfter.queueUids).toContain(resCross.hatched[0].pokemon.uid);
   });
 });

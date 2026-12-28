@@ -72,7 +72,7 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
     expect(snap1.upkeepPerSec).toBe(0);
     expect(snap2.moneyPerSec).toBe(0);
     expect(snap2.upkeepPerSec).toBe(0);
-    expect(snap2.specialPointsPerSec).toBeGreaterThan(0);
+    expect(snap2.specialPointsPerSec).toBe(0);
     expect(snap2.legendaryExhibited).toBe(1);
     expect(snap2.shinyExhibited).toBe(1);
     expect(snap2.targetSatisfaction).toBeGreaterThan(snap1.targetSatisfaction);

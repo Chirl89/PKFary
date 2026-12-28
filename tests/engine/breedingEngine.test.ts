@@ -3,12 +3,14 @@ import { getSpeciesById } from '../../src/data/speciesCatalog';
 import {
   assignPokemonToBreeding,
   assignPokemonToBreedingZone,
+  BREEDING_BASE_INHERITED_IVS,
   BREEDING_CYCLE_SECONDS,
   buyHabitatBreedingZone,
   canPairBreed,
   createEggFromParents,
   createPokemonInstance,
   createSeededRng,
+  DESTINY_KNOT_INHERITED_IVS,
   getHabitatBreedingZones,
   getOrderedGlobalBreedingZones,
   inheritAbility,
@@ -22,25 +24,23 @@ import {
 import { createInitialSaveState } from '../../src/persistence/localSaveRepository';
 import type { SaveState } from '../../src/types';
 
-describe('BreedingEngine: genética 2+2+2, Ditto, ramas heredables y ciclos', () => {
-  it('aplica herencia 2+2+2 IVs con base 50/50 y deriva ±5 acotada en 0..31', () => {
+describe('BreedingEngine: genética Gen 9 (3/5 IVs, Nat 20/20/60, Hab 40/40/20), Ditto, ramas heredables y ciclos', () => {
+  it('aplica herencia Gen 9 de IVs: 3 heredados + 3 aleatorios (0..31) sin Lazo, y 5 + 1 con Lazo Destino', () => {
     const parentA = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
     const parentB = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
     const rng = createSeededRng(12345);
 
-    let positiveDeltas = 0;
-    let negativeDeltas = 0;
-    let zeroDeltas = 0;
+    let inheritedFromA = 0;
+    let inheritedFromB = 0;
+    const randomValuesSeen = new Set<number>();
 
-    for (let i = 0; i < 200; i += 1) {
-      const res = inheritIvs(parentA, parentB, rng);
-      expect(res.fromParentA).toHaveLength(2);
-      expect(res.fromParentB).toHaveLength(2);
-      expect(res.variedStats).toHaveLength(2);
+    for (let i = 0; i < 400; i += 1) {
+      const res = inheritIvs(parentA, parentB, rng, BREEDING_BASE_INHERITED_IVS);
+      expect(res.fromParentA.length + res.fromParentB.length).toBe(3);
+      expect(res.randomStats).toHaveLength(3);
 
-      const variedKeys = res.variedStats.map((entry) => entry.stat);
       // Unión de los 6 stats sin repetidos
-      expect(new Set([...res.fromParentA, ...res.fromParentB, ...variedKeys]).size).toBe(6);
+      expect(new Set([...res.fromParentA, ...res.fromParentB, ...res.randomStats]).size).toBe(6);
 
       for (const key of res.fromParentA) {
         expect(res.ivs[key]).toBe(31);
@@ -48,79 +48,40 @@ describe('BreedingEngine: genética 2+2+2, Ditto, ramas heredables y ciclos', ()
       for (const key of res.fromParentB) {
         expect(res.ivs[key]).toBe(0);
       }
-      for (const entry of res.variedStats) {
-        expect(entry.delta).toBeGreaterThanOrEqual(-5);
-        expect(entry.delta).toBeLessThanOrEqual(5);
-        const base = entry.baseParent === 'A' ? 31 : 0;
-        const expected = Math.max(0, Math.min(31, base + entry.delta));
-        expect(res.ivs[entry.stat]).toBe(expected);
-        if (entry.delta > 0) positiveDeltas += 1;
-        else if (entry.delta < 0) negativeDeltas += 1;
-        else zeroDeltas += 1;
+      for (const key of res.randomStats) {
+        expect(res.ivs[key]).toBeGreaterThanOrEqual(0);
+        expect(res.ivs[key]).toBeLessThanOrEqual(31);
+        randomValuesSeen.add(res.ivs[key]);
       }
+
+      inheritedFromA += res.fromParentA.length;
+      inheritedFromB += res.fromParentB.length;
     }
 
-    expect(positiveDeltas).toBeGreaterThan(0);
-    expect(negativeDeltas).toBeGreaterThan(0);
-    expect(zeroDeltas).toBeGreaterThan(0);
-  });
+    // Reparto ~50/50 entre progenitor A y progenitor B
+    const rateA = inheritedFromA / (inheritedFromA + inheritedFromB);
+    expect(rateA).toBeGreaterThan(0.45);
+    expect(rateA).toBeLessThan(0.55);
+    // Los stats aleatorios cubren todo el rango 0..31
+    expect(randomValuesSeen.size).toBe(32);
 
-  it('produce mayoría de 6×31 (~56,25 %) con padres perfectos y deriva simétrica ±5 con padres medios', () => {
+    // Con Lazo Destino: 5 heredados + 1 aleatorio puro (0..31)
+    const rngKnot = createSeededRng(6101);
     const perfect = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
-    const rngPerfect = createSeededRng(202638);
-    const samples = 4000;
-
     let count6x31 = 0;
-    let count5x31 = 0;
-    let count4x31 = 0;
-
+    const samples = 3200;
     for (let i = 0; i < samples; i += 1) {
-      const { ivs } = inheritIvs(perfect, perfect, rngPerfect);
-      const perfectStats = IV_KEYS.filter((k) => ivs[k] === 31).length;
-      expect(perfectStats).toBeGreaterThanOrEqual(4);
-      for (const k of IV_KEYS) {
-        expect(ivs[k]).toBeGreaterThanOrEqual(26);
-        expect(ivs[k]).toBeLessThanOrEqual(31);
-      }
-      if (perfectStats === 6) count6x31 += 1;
-      else if (perfectStats === 5) count5x31 += 1;
-      else if (perfectStats === 4) count4x31 += 1;
+      const res = inheritIvs(perfect, perfect, rngKnot, DESTINY_KNOT_INHERITED_IVS);
+      expect(res.fromParentA.length + res.fromParentB.length).toBe(5);
+      expect(res.randomStats).toHaveLength(1);
+      const count31 = IV_KEYS.filter((k) => res.ivs[k] === 31).length;
+      expect(count31).toBeGreaterThanOrEqual(5);
+      if (count31 === 6) count6x31 += 1;
     }
 
-    // Teórico: 56,25 % (6×31), 37,5 % (5×31), 6,25 % (4×31)
-    expect(count6x31 / samples).toBeGreaterThan(0.53);
-    expect(count6x31 / samples).toBeLessThan(0.6);
-    expect(count5x31 / samples).toBeGreaterThan(0.34);
-    expect(count5x31 / samples).toBeLessThan(0.41);
-    expect(count4x31 / samples).toBeGreaterThan(0.04);
-    expect(count4x31 / samples).toBeLessThan(0.09);
-
-    // Con padres medios (15), la distribución de los 2 stats variables es simétrica: 50 % igual / 25 % sube / 25 % baja
-    const mid = { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 };
-    const rngMid = createSeededRng(9938);
-    let improved = 0;
-    let worsened = 0;
-    let unchanged = 0;
-
-    for (let i = 0; i < samples; i += 1) {
-      const res = inheritIvs(mid, mid, rngMid);
-      for (const entry of res.variedStats) {
-        const val = res.ivs[entry.stat];
-        expect(val).toBeGreaterThanOrEqual(10);
-        expect(val).toBeLessThanOrEqual(20);
-        if (val > 15) improved += 1;
-        else if (val < 15) worsened += 1;
-        else unchanged += 1;
-      }
-    }
-
-    const totalVaried = samples * 2;
-    expect(unchanged / totalVaried).toBeGreaterThan(0.47);
-    expect(unchanged / totalVaried).toBeLessThan(0.53);
-    expect(improved / totalVaried).toBeGreaterThan(0.22);
-    expect(improved / totalVaried).toBeLessThan(0.28);
-    expect(worsened / totalVaried).toBeGreaterThan(0.22);
-    expect(worsened / totalVaried).toBeLessThan(0.28);
+    // Con padres 6×31 y Lazo Destino: 1/32 = 3,125 % de 6×31
+    expect(count6x31 / samples).toBeGreaterThan(0.02);
+    expect(count6x31 / samples).toBeLessThan(0.045);
   });
 
   it('valida reglas de emparejamiento: etapa final M+F, Ditto+especie, nunca Ditto+Ditto ni pre-evoluciones', () => {
@@ -249,8 +210,8 @@ describe('BreedingEngine: genética 2+2+2, Ditto, ramas heredables y ciclos', ()
     expect(tick.state.speciesConfigs[12].breedingProgress ?? 0).toBe(0);
   });
 
-  it('hereda naturaleza con reparto 40 % padre A / 40 % padre B / 20 % aleatoria pura', () => {
-    const rng = createSeededRng(404020);
+  it('hereda naturaleza con reparto 20 % padre A / 20 % padre B / 60 % aleatoria pura (y 50/50 con Piedra Eterna)', () => {
+    const rng = createSeededRng(202060);
     const parentA = createPokemonInstance({ speciesId: 12, gender: 'M', nature: 'Firme' }, rng);
     const parentB = createPokemonInstance({ speciesId: 12, gender: 'F', nature: 'Modesta' }, rng);
 
@@ -260,7 +221,7 @@ describe('BreedingEngine: genética 2+2+2, Ditto, ramas heredables y ciclos', ()
     const distinctNewNatures = new Set<string>();
 
     for (let i = 0; i < samples; i += 1) {
-      const nature = inheritNature(parentA, parentB, rng);
+      const nature = inheritNature(parentA, parentB, rng, false);
       if (nature === 'Firme') {
         countA += 1;
       } else if (nature === 'Modesta') {
@@ -274,14 +235,28 @@ describe('BreedingEngine: genética 2+2+2, Ditto, ramas heredables y ciclos', ()
     const rateB = countB / samples;
     const newRate = (samples - countA - countB) / samples;
 
-    // 40 % + (20 % / 25) = 40.8 % por padre; 20 % * 23/25 = 18.4 % nuevas naturalezas
-    expect(rateA).toBeGreaterThan(0.37);
-    expect(rateA).toBeLessThan(0.45);
-    expect(rateB).toBeGreaterThan(0.37);
-    expect(rateB).toBeLessThan(0.45);
-    expect(newRate).toBeGreaterThan(0.15);
-    expect(newRate).toBeLessThan(0.22);
-    expect(distinctNewNatures.size).toBeGreaterThanOrEqual(15);
+    // 20 % + (60 % / 25) = 22.4 % por padre; 60 % * 23/25 = 55.2 % nuevas naturalezas
+    expect(rateA).toBeGreaterThan(0.19);
+    expect(rateA).toBeLessThan(0.26);
+    expect(rateB).toBeGreaterThan(0.19);
+    expect(rateB).toBeLessThan(0.26);
+    expect(newRate).toBeGreaterThan(0.51);
+    expect(newRate).toBeLessThan(0.59);
+    expect(distinctNewNatures.size).toBeGreaterThanOrEqual(20);
+
+    // Con Piedra Eterna: 50 % A / 50 % B y 0 % aleatoria
+    let everstoneA = 0;
+    let everstoneB = 0;
+    for (let i = 0; i < 2000; i += 1) {
+      const nature = inheritNature(parentA, parentB, rng, true);
+      expect(['Firme', 'Modesta']).toContain(nature);
+      if (nature === 'Firme') everstoneA += 1;
+      else everstoneB += 1;
+    }
+    expect(everstoneA / 2000).toBeGreaterThan(0.46);
+    expect(everstoneA / 2000).toBeLessThan(0.54);
+    expect(everstoneB / 2000).toBeGreaterThan(0.46);
+    expect(everstoneB / 2000).toBeLessThan(0.54);
   });
 
   it('hereda habilidad 40/40/20 mapeando slots entre etapa final y base, y 40/60 con Ditto', () => {

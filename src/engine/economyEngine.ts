@@ -33,6 +33,7 @@ import {
   calculateIvTotal,
   isBestAbility,
   isBestNature,
+  isPerfectPokemon,
 } from './pokemonFactory';
 import { defaultRng, pickRandom, type Rng } from './rng';
 
@@ -283,9 +284,9 @@ export function calculateVisitorCaptureReward(
   const money = Math.max(1, Math.round(rawMoney) + evolutionBonus);
 
   let specialPoints = 0;
-  if (pokemon.isShiny) specialPoints += 5;
-  if (species.isLegendary) specialPoints += 20;
-  if (calculateGeneticScore(pokemon) >= 170) specialPoints += 1;
+  if (isPerfectPokemon(pokemon)) specialPoints += 1;
+  if (pokemon.isShiny) specialPoints += 10;
+  if (species.isLegendary) specialPoints += 10;
 
   return { money, specialPoints };
 }
@@ -464,7 +465,6 @@ export function calculateHabitatIncomePerSecond(
   let totalExhibited = 0;
   let legendaryCount = 0;
   let shinyCount = 0;
-  let specialPointsPerSec = 0;
 
   for (const uid of habitat.pokemonUids) {
     const mon = pokemonByUid.get(uid);
@@ -477,12 +477,10 @@ export function calculateHabitatIncomePerSecond(
 
     if (mon.isShiny) {
       shinyCount += 1;
-      specialPointsPerSec += 0.01;
     }
 
     if (species.isLegendary) {
       legendaryCount += 1;
-      specialPointsPerSec += 0.08 * (1 + calculateGeneticScore(mon) / 250);
     }
   }
 
@@ -497,7 +495,7 @@ export function calculateHabitatIncomePerSecond(
     moneyPerSec: 0,
     ticketIncomePerSec: 0,
     upkeepPerSec: 0,
-    specialPointsPerSec,
+    specialPointsPerSec: 0,
     uniqueSpeciesCount,
     totalExhibited,
     legendaryCount,

@@ -84,7 +84,7 @@ export function simulateTick(
     const step = Math.min(remaining, SIMULATION_STEP_SECONDS);
     remaining -= step;
 
-    // 1. Economía (visitas, entradas, capturas con Safari Balls y PE pasivos)
+    // 1. Economía (visitas, entradas y capturas con Safari Balls)
     const eco = processEconomyTick(state, step, rng);
     state = eco.state;
     moneyEarned += eco.moneyEarned;
