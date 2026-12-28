@@ -626,4 +626,106 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(lowOccInterval).toBeGreaterThan(midOccInterval);
     expect(highOccInterval).toBeLessThan(midOccInterval * 0.3);
   });
+
+  it('Paso 61: PE exclusivamente por capturas (0 pasivo; +1 Perfecto, +10 Shiny, +10 Legendario = 21)', () => {
+    const rng = createSeededRng(6102);
+    const bfSpecies = getSpeciesById(12)!;
+    const mewtwoSpecies = getSpeciesById(150)!;
+    const perfectIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+
+    // 6×31 con naturaleza NO ★ (no es perfecto aunque tenga score alto) -> 0 PE
+    const nonBestNature = bfSpecies.bestNatures.includes('Firme') ? 'Osada' : 'Firme';
+    const nearPerfect = createPokemonInstance(
+      {
+        speciesId: 12,
+        level: 50,
+        ivs: perfectIvs,
+        nature: nonBestNature,
+        ability: bfSpecies.bestAbilities[0],
+        isShiny: false,
+      },
+      rng,
+    );
+    expect(calculateVisitorCaptureReward(nearPerfect).specialPoints).toBe(0);
+
+    // Perfecto no shiny no legendario -> +1 PE
+    const perfectNormal = createPokemonInstance(
+      {
+        speciesId: 12,
+        level: 50,
+        ivs: perfectIvs,
+        nature: bfSpecies.bestNatures[0],
+        ability: bfSpecies.bestAbilities[0],
+        isShiny: false,
+      },
+      rng,
+    );
+    expect(calculateVisitorCaptureReward(perfectNormal).specialPoints).toBe(1);
+
+    // Shiny no perfecto -> +10 PE
+    const shinyNonPerfect = createPokemonInstance(
+      {
+        speciesId: 12,
+        level: 20,
+        ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
+        nature: nonBestNature,
+        isShiny: true,
+        uid: 'shiny_passive_check',
+      },
+      rng,
+    );
+    expect(calculateVisitorCaptureReward(shinyNonPerfect).specialPoints).toBe(10);
+
+    // Legendario no perfecto no shiny -> +10 PE
+    const legNonPerfect = createPokemonInstance(
+      {
+        speciesId: 150,
+        level: 70,
+        ivs: { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 },
+        nature: mewtwoSpecies.bestNatures.includes('Seria') ? 'Osada' : 'Seria',
+        isShiny: false,
+        uid: 'leg_passive_check',
+      },
+      rng,
+    );
+    expect(calculateVisitorCaptureReward(legNonPerfect).specialPoints).toBe(10);
+
+    // Legendario Shiny Perfecto -> 10 + 10 + 1 = 21 PE
+    const legShinyPerfect = createPokemonInstance(
+      {
+        speciesId: 150,
+        level: 100,
+        ivs: perfectIvs,
+        nature: mewtwoSpecies.bestNatures[0],
+        ability: mewtwoSpecies.bestAbilities[0],
+        isShiny: true,
+      },
+      rng,
+    );
+    expect(calculateVisitorCaptureReward(legShinyPerfect).specialPoints).toBe(21);
+
+    // Sin visitas, exhibir Shinies y Legendarios otorga exactamente 0 PE pasivos
+    let state: SaveState = {
+      ...createInitialSaveState(),
+      money: 50_000,
+      specialPoints: 0,
+      pokemon: [shinyNonPerfect, legNonPerfect],
+    };
+    const uPsi = unlockHabitat(state, 'psiquico');
+    expect(uPsi.ok).toBe(true);
+    if (!uPsi.ok) return;
+    state = uPsi.state;
+    const p1 = assignPokemonToHabitat(state, 'shiny_passive_check', 'bicho');
+    if (p1.ok) state = p1.state;
+    const p2 = assignPokemonToHabitat(state, 'leg_passive_check', 'psiquico');
+    if (p2.ok) state = p2.state;
+
+    const snap = calculateSafariEconomySnapshot(state);
+    expect(snap.specialPointsPerSec).toBe(0);
+
+    const ecoNoVisitors = processEconomyTick(state, 300, rng);
+    expect(ecoNoVisitors.visitorsCount).toBe(0);
+    expect(ecoNoVisitors.specialPointsEarned).toBe(0);
+    expect(ecoNoVisitors.state.specialPoints).toBe(0);
+  });
 });

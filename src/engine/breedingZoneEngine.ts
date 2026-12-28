@@ -733,7 +733,10 @@ export function clearBreedingZone(
   return { ok: true, state: nextState };
 }
 
-function canMemberBelongToZoneGroup(mon: PokemonInstance, zoneGroupId: number): boolean {
+export function canMemberBelongToZoneGroup(
+  mon: PokemonInstance,
+  zoneGroupId: number,
+): boolean {
   const monSpecies = getSpeciesById(mon.speciesId);
   if (!monSpecies) return false;
   if (monSpecies.isDitto) return true;

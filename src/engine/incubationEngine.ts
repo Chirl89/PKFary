@@ -1,6 +1,8 @@
-import type { Egg, PokemonInstance, SaveState } from '../types';
+import { getSpeciesById } from '../data/speciesCatalog';
+import type { Egg, HabitatId, PokemonInstance, SaveState } from '../types';
 import {
   applyAutoReplaceBreedersForZone,
+  canMemberBelongToZoneGroup,
   enforceAutoReleaseForBreedingZone,
   findBreedingZone,
   getHabitatBreedingZones,
@@ -8,6 +10,7 @@ import {
 import { MAX_SHOP_INCUBATORS } from './constants';
 import {
   addPokemonAndRoute,
+  getCompatibleHabitatIds,
   registerDiscoveredSpecies,
   type NewPokemonRouteOutcome,
 } from './habitatEngine';
@@ -106,10 +109,14 @@ export function processIncubationTick(
   for (const egg of eggsToHatch) {
     const newborn = hatchEggToPokemon(egg, rng);
 
-    // Si el huevo pertenece a una Zona de Cría activa de un hábitat, nace en su cola (`evaluation`)
+    // Si el huevo pertenece a una Zona de Cría activa de un hábitat, verificamos si sigue siendo de la misma familia
     if (egg.source === 'breeding' && egg.habitatId && egg.breedingZoneId) {
       const targetZone = findBreedingZone(nextState, egg.habitatId, egg.breedingZoneId);
-      if (targetZone && targetZone.groupId !== null) {
+      if (
+        targetZone &&
+        targetZone.groupId !== null &&
+        canMemberBelongToZoneGroup(newborn, targetZone.groupId)
+      ) {
         const queuedNewborn: PokemonInstance = {
           ...newborn,
           location: 'evaluation',
@@ -168,6 +175,75 @@ export function processIncubationTick(
         });
         continue;
       }
+
+      // Huevo huérfano (la zona se vació o cambió a otra familia):
+      // - Shinies y Legendarios van directos al PC para protegerlos de capturas accidentales.
+      // - El resto va directo a un hábitat compatible con hueco libre (priorizando `egg.habitatId`),
+      //   y solo al PC si no queda ninguna plaza compatible libre.
+      const newbornSpecies = getSpeciesById(newborn.speciesId);
+      const isProtectedOrphan = newborn.isShiny || Boolean(newbornSpecies?.isLegendary);
+
+      if (!isProtectedOrphan && newbornSpecies) {
+        const compatibleIds = getCompatibleHabitatIds(newbornSpecies);
+        const preferredOrder: HabitatId[] = compatibleIds.includes(egg.habitatId)
+          ? [egg.habitatId, ...compatibleIds.filter((id) => id !== egg.habitatId)]
+          : compatibleIds;
+        const targetHabitatId = preferredOrder.find((id) => {
+          const h = nextState.habitats[id];
+          return Boolean(h && h.unlocked && h.pokemonUids.length < h.capacity);
+        });
+
+        if (targetHabitatId) {
+          const placedNewborn: PokemonInstance = {
+            ...newborn,
+            location: 'habitat',
+            habitatId: targetHabitatId,
+          };
+          const targetHabitat = nextState.habitats[targetHabitatId];
+          nextState = {
+            ...nextState,
+            discoveredSpeciesIds: registerDiscoveredSpecies(
+              nextState.discoveredSpeciesIds,
+              placedNewborn.speciesId,
+            ),
+            pokemon: [...nextState.pokemon, placedNewborn],
+            habitats: {
+              ...nextState.habitats,
+              [targetHabitatId]: {
+                ...targetHabitat,
+                pokemonUids: [...targetHabitat.pokemonUids, placedNewborn.uid],
+              },
+            },
+          };
+          hatched.push({
+            eggUid: egg.uid,
+            pokemon: placedNewborn,
+            outcome: 'habitat',
+          });
+          continue;
+        }
+      }
+
+      // Si es Shiny/Legendario o no hay hueco compatible libre, entra protegido al PC
+      const pcNewborn: PokemonInstance = {
+        ...newborn,
+        location: 'pc',
+        habitatId: null,
+      };
+      nextState = {
+        ...nextState,
+        discoveredSpeciesIds: registerDiscoveredSpecies(
+          nextState.discoveredSpeciesIds,
+          pcNewborn.speciesId,
+        ),
+        pokemon: [...nextState.pokemon, pcNewborn],
+      };
+      hatched.push({
+        eggUid: egg.uid,
+        pokemon: pcNewborn,
+        outcome: 'pc',
+      });
+      continue;
     }
 
     const routed = addPokemonAndRoute(nextState, newborn);
