@@ -1,29 +1,24 @@
-# Paso 68.0 — Visitantes Especiales / Siguiente Prioridad de Gameplay (+ micro-lote arte)
+# Paso 68.0 — Cierre `18/18` Zonas de Cría Dedicadas SoulSilver
 
-* **Estado:** Pendiente (listo para debate con Carlos con `siguiente paso` y ejecución en rama `paso-68` tras `"procede"`)
-* **Rama prevista:** `paso-68` (desde `main` `v0.68.1`)
-* **Nivel de Complejidad:** Media-Alta (a concretar alcance exacto con Carlos antes de `"procede"`)
-* **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (con `image-generator` para el micro-lote final)
+* **Estado:** Implementado y congelado (`v0.69.0`, fusionado en `main`)
+* **Rama:** `paso-68` (desde `main` `v0.68.1`)
+* **Nivel de Complejidad:** Baja–Media
+* **Modelo utilizado:** **Gemini 4 Neon** + **`image-generator`**
 
 ---
 
-## Prompt Autocontenido para el Siguiente Agente
+## Resumen de Ejecución
+Carlos decidió dedicar el Paso 68.0 a completar las **6 Zonas de Cría dedicadas SoulSilver restantes** (`hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`), cerrando el **`18/18` (100 %)** de biomas de cría y desplazando *Visitantes Especiales* al **Paso 69.0**.
 
-### Contexto
-PKFary está en `v0.68.1` (`main`, `eslint` 0/0, `vitest` 155/155, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`, tras auditoría integral de motor, Cloud Sync, UI/Gamepad y tests).
-En el **Paso 67.0** se retiró el bloque de **Hábitats activos** (`15` pts) de la Felicidad del Safari en `src/engine/constants.ts`, `src/engine/economyEngine.ts` y `src/components/SafariHeader.tsx` (dado que los hábitats activos ya aportan variedad de entrenadores especialistas), redistribuyendo los `100` puntos en **`30` Población exhibida / `40` Variedad global / `20` Calidad genética media / `10` Especiales** (`0/100` en Safari vacío e invariancia al desbloquear hábitats vacíos).
+### Arte y Código Integrado
+1. **6 nuevos fondos `480×160` WebP en `public/breeding/`:**
+   - `hielo.webp` (`29,9 KB`), `fantasma.webp` (`23,9 KB`), `siniestro.webp` (`22,3 KB`), `acero.webp` (`25,4 KB`), `hada.webp` (`30,6 KB`) y `dragon.webp` (`25,8 KB`).
+2. **`src/components/breedingZoneBackdrop.ts`:**
+   - Registrados los 6 tipos en `DEDICATED_BREEDING_ZONES` con `fenceX: 194`, `nestCenterX: 141`, `breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 }` y `queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 }`.
+3. **`tests/data/habitatAssets.test.ts`:**
+   - Blindada la aserción `expect(dedicatedIds.length).toBe(HABITATS.length)` verificando que los `18/18` tipos disponen de WebP `480×160` válido (`5 KB..120 KB`) y límites de corral seguros.
 
-Además se integraron las Zonas de Cría dedicadas `public/breeding/lucha.webp` y `public/breeding/psiquico.webp` (`12/18` completadas: `fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`).
-
-### Objetivos Propuestos a Debatir con Carlos antes del `"procede"`
-1. **Candidato principal (diferido del Paso 62):** **Visitantes Especiales / Tarjeta Diaria** (arquetipos especiales de alto perfil o eventos diarios en el Safari, manteniendo equilibrio económico y estética HGSS) **o** cualquier prioridad nueva de gameplay/UX que Carlos prefiera abordar primero.
-2. **Micro-lote de Arte SoulSilver (solo tras `lint`, `vitest` y `build` en verde):**
-   Continuar la Cola Continua de Arte SoulSilver de `PLAN_DE_ACCION.md` (estrictamente 1 a 1, sin reintentos ante `503`/`429`, incluyendo *"Generate ONE single image (do NOT run a second refinement generation)"* y sin bloquear el paso):
-   1. **`public/breeding/hielo.webp`** (Zona de Cría dedicada Hielo, `480×160` WebP, usando `public/breeding/bicho.webp` como plantilla de composición y `public/habitats/hielo.webp` como paleta).
-   2. Si responde bien y hay capacidad, **`public/breeding/fantasma.webp`** (Zona de Cría dedicada Fantasma, `480×160` WebP, usando `public/habitats/fantasma.webp` como paleta).
-      *(Registrar límites en `DEDICATED_BREEDING_ZONES` de `src/components/breedingZoneBackdrop.ts` y validar en `tests/data/habitatAssets.test.ts`.)*
-
-### Reglas y Validación
-- No cambiar `saveVersion: 2` salvo necesidad justificada y acordada.
-- No escribir ni modificar código antes de consensuar el alcance y los casos extremos con Carlos y recibir `"procede"`.
-- Validar al cierre con `npm.cmd run lint`, `npx.cmd vitest run --no-file-parallelism` y `npm.cmd run build`.
+### Validación Final
+* `npm.cmd run lint`: 0 errores, 0 warnings.
+* `npx.cmd vitest run --no-file-parallelism`: 21/21 suites, 155/155 tests en verde.
+* `npm.cmd run build`: `tsc -b && vite build` PWA 77 entradas en verde.

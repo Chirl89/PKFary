@@ -272,11 +272,13 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     expect(plantaT1.walkable.length).toBeLessThan(plantaBase.walkable.length);
   });
 
-  it('valida fondos dedicados SoulSilver de Zona de Cría (480×160 WebP) y límites seguros de corral', () => {
+  it('valida los 18/18 fondos dedicados SoulSilver de Zona de Cría (480×160 WebP) y límites seguros de corral', () => {
     const breedingDir = path.resolve(process.cwd(), 'public', 'breeding');
     const dedicatedIds = Object.keys(DEDICATED_BREEDING_ZONES) as Array<keyof typeof DEDICATED_BREEDING_ZONES>;
-    expect(dedicatedIds).toContain('fuego');
-    expect(dedicatedIds).toContain('bicho');
+    expect(dedicatedIds.length).toBe(HABITATS.length);
+    for (const habitat of HABITATS) {
+      expect(dedicatedIds).toContain(habitat.id);
+    }
 
     for (const habitatId of dedicatedIds) {
       expect(hasDedicatedBreedingBackdrop(habitatId)).toBe(true);

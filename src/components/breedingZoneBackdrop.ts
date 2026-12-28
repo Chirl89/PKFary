@@ -21,6 +21,12 @@ export interface DedicatedBreedingZoneConfig {
  * Cuando existe arte dedicado, NO se dibujan vallas, nidos, marcos ni props procedurales encima.
  */
 export const DEDICATED_BREEDING_ZONES: Partial<Record<HabitatId, DedicatedBreedingZoneConfig>> = {
+  acero: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
+  },
   agua: {
     fenceX: 194,
     nestCenterX: 141,
@@ -33,7 +39,19 @@ export const DEDICATED_BREEDING_ZONES: Partial<Record<HabitatId, DedicatedBreedi
     breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
     queueBounds: { minX: 214, maxX: 370, minY: 58, maxY: 128 },
   },
+  dragon: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
+  },
   electrico: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
+  },
+  fantasma: {
     fenceX: 194,
     nestCenterX: 141,
     breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
@@ -44,6 +62,18 @@ export const DEDICATED_BREEDING_ZONES: Partial<Record<HabitatId, DedicatedBreedi
     nestCenterX: 141,
     breederBounds: { minX: 112, maxX: 174, minY: 54, maxY: 130 },
     queueBounds: { minX: 218, maxX: 372, minY: 60, maxY: 130 },
+  },
+  hada: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
+  },
+  hielo: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
   },
   lucha: {
     fenceX: 194,
@@ -70,6 +100,12 @@ export const DEDICATED_BREEDING_ZONES: Partial<Record<HabitatId, DedicatedBreedi
     queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
   },
   roca: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
+  },
+  siniestro: {
     fenceX: 194,
     nestCenterX: 141,
     breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },

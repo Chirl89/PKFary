@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.68.1`
+* **Versión Activa:** `0.69.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-28`
@@ -79,7 +79,8 @@
 | 65.0 | Rediseño Minimalista de Hábitats con Popups HGSS *(+ micro-lote arte)* | Sustitución de la tarjeta fija de Mejora de Área por botón compacto `↑` en la esquina superior derecha de `HabitatScene` (agrupado con `↻`), limpieza de todos los bloques inferiores de `HabitatsView` y conversión de la fila de 4 métricas (`Ocupación`, `Variedad`, `Especiales` con `+PE` individual, `Capturas (10)` con acumulado en `₽`) en ventanas clicables con popups HGSS (`HabitatModals.tsx`, ranura única de huecos libres → compatibles y 1 línea por especie en Variedad sin datos de PC/Cría), más Zonas de Cría dedicadas `veneno.webp` y `tierra.webp` | Claude Sonnet 5.5 | implementado |
 | 66.0 | Tarjetas Inferiores de Incubadoras y Zonas de Cría en Hábitats *(+ micro-lote arte)* | Eliminación de la barra/botón superior de `Zonas de Cría` en `HabitatsView` (y props huérfanas), sustituyéndola por 2 tarjetas compactas HGSS en la parte inferior (`🥚 Incubadoras` abriendo `HabitatIncubatorsModal` con huevos ordenados y compra `+ Incubadora`, y `🧬 Zonas de Cría` con badge `⚠️` abriendo `HabitatBreedingPanel` limpio sin incubadoras duplicadas), más Zonas de Cría dedicadas `roca.webp` y `electrico.webp` (`10/18`) | Claude Sonnet 5.5 | implementado |
 | 67.0 | Ajuste de Felicidad sin Hábitats Activos (Opción A) y Arte Lucha/Psíquico | Eliminación de los `15` pts por hábitats activos en la Felicidad del Safari (ya aportan variedad de arquetipos especialistas) redistribuyéndolos en `30` Población / `40` Variedad / `20` Calidad genética / `10` Especiales (`0/100` en Safari vacío e invariancia al abrir hábitats vacíos), actualización del modal HUD y tests, más Zonas de Cría dedicadas `lucha.webp` y `psiquico.webp` (`12/18`) | Gemini 4 Carbon / Hydrogen | implementado |
-| 68.0 | Visitantes Especiales / Tarjeta Diaria o Siguiente Prioridad de Gameplay *(+ micro-lote arte)* | Diseño e implementación de visitantes especiales con tarjeta diaria / eventos temáticos (diferidos desde Paso 62) o siguiente prioridad de gameplay acordada con Carlos, más micro-lote de arte SoulSilver (`breeding/hielo.webp` y `breeding/fantasma.webp`) | Claude Sonnet 5.5 | pendiente |
+| 68.0 | Cierre `18/18` Zonas de Cría Dedicadas SoulSilver | Generación 1-a-1, recorte `480×160` WebP, calibración en `DEDICATED_BREEDING_ZONES` y blindaje `18/18` en `habitatAssets.test.ts` de las 6 Zonas de Cría restantes (`hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`), completando el 100 % de los biomas de cría | Gemini 4 Neon / Image Generator | implementado |
+| 69.0 | Visitantes Especiales / Tarjeta Diaria o Siguiente Prioridad de Gameplay *(+ micro-lote arte `Nv. 1`)* | Diseño e implementación de visitantes especiales con tarjeta diaria / eventos temáticos (diferidos desde Paso 62) o siguiente prioridad de gameplay acordada con Carlos, iniciando además la ronda de mapas progresivos `Nv. 1` (`768×384` WebP + máscara conexa `24×12`, empezando por `bicho_lv1` y `agua_lv1`) | Claude Sonnet 5.5 | pendiente |
 
 ---
 
@@ -87,9 +88,9 @@
 
 ### Cola Continua de Arte SoulSilver (1–2 assets por paso, al cierre en verde)
 1. ~~**Cerrar Fuego `10/10`:**~~ Completado (`fuego_lv10` integrado en Paso 59.0).
-2. **6 Zonas de Cría dedicadas restantes (`public/breeding/<type>.webp`, `480×160`):** `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon` *(completadas `12/18`: `fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`)*.
-3. **Hábitats progresivos por nivel (mismo orden de tipos):** primero todos los `Nv. 1`, luego todos los `Nv. 2`, y así sucesivamente hasta completar `18 × 10`.
+2. ~~**18/18 Zonas de Cría dedicadas (`public/breeding/<type>.webp`, `480×160`):**~~ Completado al 100 % en Paso 68.0 (`fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`).
+3. **Hábitats progresivos por nivel (`768×384` WebP + máscara conexa `24×12`, mismo orden de tipos):** primero todos los `Nv. 1` restantes (`bicho`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon` — `fuego` ya está `10/10` y `planta` tiene `t1`), luego todos los `Nv. 2`, y así sucesivamente hasta completar `18 × 10`.
 
-### Estado Actual (`v0.68.1`)
-* **Estado:** `68` hitos (`Paso 0.0` → `Paso 67.0`) + auditoría técnica integral `v0.68.1` implementados e integrados en `main` (`eslint` 0/0, `vitest` 155/155, `tsc -b && vite build` PWA 77 entradas en verde).
-* **Próximo paso planificado:** **Paso 68.0** (*Visitantes Especiales / siguiente prioridad + micro-lote `breeding/hielo` y `breeding/fantasma`*). Ejecutar `siguiente paso` o `"procede"` para abrir `paso-68`.
+### Estado Actual (`v0.69.0`)
+* **Estado:** `69` hitos (`Paso 0.0` → `Paso 68.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 21 suites / 155 tests, `tsc -b && vite build` PWA 77 entradas en verde).
+* **Próximo paso planificado:** **Paso 69.0** (*Visitantes Especiales / siguiente prioridad + inicio de mapas progresivos `Nv. 1`*). Ejecutar `siguiente paso` o `"procede"` para abrir `paso-69`.

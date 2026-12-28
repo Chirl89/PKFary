@@ -1841,3 +1841,19 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - Auditoría `v0.68.1` fusionada en `main` (`eslint` 0/0, `vitest` 21 suites / 155 tests, `tsc -b && vite build` PWA 77 entradas en verde). Siguiente hito planificado: **Paso 68.0** (`pasos/paso_68.md`).
+
+
+
+---
+
+## [v0.69.0] - Paso 68.0: Cierre 18/18 Zonas de Cría Dedicadas SoulSilver
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Completado el **`18/18` (100 %)** de las **Zonas de Cría dedicadas SoulSilver** (`public/breeding/<type>.webp`, `480×160` WebP) generando 1 a 1, recortando con Pillow (`py`) e inspeccionando visualmente los 6 últimos tipos pendientes:
+  - `hielo.webp` (`29,9 KB`), `fantasma.webp` (`23,9 KB`), `siniestro.webp` (`22,3 KB`), `acero.webp` (`25,4 KB`), `hada.webp` (`30,6 KB`) y `dragon.webp` (`25,8 KB`).
+- Registrados los 6 nuevos biomas en `DEDICATED_BREEDING_ZONES` dentro de `src/components/breedingZoneBackdrop.ts` (`18/18` activos sin overlays procedurales ni textos) y blindada la cobertura completa `18/18` en `tests/data/habitatAssets.test.ts`.
+
+### 2. Resultado Operativo
+- El Paso 68 queda cerrado y fusionado en `main` en `v0.69.0` (`eslint` 0/0, `vitest` 21 suites / 155 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 69.0** (`pasos/paso_69.md`).
