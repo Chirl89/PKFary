@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { HABITAT_MAP } from '../data/habitats';
 import type { StoredVisitorReport } from '../store/gameStore';
 import { formatMoney, formatSpecialPoints } from '../utils/formatters';
+import { SafariBallIcon, SparkleIcon, TicketIcon } from './PixelIcons';
 import { TypeIcon } from './TypeIcon';
 
 interface VisitorReportModalProps {
@@ -97,7 +98,10 @@ export function VisitorReportModal({
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
           <div>
-            <h2 className="text-base font-bold text-white">🎫 Reporte de Visitantes</h2>
+            <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <TicketIcon size={18} />
+              <span>Reporte de Visitantes</span>
+            </h2>
             <p className="text-[11px] text-slate-400">
               Últimos {reports.length} visitante{reports.length === 1 ? '' : 's'} (máx. 100)
             </p>
@@ -125,7 +129,7 @@ export function VisitorReportModal({
 
         {reports.length > 0 && (
           <div className="grid shrink-0 grid-cols-3 gap-2 border-b border-slate-800/80 bg-slate-950/50 px-4 py-2.5 text-center">
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/80 px-2 py-1.5">
+            <div className="hgss-plate px-2 py-1.5">
               <div className="text-[10px] font-medium text-slate-400">Recaudado</div>
               <div className="text-xs font-bold text-amber-300">
                 {formatMoney(summary.totalMoney)}
@@ -134,22 +138,23 @@ export function VisitorReportModal({
                 {formatMoney(summary.totalEntryFees)} ent. · {formatMoney(summary.totalCapturesMoney)} cap.
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/80 px-2 py-1.5">
+            <div className="hgss-plate px-2 py-1.5">
               <div className="text-[10px] font-medium text-slate-400">Capturas</div>
-              <div className="text-xs font-bold text-emerald-300">
-                🎯 {summary.totalCaptures}
+              <div className="flex items-center justify-center gap-1 text-xs font-bold text-emerald-300">
+                <SafariBallIcon size={13} />
+                <span>{summary.totalCaptures}</span>
               </div>
               <div className="text-[10px] text-slate-500">
                 {(summary.totalCaptures / reports.length).toFixed(1)} / visita
               </div>
             </div>
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/80 px-2 py-1.5">
+            <div className="hgss-plate px-2 py-1.5">
               <div className="text-[10px] font-medium text-slate-400">Escapes</div>
               <div className="text-xs font-bold text-rose-300">
-                💨 {summary.totalFled}
+                {summary.totalFled}
               </div>
               <div className="text-[10px] text-slate-500">
-                🛡️ {summary.totalResisted} sin balls
+                {summary.totalResisted} sin balls
               </div>
             </div>
           </div>
@@ -174,39 +179,62 @@ export function VisitorReportModal({
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
           {filteredReports.length === 0 ? (
-            <div className="flex min-h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 p-6 text-center">
-              <span className="text-2xl opacity-50" aria-hidden="true">
-                🎫
-              </span>
+            <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-950/40 p-6 text-center">
+              <TicketIcon size={28} className="opacity-60" />
               <p className="mt-2 text-xs font-semibold text-slate-300">
                 {reports.length === 0
                   ? 'Aún no ha llegado ningún visitante'
                   : 'Ningún visitante coincide con este filtro'}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
-                Aquí verás cada visitante por separado: cuánto pagó de entrada, qué capturó, qué se
-                le escapó y cuántas Safari Balls lanzó.
+                Aquí verás cada visitante por separado: su clase de entrenador, qué hábitats
+                visitó, cuánto pagó y qué capturó.
               </p>
             </div>
           ) : (
             <ul className="space-y-2.5">
               {filteredReports.map((report, idx) => {
                 const visitNumber = filteredReports.length - idx;
+                const archetypeLabel = report.archetypeName ?? 'Visitante';
+                const hasSpecificHabitats =
+                  Array.isArray(report.allowedHabitats) && report.allowedHabitats.length > 0;
+                const isGeneralist = report.allowedHabitats === null;
+
                 return (
                   <li
                     key={report.id}
-                    className="rounded-2xl border border-slate-800/90 bg-slate-950/70 p-3 text-xs"
+                    className="hgss-plate p-3 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/70 pb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-lg bg-slate-800 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-200">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-300">
                           #{visitNumber}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-400">
-                          {formatTime(report.timestamp)}
+                        <span className="font-bold text-slate-100">
+                          {archetypeLabel}
                         </span>
-                        <span className="text-[11px] text-slate-400">
-                          · {report.ballsUsed}/{report.ballsTotal} balls
+                        {hasSpecificHabitats && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded border border-slate-700/80 bg-slate-900/90 px-1.5 py-0.5"
+                            title={`Solo hábitats: ${report.allowedHabitats!
+                              .map((hid) => HABITAT_MAP[hid]?.type ?? hid)
+                              .join(', ')}`}
+                          >
+                            {report.allowedHabitats!.map((hid) => {
+                              const hab = HABITAT_MAP[hid];
+                              return hab ? (
+                                <TypeIcon key={hid} type={hab.type} size={13} />
+                              ) : null;
+                            })}
+                          </span>
+                        )}
+                        {isGeneralist && (
+                          <span className="rounded border border-slate-700/70 bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
+                            Todos
+                          </span>
+                        )}
+                        <span className="font-mono text-[10px] text-slate-500">
+                          {formatTime(report.timestamp)} · {report.ballsUsed}/{report.ballsTotal} balls
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -214,7 +242,7 @@ export function VisitorReportModal({
                           +{formatMoney(report.totalMoney)}
                         </span>
                         {report.specialPointsEarned > 0 && (
-                          <span className="rounded-md bg-fuchsia-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-fuchsia-200">
+                          <span className="rounded bg-fuchsia-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-fuchsia-200">
                             +{formatSpecialPoints(report.specialPointsEarned)}
                           </span>
                         )}
@@ -252,7 +280,7 @@ export function VisitorReportModal({
                           return (
                             <li
                               key={`${report.id}-enc-${encIdx}`}
-                              className="flex items-center justify-between gap-2 rounded-xl bg-slate-900/90 px-2.5 py-1.5"
+                              className="flex items-center justify-between gap-2 rounded-lg bg-slate-900/90 px-2.5 py-1.5"
                             >
                               <div className="flex min-w-0 items-center gap-1.5">
                                 {habitat && (
@@ -262,8 +290,8 @@ export function VisitorReportModal({
                                     className="shrink-0"
                                   />
                                 )}
+                                {enc.isShiny && <SparkleIcon size={12} />}
                                 <span className="truncate font-medium text-slate-100">
-                                  {enc.isShiny ? '✨ ' : ''}
                                   {enc.speciesName}
                                 </span>
                                 <span className="shrink-0 text-[10px] text-slate-400">
@@ -276,19 +304,22 @@ export function VisitorReportModal({
                                   {ballLabel}
                                 </span>
                                 {enc.outcome === 'caught' ? (
-                                  <span className="rounded-lg bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
-                                    🎯 +{formatMoney(enc.moneyEarned)}
-                                    {enc.specialPointsEarned > 0
-                                      ? ` · +${enc.specialPointsEarned} PE`
-                                      : ''}
+                                  <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                                    <SafariBallIcon size={11} />
+                                    <span>
+                                      +{formatMoney(enc.moneyEarned)}
+                                      {enc.specialPointsEarned > 0
+                                        ? ` · +${enc.specialPointsEarned} PE`
+                                        : ''}
+                                    </span>
                                   </span>
                                 ) : enc.outcome === 'fled' ? (
-                                  <span className="rounded-lg bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">
-                                    💨 Huyó
+                                  <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">
+                                    Huyó
                                   </span>
                                 ) : (
-                                  <span className="rounded-lg bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
-                                    🛡️ Sin balls
+                                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                                    Sin balls
                                   </span>
                                 )}
                               </div>

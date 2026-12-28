@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { HABITATS } from '../../src/data/habitats';
 import { getRegionSpecies } from '../../src/data/regions';
+import { VISITOR_ARCHETYPES } from '../../src/data/visitorArchetypes';
 import {
   appendHabitatCaptureHistory,
   assignPokemonToBreeding,
@@ -9,6 +11,7 @@ import {
   buyEggFromShop,
   calculateHabitatOccupancyPressure,
   calculateSafariEconomySnapshot,
+  calculateVisitorArchetypeWeights,
   calculateVisitorArrivalIntervalSeconds,
   calculateVisitorCaptureReward,
   calculateVisitorEntryFee,
@@ -22,6 +25,7 @@ import {
   EGG_SHOP_MANUAL_REFRESH_COST,
   EGG_SHOP_SIZE,
   getBreedingShinyChance,
+  getEligibleVisitorArchetypes,
   getSecondsForNextLevel,
   getStarterExpeditionPasses,
   MAX_HABITAT_CAPTURE_HISTORY,
@@ -29,6 +33,7 @@ import {
   MIN_VISITOR_ARRIVAL_SECONDS,
   movePokemonToPc,
   ONE_SHINY_PARENT_CHANCE,
+  pickVisitorArchetype,
   processEconomyTick,
   processExpeditionPassTick,
   refreshEggShop,
@@ -36,9 +41,12 @@ import {
   STARTER_EXPEDITION_PASS_RECHARGE_SECONDS,
   startExpedition,
   unlockHabitat,
+  VISITOR_ARRIVAL_BASE_SECONDS,
   VISITOR_ENTRY_FEE_MAX,
   VISITOR_ENTRY_FEE_MIN,
   VISITOR_MAX_ENCOUNTERS,
+  VISITOR_OCCUPANCY_MAX_FACTOR,
+  VISITOR_OCCUPANCY_MIN_FACTOR,
   VISITOR_SAFARI_BALLS,
 } from '../../src/engine';
 import { getSpeciesById } from '../../src/data/speciesCatalog';
@@ -525,11 +533,17 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
       if (r.ok) state = r.state;
     }
 
-    // Forzamos captura en cada lanzamiento (rng = 0.0) en exactamente 1 visita:
+    // Forzamos captura en cada lanzamiento (rng = 0.0 -> generalista Turista) en exactamente 1 visita:
     // con 10 Safari Balls y tope de 6 encuentros, captura exactamente 6 ejemplares y sobran 4 balls.
-    const eco = processEconomyTick(state, 1200, { next: () => 0.0 });
+    const eco = processEconomyTick(
+      { ...state, visitorCaptureProgress: VISITOR_ARRIVAL_BASE_SECONDS },
+      1,
+      { next: () => 0.0 },
+    );
     expect(eco.visitorsCount).toBe(1);
     expect(eco.visitorCaptures).toHaveLength(VISITOR_MAX_ENCOUNTERS);
+    expect(eco.visitorReports[0]?.archetypeId).toBe('turista');
+    expect(eco.visitorReports[0]?.allowedHabitats).toBeNull();
     expect(eco.visitorReports[0]?.ballsTotal).toBe(VISITOR_SAFARI_BALLS);
     expect(eco.visitorReports[0]?.ballsUsed).toBe(VISITOR_MAX_ENCOUNTERS);
     expect(eco.visitorReports[0]?.encounters).toHaveLength(VISITOR_MAX_ENCOUNTERS);
@@ -545,7 +559,11 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(eco.entryFeesEarned).toBe(calculateVisitorEntryFee(2));
 
     // Si falla todas las capturas y no huye (rng = 0.999), gasta las 10 Safari Balls en 1 encuentro
-    const stubbornEco = processEconomyTick(state, 1200, { next: () => 0.999 });
+    const stubbornEco = processEconomyTick(
+      { ...state, visitorCaptureProgress: VISITOR_ARRIVAL_BASE_SECONDS },
+      1,
+      { next: () => 0.999 },
+    );
     expect(stubbornEco.visitorsCount).toBe(1);
     expect(stubbornEco.visitorCaptures).toHaveLength(0);
     expect(stubbornEco.visitorReports[0]?.ballsTotal).toBe(VISITOR_SAFARI_BALLS);
@@ -555,7 +573,7 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     expect(stubbornEco.visitorReports[0]?.encounters[0]?.ballsThrown).toBe(VISITOR_SAFARI_BALLS);
   });
 
-  it('Paso 29: felicidad global nunca baja al abrir hábitats nuevos y termostato de visitantes acelera por encima del 55 % de ocupación', () => {
+  it('Paso 62: felicidad global nunca baja al abrir hábitats, ocupación global suave (0.65× → 1.75×) y arquetipos estrictos por hábitat', () => {
     const rng = createSeededRng(2901);
     let state: SaveState = {
       ...createInitialSaveState(),
@@ -581,10 +599,10 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
       beforeUnlock.satisfactionBreakdown.habitats,
     );
 
-    // Abrir un hábitat vacío NO frena la presión de ocupación del hábitat Bicho (4/6 = 66,7 %)
-    expect(calculateHabitatOccupancyPressure(uFuego.state.habitats)).toBeCloseTo(4 / 6, 4);
+    // Ocupación global: 4 Pokémon repartidos en 12 plazas desbloqueadas (6 Bicho + 6 Fuego) = 4/12
+    expect(calculateHabitatOccupancyPressure(uFuego.state.habitats)).toBeCloseTo(4 / 12, 4);
 
-    // Con 1 hábitat lleno (6/6) y otro casi vacío (1/6), la presión viene dada 100 % por el más lleno (1.0)
+    // Con 1 hábitat lleno (6/6) y otro casi vacío (1/6), la ocupación global es 7/12 (sin explosión ×5)
     const extra1 = createPokemonInstance({ speciesId: 10, level: 10, uid: 'sat_b_5' }, rng);
     const extra2 = createPokemonInstance({ speciesId: 10, level: 10, uid: 'sat_b_6' }, rng);
     const fuegoMon = createPokemonInstance({ speciesId: 4, level: 10, uid: 'sat_f_1' }, rng);
@@ -601,30 +619,126 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
 
     expect(asymState.habitats.bicho.pokemonUids).toHaveLength(6);
     expect(asymState.habitats.fuego.pokemonUids).toHaveLength(1);
-    expect(calculateHabitatOccupancyPressure(asymState.habitats)).toBeCloseTo(1.0, 5);
+    expect(calculateHabitatOccupancyPressure(asymState.habitats)).toBeCloseTo(7 / 12, 5);
 
-    // Un visitante con 5 Safari Balls drena primero el hábitat saturado (6/6) sin vaciar el de 1/6
-    const oneVisitorEco = processEconomyTick(
-      { ...asymState, visitorCaptureProgress: 900 },
-      1,
-      createSeededRng(4242),
-    );
-    expect(oneVisitorEco.visitorsCount).toBe(1);
-    expect(oneVisitorEco.visitorReports).toHaveLength(1);
-    expect(oneVisitorEco.state.habitats.bicho.pokemonUids.length).toBeLessThan(6);
-    expect(oneVisitorEco.state.habitats.fuego.pokemonUids).toHaveLength(1);
-
-    // Termostato de ocupación: < 55 % frena (< 1×), en 55 % es 1×, > 55 % acelera fuerte (hasta 5×)
-    expect(calculateVisitorOccupancyFactor(0.15)).toBeLessThan(0.7);
+    // Modulador suave de ocupación global: 0.65× vacío -> 1.0× en 55 % -> 1.75× al 100 %
+    expect(calculateVisitorOccupancyFactor(0)).toBeCloseTo(VISITOR_OCCUPANCY_MIN_FACTOR, 5);
     expect(calculateVisitorOccupancyFactor(0.55)).toBeCloseTo(1.0, 5);
-    expect(calculateVisitorOccupancyFactor(0.85)).toBeGreaterThan(2.5);
-    expect(calculateVisitorOccupancyFactor(1.0)).toBeCloseTo(5.0, 5);
+    expect(calculateVisitorOccupancyFactor(1.0)).toBeCloseTo(VISITOR_OCCUPANCY_MAX_FACTOR, 5);
 
     const lowOccInterval = calculateVisitorArrivalIntervalSeconds(50, 20, 0.2);
     const midOccInterval = calculateVisitorArrivalIntervalSeconds(50, 20, 0.55);
-    const highOccInterval = calculateVisitorArrivalIntervalSeconds(50, 20, 0.95);
+    const highOccInterval = calculateVisitorArrivalIntervalSeconds(50, 20, 1.0);
     expect(lowOccInterval).toBeGreaterThan(midOccInterval);
-    expect(highOccInterval).toBeLessThan(midOccInterval * 0.3);
+    expect(highOccInterval).toBeLessThan(midOccInterval);
+    expect(highOccInterval).toBeGreaterThan(midOccInterval * 0.5);
+
+    // Cobertura 18/18 tipos por especialistas en VISITOR_ARCHETYPES
+    const coveredBySpecialists = new Set(
+      VISITOR_ARCHETYPES.flatMap((a) => a.allowedHabitats ?? []),
+    );
+    for (const h of HABITATS) {
+      expect(coveredBySpecialists.has(h.id)).toBe(true);
+    }
+
+    // Elegibilidad: si solo está poblado Bicho, solo salen generalistas + Cazabichos (nunca Pescador ni Piromaníaco)
+    const onlyBichoEligible = getEligibleVisitorArchetypes(new Set(['bicho'])).map((a) => a.id);
+    expect(onlyBichoEligible).toContain('turista');
+    expect(onlyBichoEligible).toContain('entrenador_guay');
+    expect(onlyBichoEligible).toContain('cazabichos');
+    expect(onlyBichoEligible).not.toContain('pescador');
+    expect(onlyBichoEligible).not.toContain('piromaniaco');
+
+    // Ponderación de arquetipos: con solo Bicho (1 Caterpie común), Cazabichos pesa exactamente 5/7 (~71,4 %)
+    const bugSolo = createPokemonInstance({ speciesId: 10, level: 10, uid: 'solo_bug', isShiny: false }, rng);
+    const onlyBichoWeights = calculateVisitorArchetypeWeights(
+      [{ id: 'bicho', uids: ['solo_bug'] }],
+      new Map([['solo_bug', bugSolo]]),
+    );
+    const onlyBichoTotal = onlyBichoWeights.reduce((s, w) => s + w.weight, 0);
+    const cazabichosOnlyWeight =
+      onlyBichoWeights.find((w) => w.archetype.id === 'cazabichos')?.weight ?? 0;
+    expect(cazabichosOnlyWeight / onlyBichoTotal).toBeCloseTo(5 / 7, 5);
+
+    // Ponderación por cantidad y rareza: muchos Pokémon o Legendarios/Shinies suben el peso del especialista
+    const manyWaters = Array.from({ length: 20 }, (_, i) =>
+      createPokemonInstance({ speciesId: 129, level: 10, uid: `magikarp_${i}`, isShiny: false }, rng),
+    );
+    const fire1 = createPokemonInstance({ speciesId: 4, level: 10, uid: 'fire_1', isShiny: false }, rng);
+    const waterVsFireMap = new Map<string, typeof fire1>([
+      ...manyWaters.map((m) => [m.uid, m] as const),
+      [fire1.uid, fire1],
+    ]);
+    const waterVsFireWeights = calculateVisitorArchetypeWeights(
+      [
+        { id: 'agua', uids: manyWaters.map((m) => m.uid) },
+        { id: 'fuego', uids: [fire1.uid] },
+      ],
+      waterVsFireMap,
+    );
+    const pescadorWeight =
+      waterVsFireWeights.find((w) => w.archetype.id === 'pescador')?.weight ?? 0;
+    const piromaniacoWeight =
+      waterVsFireWeights.find((w) => w.archetype.id === 'piromaniaco')?.weight ?? 0;
+    expect(pescadorWeight).toBeGreaterThan(piromaniacoWeight * 1.5);
+
+    // Limitación estricta: un Cazabichos con 1 solo Bicho y 3 Charmander en Fuego
+    // captura el Bicho y SE MARCHA sin tocar jamás Fuego (aunque le sobren 9 Safari Balls)
+    const fire2 = createPokemonInstance({ speciesId: 4, level: 10, uid: 'fire_2', isShiny: false }, rng);
+    const fire3 = createPokemonInstance({ speciesId: 4, level: 10, uid: 'fire_3', isShiny: false }, rng);
+    let strictState: SaveState = {
+      ...uFuego.state,
+      pokemon: [bugSolo, fire1, fire2, fire3],
+      habitats: {
+        ...uFuego.state.habitats,
+        bicho: { ...uFuego.state.habitats.bicho, pokemonUids: [] },
+        fuego: { ...uFuego.state.habitats.fuego, pokemonUids: [] },
+      },
+      visitorCaptureProgress: VISITOR_ARRIVAL_BASE_SECONDS,
+    };
+    const ab = assignPokemonToHabitat(strictState, 'solo_bug', 'bicho');
+    if (ab.ok) strictState = ab.state;
+    for (const uid of ['fire_1', 'fire_2', 'fire_3']) {
+      const af = assignPokemonToHabitat(strictState, uid, 'fuego');
+      if (af.ok) strictState = af.state;
+    }
+
+    const strictPopulated = [
+      { id: 'bicho' as const, uids: ['solo_bug'] },
+      { id: 'fuego' as const, uids: ['fire_1', 'fire_2', 'fire_3'] },
+    ];
+    const strictMap = new Map(strictState.pokemon.map((p) => [p.uid, p]));
+    const strictWeights = calculateVisitorArchetypeWeights(strictPopulated, strictMap);
+    const strictTotal = strictWeights.reduce((s, w) => s + w.weight, 0);
+    // Elegibles: turista(1), entrenador_guay(1), cazabichos(5.0), piromaniaco(~6.89), domadragon(~6.89) -> ~20.78
+    // Un roll justo en mitad de cazabichos ([2, 7] / ~20.78 -> ~0.22) selecciona exactamente cazabichos
+    const cazabichosRoll = 4 / strictTotal;
+    const picked = pickVisitorArchetype(strictPopulated, strictMap, { next: () => cazabichosRoll });
+    expect(picked.id).toBe('cazabichos');
+
+    // 1.ª llamada elige Cazabichos; siguientes llamadas = 0.0 garantizan captura del Bicho
+    let callIdx = 0;
+    const cazabichosRng = {
+      next: () => {
+        callIdx += 1;
+        return callIdx === 1 ? cazabichosRoll : 0.0;
+      },
+    };
+    const strictEco = processEconomyTick(strictState, 1, cazabichosRng);
+    expect(strictEco.visitorsCount).toBe(1);
+    expect(strictEco.visitorReports[0]?.archetypeId).toBe('cazabichos');
+    expect(strictEco.visitorReports[0]?.archetypeName).toBe('Cazabichos');
+    expect(strictEco.visitorReports[0]?.allowedHabitats).toEqual(['bicho', 'planta']);
+    // Capturó el único Bicho con 1 ball y se marchó sin tocar los 3 Charmander de Fuego
+    expect(strictEco.visitorCaptures).toHaveLength(1);
+    expect(strictEco.visitorCaptures[0]?.habitatId).toBe('bicho');
+    expect(strictEco.visitorReports[0]?.ballsUsed).toBe(1);
+    expect(strictEco.state.habitats.bicho.pokemonUids).toHaveLength(0);
+    expect(strictEco.state.habitats.fuego.pokemonUids).toHaveLength(3);
+    // Cero bonos económicos: paga exactamente el valor base estándar
+    expect(strictEco.visitorCaptures[0]?.moneyEarned).toBe(
+      calculateVisitorCaptureReward(bugSolo).money,
+    );
   });
 
   it('Paso 61: PE exclusivamente por capturas (0 pasivo; +1 Perfecto, +10 Shiny, +10 Legendario = 21)', () => {
