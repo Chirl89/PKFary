@@ -1666,3 +1666,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 62 queda cerrado y fusionado en `main` en `v0.63.0` (`eslint` 0/0, `vitest` 141/141 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 63.0** (`pasos/paso_63.md`).
+
+
+
+---
+
+## [v0.64.0] - Paso 63.0: Rebalanceo de Tiempos Huevo-Cría y Precios de Pokémon (`₽`)
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (incluye micro-lote de arte SoulSilver `2/2`: `breeding/planta.webp` y `breeding/agua.webp`)
+
+### 1. Qué se ha hecho
+- Unificada toda la clasificación de progresión, cría, incubación, XP y economía en **5 niveles coherentes basados en el BST de etapa final** (`getLineGrowthTier`): `fast` (`< 435`), `normal` (`435–519`), `slow` (`520–579`, colocando a todos los iniciales, Eeveeluciones, Snorlax, Lapras...), `special` (`≥ 580`, dando su hueco real a todos los pseudo-legendarios `600`, Paradojas élite y Ditto) y `legendary`, con **paridad exacta `×1.0` y misma rareza** en formas regionales (ej. *Raichu* y *Raichu de Alola*).
+- Recalibrados los tiempos de afinidad, cría e incubación (`×3` sobre los valores anteriores, `×2` en Legendarios): incubación de **`15 / 30 / 60 / 90 min` y `6 h`**, conservando intacta la proporción `40 % cría = ½ incubación` (`7m30s / 15m / 30m / 45m / 3h` con afinidad) para aprovechar al `100 %` 2 incubadoras por zona sin inundar los hábitats frente a la cadencia pausada de visitantes del Paso 62.
+- Eliminada la doble multiplicación cuadrática `rarityFactor × breedingTimeFactor` en `economyEngine.ts` (que disparaba un Legendario hasta `~22.700 ₽`), sustituida por una tabla explícita `BASE_CAPTURE_VALUE_BY_TIER` (`18 / 32 / 70 / 140 / 500 ₽`) + multiplicadores de nivel/IVs/★/Shiny y bono por etapa evolutiva (`+0/+10/+20 ₽`), manteniendo `saveVersion: 2` y `economyScale: 10` intactos.
+- Completado el **micro-lote de arte SoulSilver (`2/2`)**: generados, recortados e integrados `public/breeding/planta.webp` y `public/breeding/agua.webp` (`480×160` WebP) con sus límites de corral en `DEDICATED_BREEDING_ZONES`.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo unificado (`src/data/speciesCatalog.ts`):** `LINE_GROWTH_TIER_MAP` derivado directamente de `LINE_MAX_FINAL_BST_MAP` (`<435` → `fast`, `435–519` → `normal`, `520–579` → `slow`, `≥580` o Ditto → `special`, Legendarios → `legendary`).
+- **Constantes y Economía (`src/engine/constants.ts`, `src/engine/economyEngine.ts`):**
+  - Actualizados `BREEDING_CYCLE_SECONDS` (`1125 / 2250 / 4500 / 6750 / 27000`) e `INCUBATION_SECONDS` (`900 / 1800 / 3600 / 5400 / 21600`) y añadida `BASE_CAPTURE_VALUE_BY_TIER`.
+  - Unificados `getSpeciesAppearanceRarity()` y `getSpeciesBaseCaptureValue()` sobre `getLineGrowthTier(species.id)` y `REGIONAL_FORM_VALUE_MULTIPLIER = 1.0`.
+- **Arte SoulSilver y Tests (`public/breeding/planta.webp`, `public/breeding/agua.webp`, `src/components/breedingZoneBackdrop.ts`, `tests/engine/*.test.ts`):**
+  - Registrados `planta` y `agua` en `DEDICATED_BREEDING_ZONES` y verificados automáticamente en `tests/data/habitatAssets.test.ts`.
+  - Actualizados tests heredados a fórmulas proporcionales y añadido test dedicado del Paso 63 en `tests/engine/rebalanceAndEggShop.test.ts` (**142/142 tests Vitest** en verde).
+
+### 3. Resultado Operativo
+- El Paso 63 queda cerrado y fusionado en `main` en `v0.64.0` (`eslint` 0/0, `vitest` 142/142 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 64.0** (`pasos/paso_64.md`).

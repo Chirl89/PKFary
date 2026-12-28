@@ -1,6 +1,6 @@
 # Paso 63.0 — Rebalanceo de Tiempos Huevo-Cría y Precios de Pokémon (`₽`) (+ micro-lote arte)
 
-* **Estado:** Pendiente (listo para revisión con `siguiente paso` y ejecución en rama `paso-63` tras `"procede"`)
+* **Estado:** Implementado y congelado (`v0.64.0`, fusionado en `main` el `2026-12-28`, `eslint` 0/0, `vitest` 142/142, `tsc -b && vite build` PWA 77 entradas; micro-lote `planta.webp` y `agua.webp` completado `2/2`)
 * **Rama prevista:** `paso-63` (desde `main` `v0.63.0`)
 * **Nivel de Complejidad:** Alta (análisis matemático de la economía completa producción ↔ consumo, calibración de `BREEDING_CYCLE_SECONDS`, `INCUBATION_SECONDS`, `calculateVisitorCaptureReward()`, tasas de entrada y costes de progresión sin romper `saveVersion: 2`)
 * **Modelo de IA Sugerido:** **Claude Opus 5.5 / Gemini 4 Neon** (con `image-generator` para el micro-lote final)
