@@ -13,6 +13,7 @@ import {
 } from '../data/speciesCatalog';
 import type {
   BreedingZoneItemId,
+  BreedingZoneSettings,
   BreedingZoneState,
   Egg,
   EvolutionShopItemId,
@@ -59,6 +60,91 @@ import {
   isPerfectPokemon,
 } from './pokemonFactory';
 
+export const DEFAULT_BREEDING_ZONE_SETTINGS: Readonly<BreedingZoneSettings> = {
+  autoRelease: false,
+  autoReleaseShinies: false,
+  autoReleaseFinalStageOnly: false,
+  autoReleaseKeepUpgrades: true,
+  autoReplaceBreeders: false,
+};
+
+export function normalizeBreedingZoneSettings(
+  partial?: Partial<BreedingZoneSettings> | null,
+): BreedingZoneSettings {
+  return {
+    autoRelease: partial?.autoRelease ?? DEFAULT_BREEDING_ZONE_SETTINGS.autoRelease,
+    autoReleaseShinies:
+      partial?.autoReleaseShinies ?? DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseShinies,
+    autoReleaseFinalStageOnly:
+      partial?.autoReleaseFinalStageOnly ??
+      DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseFinalStageOnly,
+    autoReleaseKeepUpgrades:
+      partial?.autoReleaseKeepUpgrades ?? DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseKeepUpgrades,
+    autoReplaceBreeders:
+      partial?.autoReplaceBreeders ?? DEFAULT_BREEDING_ZONE_SETTINGS.autoReplaceBreeders,
+  };
+}
+
+export function getGlobalBreedingSettings(state: SaveState): BreedingZoneSettings {
+  return normalizeBreedingZoneSettings(state.globalBreedingSettings);
+}
+
+export function getHabitatEffectiveBreedingSettings(
+  state: SaveState,
+  habitatId: HabitatId,
+): { settings: BreedingZoneSettings; isCustom: boolean } {
+  const habitat = state.habitats[habitatId];
+  if (habitat?.breedingSettingsOverride) {
+    return {
+      settings: normalizeBreedingZoneSettings(habitat.breedingSettingsOverride),
+      isCustom: true,
+    };
+  }
+  return {
+    settings: getGlobalBreedingSettings(state),
+    isCustom: false,
+  };
+}
+
+/**
+ * Determina si una Zona de Cría usa ajustes personalizados propios o hereda de Hábitat → Global.
+ * En partidas previas al Paso 64 (`useCustomSettings === undefined`), cualquier zona que difiera
+ * del default inicial conserva automáticamente `true` para no pisar ajustes previos del jugador.
+ */
+export function isZoneUsingCustomSettings(zone: BreedingZoneState): boolean {
+  if (zone.useCustomSettings !== undefined) {
+    return zone.useCustomSettings;
+  }
+  return (
+    zone.autoRelease !== DEFAULT_BREEDING_ZONE_SETTINGS.autoRelease ||
+    zone.autoReleaseShinies !== DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseShinies ||
+    zone.autoReleaseFinalStageOnly !== DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseFinalStageOnly ||
+    (zone.autoReleaseKeepUpgrades ?? true) !==
+      DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseKeepUpgrades ||
+    Boolean(zone.autoReplaceBreeders) !== DEFAULT_BREEDING_ZONE_SETTINGS.autoReplaceBreeders
+  );
+}
+
+export type EffectiveSettingsSource = 'zone' | 'habitat' | 'global';
+
+export function resolveEffectiveZoneSettings(
+  state: SaveState,
+  habitatId: HabitatId,
+  zone: BreedingZoneState,
+): { settings: BreedingZoneSettings; source: EffectiveSettingsSource } {
+  if (isZoneUsingCustomSettings(zone)) {
+    return {
+      settings: normalizeBreedingZoneSettings(zone),
+      source: 'zone',
+    };
+  }
+  const hab = getHabitatEffectiveBreedingSettings(state, habitatId);
+  return {
+    settings: hab.settings,
+    source: hab.isCustom ? 'habitat' : 'global',
+  };
+}
+
 export function makeDefaultBreedingZone(habitatId: HabitatId, index: number): BreedingZoneState {
   return {
     id: `${habitatId}-zone-${index}`,
@@ -67,6 +153,7 @@ export function makeDefaultBreedingZone(habitatId: HabitatId, index: number): Br
     queueUids: [],
     breedingProgress: 0,
     affinityEstablished: false,
+    useCustomSettings: false,
     autoRelease: false,
     autoReleaseShinies: false,
     autoReleaseFinalStageOnly: false,
@@ -1068,15 +1155,20 @@ export function replaceBreederInBreedingZone(
   // 3. Si la zona tiene autoRelease o se solicitó envío al hábitat (autosustitución),
   //    enviamos al padre anterior al hábitat protegiendo siempre Ditto y Shinies intocables (van al PC).
   const updatedZone = findBreedingZone(assignedRes.state, habitatId, zoneId);
-  const shouldSendToHabitat = Boolean(updatedZone?.autoRelease || options?.sendReplacedToHabitat);
-  if (!isReplacedDitto && updatedZone && shouldSendToHabitat) {
-    const isUntouchableShiny = replaced.isShiny && !updatedZone.autoReleaseShinies;
+  const effectiveUpdated = updatedZone
+    ? resolveEffectiveZoneSettings(assignedRes.state, habitatId, updatedZone).settings
+    : null;
+  const shouldSendToHabitat = Boolean(
+    effectiveUpdated?.autoRelease || options?.sendReplacedToHabitat,
+  );
+  if (!isReplacedDitto && updatedZone && effectiveUpdated && shouldSendToHabitat) {
+    const isUntouchableShiny = replaced.isShiny && !effectiveUpdated.autoReleaseShinies;
     if (!isUntouchableShiny) {
       const direct = trySendPokemonToHabitatDirectly(assignedRes.state, habitatId, replacedUid);
       if (direct.placed) {
         return { ok: true, state: direct.state };
       }
-      if (updatedZone.autoRelease && updatedZone.queueUids.length < MAX_BACKLOG_PER_GROUP) {
+      if (effectiveUpdated.autoRelease && updatedZone.queueUids.length < MAX_BACKLOG_PER_GROUP) {
         const queued = assignPokemonToBreedingZone(
           assignedRes.state,
           habitatId,
@@ -1118,7 +1210,11 @@ export function applyAutoReplaceBreedersForZone(
 
   for (let pass = 0; pass < MAX_BREEDERS_PER_SPECIES; pass += 1) {
     const zone = findBreedingZone(nextState, habitatId, zoneId);
-    if (!zone || !zone.autoReplaceBreeders || zone.groupId === null || zone.queueUids.length === 0) {
+    if (!zone || zone.groupId === null || zone.queueUids.length === 0) {
+      break;
+    }
+    const effective = resolveEffectiveZoneSettings(nextState, habitatId, zone).settings;
+    if (!effective.autoReplaceBreeders) {
       break;
     }
 
@@ -1158,69 +1254,200 @@ export function applyAutoReplaceBreedersForZone(
   return { state: nextState, replacedCount };
 }
 
+function applySettingsChangeSideEffectsForZone(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  prevSettings: BreedingZoneSettings,
+  nextSettings: BreedingZoneSettings,
+): SaveState {
+  let nextState = state;
+  const zone = findBreedingZone(nextState, habitatId, zoneId);
+  if (!zone) return nextState;
+
+  if (!nextSettings.autoRelease && prevSettings.autoRelease) {
+    const queueSet = new Set(zone.queueUids);
+    nextState = {
+      ...nextState,
+      pokemon: nextState.pokemon.map((p) => {
+        if (!queueSet.has(p.uid) || !p.pendingAutoRelease) return p;
+        const copy = { ...p };
+        delete copy.pendingAutoRelease;
+        return copy;
+      }),
+    };
+  }
+
+  if (nextSettings.autoReplaceBreeders && !prevSettings.autoReplaceBreeders) {
+    nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
+  }
+
+  const shouldSweep =
+    nextSettings.autoRelease &&
+    (!prevSettings.autoRelease ||
+      (prevSettings.autoReleaseFinalStageOnly && !nextSettings.autoReleaseFinalStageOnly) ||
+      (!prevSettings.autoReleaseShinies && nextSettings.autoReleaseShinies) ||
+      (prevSettings.autoReleaseKeepUpgrades && !nextSettings.autoReleaseKeepUpgrades) ||
+      (!prevSettings.autoReplaceBreeders && nextSettings.autoReplaceBreeders));
+
+  if (shouldSweep) {
+    nextState = enforceAutoReleaseForBreedingZone(nextState, habitatId, zoneId).state;
+  }
+
+  return nextState;
+}
+
 export function updateBreedingZoneOptions(
   state: SaveState,
   habitatId: HabitatId,
   zoneId: string,
-  patch: Partial<
-    Pick<
-      BreedingZoneState,
-      | 'autoRelease'
-      | 'autoReleaseShinies'
-      | 'autoReleaseFinalStageOnly'
-      | 'autoReleaseKeepUpgrades'
-      | 'autoReplaceBreeders'
-    >
-  >,
+  patch: Partial<BreedingZoneSettings>,
 ): ActionResult<SaveState> {
   const zone = findBreedingZone(state, habitatId, zoneId);
   if (!zone) {
     return { ok: false, error: 'Zona de Cría no encontrada.' };
   }
 
-  let nextPokemon = state.pokemon;
-  if (patch.autoRelease === false) {
-    const queueSet = new Set(zone.queueUids);
-    nextPokemon = state.pokemon.map((p) => {
-      if (!queueSet.has(p.uid) || !p.pendingAutoRelease) return p;
-      const copy = { ...p };
-      delete copy.pendingAutoRelease;
-      return copy;
-    });
-  }
+  const prevEffective = resolveEffectiveZoneSettings(state, habitatId, zone).settings;
+  const nextEffective = normalizeBreedingZoneSettings({ ...prevEffective, ...patch });
 
-  let nextState = updateHabitatZone(
-    {
-      ...state,
-      pokemon: nextPokemon,
-    },
+  let nextState = updateHabitatZone(state, habitatId, zoneId, (z) => ({
+    ...z,
+    ...nextEffective,
+    useCustomSettings: true,
+  }));
+
+  nextState = applySettingsChangeSideEffectsForZone(
+    nextState,
     habitatId,
     zoneId,
-    (z) => ({
-      ...z,
-      ...patch,
-    }),
+    prevEffective,
+    nextEffective,
   );
 
-  const nextZone = findBreedingZone(nextState, habitatId, zoneId);
-  if (nextZone?.autoReplaceBreeders && patch.autoReplaceBreeders === true) {
-    nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
+  return { ok: true, state: nextState };
+}
+
+export function resetBreedingZoneOptionsToInherited(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+): ActionResult<SaveState> {
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone) {
+    return { ok: false, error: 'Zona de Cría no encontrada.' };
   }
 
-  const zoneAfterReplace = findBreedingZone(nextState, habitatId, zoneId);
-  const shouldSweep =
-    zoneAfterReplace?.autoRelease &&
-    (patch.autoRelease === true ||
-      patch.autoReleaseFinalStageOnly === false ||
-      patch.autoReleaseShinies === true ||
-      patch.autoReleaseKeepUpgrades === false ||
-      patch.autoReplaceBreeders === true);
+  const prevEffective = resolveEffectiveZoneSettings(state, habitatId, zone).settings;
+  const inherited = getHabitatEffectiveBreedingSettings(state, habitatId).settings;
 
-  if (shouldSweep) {
-    nextState = enforceAutoReleaseForBreedingZone(nextState, habitatId, zoneId).state;
-  }
+  let nextState = updateHabitatZone(state, habitatId, zoneId, (z) => ({
+    ...z,
+    ...inherited,
+    useCustomSettings: false,
+  }));
+
+  nextState = applySettingsChangeSideEffectsForZone(
+    nextState,
+    habitatId,
+    zoneId,
+    prevEffective,
+    inherited,
+  );
 
   return { ok: true, state: nextState };
+}
+
+export function updateGlobalBreedingSettings(
+  state: SaveState,
+  patch: Partial<BreedingZoneSettings>,
+): SaveState {
+  const prevGlobal = getGlobalBreedingSettings(state);
+  const nextGlobal = normalizeBreedingZoneSettings({ ...prevGlobal, ...patch });
+
+  // Capturamos qué zonas heredan realmente de global antes de actualizar
+  const affectedZones: Array<{
+    habitatId: HabitatId;
+    zoneId: string;
+    prev: BreedingZoneSettings;
+  }> = [];
+
+  for (const hab of HABITATS) {
+    const habitat = state.habitats[hab.id];
+    if (!habitat || !habitat.unlocked) continue;
+    for (const zone of getHabitatBreedingZones(habitat)) {
+      const resolved = resolveEffectiveZoneSettings(state, hab.id, zone);
+      if (resolved.source === 'global') {
+        affectedZones.push({ habitatId: hab.id, zoneId: zone.id, prev: resolved.settings });
+      }
+    }
+  }
+
+  let nextState: SaveState = {
+    ...state,
+    globalBreedingSettings: nextGlobal,
+  };
+
+  for (const item of affectedZones) {
+    nextState = applySettingsChangeSideEffectsForZone(
+      nextState,
+      item.habitatId,
+      item.zoneId,
+      item.prev,
+      nextGlobal,
+    );
+  }
+
+  return nextState;
+}
+
+export function updateHabitatBreedingSettingsOverride(
+  state: SaveState,
+  habitatId: HabitatId,
+  overridePatch: Partial<BreedingZoneSettings> | null,
+): SaveState {
+  const habitat = state.habitats[habitatId];
+  if (!habitat) return state;
+
+  const prevEffectiveHab = getHabitatEffectiveBreedingSettings(state, habitatId).settings;
+  const nextOverride: BreedingZoneSettings | null =
+    overridePatch === null
+      ? null
+      : normalizeBreedingZoneSettings({ ...prevEffectiveHab, ...overridePatch });
+  const nextEffectiveHab = nextOverride ?? getGlobalBreedingSettings(state);
+
+  const affectedZones: Array<{ zoneId: string; prev: BreedingZoneSettings }> = [];
+  for (const zone of getHabitatBreedingZones(habitat)) {
+    if (!isZoneUsingCustomSettings(zone)) {
+      affectedZones.push({
+        zoneId: zone.id,
+        prev: resolveEffectiveZoneSettings(state, habitatId, zone).settings,
+      });
+    }
+  }
+
+  let nextState: SaveState = {
+    ...state,
+    habitats: {
+      ...state.habitats,
+      [habitatId]: {
+        ...habitat,
+        breedingSettingsOverride: nextOverride,
+      },
+    },
+  };
+
+  for (const item of affectedZones) {
+    nextState = applySettingsChangeSideEffectsForZone(
+      nextState,
+      habitatId,
+      item.zoneId,
+      item.prev,
+      nextEffectiveHab,
+    );
+  }
+
+  return nextState;
 }
 
 export interface BreedingZoneAutoReleaseResult {
@@ -1245,7 +1472,16 @@ export function enforceAutoReleaseForBreedingZone(
   options?: { forceDisplaceUids?: readonly string[] },
 ): BreedingZoneAutoReleaseResult {
   const zone = findBreedingZone(state, habitatId, zoneId);
-  if (!zone || !zone.autoRelease || zone.queueUids.length === 0) {
+  if (!zone || zone.queueUids.length === 0) {
+    return {
+      state,
+      movedToHabitatUids: [],
+      releasedUids: [],
+      newcomerOutcome: 'evaluation',
+    };
+  }
+  const effectiveSettings = resolveEffectiveZoneSettings(state, habitatId, zone).settings;
+  if (!effectiveSettings.autoRelease) {
     return {
       state,
       movedToHabitatUids: [],
@@ -1280,7 +1516,8 @@ export function enforceAutoReleaseForBreedingZone(
   );
   const dittoBreeder = breeders.find((b) => getSpeciesById(b.speciesId)?.isDitto);
 
-  const isUntouchable = (mon: PokemonInstance) => mon.isShiny && !zone.autoReleaseShinies;
+  const isUntouchable = (mon: PokemonInstance) =>
+    mon.isShiny && !effectiveSettings.autoReleaseShinies;
 
   const scoreByUid = new Map<string, number>();
   for (const mon of pool) {
@@ -1338,7 +1575,7 @@ export function enforceAutoReleaseForBreedingZone(
     }
     surplus = [...forced, ...overflow];
   } else {
-    const keepUpgrades = zone.autoReleaseKeepUpgrades !== false;
+    const keepUpgrades = effectiveSettings.autoReleaseKeepUpgrades !== false;
     const untouchables: PokemonInstance[] = [];
     const forced: PokemonInstance[] = [];
     const upgrades: PokemonInstance[] = [];
@@ -1355,7 +1592,7 @@ export function enforceAutoReleaseForBreedingZone(
     // pendiente de cada género (♂ / ♀ / sin género), liberando al hábitat los inferiores (ej. +3 vs +4).
     let keptUpgrades = upgrades;
     const demotedUpgrades: PokemonInstance[] = [];
-    if (zone.autoReplaceBreeders && upgrades.length > 1) {
+    if (effectiveSettings.autoReplaceBreeders && upgrades.length > 1) {
       const bestByGender = new Map<string, PokemonInstance>();
       const sortedBestFirst = [...upgrades].sort(comparePokemonQualityDesc);
       for (const mon of sortedBestFirst) {
@@ -1390,7 +1627,7 @@ export function enforceAutoReleaseForBreedingZone(
     if (forceDisplaceSet.has(mon.uid)) return true;
     const sp = getSpeciesById(mon.speciesId);
     if (!sp) return false;
-    if (zone.autoReleaseFinalStageOnly && !sp.isFinalStage) return false;
+    if (effectiveSettings.autoReleaseFinalStageOnly && !sp.isFinalStage) return false;
     if (!isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId) && !sp.isFinalStage) {
       return false;
     }
@@ -1684,11 +1921,12 @@ export function evaluateBreedingZoneStatus(
       return sp && !sp.isFinalStage && !sp.isDitto;
     });
 
+  const effectiveSettings = resolveEffectiveZoneSettings(state, habitatId, zone).settings;
   // Pausas: incubadoras llenas en el hábitat o cola de esta zona llena
   const habitat = state.habitats[habitatId];
   const habitatEggsCount = getHabitatBreedingEggs(state, habitatId).length;
   const incubatorCap = habitat ? getHabitatIncubatorCount(habitat) : INITIAL_INCUBATORS_PER_HABITAT;
-  const untouchableCount = queue.filter((m) => m.isShiny && !zone.autoReleaseShinies).length;
+  const untouchableCount = queue.filter((m) => m.isShiny && !effectiveSettings.autoReleaseShinies).length;
   const waitingEvoCount = queue.filter((m) => {
     const sp = getSpeciesById(m.speciesId);
     return sp && !sp.isFinalStage;
@@ -1698,13 +1936,13 @@ export function evaluateBreedingZoneStatus(
   if (hasValidPair) {
     if (habitatEggsCount >= incubatorCap) {
       pauseReason = 'incubators_full';
-    } else if (!zone.autoRelease && queue.length >= MAX_BACKLOG_PER_GROUP) {
+    } else if (!effectiveSettings.autoRelease && queue.length >= MAX_BACKLOG_PER_GROUP) {
       pauseReason = 'backlog_full';
-    } else if (zone.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) {
+    } else if (effectiveSettings.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) {
       pauseReason = 'untouchables_full';
     } else if (
-      zone.autoRelease &&
-      zone.autoReleaseFinalStageOnly &&
+      effectiveSettings.autoRelease &&
+      effectiveSettings.autoReleaseFinalStageOnly &&
       untouchableCount + waitingEvoCount >= MAX_BACKLOG_PER_GROUP &&
       waitingEvoCount > 0
     ) {
@@ -1935,8 +2173,8 @@ export function evaluateBreedingZoneStatus(
   }
 
   const missingEvolutionItem = Boolean(
-    zone.autoRelease &&
-      zone.autoReleaseFinalStageOnly &&
+    effectiveSettings.autoRelease &&
+      effectiveSettings.autoReleaseFinalStageOnly &&
       getZoneMissingEvolutionItemWarning(zone, habitatId) !== null,
   );
   const hasPendingEvolution = [...breeders, ...queue].some((m) => m.pendingEvolution === true);
@@ -2242,4 +2480,249 @@ export function getOrderedGlobalBreedingZones(state: SaveState): GlobalBreedingZ
   });
 
   return entries;
+}
+
+export interface ZoneVacateSummary {
+  groupId: number;
+  groupName: string;
+  memberCount: number;
+  hasAffinity: boolean;
+  incubatingEggsCount: number;
+  equippedItems: BreedingZoneItemId[];
+}
+
+export function getZoneVacateSummary(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+): ZoneVacateSummary | null {
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone || zone.groupId === null) return null;
+  const groupSpecies = getSpeciesById(zone.groupId);
+  const equippedItems: BreedingZoneItemId[] = [];
+  const evoItem = getZoneEquippedEvolutionItemId(zone);
+  const specialItem = getZoneEquippedSpecialItemId(zone);
+  if (evoItem) equippedItems.push(evoItem);
+  if (specialItem) equippedItems.push(specialItem);
+
+  const incubatingEggsCount = state.eggs.filter(
+    (egg) =>
+      egg.source === 'breeding' && egg.habitatId === habitatId && egg.breedingZoneId === zoneId,
+  ).length;
+
+  return {
+    groupId: zone.groupId,
+    groupName: groupSpecies?.name ?? `#${zone.groupId}`,
+    memberCount: zone.breederUids.length + zone.queueUids.length,
+    hasAffinity: Boolean(zone.affinityEstablished),
+    incubatingEggsCount,
+    equippedItems,
+  };
+}
+
+/**
+ * Libera completamente una Zona de Cría ocupada:
+ * - Devuelve todos sus padres y cola al PC (`location: 'pc'`).
+ * - Devuelve sus objetos equipados (Evolutivo y Especial) a la mochila.
+ * - Deja `groupId: null` y reinicia progreso/afinidad (huevos ya incubando aplican regla de huérfanos).
+ */
+export function vacateBreedingZone(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+): ActionResult<SaveState> {
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone) {
+    return { ok: false, error: 'Zona de Cría no encontrada.' };
+  }
+  const memberSet = new Set([...zone.breederUids, ...zone.queueUids]);
+  const nextPokemon = state.pokemon.map((p) => {
+    if (!memberSet.has(p.uid)) return p;
+    const copy: PokemonInstance = {
+      ...p,
+      location: 'pc',
+      habitatId: null,
+      breedingZoneId: null,
+    };
+    delete copy.pendingAutoRelease;
+    return copy;
+  });
+
+  const nextState = updateHabitatZone(
+    { ...state, pokemon: nextPokemon },
+    habitatId,
+    zoneId,
+    (z) => ({
+      ...z,
+      groupId: null,
+      breederUids: [],
+      queueUids: [],
+      breedingProgress: 0,
+      affinityEstablished: false,
+      affinityPairKey: undefined,
+      equippedEvolutionItemId: null,
+      equippedSpecialItemId: null,
+      equippedItemId: null,
+    }),
+  );
+
+  return { ok: true, state: nextState };
+}
+
+export type AssignFamilyPairMode = 'single' | 'best_pair' | 'pair_with_ditto';
+export type AssignFamilyOverflowAction = 'leave_pc' | 'to_queue' | 'to_habitat';
+
+export interface AssignFamilyToZoneOptions {
+  mode: AssignFamilyPairMode;
+  selectedUid?: string;
+  overflowAction: AssignFamilyOverflowAction;
+  allowVacateOccupied?: boolean;
+  habitatOverflowAllowSpecialUids?: readonly string[];
+}
+
+export interface AssignFamilyToZoneOutcome {
+  state: SaveState;
+  assignedBreeders: number;
+  assignedQueue: number;
+  sentToHabitat: number;
+  keptInPc: number;
+}
+
+/**
+ * Asigna una familia desde el PC a una Zona de Cría en un flujo completo:
+ * - Opcionalmente desaloja primero la zona si está ocupada (`allowVacateOccupied`).
+ * - Permite elegir `Solo uno` o `Mejor pareja` (`♂ + ♀`).
+ * - Permite elegir qué hacer con los excedentes de la familia en PC:
+ *   `leave_pc`, `to_queue` (hasta 5 huecos de cola) o `to_habitat` (protegiendo Shinies/Perfectos no autorizados).
+ */
+export function assignFamilyToBreedingZone(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  groupId: number,
+  options: AssignFamilyToZoneOptions,
+): ActionResult<AssignFamilyToZoneOutcome> {
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone) {
+    return { ok: false, error: 'Zona de Cría no encontrada.' };
+  }
+
+  let nextState = state;
+  if (zone.groupId !== null) {
+    if (!options.allowVacateOccupied) {
+      return { ok: false, error: 'Esta Zona de Cría ya está ocupada.' };
+    }
+    const vacated = vacateBreedingZone(nextState, habitatId, zoneId);
+    if (!vacated.ok) return vacated;
+    nextState = vacated.state;
+  }
+
+  const pcCandidates = nextState.pokemon
+    .filter((p) => {
+      if (p.location !== 'pc') return false;
+      const sp = getSpeciesById(p.speciesId);
+      if (!sp || sp.isDitto) return false;
+      if (!isSpeciesCompatibleWithHabitatBreeding(p.speciesId, habitatId)) return false;
+      return getPokemonGroupId(p) === groupId;
+    })
+    .sort(comparePokemonQualityDesc);
+
+  if (pcCandidates.length === 0) {
+    return { ok: false, error: 'No hay ejemplares compatibles de esta familia en el PC.' };
+  }
+
+  const chosenBreederUids: string[] = [];
+  if (options.mode === 'single') {
+    const picked =
+      (options.selectedUid
+        ? pcCandidates.find((p) => p.uid === options.selectedUid)
+        : undefined) ?? pcCandidates[0];
+    chosenBreederUids.push(picked.uid);
+  } else if (options.mode === 'pair_with_ditto') {
+    chosenBreederUids.push(pcCandidates[0].uid);
+    const freeDitto = nextState.pokemon.find(
+      (p) => p.location === 'pc' && Boolean(getSpeciesById(p.speciesId)?.isDitto),
+    );
+    if (freeDitto) {
+      chosenBreederUids.push(freeDitto.uid);
+    }
+  } else {
+    // Mejor pareja compatible (♂ + ♀ si existe, o mejor ejemplar)
+    const bestMale = pcCandidates.find((p) => p.gender === 'M');
+    const bestFemale = pcCandidates.find((p) => p.gender === 'F');
+    if (bestMale && bestFemale) {
+      chosenBreederUids.push(bestMale.uid, bestFemale.uid);
+    } else {
+      chosenBreederUids.push(pcCandidates[0].uid);
+    }
+  }
+
+  let assignedBreeders = 0;
+  for (const uid of chosenBreederUids) {
+    const res = assignPokemonToBreedingZone(nextState, habitatId, zoneId, uid, 'breeder');
+    if (res.ok) {
+      nextState = res.state;
+      assignedBreeders += 1;
+    }
+  }
+
+  if (assignedBreeders === 0) {
+    return { ok: false, error: 'No se pudo asignar ningún reproductor a la Zona de Cría.' };
+  }
+
+  const chosenSet = new Set(chosenBreederUids);
+  const remaining = pcCandidates.filter((p) => !chosenSet.has(p.uid));
+
+  let assignedQueue = 0;
+  let sentToHabitat = 0;
+
+  if (options.overflowAction === 'to_queue' && remaining.length > 0) {
+    // Priorizamos pre-evoluciones con mejor score proyectado y luego mejores ejemplares
+    const sortedForQueue = [...remaining].sort((a, b) => {
+      const aSp = getSpeciesById(a.speciesId);
+      const bSp = getSpeciesById(b.speciesId);
+      const aPre = aSp && !aSp.isFinalStage ? 1 : 0;
+      const bPre = bSp && !bSp.isFinalStage ? 1 : 0;
+      if (aPre !== bPre) return bPre - aPre;
+      return comparePokemonQualityDesc(a, b);
+    });
+    for (const mon of sortedForQueue) {
+      const currentZone = findBreedingZone(nextState, habitatId, zoneId);
+      if (!currentZone || currentZone.queueUids.length >= MAX_BACKLOG_PER_GROUP) break;
+      const res = assignPokemonToBreedingZone(nextState, habitatId, zoneId, mon.uid, 'queue');
+      if (res.ok) {
+        nextState = res.state;
+        assignedQueue += 1;
+      }
+    }
+  } else if (options.overflowAction === 'to_habitat' && remaining.length > 0) {
+    const allowedSpecials = new Set(options.habitatOverflowAllowSpecialUids ?? []);
+    // Peor score primero para dejar los mejores en PC si se llenan los hábitats
+    const sortedWorstFirst = [...remaining].sort(
+      (a, b) => calculateGeneticScore(a) - calculateGeneticScore(b) || a.uid.localeCompare(b.uid),
+    );
+    for (const mon of sortedWorstFirst) {
+      const sp = getSpeciesById(mon.speciesId);
+      if (!sp || sp.isDitto || sp.isLegendary || mon.pendingEvolution) continue;
+      if ((mon.isShiny || isPerfectPokemon(mon)) && !allowedSpecials.has(mon.uid)) continue;
+      const sent = trySendPokemonToHabitatDirectly(nextState, habitatId, mon.uid);
+      if (sent.placed) {
+        nextState = sent.state;
+        sentToHabitat += 1;
+      }
+    }
+  }
+
+  const keptInPc = Math.max(0, remaining.length - assignedQueue - sentToHabitat);
+
+  return {
+    ok: true,
+    state: {
+      state: nextState,
+      assignedBreeders,
+      assignedQueue,
+      sentToHabitat,
+      keptInPc,
+    },
+  };
 }

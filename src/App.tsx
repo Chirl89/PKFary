@@ -17,6 +17,7 @@ import { useGameStore } from './store/gameStore';
 import type { HabitatId } from './types';
 import { MAIN_TAB_ORDER, type MainTab } from './input';
 import { ActionPrompt } from './components/ActionPrompt';
+import { AllBreedingZonesPanel } from './components/AllBreedingZonesPanel';
 import { ExpeditionDetailModal } from './components/ExpeditionDetailModal';
 import { NavBar } from './components/NavBar';
 import { NewGameStarterModal } from './components/NewGameStarterModal';
@@ -241,7 +242,7 @@ export function App() {
   const handleNavigateToBreedingZone = useCallback((habitatId: HabitatId, zoneId: string) => {
     setSelectedFamilyId(null);
     setPendingBreedingTarget({ habitatId, zoneId });
-    setActiveTab('habitats');
+    setActiveTab('breeding');
   }, []);
 
   const handleConsumeBreedingTarget = useCallback(() => {
@@ -394,11 +395,21 @@ export function App() {
               economy={economy}
               store={store}
               hasActiveExpedition={activeExpedition !== null}
-              initialBreedingTarget={pendingBreedingTarget}
-              onConsumeBreedingTarget={handleConsumeBreedingTarget}
               onStartMateSearch={handleStartMateSearch}
               onGoToActiveExpedition={handleGoToActiveExpedition}
               onInspectFamily={(familyId) => setSelectedFamilyId(familyId)}
+            />
+          )}
+
+          {activeTab === 'breeding' && (
+            <AllBreedingZonesPanel
+              state={state}
+              store={store}
+              hasActiveExpedition={activeExpedition !== null}
+              initialTarget={pendingBreedingTarget}
+              onConsumeInitialTarget={handleConsumeBreedingTarget}
+              onStartMateSearch={handleStartMateSearch}
+              onGoToActiveExpedition={handleGoToActiveExpedition}
             />
           )}
 
@@ -454,7 +465,9 @@ export function App() {
               {pcSubTab === 'storage' ? (
                 <PcHubView
                   state={state}
+                  store={store}
                   onSelectFamily={(familyId) => setSelectedFamilyId(familyId)}
+                  onNavigateToBreedingZone={handleNavigateToBreedingZone}
                 />
               ) : (
                 <SafariDexView

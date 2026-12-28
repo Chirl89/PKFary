@@ -1712,3 +1712,34 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - Iteración cerrada e integrada en `main` en `v0.64.1` (`eslint` 0/0, `vitest` 143/143 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado sigue siendo el **Paso 64.0** (`pasos/paso_64.md`).
+
+
+
+---
+
+## [v0.65.0] - Paso 64.0: Pestaña Global de Cría, Settings en Cascada y Flujo PC ↔ Cría ↔ SafariDex
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (incluye micro-lote de arte SoulSilver `2/2`: `breeding/normal.webp` y `breeding/volador.webp`)
+
+### 1. Qué se ha hecho
+- Promovida la Vista Global de Zonas de Cría a **5.ª pestaña principal (`Cría`, en 2.º lugar de `NavBar`)** con nuevo icono pixel-art `EggNestIcon` y el badge `⚠️` de alertas (`grid-cols-5` en móvil iOS + barra superior PC), eliminando el botón redundante dentro de `HabitatsView`.
+- Implementada la **cascada de Settings de Cría en bloque (`Global → Hábitat → Zona`)** 100 % retrocompatible con `saveVersion: 2`: valores globales por defecto editables en `SettingsModal` (reorganizado en **3 pestañas**: `🧬 Cría`, `☁️ Cuenta y datos` y `🛠️ Dev` solo en desarrollo) y desde la cabecera de `Cría`, override opcional por hábitat en `HabitatBreedingPanel`, y override/restablecimiento por zona en `BreedingZoneDetail`, conservando intactas las zonas personalizadas previas.
+- Añadidas en `SafariDexView` tarjetas **`?` sin spoilers** (sin nombre ni imagen) **únicamente para especies faltantes ya obtenibles** mediante evolución directa o cría desde especies descubiertas (ej. con *Pikachu* aparecen 3 `?`: *Raichu*, *Raichu de Alola* y *Pichu*), con filtro rápido `Obtenibles ?`.
+- Renovado el flujo **`PC ↔ Cría ↔ Hábitats`**:
+  - Aviso visual de **línea evolutiva no descubierta** en los selectores de asignación a Zona de Cría y filtro `📖 Evo faltante` en `PcHubView`.
+  - Flujo de asignación inteligente (`AssignPcToZoneModal` y `SendFamilyToBreedingModal`) con elección **`Solo uno`** / **`Mejor pareja (♂+♀)`** / **`Completar con Ditto`** (cuando falta un género o es especie sin género y hay Ditto libre en PC), gestión de excedentes (`Dejar en PC` / `Traer a cola de Cría` / `Mandar al hábitat`) y opción confirmada de liberar zonas ocupadas devolviendo Pokémon al PC y objetos a la mochila.
+  - Acción masiva **`🌿 Mandar excedentes a hábitats`** en `PcHubView` (`BulkSendToHabitatModal`) que protege los **2 mejores (1 `♂` y 1 `♀`)** de cada especie, Ditto, Legendarios y Zonas de Cría, y solicita **decisión individual** dentro del modal para cada Shiny o Perfecto sobrante.
+  - Visualización directa del **requisito exacto de evolución** en la tarjeta de cada pre-evolución dentro de `BreedingZoneDetail` (con alerta ámbar cuando falta un objeto evolutivo en el Slot Evolutivo).
+- Completado el **micro-lote de arte SoulSilver (`2/2`)**: generados e integrados `public/breeding/normal.webp` y `public/breeding/volador.webp` (`480×160` WebP, `6/18` Zonas de Cría dedicadas).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor (`src/types/index.ts`, `src/engine/breedingZoneEngine.ts`, `src/engine/evolutionEngine.ts`, `src/engine/habitatEngine.ts`, `src/engine/breedingEngine.ts`, `src/engine/incubationEngine.ts`):**
+  - Añadidos `BreedingZoneSettings`, `resolveEffectiveZoneSettings()`, `updateGlobalBreedingSettings()`, `updateHabitatBreedingSettingsOverride()`, `resetBreedingZoneOptionsToInherited()`, `getZoneVacateSummary()`, `vacateBreedingZone()` y `assignFamilyToBreedingZone()`.
+  - Añadidos `getObtainableMissingDexEntries()` y `getFamilyMissingDexInfo()` en `evolutionEngine.ts`, y `previewBulkSendPcToHabitats()` / `executeBulkSendPcToHabitats()` en `habitatEngine.ts`.
+- **Store y UI (`src/store/gameStore.ts`, `src/input/types.ts`, `src/components/NavBar.tsx`, `src/components/BreedingSettingsEditor.tsx`, `src/components/SendFamilyToBreedingModal.tsx`, `src/components/BulkSendToHabitatModal.tsx`, `src/components/SettingsModal.tsx`, `src/components/AssignPcToZoneModal.tsx`, `src/components/AllBreedingZonesPanel.tsx`, `src/components/HabitatBreedingPanel.tsx`, `src/components/BreedingZoneDetail.tsx`, `src/views/PcHubView.tsx`, `src/views/SafariDexView.tsx`, `src/views/HabitatsView.tsx`, `src/App.tsx`):**
+  - Integración completa de la 5.ª pestaña `breeding`, 3 pestañas en `SettingsModal` y todos los nuevos flujos con DRY.
+- **Arte y Tests (`public/breeding/normal.webp`, `public/breeding/volador.webp`, `src/components/breedingZoneBackdrop.ts`, `tests/engine/step64Flows.test.ts`):**
+  - Suite ampliada a **148/148 tests Vitest** en verde.
+
+### 3. Resultado Operativo
+- El Paso 64 queda cerrado y fusionado en `main` en `v0.65.0` (`eslint` 0/0, `vitest` 148/148 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 65.0** (`pasos/paso_65.md`).

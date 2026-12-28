@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { getGlobalBreedingSettings } from '../engine';
 import type { CloudSyncController } from '../hooks/useCloudSync';
 import { APP_VERSION } from '../persistence/localSaveRepository';
 import type { GameStore } from '../store/gameStore';
 import type { SaveState } from '../types';
 import { formatMoney } from '../utils/formatters';
 import { ActionPrompt } from './ActionPrompt';
+import { BreedingSettingsEditor } from './BreedingSettingsEditor';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -15,6 +17,8 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
+type SettingsTab = 'breeding' | 'account' | 'dev';
+
 export function SettingsModal({
   isOpen,
   state,
@@ -23,6 +27,9 @@ export function SettingsModal({
   onRequestNewGame,
   onClose,
 }: SettingsModalProps) {
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
+    cloudSync.conflict ? 'account' : 'breeding',
+  );
   const [jsonBuffer, setJsonBuffer] = useState('');
   const [localMsg, setLocalMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(
     null,
@@ -30,6 +37,9 @@ export function SettingsModal({
   const [confirmReset, setConfirmReset] = useState(false);
 
   if (!isOpen) return null;
+
+  const effectiveTab: SettingsTab =
+    activeTab === 'dev' && !import.meta.env.DEV ? 'breeding' : activeTab;
 
   function handleExport() {
     const exported = store.exportJson();
@@ -93,7 +103,79 @@ export function SettingsModal({
           </button>
         </div>
 
+        <div
+          role="tablist"
+          aria-label="Secciones de ajustes"
+          className="hgss-tab-strip mt-3 w-full"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === 'breeding'}
+            onClick={() => setActiveTab('breeding')}
+            className={`hgss-tab min-h-10 flex-1 px-2.5 text-xs font-bold ${
+              effectiveTab === 'breeding'
+                ? 'hgss-tab-active'
+                : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+            }`}
+          >
+            🧬 Cría
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === 'account'}
+            onClick={() => setActiveTab('account')}
+            className={`hgss-tab relative min-h-10 flex-1 px-2.5 text-xs font-bold ${
+              effectiveTab === 'account'
+                ? 'hgss-tab-active'
+                : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+            }`}
+          >
+            ☁️ Cuenta y datos
+            {cloudSync.conflict && (
+              <span className="ml-1 inline-block h-2 w-2 rounded-full bg-amber-400" />
+            )}
+          </button>
+          {import.meta.env.DEV && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveTab === 'dev'}
+              onClick={() => setActiveTab('dev')}
+              className={`hgss-tab min-h-10 flex-1 px-2.5 text-xs font-bold ${
+                effectiveTab === 'dev'
+                  ? 'hgss-tab-active'
+                  : 'text-amber-300/80 hover:bg-slate-900/60 hover:text-amber-200'
+              }`}
+            >
+              🛠️ Dev
+            </button>
+          )}
+        </div>
+
         <div className="mt-4 space-y-4">
+          {effectiveTab === 'breeding' && (
+            <section className="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+              <div>
+                <h3 className="text-xs font-bold tracking-wide text-indigo-300 uppercase">
+                  🧬 Ajustes Globales de Cría (por defecto)
+                </h3>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Se heredan en todos los hábitats y Zonas de Cría que no tengan ajustes
+                  personalizados.
+                </p>
+              </div>
+              <BreedingSettingsEditor
+                settings={getGlobalBreedingSettings(state)}
+                onChange={(patch) => store.updateGlobalBreedingSettings(patch)}
+                compact
+              />
+            </section>
+          )}
+
+          {effectiveTab === 'account' && (
+            <>
           {/* Sección Sincronización en Nube (Firebase Auth Google + Firestore) */}
           <section className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -229,56 +311,6 @@ export function SettingsModal({
             )}
           </section>
 
-          {import.meta.env.DEV && (
-            <section className="space-y-2 rounded-2xl border border-amber-500/35 bg-amber-950/20 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-bold text-amber-200">
-                  🛠️ Pruebas locales (Solo Dev)
-                </h3>
-                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                  Oculto en producción
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => store.devAddResources(100_000, 0)}
-                  className="min-h-11 rounded-xl bg-amber-400 px-3.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
-                >
-                  +100.000 ₽
-                </button>
-                <button
-                  type="button"
-                  onClick={() => store.devAddResources(0, 100)}
-                  className="min-h-11 rounded-xl bg-fuchsia-400 px-3.5 text-xs font-bold text-slate-950 hover:bg-fuchsia-300"
-                >
-                  +100 PE
-                </button>
-                <button
-                  type="button"
-                  onClick={() => store.devAddResources(100_000, 100)}
-                  className="min-h-11 rounded-xl border border-amber-400/50 bg-slate-900 px-3.5 text-xs font-bold text-amber-200 hover:bg-slate-800"
-                >
-                  +100.000 ₽ y +100 PE
-                </button>
-                <button
-                  type="button"
-                  onClick={() => store.devAddPokemon(25, 30)}
-                  className="min-h-11 rounded-xl border border-yellow-400/50 bg-yellow-400/15 px-3.5 text-xs font-bold text-yellow-200 hover:bg-yellow-400/25"
-                >
-                  +⚡ Pikachu Nv. 30 (PC)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => store.devFastForwardSeconds(7200)}
-                  className="min-h-11 rounded-xl border border-sky-400/50 bg-sky-400/15 px-3.5 text-xs font-bold text-sky-200 hover:bg-sky-400/25"
-                >
-                  ⏩ +2 horas
-                </button>
-              </div>
-            </section>
-          )}
-
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -353,6 +385,58 @@ export function SettingsModal({
               Importar JSON pegado
             </button>
           </div>
+            </>
+          )}
+
+          {effectiveTab === 'dev' && import.meta.env.DEV && (
+            <section className="space-y-2.5 rounded-2xl border border-amber-500/35 bg-amber-950/20 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-amber-200">
+                  🛠️ Pruebas locales (Solo Dev)
+                </h3>
+                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                  Oculto en producción
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => store.devAddResources(100_000, 0)}
+                  className="min-h-11 rounded-xl bg-amber-400 px-3.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
+                >
+                  +100.000 ₽
+                </button>
+                <button
+                  type="button"
+                  onClick={() => store.devAddResources(0, 100)}
+                  className="min-h-11 rounded-xl bg-fuchsia-400 px-3.5 text-xs font-bold text-slate-950 hover:bg-fuchsia-300"
+                >
+                  +100 PE
+                </button>
+                <button
+                  type="button"
+                  onClick={() => store.devAddResources(100_000, 100)}
+                  className="min-h-11 rounded-xl border border-amber-400/50 bg-slate-900 px-3.5 text-xs font-bold text-amber-200 hover:bg-slate-800"
+                >
+                  +100.000 ₽ y +100 PE
+                </button>
+                <button
+                  type="button"
+                  onClick={() => store.devAddPokemon(25, 30)}
+                  className="min-h-11 rounded-xl border border-yellow-400/50 bg-yellow-400/15 px-3.5 text-xs font-bold text-yellow-200 hover:bg-yellow-400/25"
+                >
+                  +⚡ Pikachu Nv. 30 (PC)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => store.devFastForwardSeconds(7200)}
+                  className="min-h-11 rounded-xl border border-sky-400/50 bg-sky-400/15 px-3.5 text-xs font-bold text-sky-200 hover:bg-sky-400/25"
+                >
+                  ⏩ +2 horas
+                </button>
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </div>

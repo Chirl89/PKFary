@@ -7,22 +7,36 @@ import {
 import {
   calculateGeneticScore,
   getDisplaySpeciesForGroup,
+  getFamilyMissingDexInfo,
   getGroupActiveBreedingZones,
   getPokemonGroupId,
   isPerfectPokemon,
 } from '../engine';
-import { POKEMON_TYPES, type PokemonType, type SaveState } from '../types';
+import type { GameStore } from '../store/gameStore';
+import { POKEMON_TYPES, type HabitatId, type PokemonType, type SaveState } from '../types';
 import { formatSpeciesNumber } from '../utils/formatters';
+import { BulkSendToHabitatModal } from '../components/BulkSendToHabitatModal';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { PcBoxIcon, SparkleIcon } from '../components/PixelIcons';
+import { SendFamilyToBreedingModal } from '../components/SendFamilyToBreedingModal';
 import { TypeBadge } from '../components/TypeBadge';
 
 interface PcHubViewProps {
   state: SaveState;
+  store: GameStore;
   onSelectFamily: (groupId: number) => void;
+  onNavigateToBreedingZone: (habitatId: HabitatId, zoneId: string) => void;
 }
 
-type PcQuickFilter = 'all' | 'in_pc' | 'breeding' | 'no_pair' | 'perfect' | 'shiny' | 'pending';
+type PcQuickFilter =
+  | 'all'
+  | 'missing_dex'
+  | 'in_pc'
+  | 'breeding'
+  | 'no_pair'
+  | 'perfect'
+  | 'shiny'
+  | 'pending';
 type PcSortOption = 'pokedex' | 'name' | 'score' | 'count';
 
 interface PcGroupSummary {
@@ -39,6 +53,7 @@ interface PcGroupSummary {
   hasActivePair: boolean;
   habitatCount: number;
   pendingEvoCount: number;
+  missingDexCount: number;
   missingPair: boolean;
   missingGender: 'M' | 'F' | null;
   hasShiny: boolean;
@@ -46,11 +61,18 @@ interface PcGroupSummary {
   bestScore: number;
 }
 
-export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
+export function PcHubView({
+  state,
+  store,
+  onSelectFamily,
+  onNavigateToBreedingZone,
+}: PcHubViewProps) {
   const [search, setSearch] = useState('');
   const [selectedType, setSelectedType] = useState<PokemonType | 'ALL'>('ALL');
   const [quickFilter, setQuickFilter] = useState<PcQuickFilter>('all');
   const [sortBy, setSortBy] = useState<PcSortOption>('pokedex');
+  const [bulkSendOpen, setBulkSendOpen] = useState(false);
+  const [sendToBreedingGroupId, setSendToBreedingGroupId] = useState<number | null>(null);
 
   const groups = useMemo<PcGroupSummary[]>(() => {
     const groupIds = new Set<number>();
@@ -121,6 +143,10 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
       const displaySpecies = getDisplaySpeciesForGroup(state, groupId) ?? groupSpecies;
       const lineSpecies = getSearchableSpeciesForGroup(groupId);
       const searchTokens = lineSpecies.flatMap((sp) => [sp.name.toLowerCase(), String(sp.id)]);
+      const missingDexCount = getFamilyMissingDexInfo(
+        groupId,
+        state.discoveredSpeciesIds,
+      ).missingCount;
 
       result.push({
         groupId,
@@ -136,6 +162,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
         hasActivePair,
         habitatCount,
         pendingEvoCount,
+        missingDexCount,
         missingPair,
         missingGender,
         hasShiny,
@@ -151,6 +178,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
     const q = search.trim().toLowerCase();
     const filtered = groups.filter((g) => {
       if (selectedType !== 'ALL' && !g.types.includes(selectedType)) return false;
+      if (quickFilter === 'missing_dex' && g.missingDexCount === 0) return false;
       if (quickFilter === 'in_pc' && g.pcCount === 0) return false;
       if (quickFilter === 'breeding' && g.activeZonesCount === 0) return false;
       if (quickFilter === 'no_pair' && !g.missingPair) return false;
@@ -178,6 +206,7 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
   }, [groups, search, selectedType, quickFilter, sortBy]);
 
   const pendingGroups = groups.filter((g) => g.pendingEvoCount > 0);
+  const missingDexGroupsCount = groups.filter((g) => g.missingDexCount > 0).length;
   const inPcCount = groups.filter((g) => g.pcCount > 0).length;
   const breedingCount = groups.filter((g) => g.activeZonesCount > 0).length;
   const noPairCount = groups.filter((g) => g.missingPair).length;
@@ -268,6 +297,10 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
             {(
               [
                 ['all', 'Todas'],
+                [
+                  'missing_dex',
+                  `📖 Evo faltante${missingDexGroupsCount > 0 ? ` (${missingDexGroupsCount})` : ''}`,
+                ],
                 ['in_pc', `En PC (${inPcCount})`],
                 ['breeding', `En Cría${breedingCount > 0 ? ` (${breedingCount})` : ''}`],
                 ['no_pair', `Sin pareja${noPairCount > 0 ? ` (${noPairCount})` : ''}`],
@@ -298,6 +331,14 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
           <strong className="text-white">{filteredGroups.length}</strong> especies ·{' '}
           <strong className="text-white">{totalPcPokemon}</strong> ejemplares en PC
         </span>
+        <button
+          type="button"
+          disabled={totalPcPokemon === 0}
+          onClick={() => setBulkSendOpen(true)}
+          className="hgss-btn hgss-btn-steel min-h-9 px-3 text-[11px] font-bold text-emerald-200 disabled:opacity-40"
+        >
+          🌿 Mandar excedentes a hábitats
+        </button>
       </div>
 
       {filteredGroups.length === 0 ? (
@@ -337,6 +378,14 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                         🔮 Evo
                       </span>
                     )}
+                    {group.missingDexCount > 0 && (
+                      <span
+                        className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-200"
+                        title={`Faltan ${group.missingDexCount} en Dex`}
+                      >
+                        📖{group.missingDexCount}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -364,11 +413,29 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                       group.activeZonesCount > 0 ? 'text-indigo-300' : 'text-slate-500'
                     }
                   >
-                    🧬 {group.activeZonesCount > 0 ? `${group.activeZonesCount} zona` : '—'}
+                    🧬 {group.activeZonesCount > 0 ? `${group.activeZonesCount}` : '—'} · 🌿{' '}
+                    {group.habitatCount}
                   </span>
-                  <span className="text-slate-400">
-                    🌿 {group.habitatCount}
-                  </span>
+                  {group.pcCount > 0 && group.groupId !== 132 && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSendToBreedingGroupId(group.groupId);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setSendToBreedingGroupId(group.groupId);
+                        }
+                      }}
+                      className="rounded border border-indigo-400/50 bg-indigo-500/20 px-1.5 py-0.5 text-[9px] font-bold text-indigo-200"
+                    >
+                      🧬 Cría
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -441,13 +508,60 @@ export function PcHubView({ state, onSelectFamily }: PcHubViewProps) {
                 </div>
 
                 <div className="flex items-center justify-between border-t border-slate-800/80 pt-2 text-[11px] text-slate-400">
-                  <span>Mejor Score: {group.bestScore}</span>
-                  <span className="font-semibold text-emerald-300">Ver / Enviar →</span>
+                  <div className="flex items-center gap-2">
+                    <span>Score: {group.bestScore}</span>
+                    {group.missingDexCount > 0 && (
+                      <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                        📖 Faltan {group.missingDexCount}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {group.pcCount > 0 && group.groupId !== 132 && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSendToBreedingGroupId(group.groupId);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setSendToBreedingGroupId(group.groupId);
+                          }
+                        }}
+                        className="rounded-lg border border-indigo-400/50 bg-indigo-500/20 px-2 py-0.5 text-[10px] font-bold text-indigo-200 hover:bg-indigo-500/35"
+                      >
+                        🧬 A Cría
+                      </span>
+                    )}
+                    <span className="font-semibold text-emerald-300">Ver →</span>
+                  </div>
                 </div>
               </div>
             </button>
           ))}
         </div>
+      )}
+
+      {bulkSendOpen && (
+        <BulkSendToHabitatModal
+          state={state}
+          store={store}
+          onClose={() => setBulkSendOpen(false)}
+        />
+      )}
+
+      {sendToBreedingGroupId !== null && (
+        <SendFamilyToBreedingModal
+          groupId={sendToBreedingGroupId}
+          state={state}
+          store={store}
+          onSuccess={(hId, zId) => onNavigateToBreedingZone(hId, zId)}
+          onClose={() => setSendToBreedingGroupId(null)}
+        />
       )}
     </section>
   );

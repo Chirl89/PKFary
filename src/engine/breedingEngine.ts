@@ -44,6 +44,7 @@ import {
   getHabitatBreedingZones,
   getHabitatIncubatorCount,
   getZoneEquippedSpecialItemId,
+  resolveEffectiveZoneSettings,
 } from './breedingZoneEngine';
 import { getGroupBacklogStats } from './habitatEngine';
 import {
@@ -437,11 +438,12 @@ export function processBreedingTick(
       if (!groupSpecies) return zone;
 
       // Comprobar pausas: incubadoras del hábitat llenas o cola de la zona llena
+      const effectiveSettings = resolveEffectiveZoneSettings(state, habitat.id, zone).settings;
       const queueMons = zone.queueUids
         .map((uid) => pokemonByUid.get(uid))
         .filter((p): p is PokemonInstance => Boolean(p));
       const untouchableCount = queueMons.filter(
-        (m) => m.isShiny && !zone.autoReleaseShinies,
+        (m) => m.isShiny && !effectiveSettings.autoReleaseShinies,
       ).length;
       const waitingEvoCount = queueMons.filter((m) => {
         const sp = getSpeciesById(m.speciesId);
@@ -450,10 +452,10 @@ export function processBreedingTick(
 
       const isEggLayingPaused =
         habitatEggsCount >= incubatorCap ||
-        (!zone.autoRelease && queueMons.length >= MAX_BACKLOG_PER_GROUP) ||
-        (zone.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) ||
-        (zone.autoRelease &&
-          zone.autoReleaseFinalStageOnly &&
+        (!effectiveSettings.autoRelease && queueMons.length >= MAX_BACKLOG_PER_GROUP) ||
+        (effectiveSettings.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) ||
+        (effectiveSettings.autoRelease &&
+          effectiveSettings.autoReleaseFinalStageOnly &&
           untouchableCount + waitingEvoCount >= MAX_BACKLOG_PER_GROUP &&
           waitingEvoCount > 0);
 

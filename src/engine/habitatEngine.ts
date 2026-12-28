@@ -2486,3 +2486,252 @@ export function getLockedHabitatCompatibleStats(
     urgentSpeciesIds: Array.from(urgentSet).sort((a, b) => a - b),
   };
 }
+
+export interface BulkSendCandidate {
+  uid: string;
+  speciesId: number;
+  groupId: number;
+  targetHabitatId: HabitatId;
+  isShiny: boolean;
+  isPerfect: boolean;
+  geneticScore: number;
+}
+
+export interface BulkSendToHabitatPreview {
+  /** Excedentes normales que se enviarán automáticamente al confirmar. */
+  normalCandidates: BulkSendCandidate[];
+  /** Excedentes Shiny o Perfectos fuera del Top 2 por género para decisión individual. */
+  specialCandidates: BulkSendCandidate[];
+  /** Total de ejemplares en PC que permanecen protegidos (Top 2 por género, Ditto, Legendarios, evo pendiente). */
+  protectedCount: number;
+  /** Excedentes que no tienen hábitat compatible desbloqueado con hueco libre. */
+  noSpaceCount: number;
+  /** Recuento por hábitat de los candidatos actualmente seleccionados (normales + especiales aprobados). */
+  byHabitat: Partial<Record<HabitatId, number>>;
+}
+
+/**
+ * Calcula en modo vista previa (*dry-run*) qué Pokémon del PC (`location === 'pc'`)
+ * se enviarían a hábitats compatibles con hueco libre:
+ * - Nunca toca Pokémon en Zonas de Cría (`breeding`/`evaluation`), `Ditto`, `Legendarios` ni `pendingEvolution`.
+ * - Protege siempre los 2 mejores (mejor `♂` y mejor `♀`, o el mejor si es sin género) por familia (`groupId`).
+ * - Separa cualquier Shiny o Perfecto sobrante en `specialCandidates` para decisión individual.
+ * - Ordena de menor a mayor puntuación genética para conservar los mejores en PC si faltan plazas.
+ */
+export function previewBulkSendPcToHabitats(
+  state: SaveState,
+  approvedSpecialUids: readonly string[] = [],
+): BulkSendToHabitatPreview {
+  const approvedSet = new Set(approvedSpecialUids);
+  const pcPokemon = state.pokemon.filter((p) => p.location === 'pc');
+
+  // Agrupamos por familia (`groupId`)
+  const byGroup = new Map<number, PokemonInstance[]>();
+  for (const mon of pcPokemon) {
+    const groupId = getPokemonGroupId(mon);
+    const list = byGroup.get(groupId);
+    if (list) list.push(mon);
+    else byGroup.set(groupId, [mon]);
+  }
+
+  let protectedCount = 0;
+  const rawNormals: Array<{ mon: PokemonInstance; groupId: number; score: number }> = [];
+  const rawSpecials: Array<{
+    mon: PokemonInstance;
+    groupId: number;
+    score: number;
+    isShiny: boolean;
+    isPerfect: boolean;
+  }> = [];
+
+  for (const [groupId, members] of byGroup.entries()) {
+    const sorted = [...members].sort(comparePokemonQualityDesc);
+    const protectedUids = new Set<string>();
+    let keptMale = false;
+    let keptFemale = false;
+    let keptGenderless = false;
+
+    for (const mon of sorted) {
+      const sp = getSpeciesById(mon.speciesId);
+      if (!sp || sp.isDitto || sp.isLegendary || mon.pendingEvolution) {
+        protectedUids.add(mon.uid);
+        continue;
+      }
+      if (mon.gender === 'M' && !keptMale) {
+        keptMale = true;
+        protectedUids.add(mon.uid);
+      } else if (mon.gender === 'F' && !keptFemale) {
+        keptFemale = true;
+        protectedUids.add(mon.uid);
+      } else if (mon.gender === null && !keptGenderless) {
+        keptGenderless = true;
+        protectedUids.add(mon.uid);
+      }
+    }
+
+    protectedCount += protectedUids.size;
+
+    for (const mon of sorted) {
+      if (protectedUids.has(mon.uid)) continue;
+      const score = calculateGeneticScore(mon);
+      const isPerfect = isPerfectPokemon(mon);
+      if (mon.isShiny || isPerfect) {
+        rawSpecials.push({
+          mon,
+          groupId,
+          score,
+          isShiny: mon.isShiny,
+          isPerfect,
+        });
+      } else {
+        rawNormals.push({ mon, groupId, score });
+      }
+    }
+  }
+
+  // Peor puntuación genética primero (así si se llenan los hábitats se quedan en PC los mejores)
+  rawNormals.sort((a, b) => a.score - b.score || a.mon.uid.localeCompare(b.mon.uid));
+  rawSpecials.sort(
+    (a, b) =>
+      Number(b.isShiny) - Number(a.isShiny) ||
+      b.score - a.score ||
+      a.mon.uid.localeCompare(b.mon.uid),
+  );
+
+  const orderedHabitats = getOrderedUnlockedHabitatIds(state);
+  const remainingSlots = new Map<HabitatId, number>();
+  for (const hId of orderedHabitats) {
+    const h = state.habitats[hId];
+    remainingSlots.set(hId, Math.max(0, h.capacity - h.pokemonUids.length));
+  }
+
+  const pickTargetHabitat = (speciesId: number, consumeSlot: boolean): HabitatId | null => {
+    for (const hId of orderedHabitats) {
+      if (!isSpeciesCompatibleWithHabitat(speciesId, hId)) continue;
+      const free = remainingSlots.get(hId) ?? 0;
+      if (free > 0) {
+        if (consumeSlot) {
+          remainingSlots.set(hId, free - 1);
+        }
+        return hId;
+      }
+    }
+    return null;
+  };
+
+  const normalCandidates: BulkSendCandidate[] = [];
+  const specialCandidates: BulkSendCandidate[] = [];
+  const byHabitat: Partial<Record<HabitatId, number>> = {};
+  let noSpaceCount = 0;
+
+  for (const item of rawNormals) {
+    const target = pickTargetHabitat(item.mon.speciesId, true);
+    if (!target) {
+      noSpaceCount += 1;
+      continue;
+    }
+    normalCandidates.push({
+      uid: item.mon.uid,
+      speciesId: item.mon.speciesId,
+      groupId: item.groupId,
+      targetHabitatId: target,
+      isShiny: false,
+      isPerfect: false,
+      geneticScore: item.score,
+    });
+    byHabitat[target] = (byHabitat[target] ?? 0) + 1;
+  }
+
+  for (const item of rawSpecials) {
+    const isApproved = approvedSet.has(item.mon.uid);
+    const target = pickTargetHabitat(item.mon.speciesId, isApproved);
+    if (!target) {
+      // Si no queda hueco pero el jugador no lo aprobó, comprobamos si al menos existe hábitat compatible desbloqueado con plazas iniciales
+      const hasAnyUnlockedCompatible = orderedHabitats.some(
+        (hId) =>
+          isSpeciesCompatibleWithHabitat(item.mon.speciesId, hId) &&
+          (state.habitats[hId].capacity - state.habitats[hId].pokemonUids.length) > 0,
+      );
+      if (!hasAnyUnlockedCompatible) {
+        noSpaceCount += 1;
+      }
+      continue;
+    }
+    specialCandidates.push({
+      uid: item.mon.uid,
+      speciesId: item.mon.speciesId,
+      groupId: item.groupId,
+      targetHabitatId: target,
+      isShiny: item.isShiny,
+      isPerfect: item.isPerfect,
+      geneticScore: item.score,
+    });
+    if (isApproved) {
+      byHabitat[target] = (byHabitat[target] ?? 0) + 1;
+    }
+  }
+
+  return {
+    normalCandidates,
+    specialCandidates,
+    protectedCount,
+    noSpaceCount,
+    byHabitat,
+  };
+}
+
+/**
+ * Ejecuta el envío masivo seguro de excedentes del PC a hábitats compatibles con hueco libre.
+ */
+export function executeBulkSendPcToHabitats(
+  state: SaveState,
+  approvedSpecialUids: readonly string[] = [],
+): ActionResult<{
+  state: SaveState;
+  movedCount: number;
+  byHabitat: Partial<Record<HabitatId, number>>;
+}> {
+  const approvedSet = new Set(approvedSpecialUids);
+  const preview = previewBulkSendPcToHabitats(state, approvedSpecialUids);
+
+  const toMove: BulkSendCandidate[] = [
+    ...preview.normalCandidates,
+    ...preview.specialCandidates.filter((c) => approvedSet.has(c.uid)),
+  ];
+
+  if (toMove.length === 0) {
+    return {
+      ok: false,
+      error: 'No hay excedentes elegibles con hueco libre en hábitats compatibles.',
+    };
+  }
+
+  let nextState = state;
+  let movedCount = 0;
+  const byHabitat: Partial<Record<HabitatId, number>> = {};
+
+  for (const candidate of toMove) {
+    const res = assignPokemonToHabitat(nextState, candidate.uid, candidate.targetHabitatId);
+    if (res.ok) {
+      nextState = res.state;
+      movedCount += 1;
+      byHabitat[candidate.targetHabitatId] = (byHabitat[candidate.targetHabitatId] ?? 0) + 1;
+    }
+  }
+
+  if (movedCount === 0) {
+    return {
+      ok: false,
+      error: 'No se pudo mover ningún Pokémon a los hábitats compatibles.',
+    };
+  }
+
+  return {
+    ok: true,
+    state: {
+      state: nextState,
+      movedCount,
+      byHabitat,
+    },
+  };
+}

@@ -1,5 +1,6 @@
 import { HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById } from '../data/items';
+import { getSpeciesRegionId, type RegionId } from '../data/regions';
 import {
   BURMY_SPECIES_ID,
   CLAMPERL_SPECIES_ID,
@@ -17,6 +18,7 @@ import {
   MOTHIM_SPECIES_ID,
   resolveSingleFinalStageId,
   SOLGALEO_SPECIES_ID,
+  SPECIES_LIST,
   TYROGUE_SPECIES_ID,
   WORMADAM_SPECIES_ID,
 } from '../data/speciesCatalog';
@@ -50,6 +52,7 @@ import {
   getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
   normalizeItemEvolutionRules,
+  resolveEffectiveZoneSettings,
 } from './breedingZoneEngine';
 import {
   enforceAutoReleaseForGroup,
@@ -847,7 +850,10 @@ export function processLevelingAndEvolutionTick(
           afterCheck.breedingZoneId
         ) {
           const zone = findBreedingZone(nextState, afterCheck.habitatId, afterCheck.breedingZoneId);
-          if (zone?.autoRelease || zone?.autoReplaceBreeders) {
+          const effectiveZone = zone
+            ? resolveEffectiveZoneSettings(nextState, afterCheck.habitatId, zone).settings
+            : null;
+          if (effectiveZone?.autoRelease || effectiveZone?.autoReplaceBreeders) {
             zonesToSweep.set(`${afterCheck.habitatId}:${afterCheck.breedingZoneId}`, {
               habitatId: afterCheck.habitatId,
               zoneId: afterCheck.breedingZoneId,
@@ -868,11 +874,17 @@ export function processLevelingAndEvolutionTick(
 
   for (const { habitatId, zoneId } of zonesToSweep.values()) {
     const zBefore = findBreedingZone(nextState, habitatId, zoneId);
-    if (zBefore?.autoReplaceBreeders) {
+    const effBefore = zBefore
+      ? resolveEffectiveZoneSettings(nextState, habitatId, zBefore).settings
+      : null;
+    if (effBefore?.autoReplaceBreeders) {
       nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
     }
     const zAfter = findBreedingZone(nextState, habitatId, zoneId);
-    if (zAfter?.autoRelease) {
+    const effAfter = zAfter
+      ? resolveEffectiveZoneSettings(nextState, habitatId, zAfter).settings
+      : null;
+    if (effAfter?.autoRelease) {
       nextState = enforceAutoReleaseForBreedingZone(nextState, habitatId, zoneId).state;
     }
   }
@@ -885,5 +897,134 @@ export function processLevelingAndEvolutionTick(
     state: nextState,
     evolved: evolvedRecords,
     pendingEvolutionUids,
+  };
+}
+
+export interface ObtainableMissingDexEntry {
+  speciesId: number;
+  regionId: RegionId;
+  kind: 'evolution' | 'breeding';
+  sourceSpeciesId: number;
+  sourceSpeciesName: string;
+  hintLabel: string;
+}
+
+/**
+ * Devuelve las especies faltantes (no descubiertas ni vistas) que el jugador YA puede
+ * obtener mediante evolución directa o cría a partir de especies ya descubiertas,
+ * sin revelar nunca el nombre ni el sprite de la especie destino.
+ */
+export function getObtainableMissingDexEntries(
+  discoveredSpeciesIds: readonly number[],
+  seenSpeciesIds?: readonly number[],
+): ObtainableMissingDexEntry[] {
+  const discoveredSet = new Set<number>(discoveredSpeciesIds);
+  const seenSet = new Set<number>(discoveredSpeciesIds);
+  if (seenSpeciesIds) {
+    for (const id of seenSpeciesIds) seenSet.add(id);
+  }
+
+  const results: ObtainableMissingDexEntry[] = [];
+  const addedIds = new Set<number>();
+
+  // 1. Evoluciones directas de especies ya descubiertas
+  for (const parent of SPECIES_LIST) {
+    if (!discoveredSet.has(parent.id) || parent.evolvesTo.length === 0) continue;
+    const guide = getSpeciesEvolutionGuide(parent.id, discoveredSpeciesIds, seenSpeciesIds);
+    for (const entry of guide) {
+      if (seenSet.has(entry.targetSpeciesId) || addedIds.has(entry.targetSpeciesId)) continue;
+      const targetSp = getSpeciesById(entry.targetSpeciesId);
+      if (!targetSp) continue;
+      addedIds.add(targetSp.id);
+      results.push({
+        speciesId: targetSp.id,
+        regionId: getSpeciesRegionId(targetSp),
+        kind: 'evolution',
+        sourceSpeciesId: parent.id,
+        sourceSpeciesName: parent.name,
+        hintLabel: `Evoluciona de ${parent.name} · ${entry.methodLabel}`,
+      });
+    }
+  }
+
+  // 2. Pre-evoluciones / bebés obtenibles por cría a partir de algún miembro descubierto de su familia
+  const discoveredByBaseStage = new Map<number, Species[]>();
+  for (const sp of SPECIES_LIST) {
+    if (!discoveredSet.has(sp.id)) continue;
+    const list = discoveredByBaseStage.get(sp.baseStageId);
+    if (list) list.push(sp);
+    else discoveredByBaseStage.set(sp.baseStageId, [sp]);
+  }
+
+  for (const sp of SPECIES_LIST) {
+    if (seenSet.has(sp.id) || addedIds.has(sp.id)) continue;
+    if (sp.isLegendary || sp.id !== sp.baseStageId) continue;
+    const familyDiscovered = discoveredByBaseStage.get(sp.baseStageId);
+    if (!familyDiscovered || familyDiscovered.length === 0) continue;
+    const refMember = [...familyDiscovered].sort((a, b) => a.id - b.id)[0];
+    addedIds.add(sp.id);
+    results.push({
+      speciesId: sp.id,
+      regionId: getSpeciesRegionId(sp),
+      kind: 'breeding',
+      sourceSpeciesId: refMember.id,
+      sourceSpeciesName: refMember.name,
+      hintLabel: `Se obtiene por cría con la línea evolutiva de ${refMember.name}`,
+    });
+  }
+
+  return results.sort((a, b) => a.speciesId - b.speciesId);
+}
+
+export interface FamilyMissingDexInfo {
+  missingCount: number;
+  hasHabitatSpecificMissing: boolean;
+}
+
+/**
+ * Comprueba si a la línea evolutiva (`baseStageId`) de un grupo le falta alguna especie
+ * por descubrir en la SafariDex (`discoveredSpeciesIds`), e indica si el `habitatId` actual
+ * desbloquea además una evolución concreta pendiente (por hábitat o por objeto+hábitat).
+ */
+export function getFamilyMissingDexInfo(
+  groupId: number,
+  discoveredSpeciesIds: readonly number[],
+  habitatId?: HabitatId,
+): FamilyMissingDexInfo {
+  const groupSpecies = getSpeciesById(groupId);
+  if (!groupSpecies) {
+    return { missingCount: 0, hasHabitatSpecificMissing: false };
+  }
+  const discoveredSet = new Set<number>(discoveredSpeciesIds);
+  const familyMembers = SPECIES_LIST.filter((sp) => sp.baseStageId === groupSpecies.baseStageId);
+  const missingMembers = familyMembers.filter((sp) => !discoveredSet.has(sp.id));
+
+  let hasHabitatSpecificMissing = false;
+  if (habitatId && missingMembers.length > 0) {
+    for (const sp of familyMembers) {
+      const habTarget = getHabitatEvolutionTarget(sp.id, habitatId);
+      if (habTarget !== null && !discoveredSet.has(habTarget)) {
+        hasHabitatSpecificMissing = true;
+        break;
+      }
+      const itemRules = ITEM_EVOLUTION_RULES[sp.id];
+      if (itemRules) {
+        for (const entry of Object.values(itemRules)) {
+          for (const rule of normalizeItemEvolutionRules(entry)) {
+            if (rule.requiredHabitatId === habitatId && !discoveredSet.has(rule.targetSpeciesId)) {
+              hasHabitatSpecificMissing = true;
+              break;
+            }
+          }
+          if (hasHabitatSpecificMissing) break;
+        }
+      }
+      if (hasHabitatSpecificMissing) break;
+    }
+  }
+
+  return {
+    missingCount: missingMembers.length,
+    hasHabitatSpecificMissing,
   };
 }

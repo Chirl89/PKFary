@@ -412,3 +412,33 @@ export function CrownIcon({ size = 14, className, style }: PixelIconProps) {
     </svg>
   );
 }
+
+/** Huevo Pokémon pixel-art HGSS para la pestaña global de Zonas de Cría */
+export function EggNestIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Contorno del huevo */}
+      <rect x="6" y="1" width="4" height="1" fill="#101820" />
+      <rect x="5" y="2" width="1" height="2" fill="#101820" />
+      <rect x="10" y="2" width="1" height="2" fill="#101820" />
+      <rect x="4" y="4" width="1" height="3" fill="#101820" />
+      <rect x="11" y="4" width="1" height="3" fill="#101820" />
+      <rect x="3" y="7" width="1" height="5" fill="#101820" />
+      <rect x="12" y="7" width="1" height="5" fill="#101820" />
+      <rect x="4" y="12" width="1" height="2" fill="#101820" />
+      <rect x="11" y="12" width="1" height="2" fill="#101820" />
+      <rect x="5" y="14" width="6" height="1" fill="#101820" />
+      {/* Cascarón crema */}
+      <rect x="6" y="2" width="4" height="2" fill="#fef3c7" />
+      <rect x="5" y="4" width="6" height="3" fill="#fef3c7" />
+      <rect x="4" y="7" width="8" height="5" fill="#fde68a" />
+      <rect x="5" y="12" width="6" height="2" fill="#eab308" />
+      {/* Brillo superior */}
+      <rect x="6" y="3" width="2" height="2" fill="#ffffff" />
+      {/* Manchas verdes clásicas */}
+      <rect x="8" y="6" width="2" height="2" fill="#22c55e" />
+      <rect x="5" y="9" width="2" height="2" fill="#16a34a" />
+      <rect x="9" y="10" width="2" height="2" fill="#16a34a" />
+    </svg>
+  );
+}

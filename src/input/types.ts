@@ -31,12 +31,14 @@ export const DEFAULT_GAMEPAD_CONFIG: GamepadConfig = {
 
 export type MainTab =
   | 'habitats'
+  | 'breeding'
   | 'expeditions'
   | 'pc'
   | 'shop';
 
 export const MAIN_TAB_ORDER: readonly MainTab[] = [
   'habitats',
+  'breeding',
   'expeditions',
   'pc',
   'shop',

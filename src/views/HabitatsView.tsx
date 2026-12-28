@@ -27,7 +27,6 @@ import {
 import type { GameStore } from '../store/gameStore';
 import type { HabitatCaptureRecord, HabitatId, PokemonInstance, SaveState } from '../types';
 import { formatMoney, formatMoneyCompact } from '../utils/formatters';
-import { AllBreedingZonesPanel } from '../components/AllBreedingZonesPanel';
 import { HabitatBreedingPanel } from '../components/HabitatBreedingPanel';
 import { HabitatScene } from '../components/HabitatScene';
 import { PokemonSprite } from '../components/PokemonSprite';
@@ -67,7 +66,7 @@ export function HabitatsView({
       HABITATS[0].id,
   );
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
-  const [habitatSubView, setHabitatSubView] = useState<'safari' | 'breeding' | 'global_breeding'>(
+  const [habitatSubView, setHabitatSubView] = useState<'safari' | 'breeding'>(
     () => (initialBreedingTarget ? 'breeding' : 'safari'),
   );
   const [pendingZoneTarget, setPendingZoneTarget] = useState<{
@@ -144,9 +143,6 @@ export function HabitatsView({
 
   const handleSelectHabitat = (id: HabitatId) => {
     setSelectedHabitatId(id);
-    if (habitatSubView === 'global_breeding') {
-      setHabitatSubView('safari');
-    }
   };
 
   const handleCycleHabitat = (delta: -1 | 1) => {
@@ -343,31 +339,6 @@ export function HabitatsView({
                   className="hgss-btn hgss-btn-steel flex min-h-11 min-w-10 shrink-0 items-center justify-center text-sm font-extrabold disabled:opacity-35"
                 >
                   ▶
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setHabitatSubView((prev) =>
-                      prev === 'global_breeding' ? 'safari' : 'global_breeding',
-                    )
-                  }
-                  aria-label="Todas las Zonas de Cría"
-                  title="Todas las Zonas de Cría"
-                  className={`relative flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-extrabold transition active:scale-[0.98] ${
-                    habitatSubView === 'global_breeding'
-                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/40'
-                      : totalBreedingAttention > 0
-                        ? 'border-amber-400/70 bg-amber-500/15 text-amber-200'
-                        : 'border-indigo-400/50 bg-indigo-500/15 text-indigo-200'
-                  }`}
-                >
-                  <span>🧬</span>
-                  {totalBreedingAttention > 0 && (
-                    <span className="rounded border border-amber-400/70 bg-slate-950 px-1 py-0.5 text-[9px] leading-none font-extrabold text-amber-300">
-                      ⚠️{totalBreedingAttention}
-                    </span>
-                  )}
                 </button>
               </div>
             );
@@ -581,39 +552,11 @@ export function HabitatsView({
           )}
         </div>
 
-        {/* Acceso directo a Vista Global de Zonas de Cría en PC (lg+) */}
-        <button
-          type="button"
-          onClick={() =>
-            setHabitatSubView((prev) =>
-              prev === 'global_breeding' ? 'safari' : 'global_breeding',
-            )
-          }
-          className={`hidden min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-extrabold transition lg:flex ${
-            habitatSubView === 'global_breeding'
-              ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100 ring-1 ring-emerald-400/40'
-              : totalBreedingAttention > 0
-                ? 'border-amber-400/60 bg-amber-500/15 text-amber-100 hover:border-amber-300 hover:bg-amber-500/25'
-                : 'border-indigo-400/50 bg-indigo-500/15 text-indigo-100 hover:border-indigo-300 hover:bg-indigo-500/25'
-          }`}
-        >
-          <span className="truncate">🧬 Todas las Zonas</span>
-          {totalBreedingAttention > 0 && (
-            <span
-              className="shrink-0 rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[10px] leading-none font-bold text-amber-300"
-              aria-label={`${totalBreedingAttention} zona(s) requieren atención`}
-            >
-              ⚠️ {totalBreedingAttention}
-            </span>
-          )}
-        </button>
-
         {/* Panel lateral 2×9 en PC (lg+) */}
         <div className="hidden lg:grid lg:grid-cols-2 lg:gap-1.5">
           {visibleHabitats.map((habitat) => {
             const hState = state.habitats[habitat.id];
-            const isSelected =
-              habitatSubView !== 'global_breeding' && habitat.id === selectedHabitatId;
+            const isSelected = habitat.id === selectedHabitatId;
             const isFull = hState.unlocked && hState.pokemonUids.length >= hState.capacity;
             const affordable = !hState.unlocked && state.money >= nextUnlockCost;
             const attentionCount = breedingAttentionByHabitat[habitat.id] ?? 0;
@@ -758,18 +701,9 @@ export function HabitatsView({
         </div>
       </aside>
 
-      {/* Detalle del hábitat seleccionado o Vista Global de Zonas de Cría */}
+      {/* Detalle del hábitat seleccionado */}
       <div className="min-w-0">
-      {habitatSubView === 'global_breeding' ? (
-        <AllBreedingZonesPanel
-          state={state}
-          store={store}
-          hasActiveExpedition={hasActiveExpedition}
-          onStartMateSearch={onStartMateSearch}
-          onGoToActiveExpedition={onGoToActiveExpedition}
-          onBackToHabitat={() => setHabitatSubView('safari')}
-        />
-      ) : selectedState.unlocked ? (
+      {selectedState.unlocked ? (
         <div className="space-y-3 sm:space-y-4">
           {/* Selector de subvista dentro del área: compacto en móvil (sin repetir título) y completo en PC */}
           <div className="flex items-center justify-between gap-2 lg:rounded-2xl lg:border lg:border-slate-800 lg:bg-slate-900/80 lg:p-2">
