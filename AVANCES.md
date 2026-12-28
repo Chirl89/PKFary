@@ -1613,3 +1613,30 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 60 queda cerrado y fusionado en `main` en `v0.61.0` (`eslint` 0/0, `vitest` 140/140 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 61.0** (`pasos/paso_61.md`).
+
+
+
+---
+
+## [v0.62.0] - Paso 61.0: Crianza Gen 9, PE Solo Capturas y Huevos Huérfanos
+* **Fecha:** 2026-12-28
+* **Estado en el Plan:** Implementado (micro-lote `breeding/planta` y `breeding/agua` pospuesto al **Paso 62.0** tras `HTTP 503 UNAVAILABLE` en `gemini-nano-banana-3`)
+
+### 1. Qué se ha hecho
+- Refactorizada la herencia genética de cría al estándar **Gen 6–9 (WikiDex)**: **`3` IVs heredados + `3` aleatorios `0..31`** (`5 + 1` con **Lazo Destino**), **Naturaleza `20 % A / 20 % B / 60 % azar`** (`50/50` con **Piedra Eterna**) y **Habilidad `40/40/20`** (`40/60` con Ditto), actualizando las descripciones en la Tienda sin romper `saveVersion: 2`.
+- Eliminada la generación pasiva de Puntos Especiales (`specialPointsPerSec = 0`): los **PE** ahora se obtienen exclusivamente por capturas de visitantes (**`+1`** Perfecto `isPerfectPokemon`, **`+10`** Shiny, **`+10`** Legendario = **`21 PE`** acumulativos), manteniendo intactos los costes en PE de Tienda y Expediciones.
+- Corregida la eclosión de **huevos huérfanos** (cuando la Zona de Cría se vació o cambió a otra familia): los recién nacidos normales van directos a un **hábitat desbloqueado compatible con hueco libre** (priorizando `egg.habitatId`, luego otro compatible, y solo al `PC` si están llenos), protegiendo siempre en el **`PC`** a los huérfanos **Shiny o Legendarios** y respetando cría cruzada y pre-evoluciones ramificadas mediante `canMemberBelongToZoneGroup()`.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Herencia Gen 9 (`src/engine/constants.ts`, `src/engine/breedingEngine.ts`, `src/data/items.ts`):**
+  - Retiradas las constantes `2+2+2 ±5` (`IV_INHERITED_PER_PARENT`, `IV_VARIATION_CHANCE`, `IV_VARIATION_MAX_DELTA`, `DESTINY_KNOT_EXTRA_INHERITED_IVS`) y sustituidas por `BREEDING_BASE_INHERITED_IVS = 3`, `DESTINY_KNOT_INHERITED_IVS = 5`, `BREEDING_NATURE_PARENT_INHERIT_CHANCE = 0.2` y `BREEDING_ABILITY_PARENT_INHERIT_CHANCE = 0.4`.
+  - Reescrito `inheritIvs()` devolviendo `{ ivs, fromParentA, fromParentB, randomStats }` con selección aleatoria sin repetición y `50/50` por estadística heredada.
+- **PE Exclusivos por Capturas (`src/engine/economyEngine.ts`, `src/engine/simulationEngine.ts`):**
+  - Puesto `specialPointsPerSec: 0` en `calculateHabitatIncomePerSecond()` y conectado `calculateVisitorCaptureReward()` a `isPerfectPokemon(pokemon)` (`+1`), `pokemon.isShiny` (`+10`) y `species.isLegendary` (`+10`).
+- **Huevos Huérfanos (`src/engine/breedingZoneEngine.ts`, `src/engine/incubationEngine.ts`):**
+  - Exportado `canMemberBelongToZoneGroup()` y usado en `processIncubationTick()` antes de añadir un recién nacido a `queueUids`; en caso de orfandad, protege Shinies/Legendarios en `PC` y coloca el resto directamente en el primer hábitat desbloqueado compatible con hueco libre (`egg.habitatId` primero).
+- **Tests (`tests/engine/breedingEngine.test.ts`, `economyAndSimulation.test.ts`, `expeditionEngine.test.ts`, `rebalanceAndEggShop.test.ts`, `incubationAndEvolution.test.ts`):**
+  - Suite ampliada y verificada en **141/141 tests Vitest** en verde.
+
+### 3. Resultado Operativo
+- El Paso 61 queda cerrado y fusionado en `main` en `v0.62.0` (`eslint` 0/0, `vitest` 141/141 y `tsc -b && vite build` PWA 77 entradas en verde). El siguiente hito planificado es el **Paso 62.0** (`pasos/paso_62.md`).

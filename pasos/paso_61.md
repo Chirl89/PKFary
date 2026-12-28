@@ -1,6 +1,6 @@
 # Paso 61.0 — Crianza Gen 9 (IVs 3/5, Nat 20/20/60, Hab 40/40/20 y 40/60 Ditto), PE Solo Capturas y Huevos Huérfanos (+ micro-lote arte)
 
-* **Estado:** Pendiente (listo para revisión con `siguiente paso` y ejecución en rama `paso-61` tras `"procede"`)
+* **Estado:** Implementado y congelado en `main` (`v0.62.0`) — micro-lote `breeding/planta` y `breeding/agua` pospuesto al Paso 62.0 por `HTTP 503 UNAVAILABLE` en `gemini-nano-banana-3`
 * **Rama prevista:** `paso-61` (desde `main` `v0.61.0`)
 * **Nivel de Complejidad:** Media-Alta (refactor de herencia genética en `breedingEngine.ts`, recalibrado de PE en `economyEngine.ts`, corrección de huevos huérfanos en `incubationEngine.ts` + actualización de textos de Tienda y suite Vitest + micro-lote de arte SoulSilver)
 * **Modelo de IA Sugerido:** **Claude Opus 5.5 / Claude Sonnet 5.5** (con `image-generator` para el micro-lote final)
@@ -53,3 +53,11 @@ Continuar la Cola Continua de Arte SoulSilver de `PLAN_DE_ACCION.md` (estrictame
   - PE `0` pasivo y recompensas exactas `1 / 10 / 10 / 21`.
   - Huevo huérfano (zona vaciada o cambiada a otra especie) enviado automáticamente a hábitat compatible.
 - Validar con `npm.cmd run lint`, `npx.cmd vitest run --no-file-parallelism` y `npm.cmd run build`.
+
+---
+
+## Notas de Cierre (`v0.62.0`)
+- Validación de pertenencia en `incubationEngine.ts` resuelta exportando `canMemberBelongToZoneGroup()` de `breedingZoneEngine.ts` (cubriendo cría cruzada y pre-evoluciones ramificadas).
+- Confirmado con Carlos que los huevos huérfanos **Shiny o Legendarios** se protegen directos en el **PC**, mientras que los huérfanos normales van directos al primer hábitat desbloqueado compatible con hueco libre (priorizando `egg.habitatId`).
+- Confirmada la dureza *hardcore* de `0` PE pasivos + IVs Gen 9 (`3/5`); posibles mecanismos futuros para cerrar el gap de PE en *early/mid-game* (ej. visitantes especiales que buscan un Pokémon concreto o misiones diarias) quedan abiertos para el **Paso 62.0** o posteriores.
+- `eslint` 0/0, `vitest` 141/141, `tsc -b && vite build` PWA (77 entradas) en verde.

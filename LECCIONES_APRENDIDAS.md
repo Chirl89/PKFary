@@ -576,3 +576,11 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
   - *Intento preliminar / fallo:* Evitado preventivamente en el diseño previo al `"procede"` (y corregida al vuelo la exportación de `ExpeditionZoneIconId` para no importar desde `src/components/` dentro de `src/data/`).
   - *Causa técnica:* Mezclar iconografía dependiente de la fuente emoji del SO con un sistema visual pixel-art `crispEdges`.
   - *Solución Definitiva Comprobada:* Definir `ExpeditionZoneIconId` (14 arquetipos de terreno/escenario) en `src/data/expeditions.ts`, derivar los 9 emblemas regionales directamente de `RegionId` en `src/components/ExpeditionIcons.tsx` con SVG `16×16` (`shapeRendering="crispEdges"`), y complementar con `LockIcon` y `CrownIcon` en `PixelIcons.tsx` (0 KB en precaché PWA y 100 % nítido en Retina/iOS).
+
+
+
+* **Validación de pertenencia de huevos huérfanos en cría cruzada/ramas y protección PC de Shinies (Paso 61):**
+  - *Problema:* Al comprobar si un huevo de cría pertenece todavía a su Zona de Cría al eclosionar, comparar literalmente `targetZone.groupId === getPokemonGroupId(newborn)` expulsaría como huérfanos a crías legítimas de parejas cruzadas (ej. *Nidoking* `#34` en zona cuando nace *Nidoran♀* `#29`) y a pre-evoluciones ramificadas sin rama heredada (*Eevee* `#133` en zona de *Vaporeon* `#134`); además, enviar al hábitat un huevo huérfano Shiny o Legendario lo expondría a captura automática antes de que el jugador lo vea.
+  - *Intento preliminar / fallo:* Evitado preventivamente en el análisis crítico previo al `"procede"`.
+  - *Causa técnica:* Las Zonas de Cría ya encapsulan la regla completa de pertenencia familiar (incluyendo `areSpeciesCrossBreedable` y `baseStageId` compartido) en `canMemberBelongToZoneGroup()` dentro de `src/engine/breedingZoneEngine.ts`.
+  - *Solución Definitiva Comprobada:* Exportar y reutilizar `canMemberBelongToZoneGroup(newborn, targetZone.groupId)` en `processIncubationTick()`; si no pertenece (zona vaciada o cambiada a otra familia), enrutar **Shinies y Legendarios directos al PC** protegidos y el resto directamente al primer hábitat desbloqueado compatible con hueco libre (priorizando `egg.habitatId`).
