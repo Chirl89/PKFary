@@ -1,35 +1,30 @@
 import { useMemo, useState } from 'react';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
-import { getSpeciesById } from '../data/speciesCatalog';
 import {
   evaluateBreedingZoneStatus,
-  getHabitatBreedingEggs,
   getHabitatBreedingZones,
   getHabitatEffectiveBreedingSettings,
-  getHabitatIncubatorCount,
   getMaxBreedingZonesForLevel,
-  getMaxIncubatorsForLevel,
   getNextBreedingZoneCost,
-  getNextIncubatorCost,
   type StartExpeditionOptions,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { HabitatId, SaveState } from '../types';
-import { formatDuration, formatMoney } from '../utils/formatters';
+import { formatMoney } from '../utils/formatters';
 import { AssignPcToZoneModal } from './AssignPcToZoneModal';
 import { BreedingSettingsEditor } from './BreedingSettingsEditor';
 import { BreedingZoneCard } from './BreedingZoneCard';
 import { BreedingZoneDetail } from './BreedingZoneDetail';
-import { EggGraphic } from './EggGraphic';
+import { TypeIcon } from './TypeIcon';
 
 interface HabitatBreedingPanelProps {
   habitatId: HabitatId;
   state: SaveState;
   store: GameStore;
   hasActiveExpedition: boolean;
-  initialZoneId?: string | null;
   onStartMateSearch: (zoneId: string, options: StartExpeditionOptions) => boolean;
   onGoToActiveExpedition: () => void;
+  onBack: () => void;
 }
 
 export function HabitatBreedingPanel({
@@ -37,11 +32,11 @@ export function HabitatBreedingPanel({
   state,
   store,
   hasActiveExpedition,
-  initialZoneId = null,
   onStartMateSearch,
   onGoToActiveExpedition,
+  onBack,
 }: HabitatBreedingPanelProps) {
-  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(() => initialZoneId);
+  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
   const [assigningZoneId, setAssigningZoneId] = useState<string | null>(null);
   const [habitatSettingsOpen, setHabitatSettingsOpen] = useState(false);
 
@@ -50,12 +45,8 @@ export function HabitatBreedingPanel({
   const config = HABITAT_MAP[habitatId];
   const habitatName = getHabitatDisplayName(habitatId, habitat.level);
   const zones = useMemo(() => getHabitatBreedingZones(habitat), [habitat]);
-  const incubatorCount = getHabitatIncubatorCount(habitat);
-  const maxIncubators = getMaxIncubatorsForLevel(habitat.level);
   const maxZones = getMaxBreedingZonesForLevel(habitat.level);
-  const nextIncubatorCost = getNextIncubatorCost(habitat);
   const nextZoneCost = getNextBreedingZoneCost(habitat);
-  const eggs = useMemo(() => getHabitatBreedingEggs(state, habitatId), [state, habitatId]);
 
   const activeZone = useMemo(
     () => (selectedZoneId ? zones.find((z) => z.id === selectedZoneId) ?? null : null),
@@ -78,85 +69,25 @@ export function HabitatBreedingPanel({
   }
 
   return (
-    <div className="space-y-4">
-      {/* 1. Incubadoras del Hábitat */}
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold text-white">
-              🥚 Incubadoras de {habitatName} ({eggs.length}/{incubatorCount})
-            </h3>
-            <p className="text-[11px] text-slate-400">
-              Límite en Nv.{habitat.level}: hasta {maxIncubators} incubadoras
-            </p>
-          </div>
-          {nextIncubatorCost !== null ? (
-            <button
-              type="button"
-              disabled={state.money < nextIncubatorCost}
-              onClick={() => store.buyHabitatIncubator(habitatId)}
-              className="min-h-10 rounded-xl bg-indigo-500 px-3 text-xs font-bold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
-            >
-              + Incubadora ({formatMoney(nextIncubatorCost)})
-            </button>
-          ) : (
-            <span className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-[10px] font-semibold text-slate-400">
-              Máx. Nv.{habitat.level}
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
-          {Array.from({ length: incubatorCount }, (_, idx) => {
-            const egg = eggs[idx];
-            if (!egg) {
-              return (
-                <div
-                  key={`empty-inc-${idx}`}
-                  className="flex min-h-24 flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-950/50 p-2 text-center text-[11px] text-slate-500"
-                >
-                  <span className="text-lg opacity-40">🥚</span>
-                  <span>Libre</span>
-                </div>
-              );
-            }
-            const sp = getSpeciesById(egg.speciesId);
-            const pct =
-              egg.totalTicks > 0
-                ? Math.max(0, Math.min(100, Math.round(((egg.totalTicks - egg.ticksRemaining) / egg.totalTicks) * 100)))
-                : 100;
-            return (
-              <div
-                key={egg.uid}
-                className="flex flex-col items-center justify-between gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-950/20 p-2.5 text-center"
-              >
-                <EggGraphic
-                  primaryType={sp?.types[0] ?? config.type}
-                  secondaryType={sp?.types[1] ?? null}
-                  speciesId={egg.speciesId}
-                  size={44}
-                />
-                <div className="w-full min-w-0">
-                  <div className="truncate text-[11px] font-bold text-white">
-                    {sp?.name ?? `#${egg.speciesId}`}
-                  </div>
-                  <div className="font-mono text-[10px] font-semibold text-indigo-300">
-                    {formatDuration(Math.ceil(egg.ticksRemaining))}
-                  </div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className="h-full bg-indigo-400 transition-all"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+    <div className="space-y-3">
+      {/* Cabecera de retorno al hábitat */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="hgss-btn hgss-btn-steel inline-flex min-h-10 items-center gap-1.5 px-3 text-xs font-bold"
+        >
+          <span>← Volver a {habitatName}</span>
+        </button>
+        <div className="hidden items-center gap-1.5 sm:flex">
+          <TypeIcon type={config.type} size={18} />
+          <span className="text-xs font-bold text-slate-300">
+            {config.type} · Nv.{habitat.level}
+          </span>
         </div>
       </div>
 
-      {/* 2. Listado de Zonas de Cría del Hábitat */}
+      {/* Listado de Zonas de Cría del Hábitat */}
       <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>

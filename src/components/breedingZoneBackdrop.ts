@@ -33,6 +33,12 @@ export const DEDICATED_BREEDING_ZONES: Partial<Record<HabitatId, DedicatedBreedi
     breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
     queueBounds: { minX: 214, maxX: 370, minY: 58, maxY: 128 },
   },
+  electrico: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
+  },
   fuego: {
     fenceX: 194,
     nestCenterX: 141,
@@ -46,6 +52,12 @@ export const DEDICATED_BREEDING_ZONES: Partial<Record<HabitatId, DedicatedBreedi
     queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
   },
   planta: {
+    fenceX: 194,
+    nestCenterX: 141,
+    breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },
+    queueBounds: { minX: 214, maxX: 372, minY: 58, maxY: 128 },
+  },
+  roca: {
     fenceX: 194,
     nestCenterX: 141,
     breederBounds: { minX: 108, maxX: 174, minY: 54, maxY: 128 },

@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.66.0`
+* **Versión Activa:** `0.67.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-28`
@@ -77,7 +77,8 @@
 | 63.0 | Rebalanceo de Tiempos Huevo-Cría y Precios de Pokémon (`₽`) *(+ micro-lote arte)* | Unificación de los 5 niveles (`fast`/`normal`/`slow`/`special`/`legendary`) por BST de etapa final (`<435`, `435–519`, `520–579` iniciales, `≥580` pseudo-legendarios + Ditto, `legendary`) con paridad total `×1.0` en formas regionales, tiempos `×3` (`15/30/60/90 min` + `6 h` Legendarios conservando `40 % = ½ incubación`), tabla explícita `BASE_CAPTURE_VALUE_BY_TIER` (`18/32/70/140/500 ₽`) sin explosión cuadrática y Zonas de Cría dedicadas `planta.webp` y `agua.webp` | Claude Opus 5.5 / Gemini 4 Neon | implementado |
 | 64.0 | Pestaña Global de Cría, Settings en Cascada y Flujo PC ↔ Cría ↔ SafariDex *(+ micro-lote arte)* | 5.ª pestaña `Cría` en 2.º lugar de `NavBar` con `EggNestIcon` y badge `⚠️`, settings en cascada en bloque (`Global → Hábitat → Zona`, `saveVersion: 2`) con `SettingsModal` en 3 pestañas (`Cría` / `Cuenta y datos` / `Dev`), tarjetas `?` sin spoilers solo para obtenibles por evolución/cría en `SafariDexView`, avisos de línea no descubierta + flujo `Solo uno` / `Mejor pareja` / `Completar con Ditto` + excedentes (`PC`/`Cola`/`Hábitat`) y desalojo en asignación, envío masivo seguro con revisión individual de Shinies/Perfectos, requisitos de evolución en tarjetas de Zona de Cría y Zonas de Cría dedicadas `normal.webp` y `volador.webp` | Claude Sonnet 5.5 | implementado |
 | 65.0 | Rediseño Minimalista de Hábitats con Popups HGSS *(+ micro-lote arte)* | Sustitución de la tarjeta fija de Mejora de Área por botón compacto `↑` en la esquina superior derecha de `HabitatScene` (agrupado con `↻`), limpieza de todos los bloques inferiores de `HabitatsView` y conversión de la fila de 4 métricas (`Ocupación`, `Variedad`, `Especiales` con `+PE` individual, `Capturas (10)` con acumulado en `₽`) en ventanas clicables con popups HGSS (`HabitatModals.tsx`, ranura única de huecos libres → compatibles y 1 línea por especie en Variedad sin datos de PC/Cría), más Zonas de Cría dedicadas `veneno.webp` y `tierra.webp` | Claude Sonnet 5.5 | implementado |
-| 66.0 | Visitantes Especiales / Tarjeta Diaria o Siguiente Prioridad de Gameplay *(+ micro-lote arte)* | Diseño e implementación de visitantes especiales con tarjeta diaria / eventos temáticos (diferidos desde Paso 62) o siguiente prioridad de gameplay acordada con Carlos, más micro-lote de arte SoulSilver (`breeding/roca.webp` y `breeding/electrico.webp`) | Claude Sonnet 5.5 | pendiente |
+| 66.0 | Tarjetas Inferiores de Incubadoras y Zonas de Cría en Hábitats *(+ micro-lote arte)* | Eliminación de la barra/botón superior de `Zonas de Cría` en `HabitatsView` (y props huérfanas), sustituyéndola por 2 tarjetas compactas HGSS en la parte inferior (`🥚 Incubadoras` abriendo `HabitatIncubatorsModal` con huevos ordenados y compra `+ Incubadora`, y `🧬 Zonas de Cría` con badge `⚠️` abriendo `HabitatBreedingPanel` limpio sin incubadoras duplicadas), más Zonas de Cría dedicadas `roca.webp` y `electrico.webp` (`10/18`) | Claude Sonnet 5.5 | implementado |
+| 67.0 | Visitantes Especiales / Tarjeta Diaria o Siguiente Prioridad de Gameplay *(+ micro-lote arte)* | Diseño e implementación de visitantes especiales con tarjeta diaria / eventos temáticos (diferidos desde Paso 62) o siguiente prioridad de gameplay acordada con Carlos, más micro-lote de arte SoulSilver (`breeding/lucha.webp` y `breeding/psiquico.webp`) | Claude Sonnet 5.5 | pendiente |
 
 ---
 
@@ -85,9 +86,9 @@
 
 ### Cola Continua de Arte SoulSilver (1–2 assets por paso, al cierre en verde)
 1. ~~**Cerrar Fuego `10/10`:**~~ Completado (`fuego_lv10` integrado en Paso 59.0).
-2. **10 Zonas de Cría dedicadas restantes (`public/breeding/<type>.webp`, `480×160`):** `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon` *(completadas `8/18`: `fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`)*.
+2. **8 Zonas de Cría dedicadas restantes (`public/breeding/<type>.webp`, `480×160`):** `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon` *(completadas `10/18`: `fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`)*.
 3. **Hábitats progresivos por nivel (mismo orden de tipos):** primero todos los `Nv. 1`, luego todos los `Nv. 2`, y así sucesivamente hasta completar `18 × 10`.
 
-### Estado Actual (`v0.66.0`)
-* **Estado:** `66` hitos (`Paso 0.0` → `Paso 65.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 148/148, `tsc -b && vite build` PWA 77 entradas en verde).
-* **Próximo paso planificado:** **Paso 66.0** (*Visitantes Especiales / siguiente prioridad + micro-lote `breeding/roca` y `breeding/electrico`*). Ejecutar `siguiente paso` o `"procede"` para abrir `paso-66`.
+### Estado Actual (`v0.67.0`)
+* **Estado:** `67` hitos (`Paso 0.0` → `Paso 66.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 148/148, `tsc -b && vite build` PWA 77 entradas en verde).
+* **Próximo paso planificado:** **Paso 67.0** (*Visitantes Especiales / siguiente prioridad + micro-lote `breeding/lucha` y `breeding/psiquico`*). Ejecutar `siguiente paso` o `"procede"` para abrir `paso-67`.
