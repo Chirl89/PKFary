@@ -2011,3 +2011,18 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 73 queda cerrado y fusionado en `main` en `v0.74.0` (`eslint` 0/0, `vitest` 21 suites / 162 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 74.0** (`pasos/paso_74.md`).
+
+
+---
+
+## [v0.75.0] - Paso 74.0: Hábitats Progresivos Nv. 1 (11 Mapas: Agua → Fantasma) y Guía Operativa 18 × 10
+* **Fecha:** 2026-12-29
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Generados 1 a 1 en estilo Pokémon HeartGold/SoulSilver (en modo solo-artefactos con cron de 15 min ante `HTTP 503` y parón limpio ante `HTTP 429` para no interferir con los Pasos 71–73 en paralelo), recortados a `768×384` WebP con Pillow e integrados con máscaras conexas `24×12` calibradas visualmente los **11 nuevos mapas `Nv. 1`** (`384×192`, `minLevel: 1, maxLevel: 1`), avanzando la ronda `Nv. 1` de `3/18` a **`14/18`**:
+  - `agua_lv1.webp` (*Orilla Cristalina*, `94,5 KB`), `normal_lv1.webp` (*Claro Sereno*, `108,8 KB`), `volador_lv1.webp` (*Risco de la Brisa*, `71,0 KB`), `veneno_lv1.webp` (*Charco Carmesí*, `62,6 KB`), `tierra_lv1.webp` (*Hoyo Ocre*, `86,1 KB`), `roca_lv1.webp` (*Pedregal Fósil*, `77,1 KB`), `electrico_lv1.webp` (*Rincón Voltio*, `95,7 KB`), `lucha_lv1.webp` (*Patio del Dojo*, `87,2 KB`), `psiquico_lv1.webp` (*Atrio Astral*, `106,4 KB`), `hielo_lv1.webp` (*Claro Glacial*, `113,4 KB`) y `fantasma_lv1.webp` (*Rincón Espectral*, `67,3 KB`).
+- Incorporada la guía maestra reutilizable **`docs/GUIA_LOTES_ARTE_HABITATS.md`** al repositorio y actualizada la planificación (`PLAN_DE_ACCION.md` + `pasos/paso_75.md`) para que las próximas sesiones de arte (`siniestro`–`dragon` de `Nv. 1` y rondas `Nv. 2 → Nv. 10`) generen el máximo de mapas posibles por sesión bajo este protocolo.
+
+### 2. Resultado Operativo
+- El Paso 74 queda cerrado y fusionado en `main` en `v0.75.0` (`eslint` 0/0, `vitest` 21 suites / 162 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 75.0** (`pasos/paso_75.md`).

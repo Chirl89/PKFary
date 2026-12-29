@@ -185,7 +185,32 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     expect(resolveHabitatVisualVariant('planta', 4)?.fileSuffix).toBe('t1');
     expect(getHabitatCanvasDimensions('planta', 4)).toEqual({ width: 512, height: 256 });
     expect(resolveHabitatVisualVariant('planta', 5)).toBeNull();
-    expect(resolveHabitatVisualVariant('agua', 1)).toBeNull();
+
+    const lv1CompletedIds = [
+      'agua',
+      'bicho',
+      'electrico',
+      'fantasma',
+      'fuego',
+      'hielo',
+      'lucha',
+      'normal',
+      'planta',
+      'psiquico',
+      'roca',
+      'tierra',
+      'veneno',
+      'volador',
+    ] as const;
+    for (const id of lv1CompletedIds) {
+      expect(resolveHabitatVisualVariant(id, 1)?.fileSuffix, `${id} lv1`).toBe('lv1');
+      expect(getHabitatCanvasDimensions(id, 1), `${id} lv1 dims`).toEqual({ width: 384, height: 192 });
+      if (id !== 'fuego') {
+        expect(resolveHabitatVisualVariant(id, 2), `${id} lv2 fallback`).toBeNull();
+      }
+    }
+    expect(resolveHabitatVisualVariant('siniestro', 1)).toBeNull();
+    expect(resolveHabitatVisualVariant('dragon', 1)).toBeNull();
 
     const baseHashes = new Set<string>();
     for (const habitat of HABITATS) {
@@ -274,9 +299,27 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     expect(lv8.walkable.length).toBeLessThan(lv9.walkable.length);
     expect(lv9.walkable.length).toBeLessThan(lv10.walkable.length);
 
-    const bichoLv1 = getIllustratedCollisionMask('bicho', 'lv1')!;
-    const bichoBase = getIllustratedCollisionMask('bicho')!;
-    expect(bichoLv1.walkable.length).toBeLessThan(bichoBase.walkable.length);
+    const lv1VsBaseIds = [
+      'agua',
+      'bicho',
+      'electrico',
+      'fantasma',
+      'hielo',
+      'lucha',
+      'normal',
+      'psiquico',
+      'roca',
+      'tierra',
+      'veneno',
+      'volador',
+    ] as const;
+    for (const id of lv1VsBaseIds) {
+      const mLv1 = getIllustratedCollisionMask(id, 'lv1')!;
+      const mBase = getIllustratedCollisionMask(id)!;
+      expect(mLv1.walkable.length, `${id}: lv1 debe ser menor que base`).toBeLessThan(
+        mBase.walkable.length,
+      );
+    }
 
     const plantaLv1 = getIllustratedCollisionMask('planta', 'lv1')!;
     const plantaT1 = getIllustratedCollisionMask('planta', 't1')!;
@@ -384,6 +427,17 @@ describe('Recorte SoulSilver 1:1 y temas diegéticos de Zona de Cría (18/18)', 
     expect(getHabitatDisplayName('planta', 1)).toBe('Claro Esmeralda');
     expect(getHabitatDisplayName('planta', 4)).toBe('Senda Esmeralda');
     expect(getHabitatDisplayName('planta', 7)).toBe('Bosque Esmeralda');
+    expect(getHabitatDisplayName('agua', 1)).toBe('Orilla Cristalina');
     expect(getHabitatDisplayName('agua', 10)).toBe('Lago Cristalino');
+    expect(getHabitatDisplayName('normal', 1)).toBe('Claro Sereno');
+    expect(getHabitatDisplayName('volador', 1)).toBe('Risco de la Brisa');
+    expect(getHabitatDisplayName('veneno', 1)).toBe('Charco Carmesí');
+    expect(getHabitatDisplayName('tierra', 1)).toBe('Hoyo Ocre');
+    expect(getHabitatDisplayName('roca', 1)).toBe('Pedregal Fósil');
+    expect(getHabitatDisplayName('electrico', 1)).toBe('Rincón Voltio');
+    expect(getHabitatDisplayName('lucha', 1)).toBe('Patio del Dojo');
+    expect(getHabitatDisplayName('psiquico', 1)).toBe('Atrio Astral');
+    expect(getHabitatDisplayName('hielo', 1)).toBe('Claro Glacial');
+    expect(getHabitatDisplayName('fantasma', 1)).toBe('Rincón Espectral');
   });
 });
