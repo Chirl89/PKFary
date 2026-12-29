@@ -40,6 +40,7 @@ import {
   syncHabitatCapacitiesToCurve,
   unlockHabitat,
   updateBreedingZoneOptions,
+  updateBreedingZoneTargets,
   updateGlobalBreedingSettings,
   updateHabitatBreedingSettingsOverride,
   updateSpeciesBreedingConfig,
@@ -886,6 +887,16 @@ export class GameStore {
   ): boolean => {
     return this.applyEngineResult(
       updateBreedingZoneOptions(this.snapshot.state, habitatId, zoneId, patch),
+    );
+  };
+
+  updateBreedingZoneTargets = (
+    habitatId: HabitatId,
+    zoneId: string,
+    patch: { targetNature?: SaveState['pokemon'][number]['nature'] | null; targetAbility?: string | null },
+  ): boolean => {
+    return this.applyEngineResult(
+      updateBreedingZoneTargets(this.snapshot.state, habitatId, zoneId, patch),
     );
   };
 

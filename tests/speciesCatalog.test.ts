@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { getAbilityDescription } from '../src/data/abilities';
 import { HABITATS, HABITAT_BY_TYPE } from '../src/data/habitats';
+import { formatNatureWithEffect, NATURE_MODIFIERS } from '../src/data/natures';
 import { getSpeciesById, SPECIES_LIST } from '../src/data/speciesCatalog';
 import { NATURES, POKEMON_TYPES } from '../src/types';
 
@@ -169,5 +171,37 @@ describe('Catálogo ChirlGold (species.json) y 18 Hábitats', () => {
     expect(getSpeciesById(10000)?.abilities).toEqual(['Cola Surf']);
     expect(getSpeciesById(10020)?.types).toEqual(['Agua']); // Basculin Raya Blanca
     expect(getSpeciesById(10020)?.abilities).toEqual(['Cobardía', 'Adaptable', 'Rompemoldes']);
+  });
+
+  it('dispone de modificadores para las 25/25 naturalezas y descripciones ES para el 100 % de las habilidades (Paso 72)', () => {
+    expect(Object.keys(NATURE_MODIFIERS)).toHaveLength(25);
+    let neutralCount = 0;
+    for (const nat of NATURES) {
+      const info = NATURE_MODIFIERS[nat];
+      expect(info).toBeDefined();
+      expect(info.shortLabel.length).toBeGreaterThan(0);
+      if (info.up === null && info.down === null) {
+        neutralCount += 1;
+      } else {
+        expect(info.up).not.toBeNull();
+        expect(info.down).not.toBeNull();
+        expect(info.up).not.toBe(info.down);
+      }
+    }
+    expect(neutralCount).toBe(5);
+    expect(formatNatureWithEffect('Firme')).toBe('Firme (+Atq / -AtE)');
+    expect(formatNatureWithEffect('Seria')).toBe('Seria (Neutra)');
+
+    const allAbilities = new Set<string>();
+    for (const sp of SPECIES_LIST) {
+      for (const ab of sp.abilities) {
+        allAbilities.add(ab);
+      }
+    }
+    expect(allAbilities.size).toBe(286);
+    for (const ab of allAbilities) {
+      const desc = getAbilityDescription(ab);
+      expect(desc, `Falta descripción ES para ${ab}`).toBeTruthy();
+    }
   });
 });

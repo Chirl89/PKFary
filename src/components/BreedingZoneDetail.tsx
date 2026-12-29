@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { getAbilityDescription } from '../data/abilities';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById, type BreedingShopItem } from '../data/items';
+import { formatNatureWithEffect, getNatureShortLabel } from '../data/natures';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateGeneticScore,
   calculateIvPercent,
+  comparePokemonQualityForZoneDesc,
+  evaluateBreedingTargetMatch,
   evaluateBreedingZoneStatus,
   findMateSearchInfoForGroup,
   getAvailableItemCount,
@@ -16,12 +20,11 @@ import {
   getSpeciesEvolutionGuide,
   getStarterExpeditionPasses,
   getUnlockedItems,
+  getZoneBreedingTargets,
   getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
   getZoneEvolutionPreview,
   getZoneMissingEvolutionItemWarning,
-  isBestAbilityForEvaluation,
-  isBestNatureForEvaluation,
   isPerfectPokemon,
   isSpeciesCompatibleWithHabitat,
   MATE_SEARCH_PE_COST,
@@ -31,12 +34,14 @@ import {
   type StartExpeditionOptions,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
-import type {
-  BreedingZoneItemId,
-  BreedingZoneState,
-  HabitatId,
-  PokemonInstance,
-  SaveState,
+import {
+  NATURES,
+  type BreedingZoneItemId,
+  type BreedingZoneState,
+  type HabitatId,
+  type NatureId,
+  type PokemonInstance,
+  type SaveState,
 } from '../types';
 import { formatDuration, formatMoney } from '../utils/formatters';
 import { BreedingZoneScene } from './BreedingZoneScene';
@@ -62,6 +67,10 @@ const AFFINITY_LABELS: Readonly<Record<0 | 1 | 2 | 3, string>> = {
   2: 'Afinidad 2/3 · Se llevan bien',
   3: 'Afinidad 3/3 · Muy unidos',
 };
+
+const SORTED_NATURES: readonly NatureId[] = [...NATURES].sort((a, b) =>
+  a.localeCompare(b, 'es'),
+);
 
 const IV_LABELS: ReadonlyArray<{ key: keyof PokemonInstance['ivs']; label: string }> = [
   { key: 'hp', label: 'PS' },
@@ -354,22 +363,27 @@ export function BreedingZoneDetail({
     });
   }, [state.pokemon, zone.groupId, zone.breederUids, zone.id, slotPickerTarget]);
 
+  const zoneTargets = useMemo(() => getZoneBreedingTargets(zone, habitatId), [zone, habitatId]);
+  const targetAbilities = zoneTargets.targetSpecies?.abilities ?? [];
+
   const filteredCandidates = useMemo(() => {
-    return pcAndQueueCandidates.filter((p) => {
-      const sp = getSpeciesById(p.speciesId);
-      if (!sp) return false;
-      if (slotPickerTarget === 'queue') {
-        return p.location === 'pc' && !sp.isDitto;
-      }
-      if (slotPickerTarget === 'M') {
-        return p.gender === 'M' || sp.isDitto;
-      }
-      if (slotPickerTarget === 'F') {
-        return p.gender === 'F' || sp.isDitto;
-      }
-      return true;
-    });
-  }, [pcAndQueueCandidates, slotPickerTarget]);
+    return pcAndQueueCandidates
+      .filter((p) => {
+        const sp = getSpeciesById(p.speciesId);
+        if (!sp) return false;
+        if (slotPickerTarget === 'queue') {
+          return p.location === 'pc' && !sp.isDitto;
+        }
+        if (slotPickerTarget === 'M') {
+          return p.gender === 'M' || sp.isDitto;
+        }
+        if (slotPickerTarget === 'F') {
+          return p.gender === 'F' || sp.isDitto;
+        }
+        return true;
+      })
+      .sort((a, b) => comparePokemonQualityForZoneDesc(a, b, zoneTargets));
+  }, [pcAndQueueCandidates, slotPickerTarget, zoneTargets]);
 
   // Búsqueda de pareja (💞 Buscar pareja arriba)
   const missingGenderForSearch: 'M' | 'F' | null = useMemo(() => {
@@ -478,6 +492,7 @@ export function BreedingZoneDetail({
     const isGrowing = !sp.isFinalStage && !sp.isDitto;
     const targetHabitatId = resolveTargetHabitatForPokemon(mon);
     const queueIsFull = status.queue.length >= MAX_BACKLOG_PER_GROUP;
+    const targetMatch = evaluateBreedingTargetMatch(mon, zoneTargets);
 
     return (
       <div
@@ -500,7 +515,7 @@ export function BreedingZoneDetail({
                 ) : (
                   <span className={isMaleSlot ? 'text-sky-300' : 'text-pink-300'}>{symbol}</span>
                 )}
-                {isPerfectPokemon(mon) && <span title="Perfecto">⭐</span>}
+                {isPerfectPokemon(mon) && <span title="Perfecto (6×31 IVs)">⭐</span>}
                 {mon.isShiny && <span className="text-amber-300">✨</span>}
               </div>
               <div className="text-[10px] text-slate-400">
@@ -510,23 +525,30 @@ export function BreedingZoneDetail({
               <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px]">
                 <span
                   className={
-                    isBestNatureForEvaluation(mon)
-                      ? 'font-semibold text-amber-300'
+                    targetMatch.matchesNature
+                      ? 'font-semibold text-emerald-300'
                       : 'text-slate-400'
                   }
+                  title={
+                    targetMatch.matchesNature
+                      ? `${formatNatureWithEffect(mon.nature)} · Cumple la naturaleza objetivo`
+                      : formatNatureWithEffect(mon.nature)
+                  }
                 >
-                  {isBestNatureForEvaluation(mon) ? '★ ' : ''}
-                  {mon.nature}
+                  {targetMatch.matchesNature ? '🎯 ' : ''}
+                  {mon.nature}{' '}
+                  <span className="text-[9px] opacity-75">({getNatureShortLabel(mon.nature)})</span>
                 </span>
                 <span className="text-slate-600">·</span>
                 <span
                   className={
-                    isBestAbilityForEvaluation(mon)
-                      ? 'font-semibold text-amber-300'
+                    targetMatch.matchesAbility
+                      ? 'font-semibold text-emerald-300'
                       : 'text-slate-400'
                   }
+                  title={getAbilityDescription(mon.ability) ?? undefined}
                 >
-                  {isBestAbilityForEvaluation(mon) ? '★ ' : ''}
+                  {targetMatch.matchesAbility ? '🎯 ' : ''}
                   {mon.ability}
                 </span>
               </div>
@@ -808,6 +830,120 @@ export function BreedingZoneDetail({
         </div>
       </div>
 
+      {/* Objetivos estratégicos opcionales de Naturaleza y Habilidad de esta Zona de Cría */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/75 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+            <span aria-hidden="true">🎯</span>
+            <span>Objetivos de Cría</span>
+            {zoneTargets.targetSpecies &&
+              displaySpecies &&
+              zoneTargets.targetSpecies.id !== displaySpecies.id && (
+                <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-200">
+                  → {zoneTargets.targetSpecies.name}
+                </span>
+              )}
+          </div>
+          {(zoneTargets.targetNature || zoneTargets.targetAbility) && (
+            <button
+              type="button"
+              onClick={() =>
+                store.updateBreedingZoneTargets(habitatId, zone.id, {
+                  targetNature: null,
+                  targetAbility: null,
+                })
+              }
+              className="min-h-8 rounded-lg border border-slate-700 bg-slate-950 px-2 text-[10px] font-semibold text-slate-300 hover:border-slate-500 hover:text-white"
+            >
+              Limpiar
+            </button>
+          )}
+        </div>
+        <p className="mt-0.5 text-[11px] text-slate-400">
+          {zoneTargets.targetNature || zoneTargets.targetAbility
+            ? 'Prioridad activa en ranking, alertas ⚠️ y autosustitución (en «Ninguna» mandan los IVs).'
+            : 'Opcional: con «Ninguna», todas las naturalezas y habilidades valen igual y mandan los IVs.'}
+        </p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-[11px] text-slate-300">
+            <span className="font-semibold text-slate-400">Naturaleza objetivo</span>
+            <select
+              aria-label="Naturaleza objetivo de esta Zona de Cría"
+              value={zoneTargets.targetNature ?? ''}
+              onChange={(e) =>
+                store.updateBreedingZoneTargets(habitatId, zone.id, {
+                  targetNature: e.target.value ? (e.target.value as NatureId) : null,
+                })
+              }
+              className="min-h-10 rounded-xl border border-slate-700 bg-slate-950 px-2.5 text-xs font-semibold text-white focus:border-emerald-400 focus:outline-none"
+            >
+              <option value="">Ninguna (igualdad total)</option>
+              {SORTED_NATURES.map((nat) => (
+                <option key={nat} value={nat}>
+                  {formatNatureWithEffect(nat)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-[11px] text-slate-300">
+            <span className="font-semibold text-slate-400">
+              Habilidad objetivo
+              {zoneTargets.targetSpecies ? ` (${zoneTargets.targetSpecies.name})` : ''}
+            </span>
+            <select
+              aria-label="Habilidad objetivo de esta Zona de Cría"
+              value={zoneTargets.targetAbility ?? ''}
+              disabled={targetAbilities.length === 0}
+              onChange={(e) =>
+                store.updateBreedingZoneTargets(habitatId, zone.id, {
+                  targetAbility: e.target.value ? e.target.value : null,
+                })
+              }
+              className="min-h-10 rounded-xl border border-slate-700 bg-slate-950 px-2.5 text-xs font-semibold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-50"
+            >
+              <option value="">Ninguna (igualdad total)</option>
+              {targetAbilities.map((ab) => (
+                <option key={ab} value={ab}>
+                  {ab}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {targetAbilities.length > 0 && (
+          <div className="mt-2 space-y-1 rounded-xl border border-slate-800/90 bg-slate-950/65 p-2">
+            {targetAbilities.map((ab) => {
+              const isSelected = zoneTargets.targetAbility === ab;
+              const desc = getAbilityDescription(ab);
+              return (
+                <button
+                  key={ab}
+                  type="button"
+                  onClick={() =>
+                    store.updateBreedingZoneTargets(habitatId, zone.id, {
+                      targetAbility: isSelected ? null : ab,
+                    })
+                  }
+                  className={`flex w-full items-start gap-1.5 rounded-lg px-2 py-1 text-left text-[11px] transition ${
+                    isSelected
+                      ? 'bg-emerald-500/15 text-emerald-100 ring-1 ring-emerald-400/40'
+                      : 'text-slate-300 hover:bg-slate-900'
+                  }`}
+                >
+                  <span className="shrink-0 font-bold text-white">
+                    {isSelected ? '🎯 ' : ''}
+                    {ab}:
+                  </span>
+                  <span className="min-w-0 text-slate-400">
+                    {desc ?? 'Sin descripción disponible.'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Aviso si está activa la espera de última etapa evolutiva pero falta la piedra/objeto */}
       {effectiveSettings.autoRelease &&
         effectiveSettings.autoReleaseFinalStageOnly &&
@@ -991,6 +1127,7 @@ export function BreedingZoneDetail({
               const targetHabitatId = resolveTargetHabitatForPokemon(mon);
               const upgrade = status.candidateUpgrades[mon.uid];
               const exposureWarning = getPokemonExposureWarning(state, mon.uid, 'habitat');
+              const queueTargetMatch = evaluateBreedingTargetMatch(mon, zoneTargets);
               return (
                 <div
                   key={mon.uid}
@@ -1011,7 +1148,7 @@ export function BreedingZoneDetail({
                               {mon.gender === 'M' ? '♂' : '♀'}
                             </span>
                           )}
-                          {isPerfectPokemon(mon) && <span title="Perfecto">⭐</span>}
+                          {isPerfectPokemon(mon) && <span title="Perfecto (6×31 IVs)">⭐</span>}
                           {mon.isShiny && <span className="text-amber-300">✨</span>}
                           {upgrade && (
                             <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
@@ -1040,13 +1177,25 @@ export function BreedingZoneDetail({
                         <div className="text-[10px] text-slate-400">
                           Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% · Score{' '}
                           {calculateGeneticScore(mon)} ·{' '}
-                          <span className={isBestNatureForEvaluation(mon) ? 'text-amber-300' : undefined}>
-                            {isBestNatureForEvaluation(mon) ? '★' : ''}
+                          <span
+                            className={
+                              queueTargetMatch.matchesNature
+                                ? 'font-semibold text-emerald-300'
+                                : undefined
+                            }
+                          >
+                            {queueTargetMatch.matchesNature ? '🎯' : ''}
                             {mon.nature}
                           </span>{' '}
                           ·{' '}
-                          <span className={isBestAbilityForEvaluation(mon) ? 'text-amber-300' : undefined}>
-                            {isBestAbilityForEvaluation(mon) ? '★' : ''}
+                          <span
+                            className={
+                              queueTargetMatch.matchesAbility
+                                ? 'font-semibold text-emerald-300'
+                                : undefined
+                            }
+                          >
+                            {queueTargetMatch.matchesAbility ? '🎯' : ''}
                             {mon.ability}
                           </span>
                         </div>
@@ -1354,6 +1503,7 @@ export function BreedingZoneDetail({
                 filteredCandidates.map((mon) => {
                   const sp = getSpeciesById(mon.speciesId);
                   if (!sp) return null;
+                  const candMatch = evaluateBreedingTargetMatch(mon, zoneTargets);
                   return (
                     <button
                       key={mon.uid}
@@ -1391,6 +1541,29 @@ export function BreedingZoneDetail({
                             <div className="text-[10px] text-slate-400">
                               Nv.{mon.level} · IVs {calculateIvPercent(mon.ivs)}% · Score{' '}
                               {calculateGeneticScore(mon)} · {mon.location === 'pc' ? 'PC' : 'Cola'}
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              <span
+                                className={
+                                  candMatch.matchesNature
+                                    ? 'font-semibold text-emerald-300'
+                                    : undefined
+                                }
+                              >
+                                {candMatch.matchesNature ? '🎯' : ''}
+                                {mon.nature}
+                              </span>{' '}
+                              ·{' '}
+                              <span
+                                className={
+                                  candMatch.matchesAbility
+                                    ? 'font-semibold text-emerald-300'
+                                    : undefined
+                                }
+                              >
+                                {candMatch.matchesAbility ? '🎯' : ''}
+                                {mon.ability}
+                              </span>
                             </div>
                           </div>
                         </div>

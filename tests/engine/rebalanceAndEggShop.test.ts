@@ -268,8 +268,8 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     const scytherReward = calculateVisitorCaptureReward(scyther);
     const mewtwoReward = calculateVisitorCaptureReward(mewtwo);
 
-    expect(bfReward.money).toBeLessThanOrEqual(130);
-    expect(bfReward.money).toBeGreaterThanOrEqual(110);
+    expect(bfReward.money).toBeLessThanOrEqual(120);
+    expect(bfReward.money).toBeGreaterThanOrEqual(90);
     // Scyther (normal, 32 ₽ base) supera a un Butterfree equivalente, y Mewtwo supera con holgura a ambos
     expect(scytherReward.money).toBeGreaterThan(35);
     expect(mewtwoReward.money).toBeGreaterThan(bfReward.money * 5);
@@ -712,15 +712,15 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
     const mewtwoSpecies = getSpeciesById(150)!;
     const perfectIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
 
-    // 6×31 con naturaleza NO ★ (no es perfecto aunque tenga score alto) -> 0 PE
-    const nonBestNature = bfSpecies.bestNatures.includes('Firme') ? 'Osada' : 'Firme';
+    // Casi perfecto (5×31 + 1×30) -> 0 PE (solo 6×31 es Perfecto)
+    const nonBestNature = 'Firme';
     const nearPerfect = createPokemonInstance(
       {
         speciesId: 12,
         level: 50,
-        ivs: perfectIvs,
+        ivs: { ...perfectIvs, spe: 30 },
         nature: nonBestNature,
-        ability: bfSpecies.bestAbilities[0],
+        ability: bfSpecies.abilities[0],
         isShiny: false,
       },
       rng,
@@ -880,8 +880,8 @@ describe('Rebalanceo de Economía, Capturas de Visitantes, XP, Shiny y Tienda de
       },
       rng,
     );
-    // Antes llegaba a ~22.700 ₽; ahora queda contenido por debajo de 3.200 ₽
-    expect(calculateVisitorCaptureReward(maxShinyMewtwo).money).toBeLessThanOrEqual(3200);
-    expect(calculateVisitorCaptureReward(maxShinyMewtwo).money).toBeGreaterThanOrEqual(2500);
+    // Antes llegaba a ~22.700 ₽; ahora queda contenido sin multiplicadores de naturaleza/habilidad (2.250 ₽)
+    expect(calculateVisitorCaptureReward(maxShinyMewtwo).money).toBeLessThanOrEqual(2500);
+    expect(calculateVisitorCaptureReward(maxShinyMewtwo).money).toBeGreaterThanOrEqual(2000);
   });
 });

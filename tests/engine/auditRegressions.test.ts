@@ -296,19 +296,19 @@ describe('Regresiones de auditoría v0.68.1', () => {
     expect(zAfterNoop.affinityEstablished).toBe(true);
   });
 
-  it('calculateVisitorCaptureReward proyecta ★ a etapa final y exportSaveJson soporta formato compacto', () => {
+  it('calculateVisitorCaptureReward trata igual todas las naturalezas/habilidades y exportSaveJson soporta formato compacto', () => {
     const rng = createSeededRng(707);
-    const caterpieGood = createPokemonInstance(
+    const caterpieModest = createPokemonInstance(
       {
         speciesId: 10,
         level: 5,
-        nature: 'Modesta', // ★ de Butterfree
-        ability: 'Polvo Escudo', // slot 0 → Ojo Compuesto (★ de Butterfree)
+        nature: 'Modesta',
+        ability: 'Polvo Escudo',
         ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
       },
       rng,
     );
-    const caterpieBad = createPokemonInstance(
+    const caterpieAdamant = createPokemonInstance(
       {
         speciesId: 10,
         level: 5,
@@ -318,8 +318,8 @@ describe('Regresiones de auditoría v0.68.1', () => {
       },
       rng,
     );
-    expect(calculateVisitorCaptureReward(caterpieGood).money).toBeGreaterThan(
-      calculateVisitorCaptureReward(caterpieBad).money,
+    expect(calculateVisitorCaptureReward(caterpieModest).money).toBe(
+      calculateVisitorCaptureReward(caterpieAdamant).money,
     );
 
     const state = makeUnlockedState();

@@ -11,19 +11,21 @@ import {
   getSpeciesById,
   getSpeciesGroupId,
 } from '../data/speciesCatalog';
-import type {
-  BreedingZoneItemId,
-  BreedingZoneSettings,
-  BreedingZoneState,
-  Egg,
-  EvolutionShopItemId,
-  HabitatId,
-  HabitatState,
-  PokemonGender,
-  PokemonInstance,
-  SaveState,
-  SpecialBreedingItemId,
-  Species,
+import {
+  NATURES,
+  type BreedingZoneItemId,
+  type BreedingZoneSettings,
+  type BreedingZoneState,
+  type Egg,
+  type EvolutionShopItemId,
+  type HabitatId,
+  type HabitatState,
+  type NatureId,
+  type PokemonGender,
+  type PokemonInstance,
+  type SaveState,
+  type SpecialBreedingItemId,
+  type Species,
 } from '../types';
 import {
   BREEDING_AFFINITY_RATIO,
@@ -57,7 +59,11 @@ import {
 import {
   calculateGeneticScore,
   comparePokemonQualityDesc,
+  comparePokemonQualityForZoneDesc,
+  evaluateBreedingTargetMatch,
+  isCandidateBetterBreederForZone,
   isPerfectPokemon,
+  type BreedingZoneTargets,
 } from './pokemonFactory';
 
 export const DEFAULT_BREEDING_ZONE_SETTINGS: Readonly<BreedingZoneSettings> = {
@@ -159,6 +165,8 @@ export function makeDefaultBreedingZone(habitatId: HabitatId, index: number): Br
     autoReleaseFinalStageOnly: false,
     autoReleaseKeepUpgrades: true,
     autoReplaceBreeders: false,
+    targetNature: null,
+    targetAbility: null,
     equippedEvolutionItemId: null,
     equippedSpecialItemId: null,
     equippedItemId: null,
@@ -185,6 +193,62 @@ export function getZoneEquippedSpecialItemId(
     return zone.equippedSpecialItemId ?? null;
   }
   return isSpecialBreedingItemId(zone.equippedItemId) ? zone.equippedItemId : null;
+}
+
+/**
+ * Resuelve la especie objetivo efectiva de una Zona de Cría para listar sus habilidades objetivo
+ * y proyectar las habilidades de pre-evoluciones:
+ * 1. Si el grupo ya es una etapa final, devuelve esa especie.
+ * 2. Si es una pre-evolución con evolución determinada por objeto evolutivo o entorno del hábitat
+ *    (ej. Eevee en Fuego -> Flareon), devuelve esa evolución prevista.
+ * 3. En caso contrario, devuelve `groupSpecies`.
+ */
+export function resolveZoneTargetSpecies(
+  zone: Pick<BreedingZoneState, 'groupId' | 'equippedEvolutionItemId' | 'equippedItemId'>,
+  habitatId: HabitatId,
+): Species | null {
+  if (zone.groupId === null) return null;
+  const groupSpecies = getSpeciesById(zone.groupId);
+  if (!groupSpecies) return null;
+
+  if (!groupSpecies.isFinalStage) {
+    const equippedEvo = getZoneEquippedEvolutionItemId(zone);
+    const itemTargetId = getItemEvolutionTarget(groupSpecies.id, equippedEvo, undefined, habitatId);
+    if (itemTargetId !== null) {
+      const targetSp = getSpeciesById(itemTargetId);
+      if (targetSp) return targetSp;
+    }
+    const habitatTargetId = getHabitatEvolutionTarget(groupSpecies.id, habitatId);
+    if (habitatTargetId !== null) {
+      const targetSp = getSpeciesById(habitatTargetId);
+      if (targetSp) return targetSp;
+    }
+  }
+
+  return groupSpecies;
+}
+
+/**
+ * Construye el descriptor de objetivos estratégicos (`targetNature`, `targetAbility`, `targetSpecies`)
+ * de una Zona de Cría. Si `targetAbility` ya no existe en `targetSpecies` (p. ej. al cambiar de piedra),
+ * se ignora de forma segura.
+ */
+export function getZoneBreedingTargets(
+  zone: Pick<
+    BreedingZoneState,
+    'groupId' | 'equippedEvolutionItemId' | 'equippedItemId' | 'targetNature' | 'targetAbility'
+  >,
+  habitatId: HabitatId,
+): BreedingZoneTargets {
+  const targetSpecies = resolveZoneTargetSpecies(zone, habitatId);
+  const rawAbility = zone.targetAbility ?? null;
+  const validAbility =
+    rawAbility && targetSpecies && targetSpecies.abilities.includes(rawAbility) ? rawAbility : null;
+  return {
+    targetNature: zone.targetNature ?? null,
+    targetAbility: validAbility,
+    targetSpecies,
+  };
 }
 
 export function getHabitatBreedingZones(habitat: HabitatState): BreedingZoneState[] {
@@ -600,6 +664,8 @@ export function detachPokemonFromAllZonesAndHabitats(
       return {
         ...zone,
         groupId: shouldResetZone ? null : zone.groupId,
+        targetNature: shouldResetZone ? null : (zone.targetNature ?? null),
+        targetAbility: shouldResetZone ? null : (zone.targetAbility ?? null),
         equippedEvolutionItemId: shouldResetZone ? null : zone.equippedEvolutionItemId,
         equippedSpecialItemId: shouldResetZone ? null : zone.equippedSpecialItemId,
         equippedItemId: shouldResetZone ? null : zone.equippedItemId,
@@ -767,6 +833,8 @@ export function assignGroupToBreedingZone(
   const nextState = updateHabitatZone(state, habitatId, zoneId, (z) => ({
     ...z,
     groupId: normalizedGroupId,
+    targetNature: null,
+    targetAbility: null,
     breedingProgress: 0,
     affinityEstablished: false,
     affinityPairKey: undefined,
@@ -808,6 +876,8 @@ export function clearBreedingZone(
     (z) => ({
       ...z,
       groupId: null,
+      targetNature: null,
+      targetAbility: null,
       equippedEvolutionItemId: null,
       equippedSpecialItemId: null,
       equippedItemId: null,
@@ -1274,13 +1344,15 @@ export function applyAutoReplaceBreedersForZone(
 
     if (candidates.length === 0) break;
 
-    // Priorizamos sustituir a Ditto por una pareja natural; después mayor mejora de score
+    // Priorizamos sustituir a Ditto por una pareja natural; después más objetivos cumplidos; luego mayor delta de score
     const dittoUid =
       status.breeders.find((b) => getSpeciesById(b.speciesId)?.isDitto)?.uid ?? null;
     candidates.sort((a, b) => {
       const aReplacesDitto = dittoUid !== null && a.replacesUid === dittoUid ? 1 : 0;
       const bReplacesDitto = dittoUid !== null && b.replacesUid === dittoUid ? 1 : 0;
       if (aReplacesDitto !== bReplacesDitto) return bReplacesDitto - aReplacesDitto;
+      const matchDiff = (b.matchDelta ?? 0) - (a.matchDelta ?? 0);
+      if (matchDiff !== 0) return matchDiff;
       return b.delta - a.delta;
     });
 
@@ -1342,6 +1414,57 @@ function applySettingsChangeSideEffectsForZone(
   }
 
   return nextState;
+}
+
+export function updateBreedingZoneTargets(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  patch: { targetNature?: NatureId | null; targetAbility?: string | null },
+): ActionResult<SaveState> {
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone) {
+    return { ok: false, error: 'Zona de Cría no encontrada.' };
+  }
+
+  const nextNature =
+    patch.targetNature !== undefined ? patch.targetNature : (zone.targetNature ?? null);
+  if (nextNature !== null && !NATURES.includes(nextNature)) {
+    return { ok: false, error: `Naturaleza no válida: ${nextNature}.` };
+  }
+
+  const targetSpecies = resolveZoneTargetSpecies(zone, habitatId);
+  const nextAbility =
+    patch.targetAbility !== undefined ? patch.targetAbility : (zone.targetAbility ?? null);
+  if (
+    nextAbility !== null &&
+    targetSpecies &&
+    !targetSpecies.abilities.includes(nextAbility)
+  ) {
+    return {
+      ok: false,
+      error: `${nextAbility} no es una habilidad válida para ${targetSpecies.name}.`,
+    };
+  }
+
+  let nextState = updateHabitatZone(state, habitatId, zoneId, (z) => ({
+    ...z,
+    targetNature: nextNature,
+    targetAbility: nextAbility,
+  }));
+
+  const updatedZone = findBreedingZone(nextState, habitatId, zoneId);
+  if (updatedZone) {
+    const effective = resolveEffectiveZoneSettings(nextState, habitatId, updatedZone).settings;
+    if (effective.autoReplaceBreeders) {
+      nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
+    }
+    if (effective.autoRelease) {
+      nextState = enforceAutoReleaseForBreedingZone(nextState, habitatId, zoneId).state;
+    }
+  }
+
+  return { ok: true, state: nextState };
 }
 
 export function updateBreedingZoneOptions(
@@ -1563,46 +1686,52 @@ export function enforceAutoReleaseForBreedingZone(
   );
   const dittoBreeder = breeders.find((b) => getSpeciesById(b.speciesId)?.isDitto);
 
+  const zoneTargets = getZoneBreedingTargets(zone, habitatId);
+
   const isUntouchable = (mon: PokemonInstance) =>
     mon.isShiny && !effectiveSettings.autoReleaseShinies;
 
   const scoreByUid = new Map<string, number>();
+  const matchCountByUid = new Map<string, number>();
   for (const mon of pool) {
     scoreByUid.set(mon.uid, calculateGeneticScore(mon));
+    matchCountByUid.set(mon.uid, evaluateBreedingTargetMatch(mon, zoneTargets).matchCount);
   }
 
   // Si hay Ditto + 1 padre natural, el mejor ejemplar del género contrario en cola es mejora prioritaria (reemplaza a Ditto)
   let bestNaturalReplacementUid: string | null = null;
   if (dittoBreeder && (maleBreeder || femaleBreeder)) {
     const neededGender = maleBreeder ? 'F' : 'M';
-    let bestScore = -1;
-    for (const mon of pool) {
-      if (forceDisplaceSet.has(mon.uid) || mon.gender !== neededGender) continue;
-      const sc = scoreByUid.get(mon.uid) ?? 0;
-      if (sc > bestScore) {
-        bestScore = sc;
-        bestNaturalReplacementUid = mon.uid;
-      }
+    const eligibleNatural = pool
+      .filter((mon) => !forceDisplaceSet.has(mon.uid) && mon.gender === neededGender)
+      .sort((a, b) => comparePokemonQualityForZoneDesc(a, b, zoneTargets));
+    if (eligibleNatural.length > 0) {
+      bestNaturalReplacementUid = eligibleNatural[0].uid;
     }
   }
 
   const isUpgradeOverBreeders = (mon: PokemonInstance): boolean => {
     if (breeders.length === 0) return false;
     if (bestNaturalReplacementUid === mon.uid) return true;
-    const sc = scoreByUid.get(mon.uid) ?? 0;
     if (mon.gender === 'M') {
-      if (maleBreeder) return sc > calculateGeneticScore(maleBreeder);
+      if (maleBreeder) {
+        return isCandidateBetterBreederForZone(mon, maleBreeder, zoneTargets).isBetter;
+      }
       if (breeders.length === 1 && femaleBreeder) return true;
     } else if (mon.gender === 'F') {
-      if (femaleBreeder) return sc > calculateGeneticScore(femaleBreeder);
+      if (femaleBreeder) {
+        return isCandidateBetterBreederForZone(mon, femaleBreeder, zoneTargets).isBetter;
+      }
       if (breeders.length === 1 && maleBreeder) return true;
     } else if (genderlessBreeder) {
-      return sc > calculateGeneticScore(genderlessBreeder);
+      return isCandidateBetterBreederForZone(mon, genderlessBreeder, zoneTargets).isBetter;
     }
     return false;
   };
 
   const compareWorstFirst = (a: PokemonInstance, b: PokemonInstance): number => {
+    const matchDiff = (matchCountByUid.get(a.uid) ?? 0) - (matchCountByUid.get(b.uid) ?? 0);
+    if (matchDiff !== 0) return matchDiff;
     const scDiff = (scoreByUid.get(a.uid) ?? 0) - (scoreByUid.get(b.uid) ?? 0);
     if (scDiff !== 0) return scDiff;
     const perfDiff = (isPerfectPokemon(a) ? 1 : 0) - (isPerfectPokemon(b) ? 1 : 0);
@@ -1641,7 +1770,9 @@ export function enforceAutoReleaseForBreedingZone(
     const demotedUpgrades: PokemonInstance[] = [];
     if (effectiveSettings.autoReplaceBreeders && upgrades.length > 1) {
       const bestByGender = new Map<string, PokemonInstance>();
-      const sortedBestFirst = [...upgrades].sort(comparePokemonQualityDesc);
+      const sortedBestFirst = [...upgrades].sort((a, b) =>
+        comparePokemonQualityForZoneDesc(a, b, zoneTargets),
+      );
       for (const mon of sortedBestFirst) {
         const key = mon.gender ?? 'none';
         if (!bestByGender.has(key)) {
@@ -2098,6 +2229,10 @@ export function evaluateBreedingZoneStatus(
     return sp && sp.isFinalStage && !sp.isDitto;
   });
 
+  const zoneTargets = getZoneBreedingTargets(zone, habitatId);
+  const sortByZoneQuality = (a: PokemonInstance, b: PokemonInstance): number =>
+    comparePokemonQualityForZoneDesc(a, b, zoneTargets);
+
   // Aviso de pareja natural disponible cuando Ditto está en la pareja
   let hasNaturalMateAvailable = false;
   let naturalMateCandidateUid: string | null = null;
@@ -2105,7 +2240,7 @@ export function evaluateBreedingZoneStatus(
     const neededGender = maleBreeder ? 'F' : 'M';
     const naturalMates = [...queueReadyCandidates, ...pcReadyCandidates]
       .filter((c) => c.gender === neededGender)
-      .sort(comparePokemonQualityDesc);
+      .sort(sortByZoneQuality);
     if (naturalMates.length > 0) {
       hasNaturalMateAvailable = true;
       naturalMateCandidateUid = naturalMates[0].uid;
@@ -2118,15 +2253,25 @@ export function evaluateBreedingZoneStatus(
   let canCompletePair = false;
   const candidateUpgrades: Record<string, BreederUpgradeInfo> = {};
 
-  const males = queueReadyCandidates
-    .filter((c) => c.gender === 'M')
-    .sort(comparePokemonQualityDesc);
-  const females = queueReadyCandidates
-    .filter((c) => c.gender === 'F')
-    .sort(comparePokemonQualityDesc);
+  const males = queueReadyCandidates.filter((c) => c.gender === 'M').sort(sortByZoneQuality);
+  const females = queueReadyCandidates.filter((c) => c.gender === 'F').sort(sortByZoneQuality);
   const genderless = queueReadyCandidates
     .filter((c) => c.gender === null)
-    .sort(comparePokemonQualityDesc);
+    .sort(sortByZoneQuality);
+
+  const formatUpgradeLabel = (
+    prefix: string,
+    matchDelta: number,
+    scoreDelta: number,
+  ): string => {
+    if (matchDelta > 0 && scoreDelta > 0) {
+      return `${prefix} (🎯+${matchDelta}, +${scoreDelta})`;
+    }
+    if (matchDelta > 0) {
+      return `${prefix} (🎯+${matchDelta})`;
+    }
+    return `${prefix} (+${scoreDelta})`;
+  };
 
   if (breeders.length === 1) {
     const solo = breeders[0];
@@ -2139,6 +2284,7 @@ export function evaluateBreedingZoneStatus(
         uid: cand.uid,
         score: sc,
         delta: sc,
+        matchDelta: evaluateBreedingTargetMatch(cand, zoneTargets).matchCount,
         replacesUid: null,
         label: sym ? `Completa pareja ${sym}` : 'Completa pareja',
       };
@@ -2146,96 +2292,106 @@ export function evaluateBreedingZoneStatus(
   }
 
   if (maleBreeder) {
-    const baseScore = calculateGeneticScore(maleBreeder);
     for (const cand of males) {
-      const sc = calculateGeneticScore(cand);
-      const delta = sc - baseScore;
-      if (delta > 0) {
+      const cmp = isCandidateBetterBreederForZone(cand, maleBreeder, zoneTargets);
+      if (cmp.isBetter) {
+        const sc = calculateGeneticScore(cand);
         const info: BreederUpgradeInfo = {
           uid: cand.uid,
           score: sc,
-          delta,
+          delta: cmp.scoreDelta,
+          matchDelta: cmp.matchDelta,
           replacesUid: maleBreeder.uid,
-          label: `Mejor ♂ (+${delta})`,
+          label: formatUpgradeLabel('Mejor ♂', cmp.matchDelta, cmp.scoreDelta),
         };
         candidateUpgrades[cand.uid] = info;
-        if (!betterMaleCandidate || sc > betterMaleCandidate.score) {
+        if (!betterMaleCandidate) {
           betterMaleCandidate = info;
         }
       }
     }
   } else if (dittoBreeder && femaleBreeder) {
-    const dittoScore = calculateGeneticScore(dittoBreeder);
     for (const cand of males) {
+      const cmp = isCandidateBetterBreederForZone(cand, dittoBreeder, zoneTargets);
       const sc = calculateGeneticScore(cand);
-      const delta = sc - dittoScore;
       const info: BreederUpgradeInfo = {
         uid: cand.uid,
         score: sc,
-        delta,
+        delta: cmp.scoreDelta,
+        matchDelta: cmp.matchDelta,
         replacesUid: dittoBreeder.uid,
-        label: delta > 0 ? `Mejor ♂ vs Ditto (+${delta})` : 'Pareja natural ♂ (vs Ditto)',
+        label:
+          cmp.matchDelta > 0
+            ? `Pareja natural ♂ (🎯+${cmp.matchDelta})`
+            : cmp.scoreDelta > 0
+              ? `Mejor ♂ vs Ditto (+${cmp.scoreDelta})`
+              : 'Pareja natural ♂ (vs Ditto)',
       };
       candidateUpgrades[cand.uid] = info;
-      if (!betterMaleCandidate || sc > betterMaleCandidate.score) {
+      if (!betterMaleCandidate) {
         betterMaleCandidate = info;
       }
     }
   }
 
   if (femaleBreeder) {
-    const baseScore = calculateGeneticScore(femaleBreeder);
     for (const cand of females) {
-      const sc = calculateGeneticScore(cand);
-      const delta = sc - baseScore;
-      if (delta > 0) {
+      const cmp = isCandidateBetterBreederForZone(cand, femaleBreeder, zoneTargets);
+      if (cmp.isBetter) {
+        const sc = calculateGeneticScore(cand);
         const info: BreederUpgradeInfo = {
           uid: cand.uid,
           score: sc,
-          delta,
+          delta: cmp.scoreDelta,
+          matchDelta: cmp.matchDelta,
           replacesUid: femaleBreeder.uid,
-          label: `Mejor ♀ (+${delta})`,
+          label: formatUpgradeLabel('Mejor ♀', cmp.matchDelta, cmp.scoreDelta),
         };
         candidateUpgrades[cand.uid] = info;
-        if (!betterFemaleCandidate || sc > betterFemaleCandidate.score) {
+        if (!betterFemaleCandidate) {
           betterFemaleCandidate = info;
         }
       }
     }
   } else if (dittoBreeder && maleBreeder) {
-    const dittoScore = calculateGeneticScore(dittoBreeder);
     for (const cand of females) {
+      const cmp = isCandidateBetterBreederForZone(cand, dittoBreeder, zoneTargets);
       const sc = calculateGeneticScore(cand);
-      const delta = sc - dittoScore;
       const info: BreederUpgradeInfo = {
         uid: cand.uid,
         score: sc,
-        delta,
+        delta: cmp.scoreDelta,
+        matchDelta: cmp.matchDelta,
         replacesUid: dittoBreeder.uid,
-        label: delta > 0 ? `Mejor ♀ vs Ditto (+${delta})` : 'Pareja natural ♀ (vs Ditto)',
+        label:
+          cmp.matchDelta > 0
+            ? `Pareja natural ♀ (🎯+${cmp.matchDelta})`
+            : cmp.scoreDelta > 0
+              ? `Mejor ♀ vs Ditto (+${cmp.scoreDelta})`
+              : 'Pareja natural ♀ (vs Ditto)',
       };
       candidateUpgrades[cand.uid] = info;
-      if (!betterFemaleCandidate || sc > betterFemaleCandidate.score) {
+      if (!betterFemaleCandidate) {
         betterFemaleCandidate = info;
       }
     }
   }
 
   if (genderlessBreeder) {
-    const baseScore = calculateGeneticScore(genderlessBreeder);
     for (const cand of genderless) {
-      const sc = calculateGeneticScore(cand);
-      const delta = sc - baseScore;
-      if (delta > 0) {
+      const cmp = isCandidateBetterBreederForZone(cand, genderlessBreeder, zoneTargets);
+      if (cmp.isBetter) {
+        const sc = calculateGeneticScore(cand);
         const info: BreederUpgradeInfo = {
           uid: cand.uid,
           score: sc,
-          delta,
+          delta: cmp.scoreDelta,
+          matchDelta: cmp.matchDelta,
           replacesUid: genderlessBreeder.uid,
-          label: `Mejor (+${delta})`,
+          label: formatUpgradeLabel('Mejor', cmp.matchDelta, cmp.scoreDelta),
         };
         candidateUpgrades[cand.uid] = info;
-        if (!betterGenderlessCandidate || sc > betterGenderlessCandidate.score) {
+        if (!betterGenderlessCandidate) {
           betterGenderlessCandidate = info;
         }
       }
