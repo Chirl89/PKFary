@@ -26,22 +26,21 @@ Todos los 18 hábitats siguen la misma escalera visual de **10 niveles** que `fu
 
 ---
 
-## 2. Estado de la Matriz `18 × 10` (al cierre de `v0.75.0`)
+## 2. Estado de la Matriz `18 × 10` (al cierre de `v0.77.0`)
 
-* **Completado al 100 %:** `fuego` (`10/10`), mapas base `Nv. 7` (`18/18`) y Zonas de Cría `480×160` (`18/18`).
-* **Ronda `Nv. 1` (`14/18` integrados en `main`):**
-  * **Hechos (`14`):** `fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`.
-  * **Pendientes (`4`):** `siniestro`, `acero`, `hada`, `dragon`.
-* **Rondas siguientes (hacer el máximo de mapas posibles en cada sesión hasta `HTTP 429`, siguiendo siempre el orden de nivel):**
-  1. Cerrar `Nv. 1` (`4` restantes: `siniestro`, `acero`, `hada`, `dragon`).
-  2. **Ronda `Nv. 2`** (`17` pendientes — todos salvo `fuego`).
-  3. **Ronda `Nv. 3`** (`17` pendientes).
-  4. **Ronda `Nv. 4`** (`16` pendientes — todos salvo `fuego` y `planta`).
-  5. **Ronda `Nv. 5`** (`17` pendientes).
-  6. **Ronda `Nv. 6`** (`17` pendientes).
-  7. **Ronda `Nv. 8`** (`17` pendientes).
-  8. **Ronda `Nv. 9`** (`17` pendientes).
-  9. **Ronda `Nv. 10`** (`17` pendientes).
+* **Completado al 100 %:** `fuego` (`10/10`), **ronda `Nv. 1` (`18/18`)**, mapas base `Nv. 7` (`18/18`) y Zonas de Cría `480×160` (`18/18`).
+* **Ronda `Nv. 2` (`8/18` integrados en `main`):**
+  * **Hechos (`8`):** `fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`.
+  * **Pendientes (`10`):** `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`.
+* **Rondas siguientes (hacer el máximo de mapas posibles en cada sesión, siguiendo siempre el orden de nivel):**
+  1. Cerrar **`Nv. 2`** (`10` restantes: `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`).
+  2. **Ronda `Nv. 3`** (`17` pendientes — todos salvo `fuego`).
+  3. **Ronda `Nv. 4`** (`16` pendientes — todos salvo `fuego` y `planta`).
+  4. **Ronda `Nv. 5`** (`17` pendientes).
+  5. **Ronda `Nv. 6`** (`17` pendientes).
+  6. **Ronda `Nv. 8`** (`17` pendientes).
+  7. **Ronda `Nv. 9`** (`17` pendientes).
+  8. **Ronda `Nv. 10`** (`17` pendientes).
 
 ---
 
@@ -58,8 +57,8 @@ Este flujo permite producir **el máximo número de mapas posibles en cada sesi�
    * Inspeccionar visualmente cada imagen recién generada (`read_file` con `MediaResolution: "low"`) en paralelo con la generación del siguiente mapa de la cola.
    * Si se cierra un nivel (ej. los 4 últimos de `Nv. 1`) y aún queda cuota en la sesión, **continuar inmediatamente con los primeros mapas del siguiente nivel (`Nv. 2`)** para aprovechar la sesión al máximo.
 4. **Política ante errores del servidor:**
-   * **Si devuelve `HTTP 503` (sin capacidad temporal):** cortar esa ronda al instante sin reintentar y dejar que el cron (`*/15 * * * *`) reintente en el siguiente ciclo de **15 minutos**.
-   * **Si devuelve `HTTP 429` (`RESOURCE_EXHAUSTED`):** **cancelar el cron de 15 min** (`manage_task kill`), hacer **parón limpio** y avisar a Carlos con el listado de mapas conseguidos en la sesión para decidir si esperar al reset o hacer ya el recorte y merge a `main`. Nunca quemar llamadas vacías durante un bloqueo `429`.
+   * **Si devuelve `HTTP 503` (sin capacidad temporal):** cortar esa ronda al instante sin reintentar y programar un temporizador único de **15 minutos** (`900 s`) para reintentar automáticamente.
+   * **Si devuelve `HTTP 429` (`RESOURCE_EXHAUSTED`):** leer el tiempo exacto de renovación devuelto por el servidor (p. ej. `19m57s` o `3h2m52s`), cancelar cualquier temporizador previo y programar un **único temporizador** (`DurationSeconds` + pequeño margen de `30–70 s`) para reanudar automáticamente al renovarse la cuota **sin ningún reintento intermedio** (salvo que Carlos indique `"para"` para integrar lo ya generado).
 
 ### Fase B — Integración Controlada en Rama Propia (cuando el repo esté libre en `main`)
 Solo tras el `"procede"` o `"finaliza el paso"` de Carlos (con `main` libre):

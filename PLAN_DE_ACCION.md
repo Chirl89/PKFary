@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.76.0`
+* **Versión Activa:** `0.77.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-29`
@@ -88,7 +88,8 @@
 | 73.0 | Cría Universal (excepto 19 Bebés por Tiempo) y Bloqueo Regional | Cría habilitada para todas las especies salvo los 19 Pokémon bebé; mezcla de etapas de la misma línea sin parejas mixtas; bebés congelados en Nv. 1 evolucionando por tiempo escalado por `growthTier` (`15/30/60/90 min`, acelerable `×1,5` con `Campana Alivio`, pausado en PC); bloqueo por mayor región desbloqueada en evoluciones, cría (`Tauros+Ditto` y `Hitmonlee+Ditto` según región), etapa final efectiva (`isEffectiveFinalStage`) y `SafariDex` sin `?` bloqueados; Nv. 100 sin evo retroactiva por nivel | Claude Opus 5.5 | implementado |
 | 74.0 | Hábitats Progresivos `Nv. 1` (11 Mapas: Agua → Fantasma) y Guía Operativa `18 × 10` | Generación SoulSilver 1-a-1 en modo solo-artefactos, recorte `768×384` WebP y calibración visual de máscaras conexas `24×12` (`384×192`, `minLevel: 1, maxLevel: 1`) de 11 hábitats `Nv. 1` (`agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, subiendo `Nv. 1` de `3/18` a **`14/18`**) e incorporación de `docs/GUIA_LOTES_ARTE_HABITATS.md` | Gemini 4 Neon / Image Generator | implementado |
 | 75.0 | Limpieza de Etiquetas en Cría, 2 Incubadoras Fijas en el Rancho, Curva `~1,5×` y Popup de Huevos al Vaciar | Retirada de badges de estado normal (`Afinidad`, `Cría rápida`, `Criando`) en `BreedingZoneCard` (conservando avisos y `🌱 Creciendo`); eliminación completa de la tarjeta/modal `🥚 Incubadoras` y fila `Tope Incubadoras` pasando a `2` incubadoras fijas por Zona de Cría (`INCUBATORS_PER_BREEDING_ZONE = 2`) dibujadas en pixel-art HGSS en la esquina superior derecha del corral del Rancho (`BreedingZoneScene`, sin tiempos ni texto y excluidas del área caminable); curva `~1,5×` (`4.000 → 320.000 ₽`) en `BREEDING_ZONE_UNLOCK_COSTS`; y popup de 2 opciones (`Mantener zona hasta abrir huevos` / `Vaciar y descartar huevos`) al vaciar o retirar el último Pokémon de una zona con huevos en incubación | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
-| 76.0 | Hábitats Progresivos — Cierre `Nv. 1` (`18/18`) y Arranque `Nv. 2` (Máximo por Sesión) | Siguiendo `docs/GUIA_LOTES_ARTE_HABITATS.md` (solo-artefactos sin bloquear Git, cron `15 min` ante `503` y parón limpio ante `429`): generar el máximo de mapas posibles en la sesión cerrando los 4 últimos `Nv. 1` (`siniestro`, `acero`, `hada`, `dragon`) y continuando inmediatamente con la ronda `Nv. 2` (`416×208`) | Gemini 4 Neon / Image Generator | pendiente |
+| 76.0 | Hábitats Progresivos — Cierre `Nv. 1` (`18/18`) y Arranque `Nv. 2` (`8/18`) | Generación SoulSilver 1-a-1 en modo solo-artefactos (temporizador de `15 min` ante `503` y temporizador único de renovación exacta ante `429`), recorte `768×384` WebP y máscaras conexas `24×12` de **11 mapas**: cierre completo de **`Nv. 1` (`18/18`)** (`siniestro`, `acero`, `hada`, `dragon`) y arranque de **`Nv. 2` (`8/18`)** (`bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`) | Gemini 4 Neon / Image Generator | implementado |
+| 77.0 | Hábitats Progresivos — Cierre `Nv. 2` (`18/18`) y Arranque `Nv. 3` *(cuando se retome arte)* | Continuar `docs/GUIA_LOTES_ARTE_HABITATS.md` en modo solo-artefactos con los `10` mapas restantes de `Nv. 2` (`roca` → `dragon`) y encadenar `Nv. 3` (`448×224`) | Gemini 4 Neon / Image Generator | pendiente |
 
 ---
 
@@ -103,9 +104,10 @@
 1. ~~**Cerrar Fuego `10/10`:**~~ Completado (`fuego_lv10` integrado en Paso 59.0).
 2. ~~**18/18 Zonas de Cría dedicadas (`public/breeding/<type>.webp`, `480×160`):**~~ Completado al 100 % en Paso 68.0 (`fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`).
 3. **Hábitats progresivos por nivel — Regla oficial `18 × 10` y protocolo `docs/GUIA_LOTES_ARTE_HABITATS.md`:** Todos los 18 hábitats siguen la escalera de `fuego` (`Nv. 1` `384×192` → `Nv. 10` `768×384`, exportados a `768×384` WebP con máscara conexa `24×12` y nombre propio). Para todas las sesiones futuras de niveles superiores **se debe seguir obligatoriamente `docs/GUIA_LOTES_ARTE_HABITATS.md`**, generando **el máximo de mapas posibles en cada sesión** en modo solo-artefactos (1 a 1, sin tocar Git, cron `15 min` ante `HTTP 503` y parón limpio ante `HTTP 429`) antes de recortar y fusionar en `main`.
-   - **Ronda `Nv. 1` (`14/18` hechos → 4 pendientes):** `siniestro`, `acero`, `hada`, `dragon`.
-   - **Rondas siguientes (encadenar al máximo por sesión siguiendo `docs/GUIA_LOTES_ARTE_HABITATS.md`):** todos los `Nv. 2` (`17`), luego `Nv. 3` (`17`), `Nv. 4` (`16`), `Nv. 5` (`17`), `Nv. 6` (`17`), `Nv. 8` (`17`), `Nv. 9` (`17`) y `Nv. 10` (`17`) hasta completar `18 × 10`.
+   - ~~**Ronda `Nv. 1` (`18/18`):**~~ Completada al 100 % en Paso 76.0 (`siniestro`, `acero`, `hada`, `dragon` cerrados).
+   - **Ronda `Nv. 2` (`8/18` hechos → 10 pendientes):** `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`.
+   - **Rondas siguientes (encadenar al máximo por sesión siguiendo `docs/GUIA_LOTES_ARTE_HABITATS.md`):** `Nv. 3` (`17`), `Nv. 4` (`16`), `Nv. 5` (`17`), `Nv. 6` (`17`), `Nv. 8` (`17`), `Nv. 9` (`17`) y `Nv. 10` (`17`) hasta completar `18 × 10`.
 
-### Estado Actual (`v0.76.0`)
-* **Estado:** `77` hitos (`Paso 0.0` → `Paso 75.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 21 suites / 163 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
-* **Próximo paso planificado:** **Paso 76.0** (*Hábitats Progresivos — Cierre `Nv. 1` (`18/18`) y Arranque `Nv. 2` siguiendo `docs/GUIA_LOTES_ARTE_HABITATS.md`*). Ejecutar `siguiente paso` o `"procede"` para abrir el siguiente lote de arte.
+### Estado Actual (`v0.77.0`)
+* **Estado:** `78` hitos (`Paso 0.0` → `Paso 76.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 21 suites / 163 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
+* **Próximo paso planificado:** **Paso 77.0** (*Hábitats Progresivos — Cierre `Nv. 2` y Arranque `Nv. 3`*, o cualquier hito del Backlog de Gameplay que Carlos priorice). Ejecutar `siguiente paso` tras `/clear`.

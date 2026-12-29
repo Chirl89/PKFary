@@ -1,9 +1,16 @@
-# Paso 76.0 — Hábitats Progresivos: Cierre `Nv. 1` (`18/18`) y Arranque `Nv. 2` (Máximo por Sesión)
+# Paso 76.0 — Hábitats Progresivos: Cierre `Nv. 1` (`18/18`) y Arranque `Nv. 2` (`8/18`)
 
-* **Estado:** Pendiente (listo para `siguiente paso` y ejecución siguiendo `docs/GUIA_LOTES_ARTE_HABITATS.md`)
-* **Rama prevista:** `paso-76` (desde `main` `v0.76.0`, **solo en Fase B al integrar/recortar**)
-* **Nivel de Complejidad:** Media (generación autónoma solo-artefactos del máximo de mapas posibles por sesión, recorte `768×384` WebP con Pillow, calibración visual `24×12` y validación Vitest)
+* **Estado:** Implementado y fusionado en `main` (`v0.77.0`)
+* **Rama:** `paso-76` (fusionada `--no-ff` en `main` y eliminada)
+* **Nivel de Complejidad:** Media (generación autónoma solo-artefactos de 11 mapas, recorte `768×384` WebP con Pillow, calibración visual `24×12` y validación Vitest)
 * **Modelo de IA Sugerido:** **Gemini 4 Neon + `image-generator`**
+
+---
+
+## Resumen de Cierre (`v0.77.0`)
+* **4 mapas `Nv. 1` (`384×192`, cerrando `18/18`):** `siniestro_lv1` (*Claro Sombrío*), `acero_lv1` (*Pozo Férreo*), `hada_lv1` (*Claro Encantado*) y `dragon_lv1` (*Atrio del Dragón*).
+* **7 mapas `Nv. 2` (`416×208`, avanzando `1/18 → 8/18`):** `bicho_lv2` (*Senda de los Insectos*), `planta_lv2` (*Arboleda Esmeralda*), `agua_lv2` (*Cala Cristalina*), `normal_lv2` (*Pradera Serena*), `volador_lv2` (*Mirador de la Brisa*), `veneno_lv2` (*Ciénaga Carmesí*) y `tierra_lv2` (*Cañón Ocre*).
+* **Validación:** `eslint` 0/0, `vitest` 21 suites / 163 tests (monotonía estricta `lv1 < lv2 < base` y `planta lv1 < lv2 < t1 < base`), `tsc -b && vite build` PWA 77 entradas en verde.
 
 ---
 

@@ -644,7 +644,183 @@ const FANTASMA_LV1_MASK: readonly string[] = [
   '000000000000000000000000',
 ];
 
+const SINIESTRO_LV1_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000111111000000000',
+  '000000001111111100000000',
+  '000000011111111100000000',
+  '000000011111111100000000',
+  '000000001111111000000000',
+  '000000000011110000000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const ACERO_LV1_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000011111000000000',
+  '000000001111111100000000',
+  '000000001111111100000000',
+  '000000001111111100000000',
+  '000000000111111000000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+];
+
+const HADA_LV1_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000001111111000000000',
+  '000000011111111100000000',
+  '000000011111111100000000',
+  '000000001111111100000000',
+  '000000000111111000000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const DRAGON_LV1_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000111111000000000',
+  '000000001111111100000000',
+  '000000001111111100000000',
+  '000000001111111100000000',
+  '000000000111111000000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const BICHO_LV2_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000011111111110000000',
+  '000000111111111111000000',
+  '000001111111111111000000',
+  '000001111111111111100000',
+  '000001111111111111000000',
+  '000000111111111110000000',
+  '000000000111110000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const PLANTA_LV2_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000011111111100000000',
+  '000000111111111110000000',
+  '000000111111111110000000',
+  '000000111111111110000000',
+  '000000001111111100000000',
+  '000000000011110000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const AGUA_LV2_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000011111111100000000',
+  '000000111111111110000000',
+  '000001111111111110000000',
+  '000001111111111111000000',
+  '000001111111111110000000',
+  '000000111111111100000000',
+  '000000011111100000000000',
+  '000000001100000000000000',
+  '000000000000000000000000',
+];
+
+const NORMAL_LV2_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000111111111111000000',
+  '000000111111111111000000',
+  '000001111111111111100000',
+  '000001111111111111100000',
+  '000000111111111111000000',
+  '000000111111111111000000',
+  '000000011111111110000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const VOLADOR_LV2_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000011111110000000',
+  '000000011111111111100000',
+  '000000111111111111100000',
+  '000000111111111111100000',
+  '000000111111111111100000',
+  '000000011111111111000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const VENENO_LV2_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000011111111110000000',
+  '000000111111111111000000',
+  '000000111001100111000000',
+  '000000111001100111000000',
+  '000000111111111111000000',
+  '000000011111111110000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
+const TIERRA_LV2_MASK: readonly string[] = [
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000000000000000000000',
+  '000000111111111110000000',
+  '000001111111111111000000',
+  '000011111111111111100000',
+  '000011111111111111100000',
+  '000001111111111111000000',
+  '000000011111111110000000',
+  '000000000001100000000000',
+  '000000000001100000000000',
+  '000000000000000000000000',
+];
+
 const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisualVariant[]>> = {
+  acero: [
+    {
+      fileSuffix: 'lv1',
+      name: 'Pozo Férreo',
+      minLevel: 1,
+      maxLevel: 1,
+      canvasWidth: 384,
+      canvasHeight: 192,
+      mask: ACERO_LV1_MASK,
+    },
+  ],
   agua: [
     {
       fileSuffix: 'lv1',
@@ -654,6 +830,15 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
       canvasWidth: 384,
       canvasHeight: 192,
       mask: AGUA_LV1_MASK,
+    },
+    {
+      fileSuffix: 'lv2',
+      name: 'Cala Cristalina',
+      minLevel: 2,
+      maxLevel: 2,
+      canvasWidth: 416,
+      canvasHeight: 208,
+      mask: AGUA_LV2_MASK,
     },
   ],
   bicho: [
@@ -665,6 +850,26 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
       canvasWidth: 384,
       canvasHeight: 192,
       mask: BICHO_LV1_MASK,
+    },
+    {
+      fileSuffix: 'lv2',
+      name: 'Senda de los Insectos',
+      minLevel: 2,
+      maxLevel: 2,
+      canvasWidth: 416,
+      canvasHeight: 208,
+      mask: BICHO_LV2_MASK,
+    },
+  ],
+  dragon: [
+    {
+      fileSuffix: 'lv1',
+      name: 'Atrio del Dragón',
+      minLevel: 1,
+      maxLevel: 1,
+      canvasWidth: 384,
+      canvasHeight: 192,
+      mask: DRAGON_LV1_MASK,
     },
   ],
   electrico: [
@@ -783,6 +988,15 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
       mask: PLANTA_LV1_MASK,
     },
     {
+      fileSuffix: 'lv2',
+      name: 'Arboleda Esmeralda',
+      minLevel: 2,
+      maxLevel: 2,
+      canvasWidth: 416,
+      canvasHeight: 208,
+      mask: PLANTA_LV2_MASK,
+    },
+    {
       fileSuffix: 't1',
       name: 'Senda Esmeralda',
       minLevel: 4,
@@ -790,6 +1004,17 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
       canvasWidth: 512,
       canvasHeight: 256,
       mask: PLANTA_T1_MASK,
+    },
+  ],
+  hada: [
+    {
+      fileSuffix: 'lv1',
+      name: 'Claro Encantado',
+      minLevel: 1,
+      maxLevel: 1,
+      canvasWidth: 384,
+      canvasHeight: 192,
+      mask: HADA_LV1_MASK,
     },
   ],
   hielo: [
@@ -824,6 +1049,15 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
       canvasHeight: 192,
       mask: NORMAL_LV1_MASK,
     },
+    {
+      fileSuffix: 'lv2',
+      name: 'Pradera Serena',
+      minLevel: 2,
+      maxLevel: 2,
+      canvasWidth: 416,
+      canvasHeight: 208,
+      mask: NORMAL_LV2_MASK,
+    },
   ],
   psiquico: [
     {
@@ -847,6 +1081,17 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
       mask: ROCA_LV1_MASK,
     },
   ],
+  siniestro: [
+    {
+      fileSuffix: 'lv1',
+      name: 'Claro Sombrío',
+      minLevel: 1,
+      maxLevel: 1,
+      canvasWidth: 384,
+      canvasHeight: 192,
+      mask: SINIESTRO_LV1_MASK,
+    },
+  ],
   tierra: [
     {
       fileSuffix: 'lv1',
@@ -856,6 +1101,15 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
       canvasWidth: 384,
       canvasHeight: 192,
       mask: TIERRA_LV1_MASK,
+    },
+    {
+      fileSuffix: 'lv2',
+      name: 'Cañón Ocre',
+      minLevel: 2,
+      maxLevel: 2,
+      canvasWidth: 416,
+      canvasHeight: 208,
+      mask: TIERRA_LV2_MASK,
     },
   ],
   veneno: [
@@ -868,6 +1122,15 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
       canvasHeight: 192,
       mask: VENENO_LV1_MASK,
     },
+    {
+      fileSuffix: 'lv2',
+      name: 'Ciénaga Carmesí',
+      minLevel: 2,
+      maxLevel: 2,
+      canvasWidth: 416,
+      canvasHeight: 208,
+      mask: VENENO_LV2_MASK,
+    },
   ],
   volador: [
     {
@@ -878,6 +1141,15 @@ const ILLUSTRATED_LEVEL_VARIANTS: Partial<Record<HabitatId, readonly HabitatVisu
       canvasWidth: 384,
       canvasHeight: 192,
       mask: VOLADOR_LV1_MASK,
+    },
+    {
+      fileSuffix: 'lv2',
+      name: 'Mirador de la Brisa',
+      minLevel: 2,
+      maxLevel: 2,
+      canvasWidth: 416,
+      canvasHeight: 208,
+      mask: VOLADOR_LV2_MASK,
     },
   ],
 };
