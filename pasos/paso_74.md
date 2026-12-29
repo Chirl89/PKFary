@@ -1,29 +1,25 @@
-# Paso 74.0 — Hábitats Progresivos `Nv. 1` (Lote 2: Agua, Normal, Volador, Veneno, Tierra, Roca)
+# Paso 74.0 — Hábitats Progresivos `Nv. 1` (11 Mapas: Agua → Fantasma) y Guía Operativa `18 × 10`
 
-* **Estado:** Pendiente (listo para `siguiente paso` y ejecución en rama `paso-74` tras `"procede"`)
-* **Rama prevista:** `paso-74` (desde `main` `v0.74.0`)
-* **Nivel de Complejidad:** Media (generación de 6 mapas pixel-art SoulSilver `768×384` WebP con `image-generator`, recorte con Pillow, calibración visual de máscaras conexas `24×12` en `habitatCollisions.ts` y validación automática en `habitatAssets.test.ts`)
-* **Modelo de IA Sugerido:** **Gemini 4 Neon / Image Generator**
+* **Estado:** Implementado y fusionado en `main` (`v0.75.0`)
+* **Rama ejecutada:** `paso-74` (fusionada en `main` tras validación completa)
+* **Nivel de Complejidad:** Media (generación autónoma 1-a-1 sin tocar Git, recorte `768×384` WebP con Pillow, calibración visual `24×12` de 11 máscaras conexas, documentación de flujo reutilizable y tests)
+* **Modelo de IA Ejecutor:** **Gemini 4 Neon + `image-generator`**
 
 ---
 
-## Prompt Autocontenido para el Siguiente Agente
+## Resumen de Implementación
 
-### Contexto
-PKFary está en `v0.74.0` (`main`, `eslint` 0/0, `vitest` 21 suites / 162 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
-En el Paso 69.0 se fijó la **regla oficial `18 × 10` idéntica a `fuego`** para los 18 hábitats (`Nv. 1` en `384×192`, `minLevel: 1, maxLevel: 1`, máscara conexa `24×12` con ~40–55 casillas caminables y nombre propio) y se completaron `3/18` mapas `Nv. 1` (`fuego_lv1`, `bicho_lv1`, `planta_lv1`).
-
-### Alcance del Paso 74.0
-Generar 1 a 1, recortar a `768×384` WebP, calibrar visualmente sobre rejilla `24×12` e integrar en `src/data/habitatCollisions.ts` los **6 siguientes hábitats `Nv. 1`** (`agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`), avanzando la ronda `Nv. 1` de `3/18` a **`9/18`**:
-1. `public/habitats/agua_lv1.webp` (`384×192`, `minLevel: 1, maxLevel: 1`)
-2. `public/habitats/normal_lv1.webp` (`384×192`, `minLevel: 1, maxLevel: 1`)
-3. `public/habitats/volador_lv1.webp` (`384×192`, `minLevel: 1, maxLevel: 1`)
-4. `public/habitats/veneno_lv1.webp` (`384×192`, `minLevel: 1, maxLevel: 1`)
-5. `public/habitats/tierra_lv1.webp` (`384×192`, `minLevel: 1, maxLevel: 1`)
-6. `public/habitats/roca_lv1.webp` (`384×192`, `minLevel: 1, maxLevel: 1`)
-
-### Reglas y Validación
-- **Modo Arquitecto primero:** presentar los nombres propuestos por nivel, revisar `src/data/habitatCollisions.ts` y `tests/data/habitatAssets.test.ts` y esperar `"procede"`.
-- Si `image-generator` devuelve `HTTP 429` o `HTTP 503`, **no reintentar en bucle**: integrar los ya generados con éxito y pasar los restantes al Paso 75.0.
-- Generar copia con rejilla `24×12` etiquetada `(c,r)` en `scratch/` para calibrar cada máscara sin solapes ni casillas aisladas.
-- Validar al cierre con `npm.cmd run lint`, `npx.cmd vitest run --no-file-parallelism` y `npm.cmd run build`.
+1. **11 nuevos mapas `Nv. 1` SoulSilver (`768×384` WebP, canvas lógico `384×192`, `minLevel: 1, maxLevel: 1`)** llevando la ronda `Nv. 1` de `3/18` a **`14/18`**:
+   - `public/habitats/agua_lv1.webp` (*Orilla Cristalina*, `94,5 KB`, `41` casillas)
+   - `public/habitats/normal_lv1.webp` (*Claro Sereno*, `108,8 KB`, `48` casillas)
+   - `public/habitats/volador_lv1.webp` (*Risco de la Brisa*, `71,0 KB`, `60` casillas)
+   - `public/habitats/veneno_lv1.webp` (*Charco Carmesí*, `62,6 KB`, `45` casillas)
+   - `public/habitats/tierra_lv1.webp` (*Hoyo Ocre*, `86,1 KB`, `48` casillas)
+   - `public/habitats/roca_lv1.webp` (*Pedregal Fósil*, `77,1 KB`, `50` casillas)
+   - `public/habitats/electrico_lv1.webp` (*Rincón Voltio*, `95,7 KB`, `47` casillas)
+   - `public/habitats/lucha_lv1.webp` (*Patio del Dojo*, `87,2 KB`, `44` casillas)
+   - `public/habitats/psiquico_lv1.webp` (*Atrio Astral*, `106,4 KB`, `42` casillas)
+   - `public/habitats/hielo_lv1.webp` (*Claro Glacial*, `113,4 KB`, `42` casillas)
+   - `public/habitats/fantasma_lv1.webp` (*Rincón Espectral*, `67,3 KB`, `48` casillas)
+2. **Guía operativa incorporada al repositorio:** `docs/GUIA_LOTES_ARTE_HABITATS.md` documentando la regla `18 × 10`, el modo solo-artefactos sin conflictos Git, el cron de `15 min` ante `HTTP 503`, el parón limpio ante `HTTP 429` y la plantilla de prompts para `Nv. 2 → Nv. 10`.
+3. **Tests y verificación:** ampliado `tests/data/habitatAssets.test.ts` validando las 14 variantes `Nv. 1`, conectividad BFS, `lv1 < base` y `getHabitatDisplayName`. Verificado en verde: `eslint` 0/0, `vitest` 21 suites / 162 tests y `tsc -b && vite build` PWA 77 entradas.
