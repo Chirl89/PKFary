@@ -55,7 +55,7 @@ export type KantoStarterSpeciesId = (typeof KANTO_STARTER_CHOICES)[number]['spec
 
 export const MAX_LEVEL = 100;
 export const MAX_BREEDERS_PER_SPECIES = 2;
-export const MAX_BACKLOG_PER_GROUP = 5;
+export const MAX_BACKLOG_PER_GROUP = 4;
 export const MAX_CONCURRENT_EGGS_WHEN_BACKLOG_FULL = 1;
 export const MAX_SHOP_INCUBATORS = 1;
 export const DEFAULT_MAX_INCUBATORS = MAX_SHOP_INCUBATORS;

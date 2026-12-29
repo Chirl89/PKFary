@@ -9,14 +9,12 @@ import {
   evaluateBreedingZoneStatus,
   getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
-  getZoneEvolutionPreview,
   getZoneMissingEvolutionItemWarning,
   MAX_BACKLOG_PER_GROUP,
   resolveEffectiveZoneSettings,
   type BreedingZoneStatus,
 } from '../engine';
 import type { BreedingZoneState, HabitatId, SaveState } from '../types';
-import { formatDuration } from '../utils/formatters';
 import { ItemIcon } from './ItemIcon';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeIcon } from './TypeIcon';
@@ -50,17 +48,9 @@ export function BreedingZoneCard({
     effectiveSettings.autoRelease && effectiveSettings.autoReleaseFinalStageOnly
       ? getZoneMissingEvolutionItemWarning(zone, habitatId)
       : null;
-  const evoPreview = sp
-    ? getZoneEvolutionPreview(
-        sp.id,
-        habitatId,
-        equippedEvoItemId,
-        state.discoveredSpeciesIds,
-      )
-    : null;
   const missingMateLabel = (() => {
     if (st.hasValidPair) return null;
-    if (st.breeders.length === 0) return 'Sin reproductores';
+    if (st.breeders.length === 0) return 'Sin padres';
     if (st.breeders.length === 1) {
       const solo = st.breeders[0];
       const soloSp = getSpeciesById(solo.speciesId);
@@ -79,162 +69,135 @@ export function BreedingZoneCard({
     return null;
   })();
 
+  const primaryBadge: { label: string; className: string } | null = (() => {
+    if (missingEvoWarning) {
+      return {
+        label: '⚠️ Falta objeto',
+        className: 'bg-amber-500/25 text-amber-200',
+      };
+    }
+    if (st.hasNaturalMateAvailable) {
+      return {
+        label: '💡 Pareja lista',
+        className: 'bg-fuchsia-500/20 text-fuchsia-200',
+      };
+    }
+    if (st.betterMaleCandidate || st.betterFemaleCandidate || st.betterGenderlessCandidate) {
+      return {
+        label: '⬆️ Mejor padre',
+        className: 'bg-amber-500/20 text-amber-200',
+      };
+    }
+    if (st.canCompletePair) {
+      return {
+        label: '💞 Completa pareja',
+        className: 'bg-emerald-500/20 text-emerald-200',
+      };
+    }
+    if (st.phase === 'paused') {
+      return {
+        label:
+          st.pauseReason === 'incubators_full'
+            ? '🥚 Incubadoras llenas'
+            : st.pauseReason === 'waiting_evolution'
+              ? '⏳ Esperando evo'
+              : '⏸️ Rancho lleno',
+        className: 'bg-rose-500/20 text-rose-200',
+      };
+    }
+    if (st.phase === 'growing') {
+      return {
+        label: '🌱 Creciendo',
+        className: 'bg-sky-500/20 text-sky-200',
+      };
+    }
+    if (missingMateLabel) {
+      return {
+        label: missingMateLabel,
+        className: 'bg-sky-500/15 text-sky-200',
+      };
+    }
+    if (st.phase === 'affinity') {
+      return {
+        label: `💗 Afinidad ${st.affinityStage}/3`,
+        className: 'bg-pink-500/15 text-pink-200',
+      };
+    }
+    if (st.phase === 'breeding') {
+      return {
+        label: st.affinityEstablished ? '❤️ Cría rápida' : '🥚 Criando',
+        className: 'bg-emerald-500/15 text-emerald-200',
+      };
+    }
+    return null;
+  })();
+
   return (
     <button
       type="button"
       onClick={onSelect}
-      className={`flex flex-col justify-between gap-2 rounded-2xl border p-3 text-left transition hover:border-emerald-400/70 ${
+      className={`flex min-w-0 flex-col justify-between gap-1.5 rounded-2xl border p-2.5 text-left transition hover:border-emerald-400/70 ${
         st.needsAttention
           ? 'border-amber-400/50 bg-slate-950/90'
           : 'border-slate-800 bg-slate-950/75'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {sp && <PokemonSprite slug={sp.slug} name={sp.name} size={48} />}
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-white">
-              {showHabitatBadge && (
-                <span
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
-                  style={{ backgroundColor: `${habitatConfig.accentColor}28` }}
-                  title={`${getHabitatDisplayName(habitatId, state.habitats[habitatId].level)} (${habitatConfig.type})`}
-                >
-                  <TypeIcon type={habitatConfig.type} size={16} />
-                </span>
-              )}
-              <span className="truncate">{sp?.name ?? `#${zone.groupId}`}</span>
-              {st.needsAttention && (
-                <span
-                  className="rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[9px] font-bold text-amber-300"
-                  title="Requiere atención"
-                  aria-label="Requiere atención"
-                >
-                  ⚠️
-                </span>
-              )}
-              {st.hasDitto && (
-                <span className="rounded bg-fuchsia-500/20 px-1.5 py-0.5 text-[9px] text-fuchsia-200">
-                  🟣 Ditto
-                </span>
-              )}
-              {effectiveSettings.autoRelease && (
-                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] text-emerald-300">
-                  Auto
-                </span>
-              )}
-              {effectiveSettings.autoReplaceBreeders && (
-                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-200">
-                  🔄 Auto-padres
-                </span>
-              )}
-              {equippedEvoItem && (
-                <span
-                  className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-200"
-                  title={`${equippedEvoItem.name}: ${equippedEvoItem.shortEffect}`}
-                >
-                  <ItemIcon itemId={equippedEvoItem.id} size={14} />
-                  <span>{equippedEvoItem.name}</span>
-                </span>
-              )}
-              {equippedSpecialItem && (
-                <span
-                  className="inline-flex items-center gap-1 rounded bg-indigo-500/15 px-1.5 py-0.5 text-[9px] text-indigo-200"
-                  title={`${equippedSpecialItem.name}: ${equippedSpecialItem.shortEffect}`}
-                >
-                  <ItemIcon itemId={equippedSpecialItem.id} size={14} />
-                  <span>{equippedSpecialItem.name}</span>
-                </span>
-              )}
-            </div>
-            <div className="text-[10px] text-slate-400">
-              Pareja {st.breeders.length}/2 · Cola {st.queue.length}/{MAX_BACKLOG_PER_GROUP}
-            </div>
-            {evoPreview && (
-              <div className="mt-0.5 text-[10px] font-semibold text-indigo-300">
-                ✨ Evoluciona aquí → {evoPreview.isDiscovered ? evoPreview.targetName : '?'}
-              </div>
+      <div className="flex min-w-0 items-center gap-2">
+        {sp && <PokemonSprite slug={sp.slug} name={sp.name} size={38} />}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1 text-xs font-bold text-white">
+            {showHabitatBadge && (
+              <span
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded"
+                style={{ backgroundColor: `${habitatConfig.accentColor}28` }}
+                title={`${getHabitatDisplayName(habitatId, state.habitats[habitatId].level)} (${habitatConfig.type})`}
+              >
+                <TypeIcon type={habitatConfig.type} size={14} />
+              </span>
+            )}
+            <span className="truncate">{sp?.name ?? `#${zone.groupId}`}</span>
+            {st.needsAttention && (
+              <span className="shrink-0 text-[10px]" title="Requiere atención" aria-label="Requiere atención">
+                ⚠️
+              </span>
+            )}
+            {st.hasDitto && (
+              <span className="shrink-0 text-[10px]" title="Con Ditto">
+                🟣
+              </span>
+            )}
+          </div>
+          <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400">
+            <span className="truncate">
+              {st.breeders.length}/2 · Rancho {st.queue.length}/{MAX_BACKLOG_PER_GROUP}
+            </span>
+            {equippedEvoItem && (
+              <span
+                className="shrink-0"
+                title={`${equippedEvoItem.name}: ${equippedEvoItem.shortEffect}`}
+              >
+                <ItemIcon itemId={equippedEvoItem.id} size={14} />
+              </span>
+            )}
+            {equippedSpecialItem && (
+              <span
+                className="shrink-0"
+                title={`${equippedSpecialItem.name}: ${equippedSpecialItem.shortEffect}`}
+              >
+                <ItemIcon itemId={equippedSpecialItem.id} size={14} />
+              </span>
             )}
           </div>
         </div>
-
-        {st.secondsRemaining !== null && (
-          <span className="shrink-0 font-mono text-[11px] font-bold text-emerald-300">
-            {formatDuration(Math.ceil(st.secondsRemaining))}
-          </span>
-        )}
       </div>
 
-      {/* Avisos relevantes */}
-      <div className="flex flex-wrap gap-1 text-[10px]">
-        {missingEvoWarning && (
-          <span className="rounded-md bg-amber-500/25 px-1.5 py-0.5 font-semibold text-amber-200">
-            ⚠️ Falta objeto evolutivo
+      {primaryBadge && (
+        <div className="flex items-center">
+          <span
+            className={`truncate rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${primaryBadge.className}`}
+          >
+            {primaryBadge.label}
           </span>
-        )}
-        {st.hasNaturalMateAvailable && (
-          <span className="rounded-md bg-fuchsia-500/20 px-1.5 py-0.5 font-semibold text-fuchsia-200">
-            💡 Pareja natural lista
-          </span>
-        )}
-        {(st.betterMaleCandidate || st.betterFemaleCandidate || st.betterGenderlessCandidate) && (
-          <span className="rounded-md bg-amber-500/20 px-1.5 py-0.5 font-semibold text-amber-200">
-            ⬆️ Mejor reproductor
-          </span>
-        )}
-        {st.canCompletePair && (
-          <span className="rounded-md bg-emerald-500/20 px-1.5 py-0.5 font-semibold text-emerald-200">
-            💞 Completa pareja
-          </span>
-        )}
-        {st.phase === 'growing' && (
-          <span className="rounded-md bg-sky-500/20 px-1.5 py-0.5 font-semibold text-sky-200">
-            🌱 Creciendo
-          </span>
-        )}
-        {missingMateLabel && (
-          <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 font-semibold text-sky-200">
-            {missingMateLabel}
-          </span>
-        )}
-        {st.phase === 'paused' && (
-          <span className="rounded-md bg-rose-500/20 px-1.5 py-0.5 font-semibold text-rose-200">
-            {st.pauseReason === 'incubators_full'
-              ? '🥚 Incubadoras llenas'
-              : st.pauseReason === 'waiting_evolution'
-                ? '⏳ Esperando evo'
-                : '⏸️ Cola llena'}
-          </span>
-        )}
-        {st.phase === 'affinity' && (
-          <span className="rounded-md bg-pink-500/15 px-1.5 py-0.5 font-semibold text-pink-200">
-            💗 Afinidad {st.affinityStage}/3
-          </span>
-        )}
-        {st.phase === 'affinity' && st.pauseReason !== null && (
-          <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-200">
-            {st.pauseReason === 'incubators_full'
-              ? '🥚 Puesta en espera'
-              : st.pauseReason === 'waiting_evolution'
-                ? '⏳ Esperando evo'
-                : '⏸️ Cola llena'}
-          </span>
-        )}
-        {st.phase === 'breeding' && (
-          <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-semibold text-emerald-200">
-            {st.affinityEstablished ? '❤️ Cría rápida' : '🥚 Criando'}
-          </span>
-        )}
-      </div>
-
-      {(st.phase === 'affinity' || st.phase === 'breeding') && (
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-          <div
-            className={`h-full transition-all ${
-              st.phase === 'affinity' ? 'bg-pink-400' : 'bg-emerald-400'
-            }`}
-            style={{ width: `${st.totalProgressPct}%` }}
-          />
         </div>
       )}
     </button>

@@ -1,7 +1,7 @@
 # Paso 73.0 — Cría Universal (excepto 19 Bebés por Tiempo) y Bloqueo Regional
 
 * **Estado:** Pendiente (listo para debate con Carlos con `siguiente paso` y ejecución en rama `paso-73` tras `"procede"`)
-* **Rama prevista:** `paso-73` (desde `main` `v0.73.0`)
+* **Rama prevista:** `paso-73` (desde `main` `v0.73.1`)
 * **Nivel de Complejidad:** Alta (reestructuración profunda de reglas de cría, 19 Pokémon bebé con evolución por tiempo escalada por `growthTier` + `Campana Alivio`, mezcla de etapas/formas regionales, bloqueo transversal por mayor región desbloqueada en evoluciones/cría/SafariDex y caso especial `Tauros + Ditto`)
 * **Modelo de IA Sugerido:** **Claude Opus 5.5**
 
@@ -10,7 +10,7 @@
 ## Prompt Autocontenido para el Siguiente Agente
 
 ### Contexto
-PKFary está en `v0.73.0` (`main`, `eslint` 0/0, `vitest` 20 suites / 156 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
+PKFary está en `v0.73.1` (`main`, `eslint` 0/0, `vitest` 20 suites / 157 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
 En el Paso 71.0 se sincronizaron tipos y habilidades oficiales Gen 9 ES desde PokéAPI (`1.052/1.052` especies) y en el Paso 72.0 se retiraron `bestNatures`/`bestAbilities` globales, dejando `⭐ Perfecto = 6×31 IVs`, selectores estratégicos opcionales en Zona de Cría (Opción A) y datos oficiales de 25 naturalezas + 286 descripciones ES de habilidades.
 
 ### Requisitos y Decisiones Acordadas con Carlos

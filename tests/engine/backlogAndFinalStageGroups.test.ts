@@ -32,10 +32,10 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     const rng = createSeededRng(901);
     const bfM = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_m' }, rng);
     const bfF = createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'bf_f' }, rng);
-    // 4 en Evaluación/PC + 2 sueltos en Hábitat (los del hábitat NO cuentan en el cupo de 5)
-    const evalMons = Array.from({ length: 4 }, (_, i) =>
+    // (MAX_BACKLOG_PER_GROUP - 1) en Evaluación/PC + 2 sueltos en Hábitat (los del hábitat NO cuentan en el cupo)
+    const evalMons = Array.from({ length: MAX_BACKLOG_PER_GROUP - 1 }, (_, i) =>
       createPokemonInstance(
-        { speciesId: 10, uid: `ev_${i}`, location: i === 3 ? 'pc' : 'evaluation' },
+        { speciesId: 10, uid: `ev_${i}`, location: i === MAX_BACKLOG_PER_GROUP - 2 ? 'pc' : 'evaluation' },
         rng,
       ),
     );
@@ -65,7 +65,7 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     expect(tick1.eggsCreated).toHaveLength(1);
     expect(tick1.state.speciesConfigs[12].breedingProgress ?? 0).toBe(0);
     const statsIncubating = getGroupBacklogStats(tick1.state, 12);
-    expect(statsIncubating.backlogCount).toBe(4);
+    expect(statsIncubating.backlogCount).toBe(MAX_BACKLOG_PER_GROUP - 1);
     expect(statsIncubating.eggCount).toBe(1);
     expect(statsIncubating.pauseReason).toBe('incubating');
 
@@ -218,7 +218,7 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     const backlogAfter = routed.state.pokemon.filter(
       (p) => p.location === 'pc' || p.location === 'evaluation',
     );
-    expect(backlogAfter).toHaveLength(5);
+    expect(backlogAfter).toHaveLength(MAX_BACKLOG_PER_GROUP);
     expect(backlogAfter.some((p) => p.uid === 'better_1')).toBe(true);
     expect(backlogAfter.some((p) => p.uid === 'b_0')).toBe(false);
     // El desplazado b_0 fue enviado al hábitat destino para captura
@@ -329,7 +329,7 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     );
     const res = addPokemonAndRoute(state, weakMewtwo);
     expect(res.outcome).toBe('released');
-    expect(res.state.pokemon.filter((p) => p.speciesId === 150)).toHaveLength(5);
+    expect(res.state.pokemon.filter((p) => p.speciesId === 150)).toHaveLength(MAX_BACKLOG_PER_GROUP);
   });
 
   it('agrupa por etapa final (Caterpie->Butterfree, Flareon separado de Vaporeon, Eevee sin rama) y migra saves antiguos', () => {
@@ -576,7 +576,7 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
       },
       rng,
     );
-    const fiveWaiting = Array.from({ length: 5 }, (_, i) =>
+    const fiveWaiting = Array.from({ length: MAX_BACKLOG_PER_GROUP }, (_, i) =>
       createPokemonInstance(
         {
           speciesId: 10,
@@ -609,7 +609,7 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
 
     const statsPaused = getGroupBacklogStats(state, 12);
     expect(statsPaused.pauseReason).toBe('waiting_evolution');
-    expect(statsPaused.waitingEvolutionCount).toBe(5);
+    expect(statsPaused.waitingEvolutionCount).toBe(MAX_BACKLOG_PER_GROUP);
     expect(evaluateGroupBreedingAttention(state, 12).needsAttention).toBe(false);
 
     // La cría permanece en pausa mientras los 5 huecos están esperando evolución
@@ -793,8 +793,8 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     if (!cfg.ok) return;
     state = cfg.state;
 
-    // Llegan 5 Caterpies peores que los padres: como Bicho está lleno (y no superan en ₽), quedan en cola con pendingAutoRelease
-    for (let i = 0; i < 5; i += 1) {
+    // Llegan MAX_BACKLOG_PER_GROUP Caterpies peores que los padres: como Bicho está lleno, quedan en cola con pendingAutoRelease
+    for (let i = 0; i < MAX_BACKLOG_PER_GROUP; i += 1) {
       const cat = createPokemonInstance(
         {
           speciesId: 10,
@@ -812,11 +812,11 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     }
 
     const stats5 = getGroupBacklogStats(state, 12);
-    expect(stats5.backlogCount).toBe(5);
-    expect(stats5.pendingAutoReleaseCount).toBe(5);
+    expect(stats5.backlogCount).toBe(MAX_BACKLOG_PER_GROUP);
+    expect(stats5.pendingAutoReleaseCount).toBe(MAX_BACKLOG_PER_GROUP);
     expect(stats5.pauseReason).toBeNull(); // No pausa la cría
 
-    // Llega un 6.º Caterpie aún más flojo -> la cola ya está en 5/5, se libera inmediatamente
+    // Llega un Caterpie adicional aún más flojo -> la cola ya está llena, se libera inmediatamente
     const cat6 = createPokemonInstance(
       {
         speciesId: 10,
@@ -831,27 +831,28 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     const res6 = addPokemonAndRoute(state, cat6);
     expect(res6.outcome).toBe('released');
     state = res6.state;
-    expect(getGroupBacklogStats(state, 12).pendingAutoReleaseCount).toBe(5);
+    expect(getGroupBacklogStats(state, 12).pendingAutoReleaseCount).toBe(MAX_BACKLOG_PER_GROUP);
 
-    // Al liberar 1 hueco en Bicho -> entra automáticamente el mejor de la cola (q_4, Nv. 5) y limpia su marca
+    // Al liberar 1 hueco en Bicho -> entra automáticamente el mejor de la cola y limpia su marca
+    const bestQueuedUid = `q_${MAX_BACKLOG_PER_GROUP - 1}`;
     const rel = releasePokemon(state, 'blk_0');
     expect(rel.ok).toBe(true);
     if (!rel.ok) return;
     state = rel.state;
     expect(state.habitats.bicho.pokemonUids).toHaveLength(6);
-    expect(state.habitats.bicho.pokemonUids).toContain('q_4');
-    const movedMon = state.pokemon.find((p) => p.uid === 'q_4');
+    expect(state.habitats.bicho.pokemonUids).toContain(bestQueuedUid);
+    const movedMon = state.pokemon.find((p) => p.uid === bestQueuedUid);
     expect(movedMon?.location).toBe('habitat');
     expect(movedMon?.pendingAutoRelease).toBeUndefined();
-    expect(getGroupBacklogStats(state, 12).pendingAutoReleaseCount).toBe(4);
+    expect(getGroupBacklogStats(state, 12).pendingAutoReleaseCount).toBe(MAX_BACKLOG_PER_GROUP - 1);
 
-    // Al mejorar el hábitat Bicho (+6 plazas) -> drenan los 4 restantes
+    // Al mejorar el hábitat Bicho (+6 plazas) -> drenan los restantes
     state = { ...state, money: 50_000 };
     const upg = upgradeHabitat(state, 'bicho');
     expect(upg.ok).toBe(true);
     if (!upg.ok) return;
     expect(getGroupBacklogStats(upg.state, 12).pendingAutoReleaseCount).toBe(0);
-    expect(upg.state.habitats.bicho.pokemonUids).toHaveLength(10);
+    expect(upg.state.habitats.bicho.pokemonUids).toHaveLength(6 + MAX_BACKLOG_PER_GROUP - 1);
   });
 
   it('Paso 37: al cambiar un miembro de la pareja con autoRelease activo va directo al hábitat (protegiendo Ditto y Shinies intocables)', () => {
@@ -999,10 +1000,10 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
         state = addPokemonAndRoute(state, extra).state;
       }
 
-      expect(getGroupBacklogStats(state, spId).pendingAutoReleaseCount).toBe(5);
+      expect(getGroupBacklogStats(state, spId).pendingAutoReleaseCount).toBe(MAX_BACKLOG_PER_GROUP);
     }
 
-    // Abrimos el hábitat Fuego (capacidad inicial 6): debe entrar exactamente 1 de cada una de las 6 especies y quedar todas con cola 4
+    // Abrimos el hábitat Fuego (capacidad inicial 6): debe entrar exactamente 1 de cada una de las 6 especies y quedar todas con cola MAX_BACKLOG_PER_GROUP - 1
     const unlocked = unlockHabitat(state, 'fuego');
     expect(unlocked.ok).toBe(true);
     if (!unlocked.ok) return;
@@ -1017,7 +1018,9 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
 
     for (const spId of fireSpeciesIds) {
       expect(fuegoSpeciesSet.has(spId)).toBe(true);
-      expect(getGroupBacklogStats(unlocked.state, spId).pendingAutoReleaseCount).toBe(4);
+      expect(getGroupBacklogStats(unlocked.state, spId).pendingAutoReleaseCount).toBe(
+        MAX_BACKLOG_PER_GROUP - 1,
+      );
     }
   });
 });

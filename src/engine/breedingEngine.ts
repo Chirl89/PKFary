@@ -451,14 +451,14 @@ export function processBreedingTick(
         return sp && !sp.isFinalStage;
       }).length;
 
-      const isEggLayingPaused =
-        habitatEggsCount >= incubatorCap ||
+      const isQueuePaused =
         (!effectiveSettings.autoRelease && queueMons.length >= MAX_BACKLOG_PER_GROUP) ||
         (effectiveSettings.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) ||
         (effectiveSettings.autoRelease &&
           effectiveSettings.autoReleaseFinalStageOnly &&
           untouchableCount + waitingEvoCount >= MAX_BACKLOG_PER_GROUP &&
           waitingEvoCount > 0);
+      const areIncubatorsFull = habitatEggsCount >= incubatorCap;
 
       const [parentA, parentB] = pairs[0];
       const hasDitto =
@@ -478,9 +478,9 @@ export function processBreedingTick(
       const effectiveDt = dtSeconds * speedMultiplier;
       const currentProgress = zone.breedingProgress ?? 0;
 
-      // Si la puesta de huevo está pausada (incubadoras o cola llena), la relación/afinidad
-      // sigue avanzando hasta completar la fase de afinidad; solo se detiene la puesta del huevo.
-      if (isEggLayingPaused) {
+      // Si el Rancho está bloqueado (lleno / intocables / esperando evo), la afinidad sigue
+      // avanzando hasta completarse, pero se detiene la gestación de huevos.
+      if (isQueuePaused) {
         if (affinityReady) {
           return zone;
         }
@@ -520,6 +520,28 @@ export function processBreedingTick(
       const nextProgress = currentProgress + effectiveDt;
 
       if (nextProgress >= requiredSeconds) {
+        // Si las incubadoras siguen llenas justo al terminar de gestar el huevo (100 %),
+        // retenemos el progreso al 100 % para depositar el huevo en cuanto se libere un hueco.
+        if (areIncubatorsFull) {
+          if (!affinityReady && !hasDitto) {
+            zonesChanged = true;
+            return {
+              ...zone,
+              breedingProgress: breedingDuration,
+              affinityEstablished: true,
+              affinityPairKey: pairKey,
+            };
+          }
+          if (currentProgress !== requiredSeconds) {
+            zonesChanged = true;
+            return {
+              ...zone,
+              breedingProgress: requiredSeconds,
+            };
+          }
+          return zone;
+        }
+
         const egg = createEggFromParents(parentA, parentB, rng, equippedSpecialItemId);
         egg.habitatId = habitatId;
         egg.breedingZoneId = zone.id;

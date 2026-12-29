@@ -26,11 +26,13 @@ import {
   getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
   INCUBATION_SECONDS,
+  MAX_BACKLOG_PER_GROUP,
   processBreedingTick,
   processIncubationTick,
   processLevelingAndEvolutionTick,
   replaceBreederInBreedingZone,
   setBreedingZoneEquippedItem,
+  trimBreedingZoneQueuesToCap,
   updateBreedingZoneOptions,
   updateBreedingZoneTargets,
 } from '../../src/engine';
@@ -434,10 +436,9 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, male.uid, 'breeder') as { ok: true; state: SaveState }).state;
     state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, female.uid, 'breeder') as { ok: true; state: SaveState }).state;
 
-    const affinityDuration = BREEDING_CYCLE_SECONDS.fast * BREEDING_AFFINITY_RATIO; // 675 s
     const breedingDuration = BREEDING_CYCLE_SECONDS.fast * BREEDING_PRODUCTION_RATIO; // 450 s
 
-    // 1) A los 200 s con incubadoras llenas: NO pone huevo, pero la afinidad avanza (phase === 'affinity')
+    // 1) A los 200 s con incubadoras llenas: NO se pausa antes de criar; avanza afinidad normalmente
     const t1 = processBreedingTick(state, 200, rng);
     expect(t1.eggsCreated).toHaveLength(0);
     const z1 = findBreedingZone(t1.state, 'bicho', zoneId)!;
@@ -445,39 +446,39 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(z1.affinityEstablished).toBe(false);
     const st1 = evaluateBreedingZoneStatus(t1.state, 'bicho', z1);
     expect(st1.phase).toBe('affinity');
-    expect(st1.pauseReason).toBe('incubators_full');
-    expect(st1.secondsRemaining).toBe(affinityDuration - 200);
+    expect(st1.pauseReason).toBeNull();
+    expect(st1.secondsRemaining).toBe(BREEDING_CYCLE_SECONDS.fast - 200);
 
-    // 2) Al pasar el resto de la afinidad + margen: consolida afinidad (true), NO pone huevo y pausa puesta en 0
-    const t2 = processBreedingTick(t1.state, affinityDuration, rng);
+    // 2) Al completar el ciclo entero con incubadoras llenas: consolida afinidad y retiene el huevo al 100 % esperando incubadora
+    const t2 = processBreedingTick(t1.state, BREEDING_CYCLE_SECONDS.fast, rng);
     expect(t2.eggsCreated).toHaveLength(0);
     const z2 = findBreedingZone(t2.state, 'bicho', zoneId)!;
     expect(z2.affinityEstablished).toBe(true);
-    expect(z2.breedingProgress).toBe(0);
+    expect(z2.breedingProgress).toBe(breedingDuration);
     const st2 = evaluateBreedingZoneStatus(t2.state, 'bicho', z2);
     expect(st2.phase).toBe('paused');
     expect(st2.pauseReason).toBe('incubators_full');
 
-    // 3) Al liberarse las incubadoras, solo necesita el 40 % (450 s) para poner el primer huevo
+    // 3) Al liberarse una incubadora, deposita el huevo listo en el siguiente tick sin esperar otro ciclo
     const freedState: SaveState = { ...t2.state, eggs: [] };
-    const t3 = processBreedingTick(freedState, breedingDuration, rng);
+    const t3 = processBreedingTick(freedState, 1, rng);
     expect(t3.eggsCreated).toHaveLength(1);
 
-    // 4) Con Ditto e incubadoras llenas: avanza hasta affinityDuration sin consolidar afinidad ni poner huevo
+    // 4) Con Ditto e incubadoras llenas: gesta hasta el 100 % (fullCycleSeconds) sin consolidar afinidad y pausa al 100 %
     const swapped = replaceBreederInBreedingZone(t2.state, 'bicho', zoneId, ditto.uid, female.uid);
     expect(swapped.ok).toBe(true);
     if (!swapped.ok) return;
-    const dittoTick = processBreedingTick(swapped.state, affinityDuration + 200, rng);
+    const dittoTick = processBreedingTick(swapped.state, BREEDING_CYCLE_SECONDS.fast + 200, rng);
     expect(dittoTick.eggsCreated).toHaveLength(0);
     const zDitto = findBreedingZone(dittoTick.state, 'bicho', zoneId)!;
     expect(zDitto.affinityEstablished).toBe(false);
-    expect(zDitto.breedingProgress).toBe(affinityDuration);
+    expect(zDitto.breedingProgress).toBe(BREEDING_CYCLE_SECONDS.fast);
     const stDitto = evaluateBreedingZoneStatus(dittoTick.state, 'bicho', zDitto);
     expect(stDitto.phase).toBe('paused');
     expect(stDitto.pauseReason).toBe('incubators_full');
 
-    // Al liberar incubadora, Ditto solo necesita el 40 % restante (150 s) para ese huevo
-    const dittoEgg = processBreedingTick({ ...dittoTick.state, eggs: [] }, breedingDuration, rng);
+    // Al liberar incubadora, Ditto deposita inmediatamente el huevo que ya tenía al 100 %
+    const dittoEgg = processBreedingTick({ ...dittoTick.state, eggs: [] }, 1, rng);
     expect(dittoEgg.eggsCreated).toHaveLength(1);
     expect(findBreedingZone(dittoEgg.state, 'bicho', zoneId)!.affinityEstablished).toBe(false);
   });
@@ -888,5 +889,50 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(zoneCleared.groupId).toBeNull();
     expect(zoneCleared.targetNature).toBeNull();
     expect(zoneCleared.targetAbility).toBeNull();
+  });
+
+  it('Paso 72.1: trimBreedingZoneQueuesToCap recorta Ranchos con > 4 ejemplares devolviendo los excedentes al PC', () => {
+    const rng = createSeededRng(7210);
+    const baseState = createInitialSaveState('bicho');
+    const zoneId = getHabitatBreedingZones(baseState.habitats.bicho)[0].id;
+    const sixQueueMons = Array.from({ length: 6 }, (_, i) => ({
+      ...createPokemonInstance(
+        {
+          uid: `q_over_${i}`,
+          speciesId: 10,
+          level: 5,
+          location: 'evaluation',
+        },
+        rng,
+      ),
+      breedingZoneId: zoneId,
+    }));
+    const oversizedState: SaveState = {
+      ...baseState,
+      pokemon: sixQueueMons,
+      habitats: {
+        ...baseState.habitats,
+        bicho: {
+          ...baseState.habitats.bicho,
+          breedingZones: getHabitatBreedingZones(baseState.habitats.bicho).map((z) =>
+            z.id === zoneId
+              ? { ...z, groupId: 12, queueUids: sixQueueMons.map((m) => m.uid) }
+              : z,
+          ),
+        },
+      },
+    };
+
+    const trimmed = trimBreedingZoneQueuesToCap(oversizedState);
+    const trimmedZone = findBreedingZone(trimmed, 'bicho', zoneId)!;
+    expect(MAX_BACKLOG_PER_GROUP).toBe(4);
+    expect(trimmedZone.queueUids).toEqual(['q_over_0', 'q_over_1', 'q_over_2', 'q_over_3']);
+    for (const overflowUid of ['q_over_4', 'q_over_5']) {
+      const moved = trimmed.pokemon.find((p) => p.uid === overflowUid)!;
+      expect(moved.location).toBe('pc');
+      expect(moved.breedingZoneId).toBeNull();
+    }
+    // Idempotente en una segunda pasada
+    expect(trimBreedingZoneQueuesToCap(trimmed)).toBe(trimmed);
   });
 });

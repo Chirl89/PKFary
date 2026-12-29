@@ -1963,3 +1963,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 72 queda cerrado y fusionado en `main` en `v0.73.0` (`eslint` 0/0, `vitest` 20 suites / 156 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 73.0** (`pasos/paso_73.md`).
+
+
+---
+
+## [v0.73.1] - Paso 72.1: Rediseño Minimalista Móvil (Cría/PC/SafariDex), Rancho `4` Plazas y Fix Incubadoras
+* **Fecha:** 2026-12-29
+* **Estado en el Plan:** Implementado *(fuera de plan previo al Paso 73.0)*
+
+### 1. Qué se ha hecho
+- **Rediseño minimalista iOS en Zona de Cría (`BreedingZoneDetail`, `BreedingZoneScene`):**
+  - Cabecera superior en 1 sola línea (`←` | Sprite + Nombre + solo `TypeIcon` | `+` + `⚙️`), eliminando el texto `Opciones` y la barra intermedia; al pulsar `+` se despliega entre cabecera y escena el bloque compacto de 2 filas (`Slot Evolutivo | Slot Especial` y `Naturaleza | Habilidad [i]`), con descripciones de habilidades en popup modal y efectos de objetos dentro del desplegable.
+  - Reubicados `💞 Buscar pareja` (en el slot vacío faltante o en el menú de Ditto) y `✨ Evoluciona aquí` (badge pequeño por Pokémon).
+  - Eliminada la tarjeta de progreso/cuenta atrás de cría (manteniendo solo una tira ámbar de 1 línea si hay pausa real), y corazones pixel-art en `BreedingZoneScene` visibles exclusivamente cuando la pareja tiene afinidad consolidada (`status.affinityEstablished`).
+- **Rancho de `4` plazas (`2` pareja + `4` rancho = `6` máx.) y tarjetas en paralelo `2×2`:**
+  - Ajustado `MAX_BACKLOG_PER_GROUP = 4` con migración idempotente `trimBreedingZoneQueuesToCap()` en carga/importación/sync cloud devolviendo excedentes `> 4` al PC sin pérdida.
+  - Renombrada *Cola / Evaluación* a **Rancho (`x/4`)** en cuadrícula `grid-cols-2` con huecos vacíos punteados `+`.
+  - Pareja de Cría (`♂` izda | `♀` dcha), Rancho y Ficha del PC (`SpeciesDetailSheet`) unificados en cuadrícula `grid-cols-2` con IVs compactos (`3×2` móvil / `6×1` PC), sin `% IVs` ni `Score`, y popup de acciones `⋯`.
+- **Navegación móvil de Hábitats, Zonas de Cría y SafariDex:**
+  - Ocultado el selector superior de hábitats (`◀ [Tipo ▾] ▶`) en submenús móviles de `HabitatsView` (manteniendo el panel `2×9` en PC) y memorizado `lastVisitedHabitatId` en `App.tsx` para volver al último hábitat visitado al pulsar `Hábitats` en la barra inferior.
+  - Paralelizadas en `grid-cols-2` y limpiadas `BreedingZoneCard`, `AllBreedingZonesPanel` y `HabitatBreedingPanel`.
+  - `SafariDexView` en `grid-cols-2 lg:grid-cols-3` con orden estricto por `#número` (intercalando los `?` obtenibles en su posición real) y retirada del filtro `10000+`.
+- **Fix del bloqueo prematuro de incubadoras (`breedingEngine.ts`, `breedingZoneEngine.ts`):**
+  - Las parejas siguen gestando normalmente de `0 %` a `100 %` aunque las incubadoras del hábitat estén llenas, pausándose en `🥚 Incubadoras llenas` únicamente al alcanzar el `100 %` si sigue sin quedar hueco libre (evitando que 1 pareja de Charizard `30 min / 60 min` se pause en `2/2`).
+
+### 2. Resultado Operativo
+- El Paso 72.1 queda cerrado y fusionado en `main` en `v0.73.1` (`eslint` 0/0, `vitest` 20 suites / 157 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado sigue siendo el **Paso 73.0** (`pasos/paso_73.md`).
