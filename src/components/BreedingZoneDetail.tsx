@@ -12,6 +12,7 @@ import {
   findMateSearchInfoForGroup,
   getAvailableItemCount,
   getBreedingTargetsForPokemon,
+  getBreedingZoneEggs,
   getCompatibleHabitatIds,
   getOwnedItemCount,
   getPokemonExposureWarning,
@@ -278,6 +279,20 @@ export function BreedingZoneDetail({
     targetHabitatId?: HabitatId;
     warning: PokemonExposureWarning;
   } | null>(null);
+  const [pendingEggsDecision, setPendingEggsDecision] = useState<
+    | { kind: 'clear_zone' }
+    | { kind: 'move_to_pc'; uid: string }
+    | { kind: 'move_to_habitat'; uid: string; targetHabitatId: HabitatId }
+    | { kind: 'release'; uid: string }
+    | {
+        kind: 'move_to_other_zone';
+        uid: string;
+        targetHabitatId: HabitatId;
+        targetZoneId: string;
+        role: 'breeder' | 'queue';
+      }
+    | null
+  >(null);
 
   const habitatConfig = HABITAT_MAP[habitatId];
   const { settings: effectiveSettings, source: effectiveSettingsSource } = useMemo(
@@ -287,6 +302,10 @@ export function BreedingZoneDetail({
   const status = useMemo(
     () => evaluateBreedingZoneStatus(state, habitatId, zone),
     [state, habitatId, zone],
+  );
+  const zoneEggs = useMemo(
+    () => getBreedingZoneEggs(state, zone.id),
+    [state, zone.id],
   );
 
   const displaySpecies = status.displaySpecies;
@@ -430,6 +449,45 @@ export function BreedingZoneDetail({
     return getCompatibleHabitatIds(sp).find((hId) => state.habitats[hId]?.unlocked) ?? null;
   };
 
+  const willEmptyZoneWithEggs =
+    status.breeders.length + status.queue.length === 1 && zoneEggs.length > 0;
+
+  const executeEggsDecision = (
+    decision: NonNullable<typeof pendingEggsDecision>,
+    discardEggs: boolean,
+  ) => {
+    setPendingEggsDecision(null);
+    if (decision.kind === 'clear_zone') {
+      store.clearBreedingZone(habitatId, zone.id, { discardEggs });
+      setOptionsOpen(false);
+      if (discardEggs) {
+        onBack();
+      }
+      return;
+    }
+
+    let ok = false;
+    if (decision.kind === 'move_to_pc') {
+      ok = store.moveToPc(decision.uid);
+    } else if (decision.kind === 'move_to_habitat') {
+      ok = store.assignToHabitat(decision.uid, decision.targetHabitatId);
+    } else if (decision.kind === 'release') {
+      ok = store.releasePokemon(decision.uid);
+    } else if (decision.kind === 'move_to_other_zone') {
+      ok = store.assignPokemonToBreedingZone(
+        decision.targetHabitatId,
+        decision.targetZoneId,
+        decision.uid,
+        decision.role,
+      );
+    }
+
+    if (ok && discardEggs) {
+      store.clearBreedingZone(habitatId, zone.id, { discardEggs: true });
+      onBack();
+    }
+  };
+
   const handleRequestHouseOrRelease = (
     uid: string,
     action: 'habitat' | 'release',
@@ -439,6 +497,14 @@ export function BreedingZoneDetail({
     const warning = getPokemonExposureWarning(state, uid, action);
     if (warning) {
       setConfirmAction({ uid, action, targetHabitatId: destHabitatId, warning });
+      return;
+    }
+    if (willEmptyZoneWithEggs) {
+      setPendingEggsDecision(
+        action === 'habitat'
+          ? { kind: 'move_to_habitat', uid, targetHabitatId: destHabitatId }
+          : { kind: 'release', uid },
+      );
       return;
     }
     if (action === 'habitat') {
@@ -876,11 +942,12 @@ export function BreedingZoneDetail({
         </div>
       )}
 
-      {/* Canvas visual compacto (1/4 pareja | separador | 3/4 cola) */}
+      {/* Canvas visual compacto (1/4 pareja | separador | 3/4 rancho + 2 incubadoras) */}
       <BreedingZoneScene
         habitat={habitatConfig}
         breeders={status.breeders}
         queue={status.queue}
+        eggs={zoneEggs}
         hasAffinity={status.affinityEstablished}
       />
 
@@ -972,7 +1039,7 @@ export function BreedingZoneDetail({
       {status.pauseReason !== null && (
         <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-200">
           {status.pauseReason === 'incubators_full'
-            ? '🥚 Pausado: incubadoras del hábitat llenas'
+            ? '🥚 Pausado: incubadoras llenas'
             : status.pauseReason === 'waiting_evolution'
               ? '⏳ Pausado: rancho lleno esperando evolución'
               : `⏸️ Pausado: rancho lleno (${MAX_BACKLOG_PER_GROUP}/${MAX_BACKLOG_PER_GROUP})`}
@@ -1434,7 +1501,12 @@ export function BreedingZoneDetail({
               <button
                 type="button"
                 onClick={() => {
-                  store.clearBreedingZone(habitatId, zone.id);
+                  if (zoneEggs.length > 0) {
+                    setOptionsOpen(false);
+                    setPendingEggsDecision({ kind: 'clear_zone' });
+                    return;
+                  }
+                  store.clearBreedingZone(habitatId, zone.id, { discardEggs: true });
                   setOptionsOpen(false);
                   onBack();
                 }}
@@ -1669,6 +1741,17 @@ export function BreedingZoneDetail({
                                   disabled={!targetZone.canAssignAsBreeder}
                                   title={targetZone.breederDisabledReason ?? undefined}
                                   onClick={() => {
+                                    if (willEmptyZoneWithEggs) {
+                                      setMoveZonePokemonUid(null);
+                                      setPendingEggsDecision({
+                                        kind: 'move_to_other_zone',
+                                        uid: moveZonePokemon.uid,
+                                        targetHabitatId: target.habitatId,
+                                        targetZoneId: targetZone.zoneId,
+                                        role: 'breeder',
+                                      });
+                                      return;
+                                    }
                                     const ok = store.assignPokemonToBreedingZone(
                                       target.habitatId,
                                       targetZone.zoneId,
@@ -1693,6 +1776,17 @@ export function BreedingZoneDetail({
                                     type="button"
                                     disabled={!targetZone.canAssignAsQueue}
                                     onClick={() => {
+                                      if (willEmptyZoneWithEggs) {
+                                        setMoveZonePokemonUid(null);
+                                        setPendingEggsDecision({
+                                          kind: 'move_to_other_zone',
+                                          uid: moveZonePokemon.uid,
+                                          targetHabitatId: target.habitatId,
+                                          targetZoneId: targetZone.zoneId,
+                                          role: 'queue',
+                                        });
+                                        return;
+                                      }
                                       const ok = store.assignPokemonToBreedingZone(
                                         target.habitatId,
                                         targetZone.zoneId,
@@ -1821,8 +1915,12 @@ export function BreedingZoneDetail({
                 <button
                   type="button"
                   onClick={() => {
-                    store.moveToPc(mon.uid);
                     setActionMenuTarget(null);
+                    if (willEmptyZoneWithEggs) {
+                      setPendingEggsDecision({ kind: 'move_to_pc', uid: mon.uid });
+                      return;
+                    }
+                    store.moveToPc(mon.uid);
                   }}
                   className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-left text-xs font-semibold text-slate-200 hover:border-slate-500"
                 >
@@ -1869,19 +1967,81 @@ export function BreedingZoneDetail({
               <button
                 type="button"
                 onClick={() => {
-                  if (confirmAction.action === 'habitat') {
-                    store.assignToHabitat(
-                      confirmAction.uid,
-                      confirmAction.targetHabitatId ?? habitatId,
-                    );
-                  } else {
-                    store.releasePokemon(confirmAction.uid);
-                  }
+                  const action = confirmAction;
                   setConfirmAction(null);
+                  if (willEmptyZoneWithEggs) {
+                    setPendingEggsDecision(
+                      action.action === 'habitat'
+                        ? {
+                            kind: 'move_to_habitat',
+                            uid: action.uid,
+                            targetHabitatId: action.targetHabitatId ?? habitatId,
+                          }
+                        : { kind: 'release', uid: action.uid },
+                    );
+                    return;
+                  }
+                  if (action.action === 'habitat') {
+                    store.assignToHabitat(action.uid, action.targetHabitatId ?? habitatId);
+                  } else {
+                    store.releasePokemon(action.uid);
+                  }
                 }}
                 className="min-h-10 rounded-xl bg-amber-400 px-3 text-xs font-bold text-slate-950"
               >
                 Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmación de 2 opciones cuando la zona tiene huevos en incubación */}
+      {pendingEggsDecision && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          data-focus-scope="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Huevos en incubación"
+          onClick={() => setPendingEggsDecision(null)}
+        >
+          <div
+            className="w-full max-w-sm space-y-3 rounded-2xl border border-indigo-400/50 bg-slate-900 p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-bold text-indigo-200">
+              🥚 {zoneEggs.length === 1 ? '1 huevo' : `${zoneEggs.length} huevos`} en incubación
+            </h3>
+            <p className="text-xs leading-relaxed text-slate-200">
+              Esta Zona de Cría tiene{' '}
+              <strong>
+                {zoneEggs.length === 1 ? '1 huevo incubando' : `${zoneEggs.length} huevos incubando`}
+              </strong>
+              . Si la vacías por completo ahora, los huevos se descartarán y se perderán
+              definitivamente.
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => executeEggsDecision(pendingEggsDecision, false)}
+                className="min-h-10 w-full rounded-xl bg-indigo-500 px-3 text-xs font-bold text-white transition hover:bg-indigo-400"
+              >
+                Mantener zona hasta abrir huevos
+              </button>
+              <button
+                type="button"
+                onClick={() => executeEggsDecision(pendingEggsDecision, true)}
+                className="min-h-10 w-full rounded-xl border border-rose-500/50 bg-rose-500/15 px-3 text-xs font-bold text-rose-200 transition hover:bg-rose-500/25"
+              >
+                Vaciar y descartar huevos
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingEggsDecision(null)}
+                className="min-h-9 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-slate-300 hover:border-slate-500"
+              >
+                Cancelar
               </button>
             </div>
           </div>

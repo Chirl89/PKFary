@@ -36,6 +36,7 @@ import {
   BREEDING_NATURE_PARENT_INHERIT_CHANCE,
   BREEDING_PRODUCTION_RATIO,
   DESTINY_KNOT_INHERITED_IVS,
+  INCUBATORS_PER_BREEDING_ZONE,
   INCUBATION_SECONDS,
   IV_KEYS,
   IV_MAX,
@@ -47,9 +48,7 @@ import {
 } from './constants';
 import {
   computeBreedingPairKey,
-  getHabitatBreedingEggs,
   getHabitatBreedingZones,
-  getHabitatIncubatorCount,
   getZoneEquippedSpecialItemId,
   resolveEffectiveZoneSettings,
 } from './breedingZoneEngine';
@@ -502,14 +501,12 @@ export function processBreedingTick(
   let habitatsChanged = false;
   let configsChanged = false;
 
-  // 1. Zonas de Cría por hábitat (esquema v2: Afinidad 60 % + Cría 40 % e incubadoras por hábitat)
+  // 1. Zonas de Cría por hábitat (esquema v2: Afinidad 60 % + Cría 40 % y 2 incubadoras fijas por zona)
   const habitatIds = (Object.keys(state.habitats) as HabitatId[]).sort();
   for (const habitatId of habitatIds) {
     const habitat = state.habitats[habitatId];
     if (!habitat?.unlocked) continue;
     const zones = getHabitatBreedingZones(habitat);
-    const incubatorCap = getHabitatIncubatorCount(habitat);
-    let habitatEggsCount = getHabitatBreedingEggs({ ...state, eggs: nextEggs }, habitatId).length;
     let zonesChanged = false;
 
     const nextZones: BreedingZoneState[] = zones.map((zone) => {
@@ -528,7 +525,7 @@ export function processBreedingTick(
       const groupSpecies = getSpeciesById(zone.groupId);
       if (!groupSpecies) return zone;
 
-      // Comprobar pausas: incubadoras del hábitat llenas o cola de la zona llena
+      // Comprobar pausas: 2 incubadoras fijas de esta zona llenas o rancho de la zona lleno
       const effectiveSettings = resolveEffectiveZoneSettings(state, habitat.id, zone).settings;
       const queueMons = zone.queueUids
         .map((uid) => pokemonByUid.get(uid))
@@ -548,7 +545,10 @@ export function processBreedingTick(
           effectiveSettings.autoReleaseFinalStageOnly &&
           untouchableCount + waitingEvoCount >= MAX_BACKLOG_PER_GROUP &&
           waitingEvoCount > 0);
-      const areIncubatorsFull = habitatEggsCount >= incubatorCap;
+      const zoneEggsCount = nextEggs.filter(
+        (egg) => egg.source === 'breeding' && egg.breedingZoneId === zone.id,
+      ).length;
+      const areIncubatorsFull = zoneEggsCount >= INCUBATORS_PER_BREEDING_ZONE;
 
       const [parentA, parentB] = pairs[0];
       const hasDitto =
@@ -643,7 +643,6 @@ export function processBreedingTick(
         egg.breedingZoneId = zone.id;
         nextEggs.push(egg);
         eggsCreated.push(egg);
-        habitatEggsCount += 1;
         zonesChanged = true;
 
         const nextAffinityEstablished = !hasDitto;

@@ -66,8 +66,11 @@ export const HABITAT_CAPACITY_BY_LEVEL: readonly number[] = [
 export const HABITAT_CAPACITY_PER_UPGRADE = 6;
 export const HABITAT_INCOME_BONUS_PER_LEVEL = 0.15;
 
-/** Zonas de Cría e Incubadoras iniciales gratuitas al desbloquear cualquier hábitat (Nv. 1). */
+/** Zonas de Cría iniciales gratuitas al desbloquear cualquier hábitat (Nv. 1). */
 export const INITIAL_BREEDING_ZONES_PER_HABITAT = 1;
+/** Cada Zona de Cría dispone de 2 incubadoras fijas dedicadas integradas en el Rancho. */
+export const INCUBATORS_PER_BREEDING_ZONE = 2;
+/** @deprecated Conservado solo por retrocompatibilidad con partidas/helpers legacy. */
 export const INITIAL_INCUBATORS_PER_HABITAT = 2;
 
 /** Límite máximo de Zonas de Cría comprables en cada hábitat según su nivel (Nv. 1 → 10). */
@@ -75,17 +78,18 @@ export const MAX_BREEDING_ZONES_BY_LEVEL: readonly number[] = [
   2, 3, 4, 5, 6, 7, 8, 9, 10, 12,
 ] as const;
 
-/** Límite máximo de Incubadoras comprables en cada hábitat según su nivel (siempre 2× zonas de cría). */
+/** @deprecated Conservado solo por retrocompatibilidad; ahora cada Zona de Cría incluye 2 incubadoras fijas. */
 export const MAX_INCUBATORS_BY_LEVEL: readonly number[] = [
   4, 6, 8, 10, 12, 14, 16, 18, 20, 24,
 ] as const;
 
 /**
- * Coste de añadir una nueva Zona de Cría dentro de un hábitat (de la 2.ª a la 12.ª),
- * siempre sensiblemente inferior al coste de la siguiente mejora de nivel del hábitat.
+ * Coste de añadir una nueva Zona de Cría dentro de un hábitat (de la 2.ª a la 12.ª).
+ * Incluye sus 2 incubadoras fijas dedicadas (~1,5× sobre el antiguo precio sin incubadoras),
+ * manteniéndose siempre por debajo de la mejora de nivel equivalente del hábitat.
  */
 export const BREEDING_ZONE_UNLOCK_COSTS: readonly number[] = [
-  2500, 6000, 12000, 20000, 32000, 48000, 68000, 95000, 130000, 175000, 230000,
+  4000, 9000, 18000, 30000, 48000, 72000, 100000, 140000, 190000, 250000, 320000,
 ] as const;
 
 /**

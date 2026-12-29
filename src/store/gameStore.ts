@@ -34,6 +34,7 @@ import {
   setBreedingZoneEquippedItem,
   type AssignFamilyToZoneOptions,
   type BreedingZoneItemSlot,
+  type ClearBreedingZoneOptions,
   simulateTick,
   STARTER_INITIAL_LEVEL,
   startExpedition,
@@ -844,10 +845,17 @@ export class GameStore {
     );
   };
 
-  clearBreedingZone = (habitatId: HabitatId, zoneId: string): boolean => {
+  clearBreedingZone = (
+    habitatId: HabitatId,
+    zoneId: string,
+    options?: ClearBreedingZoneOptions,
+  ): boolean => {
+    const discardEggs = options?.discardEggs ?? true;
     return this.applyEngineResult(
-      clearBreedingZone(this.snapshot.state, habitatId, zoneId),
-      'Zona de Cría vaciada; sus Pokémon han vuelto al PC.',
+      clearBreedingZone(this.snapshot.state, habitatId, zoneId, options),
+      discardEggs
+        ? 'Zona de Cría vaciada; sus Pokémon han vuelto al PC.'
+        : 'Pokémon devueltos al PC; la Zona de Cría queda reservada hasta que eclosionen sus huevos.',
     );
   };
 

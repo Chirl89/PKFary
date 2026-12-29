@@ -2026,3 +2026,24 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 74 queda cerrado y fusionado en `main` en `v0.75.0` (`eslint` 0/0, `vitest` 21 suites / 162 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 75.0** (`pasos/paso_75.md`).
+
+
+---
+
+## [v0.76.0] - Paso 75.0: Limpieza de Etiquetas en Cría, 2 Incubadoras Fijas en el Rancho, Curva `~1,5×` y Popup de Huevos al Vaciar
+* **Fecha:** 2026-12-29
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Tarjetas limpias en Zonas de Cría (global y por hábitat):** eliminados los badges de estado normal (`💗 Afinidad X/3`, `❤️ Cría rápida`, `🥚 Criando`) en `BreedingZoneCard`, dejando únicamente avisos accionables/bloqueos (`Falta ♂/♀/Ditto`, alertas, pausas) y `🌱 Creciendo`.
+- **2 Incubadoras fijas integradas en cada Zona de Cría (eliminando la sección global/por hábitat de Incubadoras):** retirada la tarjeta inferior `🥚 Incubadoras` de `HabitatsView`, el modal `HabitatIncubatorsModal` y la fila `Tope Incubadoras` de `HabitatUpgradeModal`; cada Zona de Cría dispone ahora de `2` incubadoras fijas dedicadas (`INCUBATORS_PER_BREEDING_ZONE = 2`) dibujadas en pixel-art HGSS en la esquina superior derecha interior del corral del Rancho (`BreedingZoneScene`), mostrando solo si están vacías o llenas (con huevo coloreado por tipos y LED verde, sin tiempo ni texto) y excluyendo esos 2 cuadros del área caminable de los Pokémon del Rancho.
+- **Reajuste económico `~1,5×` de nuevas Zonas de Cría:** actualizada `BREEDING_ZONE_UNLOCK_COSTS` a `4.000 → 320.000 ₽` (`1.181.000 ₽` totales) para compensar parcialmente el sumidero de las incubadoras incluidas sin superar nunca la mejora equivalente de nivel del hábitat.
+- **Popup de 2 opciones al vaciar con huevos en incubación:** tanto al pulsar `Vaciar zona` como al retirar manualmente el último Pokémon de una zona con huevos en incubación, el jugador elige entre `Mantener zona hasta abrir huevos` (`discardEggs: false`) o `Vaciar y descartar huevos` (`discardEggs: true`).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor y Store (`src/engine/constants.ts`, `src/engine/breedingEngine.ts`, `src/engine/breedingZoneEngine.ts`, `src/store/gameStore.ts`):** añadidos `INCUBATORS_PER_BREEDING_ZONE = 2`, `getBreedingZoneEggs()`, `ClearBreedingZoneOptions` (`discardEggs?: boolean`) y nueva curva `BREEDING_ZONE_UNLOCK_COSTS`, sustituyendo el límite de huevos por hábitat por el límite independiente por `zone.id` manteniendo `saveVersion: 2`.
+- **UI y Canvas (`src/components/BreedingZoneCard.tsx`, `src/components/BreedingZoneScene.tsx`, `src/components/BreedingZoneDetail.tsx`, `src/views/HabitatsView.tsx`, `src/components/HabitatModals.tsx`):** renderizado pixel-art `drawPixelIncubator()` con paleta por tipo, `getIncubatorExclusionRect()` + `samplePenPoint()` para evitar pisar la esquina superior derecha del Rancho, Y-sorting con los walkers y modal `pendingEggsDecision` respetando avisos previos de exposición.
+- **Tests (`tests/engine/breedingZonesV2.test.ts`):** actualizadas aserciones de coste (`4.000 ₽`) e independencia de incubadoras por zona, y añadido test dedicado para `clearBreedingZone` con `discardEggs: false` vs. `discardEggs: true` (**21 suites / 163 tests** en verde).
+
+### 3. Resultado Operativo
+- El Paso 75 queda cerrado y fusionado en `main` en `v0.76.0` (`eslint` 0/0, `vitest` 21 suites / 163 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 76.0** (`pasos/paso_76.md`).

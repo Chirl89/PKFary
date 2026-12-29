@@ -38,6 +38,7 @@ import {
   BREEDING_PRODUCTION_RATIO,
   BREEDING_ZONE_UNLOCK_COSTS,
   HABITAT_EVOLUTION_RULES,
+  INCUBATORS_PER_BREEDING_ZONE,
   INCUBATOR_UNLOCK_COSTS,
   INITIAL_BREEDING_ZONES_PER_HABITAT,
   INITIAL_INCUBATORS_PER_HABITAT,
@@ -302,6 +303,11 @@ export function getNextIncubatorCost(habitat: HabitatState): number | null {
 
 export function getHabitatBreedingEggs(state: SaveState, habitatId: HabitatId): Egg[] {
   return state.eggs.filter((egg) => egg.source === 'breeding' && egg.habitatId === habitatId);
+}
+
+/** Devuelve los huevos en incubación pertenecientes a una Zona de Cría concreta (máx. 2 fijas). */
+export function getBreedingZoneEggs(state: SaveState, zoneId: string): Egg[] {
+  return state.eggs.filter((egg) => egg.source === 'breeding' && egg.breedingZoneId === zoneId);
 }
 
 /**
@@ -868,15 +874,31 @@ export function assignGroupToBreedingZone(
   return { ok: true, state: nextState };
 }
 
+export interface ClearBreedingZoneOptions {
+  /**
+   * Si es `true` (por defecto), descarta los huevos en incubación de la zona y la libera al instante.
+   * Si es `false` y quedan huevos en incubación en esta zona, devuelve los Pokémon al PC pero conserva
+   * la zona reservada (`groupId`, objetos y objetivos) hasta que eclosionen.
+   */
+  discardEggs?: boolean;
+}
+
 export function clearBreedingZone(
   state: SaveState,
   habitatId: HabitatId,
   zoneId: string,
+  options?: ClearBreedingZoneOptions,
 ): ActionResult<SaveState> {
   const zone = findBreedingZone(state, habitatId, zoneId);
   if (!zone) {
     return { ok: false, error: 'Zona de Cría no encontrada.' };
   }
+
+  const discardEggs = options?.discardEggs ?? true;
+  const hasZoneEggs = state.eggs.some(
+    (egg) => egg.source === 'breeding' && egg.breedingZoneId === zoneId,
+  );
+  const keepZoneForEggs = !discardEggs && hasZoneEggs;
 
   const returnedUids = new Set([...zone.breederUids, ...zone.queueUids]);
   const nextPokemon = state.pokemon.map((p) => {
@@ -891,21 +913,27 @@ export function clearBreedingZone(
     return copy;
   });
 
+  const nextEggs =
+    discardEggs && hasZoneEggs
+      ? state.eggs.filter((egg) => !(egg.source === 'breeding' && egg.breedingZoneId === zoneId))
+      : state.eggs;
+
   const nextState = updateHabitatZone(
     {
       ...state,
       pokemon: nextPokemon,
+      eggs: nextEggs,
     },
     habitatId,
     zoneId,
     (z) => ({
       ...z,
-      groupId: null,
-      targetNature: null,
-      targetAbility: null,
-      equippedEvolutionItemId: null,
-      equippedSpecialItemId: null,
-      equippedItemId: null,
+      groupId: keepZoneForEggs ? z.groupId : null,
+      targetNature: keepZoneForEggs ? (z.targetNature ?? null) : null,
+      targetAbility: keepZoneForEggs ? (z.targetAbility ?? null) : null,
+      equippedEvolutionItemId: keepZoneForEggs ? z.equippedEvolutionItemId : null,
+      equippedSpecialItemId: keepZoneForEggs ? z.equippedSpecialItemId : null,
+      equippedItemId: keepZoneForEggs ? z.equippedItemId : null,
       breederUids: [],
       queueUids: [],
       breedingProgress: 0,
@@ -2147,10 +2175,8 @@ export function evaluateBreedingZoneStatus(
     });
 
   const effectiveSettings = resolveEffectiveZoneSettings(state, habitatId, zone).settings;
-  // Pausas: incubadoras llenas en el hábitat o cola de esta zona llena
-  const habitat = state.habitats[habitatId];
-  const habitatEggsCount = getHabitatBreedingEggs(state, habitatId).length;
-  const incubatorCap = habitat ? getHabitatIncubatorCount(habitat) : INITIAL_INCUBATORS_PER_HABITAT;
+  // Pausas: 2 incubadoras fijas de esta Zona de Cría llenas o rancho lleno
+  const zoneEggsCount = getBreedingZoneEggs(state, zone.id).length;
   const untouchableCount = queue.filter((m) => m.isShiny && !effectiveSettings.autoReleaseShinies).length;
   const waitingEvoCount = queue.filter((m) => {
     if (m.isShiny && !effectiveSettings.autoReleaseShinies) return false;
@@ -2179,7 +2205,7 @@ export function evaluateBreedingZoneStatus(
     ) {
       pauseReason = 'waiting_evolution';
     } else if (
-      habitatEggsCount >= incubatorCap &&
+      zoneEggsCount >= INCUBATORS_PER_BREEDING_ZONE &&
       (zone.breedingProgress ?? 0) >= requiredSecondsForEgg
     ) {
       pauseReason = 'incubators_full';
