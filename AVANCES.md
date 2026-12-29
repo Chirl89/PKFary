@@ -2047,3 +2047,19 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 75 queda cerrado y fusionado en `main` en `v0.76.0` (`eslint` 0/0, `vitest` 21 suites / 163 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 76.0** (`pasos/paso_76.md`).
+
+
+---
+
+## [v0.77.0] - Paso 76.0: Hábitats Progresivos — Cierre `Nv. 1` (`18/18`) y Arranque `Nv. 2` (`8/18`)
+* **Fecha:** 2026-12-29
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Generados 1 a 1 en estilo Pokémon HeartGold/SoulSilver en modo solo-artefactos (sin bloquear Git, con temporizador de `15 min` ante `HTTP 503` y temporizador único ajustado al tiempo exacto de renovación ante `HTTP 429` sin reintentos intermedios), recortados a `768×384` WebP con Pillow e integrados con máscaras conexas `24×12` calibradas visualmente **11 nuevos mapas progresivos**:
+  - **Cierre completo de `Nv. 1` (`14/18 → 18/18`, `384×192`, `minLevel: 1, maxLevel: 1`):** `siniestro_lv1.webp` (*Claro Sombrío*, `75,7 KB`), `acero_lv1.webp` (*Pozo Férreo*, `81,2 KB`), `hada_lv1.webp` (*Claro Encantado*, `117,7 KB`) y `dragon_lv1.webp` (*Atrio del Dragón*, `63,6 KB`).
+  - **Arranque de `Nv. 2` (`1/18 → 8/18`, `416×208`, `minLevel: 2, maxLevel: 2`):** `bicho_lv2.webp` (*Senda de los Insectos*, `91,6 KB`), `planta_lv2.webp` (*Arboleda Esmeralda*, `89,8 KB`), `agua_lv2.webp` (*Cala Cristalina*, `73,9 KB`), `normal_lv2.webp` (*Pradera Serena*, `85,9 KB`), `volador_lv2.webp` (*Mirador de la Brisa*, `67,4 KB`), `veneno_lv2.webp` (*Ciénaga Carmesí*, `74,4 KB`) y `tierra_lv2.webp` (*Cañón Ocre*, `72,7 KB`).
+- Actualizada la matriz de progreso y la política de temporizador `HTTP 429` en `docs/GUIA_LOTES_ARTE_HABITATS.md`, y blindada en `tests/data/habitatAssets.test.ts` la cobertura `18/18` de `Nv. 1` y la monotonía estricta `lv1 < lv2 < base` (y `lv1 < lv2 < t1 < base` en `planta`).
+
+### 2. Resultado Operativo
+- El Paso 76 queda cerrado y fusionado en `main` en `v0.77.0` (`eslint` 0/0, `vitest` 21 suites / 163 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 77.0** (`pasos/paso_77.md`).
