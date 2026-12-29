@@ -1915,3 +1915,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 70 queda cerrado y fusionado en `main` en `v0.71.0` (`eslint` 0/0, `vitest` 20 suites / 153 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 71.0** (`pasos/paso_71.md`).
+
+
+
+---
+
+## [v0.72.0] - Paso 71.0: Catálogo Oficial PokéAPI (Tipos y Habilidades WikiDex ES)
+* **Fecha:** 2026-12-29
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Sustituidos los **tipos** y **habilidades** heredados del ROM-hack *Pokémon ChirlGold* en `src/data/species.json` por los datos oficiales **Gen 9 en español de España (WikiDex ES)** desde **PokéAPI** para las **`1.052/1.052` especies** (incluidas las `27` formas regionales congeladas `10000..10026`), mediante un script ETL reproducible sin scraping HTML.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Script ETL (`scripts/sync-pokeapi-types-abilities.mjs`):**
+  - Descarga directa de los CSV oficiales de PokéAPI (`pokemon.csv`, `pokemon_species.csv`, `pokemon_types.csv`, `pokemon_abilities.csv`, `abilities.csv`, `ability_names.csv` y `type_names.csv`), con modo `--dry-run` y validación estricta `1.052/1.052` + verificación cruzada de los 18 tipos y del National Dex ID (`0` errores, `0` avisos de cruce y `0` habilidades sin traducción ES).
+  - Mapeo explícito de las `27` formas regionales `10000..10026` (`REGIONAL_POKEAPI_IDENTIFIER_BY_ID`) y resolución de formas por defecto vía `pokemon_species.csv` → `pokemon.csv` (`is_default === '1'`).
+  - Actualización exclusiva de `types` (**47 especies** corregidas a oficial Gen 9, p. ej. *Blastoise*, *Ninetales*, *Parasect*, *Venomoth*, *Ponyta/Rapidash*, *Magmar*, *Meganium*, *Typhlosion*, *Feraligatr*) y `abilities` (**665 especies** actualizadas en orden slot 1 → slot 2 → oculta sin abreviaturas NDS, recuperando además `Coránima` para `#851 Magearna`), con saneamiento temporal de `bestAbilities` hasta su retirada en el Paso 72.0.
+- **Tests (`tests/speciesCatalog.test.ts`, `tests/engine/breedingEngine.test.ts`, `tests/engine/pokemonFactoryAndHabitats.test.ts`):**
+  - Añadido test integral del Paso 71.0 verificando `1.052/1.052` especies (`1–2` tipos válidos sin duplicados, `1–3` habilidades oficiales no vacías sin duplicados, `bestAbilities ⊆ abilities` y muestras oficiales) y actualizados los 2 literales heredados de ChirlGold (`Caterpie` oculta `Fuga` y `#851 Magearna` con `Coránima`).
+
+### 3. Resultado Operativo
+- El Paso 71 queda cerrado y fusionado en `main` en `v0.72.0` (`eslint` 0/0, `vitest` 20 suites / 154 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 72.0** (`pasos/paso_72.md`).

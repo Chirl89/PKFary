@@ -261,7 +261,7 @@ describe('BreedingEngine: genética Gen 9 (3/5 IVs, Nat 20/20/60, Hab 40/40/20),
 
   it('hereda habilidad 40/40/20 mapeando slots entre etapa final y base, y 40/60 con Ditto', () => {
     const rng = createSeededRng(9001);
-    const caterpie = getSpeciesById(10)!; // ['Polvo Escudo', 'Cromolente']
+    const caterpie = getSpeciesById(10)!; // ['Polvo Escudo', 'Fuga'] (oficial Gen 9)
     // Butterfree (#12) tiene ['Ojo Compuesto', 'Cromolente'] -> slot 0 mapea a 'Polvo Escudo'
     const bfSlot0M = createPokemonInstance(
       { speciesId: 12, gender: 'M', ability: 'Ojo Compuesto' },
@@ -276,12 +276,12 @@ describe('BreedingEngine: genética Gen 9 (3/5 IVs, Nat 20/20/60, Hab 40/40/20),
     const samples = 4000;
 
     // 1. Ambos padres con slot 0 ('Ojo Compuesto' -> 'Polvo Escudo'):
-    // 80 % heredado + 10 % (mitad del 20 % aleatorio) = ~90 % 'Polvo Escudo', ~10 % 'Cromolente'
+    // 80 % heredado + 10 % (mitad del 20 % aleatorio) = ~90 % 'Polvo Escudo', ~10 % 'Fuga'
     let unlockedHiddenCount = 0;
     for (let i = 0; i < samples; i += 1) {
       const ab = inheritAbility(bfSlot0M, bfSlot0F, caterpie, rng);
       expect(caterpie.abilities).toContain(ab);
-      if (ab === 'Cromolente') {
+      if (ab === 'Fuga') {
         unlockedHiddenCount += 1;
       }
     }
@@ -290,7 +290,7 @@ describe('BreedingEngine: genética Gen 9 (3/5 IVs, Nat 20/20/60, Hab 40/40/20),
     expect(unlockedRate).toBeLessThan(0.13);
 
     // 2. Pareja con Ditto (Opción B: 40 % padre especie / 60 % aleatoria pura):
-    // En 2 habilidades: 40 % + 30 % = ~70 % 'Polvo Escudo', ~30 % 'Cromolente' (simétrico A/B)
+    // En 2 habilidades: 40 % + 30 % = ~70 % 'Polvo Escudo', ~30 % 'Fuga' (simétrico A/B)
     for (const [pA, pB] of [
       [bfSlot0M, ditto],
       [ditto, bfSlot0M],
@@ -299,7 +299,7 @@ describe('BreedingEngine: genética Gen 9 (3/5 IVs, Nat 20/20/60, Hab 40/40/20),
       for (let i = 0; i < samples; i += 1) {
         const ab = inheritAbility(pA, pB, caterpie, rng);
         expect(caterpie.abilities).toContain(ab);
-        if (ab === 'Cromolente') {
+        if (ab === 'Fuga') {
           otherCount += 1;
         }
       }

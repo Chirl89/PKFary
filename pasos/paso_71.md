@@ -1,9 +1,9 @@
-# Paso 71.0 — Hábitats Progresivos `Nv. 1` (Lote 2: Agua, Normal, Volador, Veneno, Tierra, Roca)
+# Paso 71.0 — Catálogo Oficial PokéAPI (Tipos y Habilidades WikiDex ES)
 
-* **Estado:** Pendiente (listo para debate con Carlos con `siguiente paso` y ejecución en rama `paso-71` tras `"procede"`)
-* **Rama prevista:** `paso-71` (desde `main` `v0.71.0`)
-* **Nivel de Complejidad:** Media (lote visual SoulSilver + calibración de hasta 6 máscaras conexas `24×12` + tests Vitest)
-* **Modelo de IA Sugerido:** **Gemini 4 Neon** + subagente `image-generator`
+* **Estado:** Implementado y congelado (`v0.72.0`, integrado en `main`)
+* **Rama ejecutada:** `paso-71` (fusionada en `main` y eliminada)
+* **Nivel de Complejidad:** Media-Alta (script ETL reproducible contra PokéAPI sobre `1.052` especies + formas regionales `10000..10026`, normalización de nombres oficiales en español de España, remapeo de habilidades y verificación integral de tests)
+* **Modelo de IA Sugerido:** **Gemini 4 Neon**
 
 ---
 
@@ -11,21 +11,26 @@
 
 ### Contexto
 PKFary está en `v0.71.0` (`main`, `eslint` 0/0, `vitest` 20 suites / 153 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
-En el **Paso 69.0** quedó fijada en `PLAN_DE_ACCION.md` la **regla oficial `18 × 10`** idéntica a `fuego` para todos los hábitats (`Nv. 1` `384×192` → `Nv. 10` `768×384`), se integraron `public/habitats/bicho_lv1.webp` (*Rincón de los Insectos*, `48` casillas) y `public/habitats/planta_lv1.webp` (*Claro Esmeralda*, `42` casillas) y se recolocó `planta_t1.webp` a `Nv. 4` (`512×256`, *Senda Esmeralda*). Actualmente están hechos **`3/18`** mapas `Nv. 1` (`fuego`, `bicho`, `planta`), quedando **15 pendientes**.
+Hasta ahora `src/data/species.json` (`1.052` especies, incluidas las `27` formas regionales congeladas en IDs `10000..10026` en `scripts/regional-id-map.json`) obtenía sus **tipos** y **habilidades** desde el ROM-hack *Pokémon ChirlGold* (`scripts/extract-chirlgold.mjs`), que incluye buffs/tipos modificados y habilidades no oficiales o recortadas.
 
-En el **Paso 70.0** se implementó el Resumen de Expedición + *Repetir zona*, badges tácticos (`Comiendo`/`Enfadado`) en `CaptureScene`, equipado en 1 clic de piedra evolutiva faltante en `BreedingZoneDetail`, limpieza de filtros redundantes en `PcHubView` y eliminación de los módulos muertos del Paso 11 (`GardenView`, `gardenEngine`, `recipes`, `eggShopEngine`).
+Carlos ha aprobado una nueva secuencia de 3 pasos prioritarios antes de retomar los lotes de arte `Nv. 1` (ahora Pasos 74.0 y 75.0):
+- **Paso 71.0 (este paso):** Sustituir **tipos** y **habilidades** en `src/data/species.json` por los datos oficiales **Gen 9 en español de España** (equivalentes 1:1 a **WikiDex**) usando **PokéAPI** como fuente estructurada reproducible.
+- **Paso 72.0:** Retirar `bestNatures`/`bestAbilities` globales fijos, añadir selector estratégico de Naturaleza/Habilidad objetivo en cada Zona de Cría y fijar `⭐ Perfecto` global = `6×31 IVs`.
+- **Paso 73.0:** Cría universal (excepto 19 bebés que evolucionan por tiempo escalado por `growthTier` + `Campana Alivio`) y bloqueo por mayor región desbloqueada.
 
-### Objetivo del Paso 71.0
-Generar 1 a 1 con `image-generator` (exigiendo *"Generate ONE single image (do NOT run a second refinement generation)"*, sin reintentos ante `503`/`429`, usando `public/habitats/fuego_lv1.webp` como referencia de escala/composición compacta y `public/habitats/<tipo>.webp` como referencia de paleta/bioma), recortar a `768×384` WebP (`10–180 KB`) con Pillow, calibrar las máscaras conexas `24×12` (`40–65` casillas caminables, estrictamente menores que la máscara base) apoyándose en un overlay de rejilla `24×12` en `scratch/`, e integrar en `src/data/habitatCollisions.ts` (`minLevel: 1, maxLevel: 1`, `canvasWidth: 384, canvasHeight: 192`) los **6 siguientes hábitats `Nv. 1`**:
-1. `agua_lv1.webp` — *Charca Cristalina* (base: *Lago Cristalino*)
-2. `normal_lv1.webp` — *Claro Sereno* (base: *Pradera Serena*)
-3. `volador_lv1.webp` — *Risco del Viento* (base: *Mirador del Viento*)
-4. `veneno_lv1.webp` — *Charco Carmesí* (base: *Pantano Carmesí*)
-5. `tierra_lv1.webp` — *Rincón Ocre* (base: *Cañón Ocre*)
-6. `roca_lv1.webp` — *Gruta Fósil* (base: *Cantera Fósil*)
+### Decisiones Acordadas con Carlos
+1. **Fuente de datos:** Usar **PokéAPI** (tipos y habilidades oficiales Gen 9, incluyendo habilidad oculta, con nombres oficiales en español de España equivalentes a WikiDex), sin scraping HTML frágil.
+2. **Partidas existentes:** Carlos indicó que no hace falta complicar el motor por compatibilidad retroactiva de partidas antiguas (incluso acepta borrado limpio), aunque conviene mantener `remapAbilityForEvolution` y remapeo limpio de slots de habilidad sin romper `saveVersion: 2`.
+3. **Alcance estricto del Paso 71.0:**
+   - Crear un script ETL reproducible (p. ej. `scripts/sync-pokeapi-types-abilities.mjs`) que:
+     - Mapee las `1.052` especies de `src/data/species.json` (incluyendo las `27` formas regionales `10000..10026` y slugs especiales como `nidoran-f`, `nidoran-m`, `basculin-white-striped`, Paradoja, etc.) contra PokéAPI.
+     - Actualice únicamente `types` (en español oficial válido dentro de los 18 tipos de `HabitatType`) y `abilities` (en orden oficial slot 1, slot 2, oculta, sin duplicados y en español oficial WikiDex).
+     - Conserve intactos `id`, `rawId`, `isRegionalForm`, `name`, `slug`, `stats`, `evolvesTo`, `baseStageId`, `isFinalStage`, `isLegendary`, `isDitto`, `hasGender`, `growthTier`.
+     - Actualice `bestAbilities` de forma temporal/consistente (solo para que no queden habilidades inexistentes antes del Paso 72.0, donde se retirarán `bestNatures`/`bestAbilities` fijos globales).
+   - Verificar que todas las funciones de remapeo de habilidades (`remapAbilityForEvolution`, `mapParentAbilityToChild`), el catálogo `speciesCatalog.ts`, las `72` zonas de `expeditions.ts` (que derivan sus tipos de `species.json`) y las reglas de hábitat/evolución siguen 100 % coherentes.
+   - NO implementar todavía el selector manual de Naturaleza/Habilidad (Paso 72.0) ni los cambios de cría/bebés/bloqueo regional (Paso 73.0).
 
 ### Reglas y Validación
-- No cambiar `saveVersion: 2` ni lógica de motor.
-- Si salta `HTTP 503`/`429` en medio del lote, no reintentar; integrar limpiamente los ya generados y pasar los restantes al Paso 72.0.
-- Actualizar `tests/data/habitatAssets.test.ts` validando cada nuevo `lv1` (`384×192`, `lv1 < base`, conectividad BFS, dimensiones `768×384`, SHA-256 único y `getHabitatDisplayName`).
+- Verificar que las `1.052/1.052` especies tienen `1–2` tipos válidos (de los 18 de PKFary) y `1–3` habilidades no vacías en español oficial sin textos en inglés ni duplicados.
+- Revisar y actualizar los tests Vitest que dependan de tipos/habilidades concretos de ChirlGold que hayan cambiado al oficial (ej. especies con tipo o habilidad distinta en Gen 9).
 - Validar al cierre con `npm.cmd run lint`, `npx.cmd vitest run --no-file-parallelism` y `npm.cmd run build`.

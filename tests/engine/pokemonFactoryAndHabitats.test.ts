@@ -1114,7 +1114,8 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(getSpeciesById(130)?.bestAbilities).toEqual(['Intimidación']);
     expect(getSpeciesById(248)?.bestAbilities).toEqual(['Chorro Arena']);
 
-    // Especie sin habilidades definidas (#851 Magearna)
-    expect(getSpeciesById(851)?.bestAbilities).toEqual([]);
+    // #851 Magearna ahora dispone de su habilidad oficial Gen 9 ('Coránima') desde PokéAPI
+    expect(getSpeciesById(851)?.abilities).toEqual(['Coránima']);
+    expect(getSpeciesById(851)?.bestAbilities).toEqual(['Coránima']);
   });
 });

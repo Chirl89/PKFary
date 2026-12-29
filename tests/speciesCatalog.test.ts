@@ -131,4 +131,43 @@ describe('Catálogo ChirlGold (species.json) y 18 Hábitats', () => {
     expect(getSpeciesById(822)?.isLegendary).toBe(true);
     expect(getSpeciesById(1066)?.isLegendary).toBe(true);
   });
+
+  it('sincroniza tipos y habilidades oficiales Gen 9 WikiDex ES desde PokéAPI para las 1.052 especies (Paso 71)', () => {
+    const validTypes = new Set<string>(POKEMON_TYPES);
+
+    for (const species of SPECIES_LIST) {
+      // 1-2 tipos oficiales válidos sin duplicados
+      expect(species.types.length).toBeGreaterThanOrEqual(1);
+      expect(species.types.length).toBeLessThanOrEqual(2);
+      expect(new Set(species.types).size).toBe(species.types.length);
+      for (const t of species.types) {
+        expect(validTypes.has(t)).toBe(true);
+      }
+
+      // 1-3 habilidades oficiales en español no vacías ni duplicadas
+      expect(species.abilities.length).toBeGreaterThanOrEqual(1);
+      expect(species.abilities.length).toBeLessThanOrEqual(3);
+      expect(new Set(species.abilities).size).toBe(species.abilities.length);
+      for (const ab of species.abilities) {
+        expect(ab.trim().length).toBeGreaterThan(0);
+      }
+
+      // Consistencia temporal de bestAbilities hasta Paso 72
+      expect(species.bestAbilities.length).toBeGreaterThanOrEqual(1);
+      for (const best of species.bestAbilities) {
+        expect(species.abilities).toContain(best);
+      }
+    }
+
+    // Muestras representativas corregidas respecto a ChirlGold
+    expect(getSpeciesById(9)?.types).toEqual(['Agua']); // Blastoise
+    expect(getSpeciesById(9)?.abilities).toEqual(['Torrente', 'Cura Lluvia']);
+    expect(getSpeciesById(10)?.abilities).toEqual(['Polvo Escudo', 'Fuga']); // Caterpie
+    expect(getSpeciesById(38)?.types).toEqual(['Fuego']); // Ninetales
+    expect(getSpeciesById(851)?.abilities).toEqual(['Coránima']); // Magearna
+    expect(getSpeciesById(10000)?.types).toEqual(['Eléctrico', 'Psíquico']); // Raichu de Alola
+    expect(getSpeciesById(10000)?.abilities).toEqual(['Cola Surf']);
+    expect(getSpeciesById(10020)?.types).toEqual(['Agua']); // Basculin Raya Blanca
+    expect(getSpeciesById(10020)?.abilities).toEqual(['Cobardía', 'Adaptable', 'Rompemoldes']);
+  });
 });
