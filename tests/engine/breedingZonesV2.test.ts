@@ -54,13 +54,13 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(getHabitatBreedingZones(state.habitats.planta)).toHaveLength(1);
     expect(getHabitatIncubatorCount(state.habitats.planta)).toBe(2);
 
-    // En Nv. 1 puede comprar hasta 2 Zonas de Cría (2.500 ₽)
+    // En Nv. 1 puede comprar hasta 2 Zonas de Cría (4.000 ₽ con 2 incubadoras fijas incluidas)
     const buyZone1 = buyHabitatBreedingZone(state, 'planta');
     expect(buyZone1.ok).toBe(true);
     if (!buyZone1.ok) return;
     state = buyZone1.state;
     expect(getHabitatBreedingZones(state.habitats.planta)).toHaveLength(2);
-    expect(state.money).toBe(97_500);
+    expect(state.money).toBe(96_000);
 
     // Una 3.ª Zona de Cría en Nv. 1 debe rechazarse por límite de nivel
     const buyZoneOverCap = buyHabitatBreedingZone(state, 'planta');
@@ -412,7 +412,7 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
           source: 'breeding',
           isLegendary: false,
           habitatId: 'bicho',
-          breedingZoneId: 'other-zone',
+          breedingZoneId: 'bicho-zone-1',
         },
         {
           uid: 'egg-full-2',
@@ -427,7 +427,7 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
           source: 'breeding',
           isLegendary: false,
           habitatId: 'bicho',
-          breedingZoneId: 'other-zone',
+          breedingZoneId: 'bicho-zone-1',
         },
       ],
     };
@@ -459,9 +459,12 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(st2.phase).toBe('paused');
     expect(st2.pauseReason).toBe('incubators_full');
 
-    // 3) Al liberarse una incubadora, deposita el huevo listo en el siguiente tick sin esperar otro ciclo
-    const freedState: SaveState = { ...t2.state, eggs: [] };
-    const t3 = processBreedingTick(freedState, 1, rng);
+    // 3) Huevos de otra Zona de Cría del mismo hábitat NO bloquean las 2 incubadoras propias de esta zona
+    const otherZoneEggsState: SaveState = {
+      ...t2.state,
+      eggs: t2.state.eggs.map((e) => ({ ...e, breedingZoneId: 'bicho-zone-2' })),
+    };
+    const t3 = processBreedingTick(otherZoneEggsState, 1, rng);
     expect(t3.eggsCreated).toHaveLength(1);
 
     // 4) Con Ditto e incubadoras llenas: gesta hasta el 100 % (fullCycleSeconds) sin consolidar afinidad y pausa al 100 %
@@ -929,5 +932,73 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     }
     // Idempotente en una segunda pasada
     expect(trimBreedingZoneQueuesToCap(trimmed)).toBe(trimmed);
+  });
+
+  it('Paso 75.0: clearBreedingZone permite mantener la zona con sus huevos (discardEggs: false) o vaciar y descartarlos (discardEggs: true)', () => {
+    const rng = createSeededRng(7501);
+    const male = createPokemonInstance({ uid: 'bf_m_75', speciesId: 12, level: 20, gender: 'M', location: 'pc' }, rng);
+    const female = createPokemonInstance({ uid: 'bf_f_75', speciesId: 12, level: 20, gender: 'F', location: 'pc' }, rng);
+    let state: SaveState = {
+      ...createInitialSaveState('bicho'),
+      pokemon: [male, female],
+    };
+    const zoneId = getHabitatBreedingZones(state.habitats.bicho)[0].id;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, male.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, female.uid, 'breeder') as { ok: true; state: SaveState }).state;
+
+    // Añadimos 1 huevo en incubación en esta zona y 1 en otra zona
+    state = {
+      ...state,
+      eggs: [
+        {
+          uid: 'egg-z1',
+          speciesId: 10,
+          ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
+          nature: 'Seria',
+          ability: 'Polvo Escudo',
+          gender: 'M',
+          isShiny: false,
+          ticksRemaining: 300,
+          totalTicks: 300,
+          source: 'breeding',
+          isLegendary: false,
+          habitatId: 'bicho',
+          breedingZoneId: zoneId,
+        },
+        {
+          uid: 'egg-z2',
+          speciesId: 10,
+          ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
+          nature: 'Seria',
+          ability: 'Polvo Escudo',
+          gender: 'F',
+          isShiny: false,
+          ticksRemaining: 300,
+          totalTicks: 300,
+          source: 'breeding',
+          isLegendary: false,
+          habitatId: 'bicho',
+          breedingZoneId: 'bicho-zone-2',
+        },
+      ],
+    };
+
+    // 1) discardEggs: false -> devuelve Pokémon al PC pero mantiene groupId y el huevo de la zona
+    const keepRes = clearBreedingZone(state, 'bicho', zoneId, { discardEggs: false });
+    expect(keepRes.ok).toBe(true);
+    if (!keepRes.ok) return;
+    const keptZone = findBreedingZone(keepRes.state, 'bicho', zoneId)!;
+    expect(keptZone.groupId).toBe(12);
+    expect(keptZone.breederUids).toHaveLength(0);
+    expect(keepRes.state.eggs.map((e) => e.uid)).toEqual(['egg-z1', 'egg-z2']);
+
+    // 2) discardEggs: true (defecto) -> descarta solo los huevos de esta zona y libera groupId: null
+    const discardRes = clearBreedingZone(state, 'bicho', zoneId, { discardEggs: true });
+    expect(discardRes.ok).toBe(true);
+    if (!discardRes.ok) return;
+    const clearedZone = findBreedingZone(discardRes.state, 'bicho', zoneId)!;
+    expect(clearedZone.groupId).toBeNull();
+    expect(clearedZone.breederUids).toHaveLength(0);
+    expect(discardRes.state.eggs.map((e) => e.uid)).toEqual(['egg-z2']);
   });
 });

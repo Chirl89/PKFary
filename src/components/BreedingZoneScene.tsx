@@ -2,8 +2,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import followerMeta from '../data/followerMeta.json';
 import { hasIllustratedHabitatMap } from '../data/habitatCollisions';
 import { getSpeciesById } from '../data/speciesCatalog';
-import { MAX_BACKLOG_PER_GROUP } from '../engine/constants';
-import type { HabitatConfig, PokemonInstance } from '../types';
+import {
+  INCUBATORS_PER_BREEDING_ZONE,
+  MAX_BACKLOG_PER_GROUP,
+} from '../engine/constants';
+import type { Egg, HabitatConfig, PokemonInstance, PokemonType } from '../types';
 import {
   getOrLoadBreedingBackdrop,
   getOrLoadFollowerSprite,
@@ -73,6 +76,170 @@ function nextRand(w: PenWalker): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+/** Paleta compacta por tipo para el huevo pixel-art dentro de las 2 incubadoras del Rancho. */
+const MINI_EGG_COLORS: Readonly<Record<PokemonType, { light: string; base: string; dark: string; spot: string }>> = {
+  Normal: { light: '#fbf8f0', base: '#e5dfc9', dark: '#a89f85', spot: '#9ca3af' },
+  Fuego: { light: '#fed7aa', base: '#f97316', dark: '#b43c0c', spot: '#facc15' },
+  Agua: { light: '#bae6fd', base: '#38bdf8', dark: '#0369a1', spot: '#2563eb' },
+  Planta: { light: '#bbf7d0', base: '#4ade80', dark: '#15803d', spot: '#a3e635' },
+  Eléctrico: { light: '#fef9c3', base: '#facc15', dark: '#a16207', spot: '#f97316' },
+  Hielo: { light: '#f0f9ff', base: '#bae6fd', dark: '#0284c7', spot: '#38bdf8' },
+  Lucha: { light: '#fca5a5', base: '#dc2626', dark: '#7f1d1d', spot: '#f59e0b' },
+  Veneno: { light: '#e9d5ff', base: '#a855f7', dark: '#581c87', spot: '#ec4899' },
+  Tierra: { light: '#fde68a', base: '#d97706', dark: '#78350f', spot: '#a16207' },
+  Volador: { light: '#eff6ff', base: '#93c5fd', dark: '#4f46e5', spot: '#60a5fa' },
+  Psíquico: { light: '#fbcfe8', base: '#f472b6', dark: '#9d174d', spot: '#a855f7' },
+  Bicho: { light: '#ecfccb', base: '#84cc16', dark: '#3f6212', spot: '#22c55e' },
+  Roca: { light: '#f5f5f4', base: '#a8a29e', dark: '#57534e', spot: '#d97706' },
+  Fantasma: { light: '#ddd6fe', base: '#7c3aed', dark: '#3b0764', spot: '#c084fc' },
+  Dragón: { light: '#c7d2fe', base: '#6366f1', dark: '#312e81', spot: '#f43f5e' },
+  Siniestro: { light: '#cbd5e1', base: '#475569', dark: '#0f172a', spot: '#f59e0b' },
+  Acero: { light: '#f1f5f9', base: '#94a3b8', dark: '#475569', spot: '#38bdf8' },
+  Hada: { light: '#fce7f3', base: '#f9a8d4', dark: '#be185d', spot: '#fde047' },
+};
+
+/**
+ * Rectángulo reservado para las 2 incubadoras en la esquina superior derecha del Rancho
+ * (los Pokémon del Rancho no spawnean ni caminan sobre estos 2 cuadros).
+ */
+function getIncubatorExclusionRect(bounds: {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}) {
+  return {
+    minX: bounds.maxX - 46,
+    maxY: bounds.minY + 8,
+  };
+}
+
+function samplePenPoint(
+  rng: PenWalker,
+  bounds: { minX: number; maxX: number; minY: number; maxY: number },
+  pen: 'breeder' | 'queue',
+): { x: number; y: number } {
+  const excl = pen === 'queue' ? getIncubatorExclusionRect(bounds) : null;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const x = bounds.minX + nextRand(rng) * Math.max(8, bounds.maxX - bounds.minX);
+    const y = bounds.minY + nextRand(rng) * Math.max(8, bounds.maxY - bounds.minY);
+    if (!excl || x < excl.minX || y > excl.maxY) {
+      return { x, y };
+    }
+  }
+  // Fallback garantizado fuera de la esquina reservada
+  return {
+    x: bounds.minX + nextRand(rng) * Math.max(8, (excl?.minX ?? bounds.maxX) - bounds.minX),
+    y: bounds.minY + nextRand(rng) * Math.max(8, bounds.maxY - bounds.minY),
+  };
+}
+
+/** Dibuja una incubadora pixel-art HGSS (20×24 px) centrada horizontalmente en `cx` con base en `baseY`. */
+function drawPixelIncubator(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  baseY: number,
+  egg: Egg | null,
+  fallbackType: PokemonType,
+  nowMs: number,
+  slotIdx: number,
+) {
+  const x = Math.round(cx - 10);
+  const y = Math.round(baseY - 22);
+
+  // Sombra suave bajo la incubadora
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.fillRect(x + 2, baseY - 1, 16, 3);
+
+  // Cúpula trasera (interior oscuro si vacía, brillo tenue índigo si llena)
+  ctx.fillStyle = egg ? 'rgba(99, 102, 241, 0.24)' : 'rgba(15, 23, 42, 0.36)';
+  ctx.fillRect(x + 3, y + 3, 14, 14);
+  ctx.fillRect(x + 5, y + 1, 10, 2);
+
+  // Cojín interior de la base
+  ctx.fillStyle = egg ? '#312e81' : '#334155';
+  ctx.fillRect(x + 4, y + 15, 12, 2);
+
+  // Huevo pixel-art (10×12 px) si la incubadora está ocupada (sin tiempo ni texto)
+  if (egg) {
+    const sp = getSpeciesById(egg.speciesId);
+    const primaryType = sp?.types[0] ?? fallbackType;
+    const secondaryType = sp?.types[1] ?? null;
+    const pal = MINI_EGG_COLORS[primaryType] ?? MINI_EGG_COLORS.Normal;
+    const spotColor = secondaryType
+      ? (MINI_EGG_COLORS[secondaryType]?.base ?? pal.spot)
+      : pal.spot;
+
+    // Leve balanceo sutil alterno para dar vida a la incubadora ocupada
+    const wobble = Math.sin(nowMs / 700 + slotIdx * 2.1) > 0.85 ? 1 : 0;
+    const ex = x + 5 + wobble;
+    const ey = y + 5;
+
+    // Contorno del huevo
+    ctx.fillStyle = '#1e1b2e';
+    ctx.fillRect(ex + 3, ey, 4, 1);
+    ctx.fillRect(ex + 2, ey + 1, 6, 1);
+    ctx.fillRect(ex + 1, ey + 2, 8, 2);
+    ctx.fillRect(ex, ey + 4, 10, 5);
+    ctx.fillRect(ex + 1, ey + 9, 8, 2);
+    ctx.fillRect(ex + 2, ey + 11, 6, 1);
+
+    // Cuerpo base
+    ctx.fillStyle = pal.base;
+    ctx.fillRect(ex + 3, ey + 1, 4, 1);
+    ctx.fillRect(ex + 2, ey + 2, 6, 2);
+    ctx.fillRect(ex + 1, ey + 4, 8, 5);
+    ctx.fillRect(ex + 2, ey + 9, 6, 2);
+
+    // Sombra inferior derecha
+    ctx.fillStyle = pal.dark;
+    ctx.fillRect(ex + 6, ey + 5, 3, 4);
+    ctx.fillRect(ex + 3, ey + 9, 5, 2);
+
+    // Luz superior izquierda + brillo especular
+    ctx.fillStyle = pal.light;
+    ctx.fillRect(ex + 2, ey + 3, 3, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ex + 3, ey + 3, 1, 2);
+
+    // Manchas características del huevo
+    ctx.fillStyle = spotColor;
+    ctx.fillRect(ex + 5, ey + 4, 2, 2);
+    ctx.fillRect(ex + 2, ey + 7, 2, 2);
+  }
+
+  // Contorno metálico superior de la cúpula de cristal
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(x + 5, y, 10, 1);
+  ctx.fillRect(x + 3, y + 1, 2, 1);
+  ctx.fillRect(x + 15, y + 1, 2, 1);
+  ctx.fillRect(x + 2, y + 2, 1, 14);
+  ctx.fillRect(x + 17, y + 2, 1, 14);
+
+  // Reflejo de cristal (izquierda)
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.55)';
+  ctx.fillRect(x + 4, y + 3, 1, 5);
+  ctx.fillRect(x + 5, y + 2, 2, 1);
+
+  // Pedestal metálico HGSS
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(x + 1, y + 16, 18, 6);
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(x + 2, y + 17, 16, 2);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(x + 2, y + 19, 16, 2);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(x + 3, y + 17, 14, 1);
+
+  // LED de estado en el centro del pedestal (verde brillante = llena, gris apagado = vacía)
+  ctx.fillStyle = egg ? '#4ade80' : '#334155';
+  ctx.fillRect(x + 9, y + 18, 2, 2);
+  if (egg) {
+    ctx.fillStyle = '#bbf7d0';
+    ctx.fillRect(x + 9, y + 18, 1, 1);
+  }
+}
+
 function createWalker(
   habitatId: HabitatConfig['id'],
   mon: PokemonInstance,
@@ -83,8 +250,7 @@ function createWalker(
   const bounds = getBreedingPenBounds(habitatId, pen);
   const seed = hashSeed(`${mon.uid}:${pen}:${index}`);
   const rng = { rngState: seed } as PenWalker;
-  const x = bounds.minX + nextRand(rng) * Math.max(8, bounds.maxX - bounds.minX);
-  const y = bounds.minY + nextRand(rng) * Math.max(8, bounds.maxY - bounds.minY);
+  const { x, y } = samplePenPoint(rng, bounds, pen);
   const dirs: Direction[] = ['down', 'left', 'right', 'up'];
   return {
     uid: mon.uid,
@@ -162,6 +328,7 @@ interface BreedingZoneSceneProps {
   habitat: HabitatConfig;
   breeders: readonly PokemonInstance[];
   queue: readonly PokemonInstance[];
+  eggs?: readonly Egg[];
   hasAffinity?: boolean;
 }
 
@@ -169,10 +336,16 @@ export function BreedingZoneScene({
   habitat,
   breeders,
   queue,
+  eggs = [],
   hasAffinity = false,
 }: BreedingZoneSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const walkersRef = useRef<PenWalker[]>([]);
+  const eggsRef = useRef<readonly Egg[]>(eggs);
+
+  useEffect(() => {
+    eggsRef.current = eggs;
+  }, [eggs]);
 
   const visibleEntries = useMemo(
     () => [
@@ -257,10 +430,7 @@ export function BreedingZoneScene({
         if (w.state === 'idle') {
           if (w.timer >= w.duration) {
             const bounds = getBreedingPenBounds(habitat.id, w.pen);
-            const targetX =
-              bounds.minX + nextRand(w) * Math.max(8, bounds.maxX - bounds.minX);
-            const targetY =
-              bounds.minY + nextRand(w) * Math.max(8, bounds.maxY - bounds.minY);
+            const { x: targetX, y: targetY } = samplePenPoint(w, bounds, w.pen);
             const dx = targetX - w.x;
             const dy = targetY - w.y;
             const dist = Math.hypot(dx, dy);
@@ -298,8 +468,33 @@ export function BreedingZoneScene({
         }
       }
 
+      const queueBounds = getBreedingPenBounds(habitat.id, 'queue');
+      const incBaseY = queueBounds.minY - 8;
+      const incCenters = [queueBounds.maxX - 22, queueBounds.maxX + 2];
+      const currentEggs = eggsRef.current;
+
       const sorted = [...walkers].sort((a, b) => a.y - b.y);
+      let incubatorsDrawn = false;
+      const drawIncubators = () => {
+        if (incubatorsDrawn) return;
+        incubatorsDrawn = true;
+        for (let idx = 0; idx < INCUBATORS_PER_BREEDING_ZONE; idx += 1) {
+          drawPixelIncubator(
+            ctx,
+            incCenters[idx],
+            incBaseY,
+            currentEggs[idx] ?? null,
+            habitat.type,
+            now,
+            idx,
+          );
+        }
+      };
+
       for (const w of sorted) {
+        if (!incubatorsDrawn && w.y >= incBaseY) {
+          drawIncubators();
+        }
         const sprite = getOrLoadFollowerSprite(w.speciesId, w.slug, w.isShiny);
 
         // Sombra suave bajo el Pokémon
@@ -351,6 +546,7 @@ export function BreedingZoneScene({
           ctx.fillRect(Math.round(w.x + 9), Math.round(w.y - 24), 3, 3);
         }
       }
+      drawIncubators();
 
       drawAffinityHearts(ctx, now, hasAffinity, theme.affinityParticle, nestCenterX);
 
@@ -384,7 +580,7 @@ export function BreedingZoneScene({
       staticCanvas.width = 0;
       staticCanvas.height = 0;
     };
-  }, [habitat.id, hasAffinity]);
+  }, [habitat.id, habitat.type, hasAffinity]);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-inner">

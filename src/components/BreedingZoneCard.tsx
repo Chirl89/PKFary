@@ -117,18 +117,6 @@ export function BreedingZoneCard({
         className: 'bg-sky-500/15 text-sky-200',
       };
     }
-    if (st.phase === 'affinity') {
-      return {
-        label: `💗 Afinidad ${st.affinityStage}/3`,
-        className: 'bg-pink-500/15 text-pink-200',
-      };
-    }
-    if (st.phase === 'breeding') {
-      return {
-        label: st.affinityEstablished ? '❤️ Cría rápida' : '🥚 Criando',
-        className: 'bg-emerald-500/15 text-emerald-200',
-      };
-    }
     return null;
   })();
 
