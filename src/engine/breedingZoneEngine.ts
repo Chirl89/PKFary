@@ -2133,11 +2133,17 @@ export function evaluateBreedingZoneStatus(
     return sp && !sp.isFinalStage;
   }).length;
 
+  const groupSpecies = getSpeciesById(zone.groupId);
+  const fullCycleSeconds = groupSpecies
+    ? BREEDING_CYCLE_SECONDS[getLineGrowthTier(groupSpecies.id)]
+    : BREEDING_CYCLE_SECONDS.normal;
+  const affinityDuration = fullCycleSeconds * BREEDING_AFFINITY_RATIO;
+  const breedingDuration = fullCycleSeconds * BREEDING_PRODUCTION_RATIO;
+  const requiredSecondsForEgg = affinityEstablished ? breedingDuration : fullCycleSeconds;
+
   let pauseReason: BreedingZonePauseReason = null;
   if (hasValidPair) {
-    if (habitatEggsCount >= incubatorCap) {
-      pauseReason = 'incubators_full';
-    } else if (!effectiveSettings.autoRelease && queue.length >= MAX_BACKLOG_PER_GROUP) {
+    if (!effectiveSettings.autoRelease && queue.length >= MAX_BACKLOG_PER_GROUP) {
       pauseReason = 'backlog_full';
     } else if (effectiveSettings.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) {
       pauseReason = 'untouchables_full';
@@ -2148,15 +2154,13 @@ export function evaluateBreedingZoneStatus(
       waitingEvoCount > 0
     ) {
       pauseReason = 'waiting_evolution';
+    } else if (
+      habitatEggsCount >= incubatorCap &&
+      (zone.breedingProgress ?? 0) >= requiredSecondsForEgg
+    ) {
+      pauseReason = 'incubators_full';
     }
   }
-
-  const groupSpecies = getSpeciesById(zone.groupId);
-  const fullCycleSeconds = groupSpecies
-    ? BREEDING_CYCLE_SECONDS[getLineGrowthTier(groupSpecies.id)]
-    : BREEDING_CYCLE_SECONDS.normal;
-  const affinityDuration = fullCycleSeconds * BREEDING_AFFINITY_RATIO;
-  const breedingDuration = fullCycleSeconds * BREEDING_PRODUCTION_RATIO;
 
   let phase: BreedingZonePhase = 'idle';
   let affinityStage: 0 | 1 | 2 | 3 = affinityEstablished ? 3 : 0;
@@ -2958,5 +2962,62 @@ export function assignFamilyToBreedingZone(
       sentToHabitat,
       keptInPc,
     },
+  };
+}
+
+/**
+ * Migración idempotente: si alguna Zona de Cría tiene más Pokémon en su Rancho (`queueUids`)
+ * que `MAX_BACKLOG_PER_GROUP` (4), devuelve automáticamente los excedentes al PC sin pérdida.
+ */
+export function trimBreedingZoneQueuesToCap(state: SaveState): SaveState {
+  const overflowUids = new Set<string>();
+  let changed = false;
+
+  const nextHabitats = { ...state.habitats };
+  for (const hId of Object.keys(state.habitats) as HabitatId[]) {
+    const hState = state.habitats[hId];
+    const zones = hState.breedingZones;
+    if (!zones || zones.length === 0) continue;
+
+    let habitatChanged = false;
+    const nextZones = zones.map((zone) => {
+      if (zone.queueUids.length <= MAX_BACKLOG_PER_GROUP) return zone;
+      habitatChanged = true;
+      const kept = zone.queueUids.slice(0, MAX_BACKLOG_PER_GROUP);
+      for (const uid of zone.queueUids.slice(MAX_BACKLOG_PER_GROUP)) {
+        overflowUids.add(uid);
+      }
+      return {
+        ...zone,
+        queueUids: kept,
+      };
+    });
+
+    if (habitatChanged) {
+      changed = true;
+      nextHabitats[hId] = {
+        ...hState,
+        breedingZones: nextZones,
+      };
+    }
+  }
+
+  if (!changed) return state;
+
+  const nextPokemon = state.pokemon.map((mon) => {
+    if (!overflowUids.has(mon.uid)) return mon;
+    return {
+      ...mon,
+      location: 'pc' as const,
+      habitatId: null,
+      breedingZoneId: null,
+      pendingAutoRelease: false,
+    };
+  });
+
+  return {
+    ...state,
+    habitats: nextHabitats,
+    pokemon: nextPokemon,
   };
 }

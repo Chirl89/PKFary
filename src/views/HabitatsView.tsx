@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getHabitatDisplayName, HABITATS, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
@@ -44,6 +44,9 @@ interface HabitatsViewProps {
   state: SaveState;
   economy: SafariEconomySnapshot;
   store: GameStore;
+  initialHabitatId?: HabitatId | null;
+  returnToHabitatSignal?: number;
+  onSelectHabitatChange?: (habitatId: HabitatId) => void;
   hasActiveExpedition: boolean;
   onStartMateSearch: (zoneId: string, options: StartExpeditionOptions) => boolean;
   onGoToActiveExpedition: () => void;
@@ -54,6 +57,9 @@ export function HabitatsView({
   state,
   economy,
   store,
+  initialHabitatId,
+  returnToHabitatSignal = 0,
+  onSelectHabitatChange,
   hasActiveExpedition,
   onStartMateSearch,
   onGoToActiveExpedition,
@@ -63,7 +69,10 @@ export function HabitatsView({
   const unlockedOrderIds = useMemo(() => getOrderedUnlockedHabitatIds(state), [state]);
 
   const [selectedHabitatId, setSelectedHabitatId] = useState<HabitatId>(
-    () => getOrderedUnlockedHabitatIds(state)[0] ?? HABITATS[0].id,
+    () =>
+      (initialHabitatId && HABITAT_MAP[initialHabitatId] ? initialHabitatId : null) ??
+      getOrderedUnlockedHabitatIds(state)[0] ??
+      HABITATS[0].id,
   );
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
   const [habitatSubView, setHabitatSubView] = useState<'safari' | 'breeding'>('safari');
@@ -72,6 +81,16 @@ export function HabitatsView({
   const [activeModal, setActiveModal] = useState<
     'upgrade' | 'occupancy' | 'variety' | 'specials' | 'captures' | 'incubators' | null
   >(null);
+  const lastReturnSignalRef = useRef(returnToHabitatSignal);
+
+  useEffect(() => {
+    if (returnToHabitatSignal === lastReturnSignalRef.current) return;
+    lastReturnSignalRef.current = returnToHabitatSignal;
+    setHabitatSubView('safari');
+    setActiveModal(null);
+    setIsMobileDropdownOpen(false);
+    setIsReordering(false);
+  }, [returnToHabitatSignal]);
 
   const canReorder = unlockedOrderIds.length >= 2;
   const reorderingActive = isReordering && canReorder;
@@ -97,6 +116,7 @@ export function HabitatsView({
       const firstUnlocked = unlockedOrderIds[0];
       if (firstUnlocked) {
         setSelectedHabitatId(firstUnlocked);
+        onSelectHabitatChange?.(firstUnlocked);
       }
     }
   };
@@ -130,6 +150,7 @@ export function HabitatsView({
 
   const handleSelectHabitat = (id: HabitatId) => {
     setSelectedHabitatId(id);
+    onSelectHabitatChange?.(id);
     setActiveModal(null);
     setHabitatSubView('safari');
   };
@@ -247,8 +268,12 @@ export function HabitatsView({
 
   return (
     <section className="space-y-2.5 lg:grid lg:grid-cols-[296px_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
-      {/* Selector de hábitats: barra rápida + rejilla 3×6 en móvil/tablet y panel lateral 2×9 en PC */}
-      <aside className="space-y-2 lg:hgss-plate lg:sticky lg:top-4 lg:p-3">
+      {/* Selector de hábitats: barra rápida + rejilla 3×6 en móvil/tablet (solo en vista hábitat) y panel lateral 2×9 en PC */}
+      <aside
+        className={`space-y-2 lg:hgss-plate lg:sticky lg:top-4 lg:p-3 ${
+          habitatSubView !== 'safari' ? 'hidden lg:block' : ''
+        }`}
+      >
         <div className="hidden items-center justify-between gap-2 lg:flex">
           <div>
             <h2 className="hgss-pixel-shadow text-sm font-extrabold text-white">

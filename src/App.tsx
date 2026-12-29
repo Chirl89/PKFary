@@ -59,6 +59,8 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newGameModalOpen, setNewGameModalOpen] = useState(false);
   const [habitatViewResetKey, setHabitatViewResetKey] = useState(0);
+  const [lastVisitedHabitatId, setLastVisitedHabitatId] = useState<HabitatId | null>(null);
+  const [habitatReturnSignal, setHabitatReturnSignal] = useState(0);
   const [pendingBreedingTarget, setPendingBreedingTarget] = useState<{
     habitatId: HabitatId;
     zoneId: string;
@@ -114,7 +116,12 @@ export function App() {
   ]);
 
   const selectMainTab = useCallback((tab: MainTab) => {
-    setActiveTab(tab);
+    setActiveTab((prev) => {
+      if (tab === 'habitats' && prev === 'habitats') {
+        setHabitatReturnSignal((n) => n + 1);
+      }
+      return tab;
+    });
     if (tab !== 'breeding') {
       setLastNonBreedingTab(tab);
     }
@@ -447,6 +454,9 @@ export function App() {
               state={state}
               economy={economy}
               store={store}
+              initialHabitatId={lastVisitedHabitatId}
+              returnToHabitatSignal={habitatReturnSignal}
+              onSelectHabitatChange={setLastVisitedHabitatId}
               hasActiveExpedition={activeExpedition !== null}
               onStartMateSearch={handleStartMateSearch}
               onGoToActiveExpedition={handleGoToActiveExpedition}

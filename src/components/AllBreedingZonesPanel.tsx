@@ -132,7 +132,7 @@ export function AllBreedingZonesPanel({
   };
 
   const renderOccupiedGrid = (entries: GlobalBreedingZoneEntry[]) => (
-    <div className="grid gap-2.5 sm:grid-cols-2">
+    <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
       {entries.map((entry) => (
         <BreedingZoneCard
           key={`${entry.habitatId}:${entry.zone.id}`}
@@ -153,36 +153,36 @@ export function AllBreedingZonesPanel({
     filter === 'all' && emptyEntries.length > 6 && !showAllEmptyInAllView;
 
   return (
-    <div className="space-y-3 sm:space-y-4">
-      {/* Cabecera de Vista Global */}
-      <div className="hgss-plate space-y-2.5 p-3 sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="hgss-pixel-shadow text-sm font-extrabold text-white">
-              Todas las Zonas de Cría ({orderedEntries.length})
-            </h2>
-            <p className="text-[11px] text-slate-400">
-              ⚠️ {attentionEntries.length} con atención · {activeEntries.length} activas ·{' '}
-              {inactiveEntries.length} sin criar · {emptyEntries.length} vacías
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+    <div className="space-y-3">
+      {/* Cabecera compacta de Vista Global */}
+      <div className="hgss-plate space-y-2 p-2.5 sm:p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="hgss-pixel-shadow truncate text-sm font-extrabold text-white">
+            Zonas de Cría ({orderedEntries.length})
+          </h2>
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
+              aria-label="Ajustes globales de cría"
+              title="Ajustes globales de cría"
               onClick={() => setGlobalSettingsOpen((prev) => !prev)}
-              className={`hgss-btn min-h-9 px-3 text-xs font-bold ${
+              className={`hgss-btn flex h-9 w-9 items-center justify-center text-sm font-bold sm:w-auto sm:px-3 sm:text-xs ${
                 globalSettingsOpen ? 'hgss-btn-safari' : 'hgss-btn-steel'
               }`}
             >
-              ⚙️ Ajustes globales
+              <span>⚙️</span>
+              <span className="ml-1 hidden sm:inline">Ajustes globales</span>
             </button>
             {onBackToHabitat && (
               <button
                 type="button"
+                aria-label="Volver al hábitat"
+                title="Volver al hábitat"
                 onClick={onBackToHabitat}
-                className="hgss-btn hgss-btn-steel min-h-9 px-3 text-xs font-bold"
+                className="hgss-btn hgss-btn-steel flex h-9 w-9 items-center justify-center text-sm font-bold sm:w-auto sm:px-3 sm:text-xs"
               >
-                ← Volver al hábitat
+                <span>←</span>
+                <span className="ml-1 hidden sm:inline">Volver</span>
               </button>
             )}
           </div>
@@ -297,7 +297,7 @@ export function AllBreedingZonesPanel({
                 )}
               </div>
               {!shouldCollapseEmpty && (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
                   {emptyEntries.map(renderEmptyCompactCard)}
                 </div>
               )}
@@ -349,7 +349,7 @@ export function AllBreedingZonesPanel({
               Todas tus zonas de cría están ocupadas.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
               {emptyEntries.map(renderEmptyCompactCard)}
             </div>
           )}

@@ -38,6 +38,7 @@ import {
   STARTER_INITIAL_LEVEL,
   startExpedition,
   syncHabitatCapacitiesToCurve,
+  trimBreedingZoneQueuesToCap,
   unlockHabitat,
   updateBreedingZoneOptions,
   updateBreedingZoneTargets,
@@ -310,9 +311,11 @@ export class GameStore {
 
     if (loaded) {
       this.bootLoadedUpdatedAt = loaded.updatedAt;
-      const migrated = migrateEconomyScaleToCurrent(
-        syncHabitatCapacitiesToCurve(
-          migrateSpeciesConfigsToFinalStage(loaded),
+      const migrated = trimBreedingZoneQueuesToCap(
+        migrateEconomyScaleToCurrent(
+          syncHabitatCapacitiesToCurve(
+            migrateSpeciesConfigsToFinalStage(loaded),
+          ),
         ),
       );
       initialState = migrated;
@@ -1183,9 +1186,11 @@ export class GameStore {
       return result;
     }
 
-    const nextState: SaveState = migrateEconomyScaleToCurrent(
-      syncHabitatCapacitiesToCurve(
-        migrateSpeciesConfigsToFinalStage(result.state),
+    const nextState: SaveState = trimBreedingZoneQueuesToCap(
+      migrateEconomyScaleToCurrent(
+        syncHabitatCapacitiesToCurve(
+          migrateSpeciesConfigsToFinalStage(result.state),
+        ),
       ),
     );
     this.repository.save(nextState);
@@ -1288,9 +1293,11 @@ export class GameStore {
   };
 
   replaceStateFromCloud = (remoteState: SaveState): void => {
-    let nextState: SaveState = migrateEconomyScaleToCurrent(
-      syncHabitatCapacitiesToCurve(
-        migrateSpeciesConfigsToFinalStage(remoteState),
+    let nextState: SaveState = trimBreedingZoneQueuesToCap(
+      migrateEconomyScaleToCurrent(
+        syncHabitatCapacitiesToCurve(
+          migrateSpeciesConfigsToFinalStage(remoteState),
+        ),
       ),
     );
     let offlineSummary: OfflineSummary | null = null;

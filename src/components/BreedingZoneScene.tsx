@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import followerMeta from '../data/followerMeta.json';
 import { hasIllustratedHabitatMap } from '../data/habitatCollisions';
 import { getSpeciesById } from '../data/speciesCatalog';
+import { MAX_BACKLOG_PER_GROUP } from '../engine/constants';
 import type { HabitatConfig, PokemonInstance } from '../types';
 import {
   getOrLoadBreedingBackdrop,
@@ -22,11 +23,9 @@ import {
  * Canvas compacto y diegético (480×160, proporción 3:1) para la Zona de Cría:
  * - Fondo estático pre-renderizado una sola vez en canvas auxiliar (terreno SoulSilver 1:1,
  *   nido temático por bioma en el cuarto izquierdo, separador temático y props en la zona de cola).
- * - Cero textos dentro del canvas; partículas pixel-art diferencian Afinidad vs. Cría activa.
+ * - Cero textos dentro del canvas; corazones pixel-art visibles únicamente cuando la pareja tiene afinidad consolidada.
  */
 type Direction = 'up' | 'down' | 'left' | 'right';
-
-export type BreedingVisualPhase = 'affinity' | 'breeding' | 'paused' | 'idle';
 
 const DIR_FRAME_BASE: Readonly<Record<Direction, number>> = {
   up: 0,
@@ -122,41 +121,25 @@ function drawPixelHeart(ctx: CanvasRenderingContext2D, x: number, y: number, col
   ctx.fillRect(rx + 3, ry + 5, 1, 1);
 }
 
-/** Destello/estrella pixel-art 5×5 */
-function drawPixelSparkle(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
-  const rx = Math.round(x);
-  const ry = Math.round(y);
-  ctx.fillStyle = color;
-  ctx.fillRect(rx + 2, ry, 1, 5);
-  ctx.fillRect(rx, ry + 2, 5, 1);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(rx + 2, ry + 2, 1, 1);
-}
-
 const PARTICLE_SLOTS: ReadonlyArray<{ xOffset: number; phaseOffset: number; sway: number }> = [
   { xOffset: -24, phaseOffset: 0.0, sway: 4 },
   { xOffset: 0, phaseOffset: 0.33, sway: -3 },
   { xOffset: 22, phaseOffset: 0.66, sway: 3 },
-  { xOffset: -12, phaseOffset: 0.5, sway: -4 },
 ];
 
-function drawBreedingParticles(
+function drawAffinityHearts(
   ctx: CanvasRenderingContext2D,
   nowMs: number,
-  phase: BreedingVisualPhase,
-  affinityColor: string,
-  breedingColor: string,
+  hasAffinity: boolean,
+  heartColor: string,
   nestCenterX: number,
 ) {
-  if (phase !== 'affinity' && phase !== 'breeding') return;
+  if (!hasAffinity) return;
 
-  const isBreeding = phase === 'breeding';
-  const count = isBreeding ? 4 : 3;
-  const cycleSec = isBreeding ? 2.6 : 3.4;
-  const tBase = nowMs / 1000 / cycleSec;
+  const tBase = nowMs / 1000 / 3.0;
 
   ctx.save();
-  for (let i = 0; i < count; i += 1) {
+  for (let i = 0; i < PARTICLE_SLOTS.length; i += 1) {
     const slot = PARTICLE_SLOTS[i];
     const progress = (tBase + slot.phaseOffset) % 1;
     const alpha =
@@ -165,16 +148,12 @@ function drawBreedingParticles(
         : progress > 0.72
           ? (1 - progress) / 0.28
           : 1;
-    ctx.globalAlpha = Math.max(0, Math.min(0.9, alpha * (isBreeding ? 0.9 : 0.78)));
+    ctx.globalAlpha = Math.max(0, Math.min(0.9, alpha * 0.88));
 
     const x = nestCenterX + slot.xOffset + Math.sin(progress * Math.PI * 2) * slot.sway;
     const y = 76 - progress * 44;
 
-    if (isBreeding && i % 2 === 1) {
-      drawPixelSparkle(ctx, x, y, breedingColor);
-    } else {
-      drawPixelHeart(ctx, x, y, isBreeding ? breedingColor : affinityColor);
-    }
+    drawPixelHeart(ctx, x, y, heartColor);
   }
   ctx.restore();
 }
@@ -183,27 +162,22 @@ interface BreedingZoneSceneProps {
   habitat: HabitatConfig;
   breeders: readonly PokemonInstance[];
   queue: readonly PokemonInstance[];
-  isBreedingActive: boolean;
-  breedingPhase?: BreedingVisualPhase;
+  hasAffinity?: boolean;
 }
 
 export function BreedingZoneScene({
   habitat,
   breeders,
   queue,
-  isBreedingActive,
-  breedingPhase,
+  hasAffinity = false,
 }: BreedingZoneSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const walkersRef = useRef<PenWalker[]>([]);
 
-  const effectivePhase: BreedingVisualPhase =
-    breedingPhase ?? (isBreedingActive ? 'breeding' : 'idle');
-
   const visibleEntries = useMemo(
     () => [
       ...breeders.slice(0, 2).map((mon, idx) => ({ mon, pen: 'breeder' as const, idx })),
-      ...queue.slice(0, 5).map((mon, idx) => ({ mon, pen: 'queue' as const, idx })),
+      ...queue.slice(0, MAX_BACKLOG_PER_GROUP).map((mon, idx) => ({ mon, pen: 'queue' as const, idx })),
     ],
     [breeders, queue],
   );
@@ -378,14 +352,7 @@ export function BreedingZoneScene({
         }
       }
 
-      drawBreedingParticles(
-        ctx,
-        now,
-        effectivePhase,
-        theme.affinityParticle,
-        theme.breedingParticle,
-        nestCenterX,
-      );
+      drawAffinityHearts(ctx, now, hasAffinity, theme.affinityParticle, nestCenterX);
 
       rafId = window.requestAnimationFrame(frame);
     };
@@ -417,7 +384,7 @@ export function BreedingZoneScene({
       staticCanvas.width = 0;
       staticCanvas.height = 0;
     };
-  }, [habitat.id, effectivePhase]);
+  }, [habitat.id, hasAffinity]);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-inner">
