@@ -3,7 +3,8 @@ import { getAbilityDescription } from '../data/abilities';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById, type BreedingShopItem } from '../data/items';
 import { formatNatureWithEffect, getNatureShortLabel } from '../data/natures';
-import { getSpeciesById } from '../data/speciesCatalog';
+import { isEffectiveFinalStage } from '../data/regions';
+import { getSpeciesById, isBabySpecies } from '../data/speciesCatalog';
 import {
   comparePokemonQualityForZoneDesc,
   evaluateBreedingTargetMatch,
@@ -541,7 +542,7 @@ export function BreedingZoneDetail({
 
     const sp = getSpeciesById(mon.speciesId);
     if (!sp) return null;
-    const isGrowing = !sp.isFinalStage && !sp.isDitto;
+    const isGrowing = isBabySpecies(sp.id);
     const targetMatch = evaluateBreedingTargetMatch(mon, zoneTargets);
     const monEvoPreview = getZoneEvolutionPreview(
       mon.speciesId,
@@ -1084,7 +1085,7 @@ export function BreedingZoneDetail({
                   {(upgrade ||
                     exposureWarning ||
                     mon.pendingAutoRelease ||
-                    (!canEnterHabitat && !sp.isFinalStage) ||
+                    (!canEnterHabitat && !isEffectiveFinalStage(sp.id, state.discoveredSpeciesIds)) ||
                     queueEvoPreview) && (
                     <div className="flex flex-wrap items-center gap-1 pt-0.5">
                       {exposureWarning && (
@@ -1100,7 +1101,7 @@ export function BreedingZoneDetail({
                           ⏳ Hábitat
                         </span>
                       )}
-                      {!canEnterHabitat && !sp.isFinalStage && (
+                      {!canEnterHabitat && !isEffectiveFinalStage(sp.id, state.discoveredSpeciesIds) && (
                         <span className="rounded bg-indigo-500/20 px-1 py-0.5 text-[8px] text-indigo-200">
                           ⏳ Evo
                         </span>

@@ -1,6 +1,11 @@
 import { HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById } from '../data/items';
-import { getSpeciesRegionId, type RegionId } from '../data/regions';
+import {
+  getSpeciesRegionId,
+  isEffectiveFinalStage,
+  isSpeciesRegionUnlocked,
+  type RegionId,
+} from '../data/regions';
 import {
   BURMY_SPECIES_ID,
   CLAMPERL_SPECIES_ID,
@@ -13,6 +18,7 @@ import {
   HITMONLEE_SPECIES_ID,
   HITMONTOP_SPECIES_ID,
   HUNTAIL_SPECIES_ID,
+  isBabySpecies,
   isUnbranchedPreEvoGroup,
   LUNALA_SPECIES_ID,
   MOTHIM_SPECIES_ID,
@@ -32,6 +38,7 @@ import type {
   Species,
 } from '../types';
 import {
+  BABY_GROWTH_SECONDS,
   BREEDING_XP_RATE_FACTOR,
   HABITAT_EVOLUTION_RULES,
   ITEM_EVOLUTION_RULES,
@@ -39,6 +46,7 @@ import {
   LUCKY_EGG_XP_MULTIPLIER,
   MAX_LEVEL,
   PC_XP_RATE_FACTOR,
+  SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER,
   type ActionResult,
   type ItemEvolutionRuleEntry,
 } from './constants';
@@ -84,12 +92,26 @@ export function getSecondsForNextLevel(
   return 40 * tierMult * (1 + Math.pow(safeLevel, 1.35) * 0.06 + highLevelExtra);
 }
 
-export function getAvailableEvolutions(pokemon: PokemonInstance): EvolutionOption[] {
+/** Devuelve el tiempo (segundos) requerido para que un Pokémon bebé evolucione automáticamente. */
+export function getBabyGrowthRequiredSeconds(speciesId: number): number {
+  return BABY_GROWTH_SECONDS[getLineGrowthTier(speciesId)];
+}
+
+export function getAvailableEvolutions(
+  pokemon: PokemonInstance,
+  discoveredSpeciesIds?: readonly number[],
+): EvolutionOption[] {
   const species = getSpeciesById(pokemon.speciesId);
   if (!species || species.evolvesTo.length === 0) {
     return [];
   }
-  return species.evolvesTo.filter((evo) => pokemon.level >= evo.level);
+  return species.evolvesTo.filter((evo) => {
+    if (pokemon.level < evo.level) return false;
+    if (discoveredSpeciesIds && !isSpeciesRegionUnlocked(evo.id, discoveredSpeciesIds)) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /**
@@ -145,6 +167,9 @@ export function applyEvolutionToInstance(
     ability: nextAbility,
     pendingEvolution: false,
   };
+  if (nextInstance.babyGrowthProgress !== undefined) {
+    delete nextInstance.babyGrowthProgress;
+  }
 
   // Si ya alcanzó una etapa final, alcanzó la rama heredada o divergió a otra rama
   // desde la que ya no es alcanzable, limpiamos el marcador `inheritedBranchId`.
@@ -209,7 +234,7 @@ export function chooseEvolutionBranch(
     return { ok: false, error: `Pokémon no encontrado: ${pokemonUid}.` };
   }
 
-  const available = getAvailableEvolutions(pokemon);
+  const available = getAvailableEvolutions(pokemon, state.discoveredSpeciesIds);
   const validOption = available.find((evo) => evo.id === targetSpeciesId);
   if (!validOption) {
     return {
@@ -355,11 +380,29 @@ export function getSpeciesEvolutionGuide(
 
   const habitatRules = HABITAT_EVOLUTION_RULES[speciesId];
   const itemRules = ITEM_EVOLUTION_RULES[speciesId];
+  const unlockedEvolvesTo = species.evolvesTo.filter((evo) =>
+    isSpeciesRegionUnlocked(evo.id, discoveredSpeciesIds),
+  );
+  const babyTimeMinutes = isBabySpecies(speciesId)
+    ? Math.round(getBabyGrowthRequiredSeconds(speciesId) / 60)
+    : null;
 
-  return species.evolvesTo.map((evo) => {
+  return unlockedEvolvesTo.map((evo) => {
     const targetSpecies = getSpeciesById(evo.id);
     const targetName = targetSpecies?.name ?? `#${evo.id}`;
     const isRevealed = revealedSet.has(evo.id);
+
+    // 0. Bebé que evoluciona por tiempo (congelado en Nv. 1)
+    if (babyTimeMinutes !== null && speciesId !== TYROGUE_SPECIES_ID) {
+      return {
+        targetSpeciesId: evo.id,
+        targetName,
+        isRevealed,
+        minLevel: 1,
+        methodKind: 'time',
+        methodLabel: `Tiempo (${babyTimeMinutes} min)`,
+      };
+    }
 
     // 1. ¿Evolución por objeto equipado en Zona de Cría (opcionalmente + hábitat/género)?
     if (itemRules) {
@@ -430,14 +473,15 @@ export function getSpeciesEvolutionGuide(
     }
 
     if (speciesId === TYROGUE_SPECIES_ID) {
+      const tyrogueTimeLabel = `Tiempo (${babyTimeMinutes ?? 15} min)`;
       if (evo.id === HITMONCHAN_SPECIES_ID) {
         return {
           targetSpeciesId: evo.id,
           targetName,
           isRevealed,
-          minLevel: evo.level,
+          minLevel: 1,
           methodKind: 'gender_random',
-          methodLabel: `♂ (80 %) · Nv. ${evo.level}`,
+          methodLabel: `♂ (80 %) · ${tyrogueTimeLabel}`,
         };
       }
       if (evo.id === HITMONLEE_SPECIES_ID) {
@@ -445,9 +489,9 @@ export function getSpeciesEvolutionGuide(
           targetSpeciesId: evo.id,
           targetName,
           isRevealed,
-          minLevel: evo.level,
+          minLevel: 1,
           methodKind: 'gender_random',
-          methodLabel: `♀ (80 %) · Nv. ${evo.level}`,
+          methodLabel: `♀ (80 %) · ${tyrogueTimeLabel}`,
         };
       }
       if (evo.id === HITMONTOP_SPECIES_ID) {
@@ -455,9 +499,9 @@ export function getSpeciesEvolutionGuide(
           targetSpeciesId: evo.id,
           targetName,
           isRevealed,
-          minLevel: evo.level,
+          minLevel: 1,
           methodKind: 'gender_random',
-          methodLabel: `♂/♀ (20 %) · Nv. ${evo.level}`,
+          methodLabel: `♂/♀ (20 %) · ${tyrogueTimeLabel}`,
         };
       }
     }
@@ -516,7 +560,7 @@ export function processLevelingAndEvolutionTick(
 
   /**
    * Comprueba una única evolución por objeto evolutivo equipado (inmediata sin exigir
-   * subida de nivel, siempre que el Pokémon cumpla el nivel mínimo del objeto).
+   * subida de nivel, siempre que el Pokémon cumpla el nivel mínimo del objeto y su región esté desbloqueada).
    */
   const trySingleItemEvolution = (
     mon: PokemonInstance,
@@ -525,7 +569,7 @@ export function processLevelingAndEvolutionTick(
     const currSpecies = getSpeciesById(mon.speciesId);
     if (!currSpecies) return { pokemon: mon, evolved: false, blockedByItem: false };
 
-    const available = getAvailableEvolutions(mon);
+    const available = getAvailableEvolutions(mon, discoveredSpeciesIds);
     if (available.length === 0) return { pokemon: mon, evolved: false, blockedByItem: false };
 
     const itemEvoTarget = getItemEvolutionTarget(
@@ -534,6 +578,7 @@ export function processLevelingAndEvolutionTick(
       mon.gender,
       mon.habitatId,
       itemEvolutionRules,
+      discoveredSpeciesIds,
     );
     if (itemEvoTarget === null) {
       return { pokemon: mon, evolved: false, blockedByItem: false };
@@ -567,7 +612,7 @@ export function processLevelingAndEvolutionTick(
     const currSpecies = getSpeciesById(mon.speciesId);
     if (!currSpecies) return mon;
 
-    const available = getAvailableEvolutions(mon);
+    const available = getAvailableEvolutions(mon, discoveredSpeciesIds);
     if (available.length === 0) return mon;
 
     // Prioridad 1: Objeto evolutivo equipado (si aplica, evoluciona o bloquea la rama por defecto)
@@ -654,7 +699,11 @@ export function processLevelingAndEvolutionTick(
     }
 
     // Prioridad 3: Evolución determinada por el entorno del hábitat (Eevee, formas regionales, Nincada, Wurmple)
-    const habitatEvoTarget = getHabitatEvolutionTarget(currSpecies.id, mon.habitatId);
+    const habitatEvoTarget = getHabitatEvolutionTarget(
+      currSpecies.id,
+      mon.habitatId,
+      discoveredSpeciesIds,
+    );
     if (habitatEvoTarget !== null) {
       if (available.some((evo) => evo.id === habitatEvoTarget)) {
         const fromId = mon.speciesId;
@@ -691,6 +740,7 @@ export function processLevelingAndEvolutionTick(
     );
 
     const defaultCandidates = currSpecies.evolvesTo.filter((evo) => {
+      if (!isSpeciesRegionUnlocked(evo.id, discoveredSpeciesIds)) return false;
       if (itemGatedTargetIds.has(evo.id)) return false;
       if (habitatGatedTargetIds.has(evo.id)) return false;
       const targetSp = getSpeciesById(evo.id);
@@ -778,6 +828,70 @@ export function processLevelingAndEvolutionTick(
         : undefined;
     const equippedEvolutionItemId = getZoneEquippedEvolutionItemId(pokemonZone);
     const equippedSpecialItemId = getZoneEquippedSpecialItemId(pokemonZone);
+
+    // 0. Los 19 Pokémon bebé permanecen congelados en Nv. 1 (sin XP normal) y evolucionan
+    //    automáticamente tras acumular tiempo en Hábitat / Zona de Cría / Rancho (pausado en PC),
+    //    acelerable ×1,5 con Campana Alivio equipada en la Zona de Cría.
+    if (isBabySpecies(current.speciesId)) {
+      if (current.location === 'pc') {
+        return current;
+      }
+      const speedMultiplier =
+        equippedSpecialItemId === 'campana_alivio' ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER : 1;
+      const requiredSec = getBabyGrowthRequiredSeconds(current.speciesId);
+      const nextProgress = (current.babyGrowthProgress ?? 0) + dtSeconds * speedMultiplier;
+
+      if (nextProgress >= requiredSec) {
+        const unlockedTargets = species.evolvesTo.filter((evo) =>
+          isSpeciesRegionUnlocked(evo.id, discoveredSpeciesIds),
+        );
+        let targetId: number | null = null;
+        if (current.speciesId === TYROGUE_SPECIES_ID) {
+          const hitmontopUnlocked = unlockedTargets.some((e) => e.id === HITMONTOP_SPECIES_ID);
+          if (current.gender === 'M') {
+            targetId =
+              hitmontopUnlocked && rng.next() >= 0.8
+                ? HITMONTOP_SPECIES_ID
+                : HITMONCHAN_SPECIES_ID;
+          } else {
+            targetId =
+              hitmontopUnlocked && rng.next() >= 0.8
+                ? HITMONTOP_SPECIES_ID
+                : HITMONLEE_SPECIES_ID;
+          }
+          if (!unlockedTargets.some((e) => e.id === targetId)) {
+            targetId = unlockedTargets[0]?.id ?? null;
+          }
+        } else if (unlockedTargets.length > 0) {
+          targetId = unlockedTargets[0].id;
+        }
+
+        if (targetId !== null) {
+          const fromId = current.speciesId;
+          const evolvedMon = applyEvolutionToInstance(current, targetId);
+          evolvedRecords.push({
+            uid: evolvedMon.uid,
+            fromSpeciesId: fromId,
+            toSpeciesId: targetId,
+          });
+          discoveredSpeciesIds = registerDiscoveredSpecies(discoveredSpeciesIds, targetId);
+          anyChanged = true;
+          return evolvedMon;
+        }
+        // Si ninguna evolución estuviera desbloqueada, congelar al tope sin desbordar
+        if ((current.babyGrowthProgress ?? 0) !== requiredSec) {
+          anyChanged = true;
+          return { ...current, babyGrowthProgress: requiredSec };
+        }
+        return current;
+      }
+
+      if (nextProgress !== (current.babyGrowthProgress ?? 0)) {
+        anyChanged = true;
+        return { ...current, babyGrowthProgress: nextProgress };
+      }
+      return current;
+    }
 
     const baseXpRateFactor =
       current.location === 'pc'
@@ -923,7 +1037,7 @@ export function processLevelingAndEvolutionTick(
           }
         } else if (
           (afterCheck.location === 'pc' || afterCheck.location === 'evaluation') &&
-          getSpeciesById(afterCheck.speciesId)?.isFinalStage
+          isEffectiveFinalStage(afterCheck.speciesId, nextState.discoveredSpeciesIds)
         ) {
           const groupId = getPokemonGroupId(afterCheck);
           if (getSpeciesBreedingConfig(nextState, groupId).autoRelease) {
@@ -1021,6 +1135,7 @@ export function getObtainableMissingDexEntries(
   for (const sp of SPECIES_LIST) {
     if (seenSet.has(sp.id) || addedIds.has(sp.id)) continue;
     if (sp.isLegendary || sp.id !== sp.baseStageId) continue;
+    if (!isSpeciesRegionUnlocked(sp.id, discoveredSpeciesIds)) continue;
     const familyDiscovered = discoveredByBaseStage.get(sp.baseStageId);
     if (!familyDiscovered || familyDiscovered.length === 0) continue;
     const refMember = [...familyDiscovered].sort((a, b) => a.id - b.id)[0];
@@ -1058,13 +1173,17 @@ export function getFamilyMissingDexInfo(
     return { missingCount: 0, hasHabitatSpecificMissing: false };
   }
   const discoveredSet = new Set<number>(discoveredSpeciesIds);
-  const familyMembers = SPECIES_LIST.filter((sp) => sp.baseStageId === groupSpecies.baseStageId);
+  const familyMembers = SPECIES_LIST.filter(
+    (sp) =>
+      sp.baseStageId === groupSpecies.baseStageId &&
+      isSpeciesRegionUnlocked(sp.id, discoveredSpeciesIds),
+  );
   const missingMembers = familyMembers.filter((sp) => !discoveredSet.has(sp.id));
 
   let hasHabitatSpecificMissing = false;
   if (habitatId && missingMembers.length > 0) {
     for (const sp of familyMembers) {
-      const habTarget = getHabitatEvolutionTarget(sp.id, habitatId);
+      const habTarget = getHabitatEvolutionTarget(sp.id, habitatId, discoveredSpeciesIds);
       if (habTarget !== null && !discoveredSet.has(habTarget)) {
         hasHabitatSpecificMissing = true;
         break;
@@ -1073,7 +1192,11 @@ export function getFamilyMissingDexInfo(
       if (itemRules) {
         for (const entry of Object.values(itemRules)) {
           for (const rule of normalizeItemEvolutionRules(entry)) {
-            if (rule.requiredHabitatId === habitatId && !discoveredSet.has(rule.targetSpeciesId)) {
+            if (
+              rule.requiredHabitatId === habitatId &&
+              isSpeciesRegionUnlocked(rule.targetSpeciesId, discoveredSpeciesIds) &&
+              !discoveredSet.has(rule.targetSpeciesId)
+            ) {
               hasHabitatSpecificMissing = true;
               break;
             }

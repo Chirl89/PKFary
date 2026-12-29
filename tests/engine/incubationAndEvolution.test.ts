@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { SPECIES_LIST } from '../../src/data/speciesCatalog';
 import {
   assignPokemonToBreedingZone,
   assignPokemonToHabitat,
+  BABY_GROWTH_SECONDS,
   chooseEvolutionBranch,
   createPokemonInstance,
   createSeededRng,
@@ -107,8 +109,10 @@ describe('IncubationEngine y EvolutionEngine', () => {
       habitatId: 'electrico' as const,
     };
 
+    const allDiscovered = SPECIES_LIST.map((s) => s.id);
     const state = {
       ...createInitialSaveState(),
+      discoveredSpeciesIds: allDiscovered,
       pokemon: [eevee, pikachu],
     };
 
@@ -121,7 +125,11 @@ describe('IncubationEngine y EvolutionEngine', () => {
 
   it('marca pendingEvolution si no hay rama heredada y saca del hábitat si la rama elegida cambia de tipo', () => {
     const rng = createSeededRng(808);
-    let state = { ...createInitialSaveState(), money: 5000 };
+    let state = {
+      ...createInitialSaveState(),
+      money: 5000,
+      discoveredSpeciesIds: SPECIES_LIST.map((s) => s.id),
+    };
     const unlocked = unlockHabitat(state, 'normal');
     expect(unlocked.ok).toBe(true);
     if (!unlocked.ok) return;
@@ -297,18 +305,16 @@ describe('IncubationEngine y EvolutionEngine', () => {
     let hitmontopMCount = 0;
     let hitmontopFCount = 0;
 
+    const allDiscovered = SPECIES_LIST.map((s) => s.id);
     for (let i = 0; i < 400; i += 1) {
       const gender = i % 2 === 0 ? 'M' : 'F';
-      const tyrogue = {
-        ...createPokemonInstance(
-          { speciesId: 236, level: 19, gender, uid: `ty_${i}`, location: 'evaluation' },
-          rng,
-        ),
-        xpProgress: 0.999,
-      };
+      const tyrogue = createPokemonInstance(
+        { speciesId: 236, level: 1, gender, uid: `ty_${i}`, location: 'evaluation' },
+        rng,
+      );
       const res = processLevelingAndEvolutionTick(
-        { ...createInitialSaveState(), pokemon: [tyrogue] },
-        10,
+        { ...createInitialSaveState(), discoveredSpeciesIds: allDiscovered, pokemon: [tyrogue] },
+        BABY_GROWTH_SECONDS.normal,
         rng,
       );
       const evo = res.state.pokemon[0];
@@ -345,13 +351,13 @@ describe('IncubationEngine y EvolutionEngine', () => {
       xpProgress: 0.999,
     };
     const resDay = processLevelingAndEvolutionTick(
-      { ...createInitialSaveState(), pokemon: [cosmoemDay] },
+      { ...createInitialSaveState(), discoveredSpeciesIds: allDiscovered, pokemon: [cosmoemDay] },
       20,
       rng,
       14,
     );
     const resNight = processLevelingAndEvolutionTick(
-      { ...createInitialSaveState(), pokemon: [cosmoemNight] },
+      { ...createInitialSaveState(), discoveredSpeciesIds: allDiscovered, pokemon: [cosmoemNight] },
       20,
       rng,
       23,

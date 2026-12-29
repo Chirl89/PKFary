@@ -1,9 +1,11 @@
 import { getHabitatDisplayName, HABITATS, HABITAT_BY_TYPE, HABITAT_MAP } from '../data/habitats';
+import { isEffectiveFinalStage } from '../data/regions';
 import {
   areSpeciesCrossBreedable,
   getEvolutionStageIndex,
   getSpeciesById,
   getSpeciesGroupId,
+  isBabySpecies,
   isUnbranchedPreEvoGroup,
   resolveSingleFinalStageId,
 } from '../data/speciesCatalog';
@@ -833,8 +835,8 @@ export function areBreedersCompatible(
   const speciesB = getSpeciesById(parentB.speciesId);
   if (!speciesA || !speciesB) return false;
 
-  const eligibleA = speciesA.isFinalStage || speciesA.isDitto;
-  const eligibleB = speciesB.isFinalStage || speciesB.isDitto;
+  const eligibleA = !isBabySpecies(speciesA.id);
+  const eligibleB = !isBabySpecies(speciesB.id);
   if (!eligibleA || !eligibleB) return false;
 
   if (speciesA.isDitto && speciesB.isDitto) return false;
@@ -909,13 +911,13 @@ export function assignPokemonToBreeding(
     }
     groupId = getSpeciesGroupId(targetFamilyId);
   } else {
-    if (!species.isFinalStage) {
+    if (isBabySpecies(species.id)) {
       return {
         ok: false,
-        error: `${species.name} debe alcanzar su etapa final antes de entrar en la Zona de Cría.`,
+        error: `${species.name} es un Pokémon bebé y debe crecer antes de criar.`,
       };
     }
-    groupId = species.id;
+    groupId = getPokemonGroupId(pokemon);
     if (targetFamilyId !== undefined) {
       const targetGroupId = getSpeciesGroupId(targetFamilyId);
       if (targetGroupId !== groupId) {
@@ -924,7 +926,7 @@ export function assignPokemonToBreeding(
         } else {
           return {
             ok: false,
-            error: `El ejemplar #${species.id} solo puede asignarse a su propia etapa final (#${groupId}).`,
+            error: `El ejemplar #${species.id} solo puede asignarse a su propia línea evolutiva (#${groupId}).`,
           };
         }
       }
@@ -1272,7 +1274,7 @@ export function getGroupBacklogStats(
       untouchableCount += 1;
     } else if (mon.pendingAutoRelease) {
       pendingAutoReleaseCount += 1;
-    } else if (!getSpeciesById(mon.speciesId)?.isFinalStage) {
+    } else if (!isEffectiveFinalStage(mon.speciesId, state.discoveredSpeciesIds)) {
       waitingEvolutionCount += 1;
     }
   }
@@ -1557,7 +1559,9 @@ export function enforceAutoReleaseForGroup(
   const finalStageOnly = config.autoReleaseFinalStageOnly ?? false;
   const toDisplace = finalStageOnly
     ? surplus.filter(
-        (p) => Boolean(getSpeciesById(p.speciesId)?.isFinalStage) || forceDisplaceSet.has(p.uid),
+        (p) =>
+          isEffectiveFinalStage(p.speciesId, state.discoveredSpeciesIds) ||
+          forceDisplaceSet.has(p.uid),
       )
     : surplus;
 
@@ -2086,7 +2090,7 @@ export function evaluateGroupBreedingAttention(
       mon.speciesId === groupId
     ) {
       const sp = getSpeciesById(mon.speciesId);
-      if (sp?.isFinalStage && !sp.isDitto) {
+      if (sp && !isBabySpecies(sp.id) && !sp.isDitto) {
         readyCandidates.push(mon);
       }
     }

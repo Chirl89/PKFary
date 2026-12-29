@@ -5,11 +5,16 @@ import {
   isSpecialBreedingItemId,
 } from '../data/items';
 import {
+  isEffectiveFinalStage,
+  isSpeciesRegionUnlocked,
+} from '../data/regions';
+import {
   areSpeciesCrossBreedable,
   getEvolutionStageIndex,
   getLineGrowthTier,
   getSpeciesById,
   getSpeciesGroupId,
+  isBabySpecies,
 } from '../data/speciesCatalog';
 import {
   NATURES,
@@ -306,11 +311,16 @@ export function getHabitatBreedingEggs(state: SaveState, habitatId: HabitatId): 
 export function getHabitatEvolutionTarget(
   speciesId: number,
   habitatId: HabitatId | null | undefined,
+  discoveredSpeciesIds?: readonly number[],
 ): number | null {
   if (!habitatId) return null;
   const rules = HABITAT_EVOLUTION_RULES[speciesId];
   if (!rules) return null;
-  return rules[habitatId] ?? null;
+  const targetId = rules[habitatId] ?? null;
+  if (targetId !== null && discoveredSpeciesIds && !isSpeciesRegionUnlocked(targetId, discoveredSpeciesIds)) {
+    return null;
+  }
+  return targetId;
 }
 
 export interface HabitatEvolutionPreview {
@@ -340,6 +350,7 @@ export function getItemEvolutionTarget(
   rulesTable: Readonly<
     Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRuleEntry>>>>
   > = ITEM_EVOLUTION_RULES,
+  discoveredSpeciesIds?: readonly number[],
 ): number | null {
   if (!equippedItemId) return null;
   const speciesRules = rulesTable[speciesId];
@@ -353,6 +364,9 @@ export function getItemEvolutionTarget(
     if (rule.requiredHabitatId !== habitatId) continue;
     if (rule.requiredGender && gender !== rule.requiredGender) continue;
     if (!getSpeciesById(rule.targetSpeciesId)) continue;
+    if (discoveredSpeciesIds && !isSpeciesRegionUnlocked(rule.targetSpeciesId, discoveredSpeciesIds)) {
+      continue;
+    }
     return rule.targetSpeciesId;
   }
 
@@ -361,6 +375,9 @@ export function getItemEvolutionTarget(
     if (rule.requiredHabitatId) continue;
     if (rule.requiredGender && gender !== rule.requiredGender) continue;
     if (!getSpeciesById(rule.targetSpeciesId)) continue;
+    if (discoveredSpeciesIds && !isSpeciesRegionUnlocked(rule.targetSpeciesId, discoveredSpeciesIds)) {
+      continue;
+    }
     return rule.targetSpeciesId;
   }
 
@@ -369,7 +386,8 @@ export function getItemEvolutionTarget(
 
 /**
  * Devuelve la vista previa sin spoilers de la evolución en una Zona de Cría,
- * respetando la prioridad explícita: objeto evolutivo equipado > entorno del hábitat.
+ * respetando la prioridad explícita: objeto evolutivo equipado > entorno del hábitat,
+ * y ocultando evoluciones de regiones aún bloqueadas.
  */
 export function getZoneEvolutionPreview(
   speciesId: number,
@@ -378,7 +396,14 @@ export function getZoneEvolutionPreview(
   discoveredSpeciesIds: readonly number[],
   gender?: PokemonGender,
 ): HabitatEvolutionPreview | null {
-  const itemTargetId = getItemEvolutionTarget(speciesId, equippedItemId, gender, habitatId);
+  const itemTargetId = getItemEvolutionTarget(
+    speciesId,
+    equippedItemId,
+    gender,
+    habitatId,
+    ITEM_EVOLUTION_RULES,
+    discoveredSpeciesIds,
+  );
   if (itemTargetId !== null) {
     const targetSpecies = getSpeciesById(itemTargetId);
     if (targetSpecies) {
@@ -500,7 +525,7 @@ export function getHabitatEvolutionPreview(
   habitatId: HabitatId | null | undefined,
   discoveredSpeciesIds: readonly number[],
 ): HabitatEvolutionPreview | null {
-  const targetId = getHabitatEvolutionTarget(speciesId, habitatId);
+  const targetId = getHabitatEvolutionTarget(speciesId, habitatId, discoveredSpeciesIds);
   if (targetId === null) return null;
   const targetSpecies = getSpeciesById(targetId);
   if (!targetSpecies) return null;
@@ -902,11 +927,7 @@ export function canMemberBelongToZoneGroup(
   const monGroupId = getPokemonGroupId(mon);
   if (monGroupId === zoneGroupId) return true;
   if (areSpeciesCrossBreedable(monGroupId, zoneGroupId)) return true;
-  // Permite pre-evoluciones ramificadas (ej. Eevee #133) dentro de la zona de su evolución (ej. Vaporeon #134)
-  const zoneSpecies = getSpeciesById(zoneGroupId);
-  if (zoneSpecies && monSpecies.baseStageId === zoneSpecies.baseStageId) {
-    return true;
-  }
+  if (areSpeciesCrossBreedable(monSpecies.id, zoneGroupId)) return true;
   return false;
 }
 
@@ -925,6 +946,9 @@ function areZoneBreedersSlotCompatible(
   }
   if (spA.isDitto || spB.isDitto) {
     return null;
+  }
+  if (!areSpeciesCrossBreedable(spA.id, spB.id)) {
+    return 'No se permiten parejas mixtas de ramas o formas regionales distintas.';
   }
   if (existing.gender !== null && candidate.gender !== null && existing.gender === candidate.gender) {
     const sym = candidate.gender === 'M' ? '♂' : '♀';
@@ -1825,8 +1849,9 @@ export function enforceAutoReleaseForBreedingZone(
       continue;
     }
     if (!forceDisplaceSet.has(mon.uid)) {
-      if (effectiveSettings.autoReleaseFinalStageOnly && !sp.isFinalStage) continue;
-      if (!isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId) && !sp.isFinalStage) {
+      const effectivelyFinal = isEffectiveFinalStage(mon.speciesId, state.discoveredSpeciesIds);
+      if (effectiveSettings.autoReleaseFinalStageOnly && !effectivelyFinal) continue;
+      if (!isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId) && !effectivelyFinal) {
         continue;
       }
     }
@@ -2118,7 +2143,7 @@ export function evaluateBreedingZoneStatus(
   const hasGrowingBreeder =
     breeders.some((b) => {
       const sp = getSpeciesById(b.speciesId);
-      return sp && !sp.isFinalStage && !sp.isDitto;
+      return sp && isBabySpecies(sp.id);
     });
 
   const effectiveSettings = resolveEffectiveZoneSettings(state, habitatId, zone).settings;
@@ -2129,8 +2154,7 @@ export function evaluateBreedingZoneStatus(
   const untouchableCount = queue.filter((m) => m.isShiny && !effectiveSettings.autoReleaseShinies).length;
   const waitingEvoCount = queue.filter((m) => {
     if (m.isShiny && !effectiveSettings.autoReleaseShinies) return false;
-    const sp = getSpeciesById(m.speciesId);
-    return sp && !sp.isFinalStage;
+    return !isEffectiveFinalStage(m.speciesId, state.discoveredSpeciesIds);
   }).length;
 
   const groupSpecies = getSpeciesById(zone.groupId);
@@ -2221,16 +2245,17 @@ export function evaluateBreedingZoneStatus(
   const dittoBreeder = breeders.find((b) => getSpeciesById(b.speciesId)?.isDitto);
 
   // Candidatos en la cola de ESTA Zona de Cría (solo esta zona) para evaluar mejoras de reproductores
+  // (cualquier especie elegible para criar, es decir, cualquiera salvo los 19 bebés y Ditto)
   const queueReadyCandidates = queue.filter((m) => {
     const sp = getSpeciesById(m.speciesId);
-    return sp && sp.isFinalStage && !sp.isDitto;
+    return sp && !isBabySpecies(sp.id) && !sp.isDitto;
   });
 
   // Para el aviso de pareja natural vs Ditto también revisamos el PC (sin tocar otras zonas de cría)
   const pcReadyCandidates = state.pokemon.filter((p) => {
     if (p.location !== 'pc' || !canMemberBelongToZoneGroup(p, zone.groupId!)) return false;
     const sp = getSpeciesById(p.speciesId);
-    return sp && sp.isFinalStage && !sp.isDitto;
+    return sp && !isBabySpecies(sp.id) && !sp.isDitto;
   });
 
   const zoneTargets = getZoneBreedingTargets(zone, habitatId);

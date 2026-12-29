@@ -338,17 +338,24 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
   });
 
   it('genera guía evolutiva sin spoilers en SafariDex (nivel, hábitat, hora y género)', () => {
-    // Eevee (#133): muestra sus 8 hábitats y oculta los nombres no descubiertos
-    const eeveeGuide = getSpeciesEvolutionGuide(133, [133, 134], [135]);
-    expect(eeveeGuide.length).toBeGreaterThanOrEqual(8);
-    const vaporeon = eeveeGuide.find((e) => e.targetSpeciesId === 134);
-    const jolteon = eeveeGuide.find((e) => e.targetSpeciesId === 135);
-    const flareon = eeveeGuide.find((e) => e.targetSpeciesId === 136);
+    // En Kanto, Eevee (#133) muestra solo sus 3 evoluciones de Kanto y oculta las regiones bloqueadas
+    const eeveeKantoGuide = getSpeciesEvolutionGuide(133, [133, 134], [135]);
+    expect(eeveeKantoGuide).toHaveLength(3);
+    const vaporeon = eeveeKantoGuide.find((e) => e.targetSpeciesId === 134);
+    const jolteon = eeveeKantoGuide.find((e) => e.targetSpeciesId === 135);
+    const flareon = eeveeKantoGuide.find((e) => e.targetSpeciesId === 136);
     expect(vaporeon?.isRevealed).toBe(true);
     expect(vaporeon?.methodKind).toBe('habitat');
     expect(vaporeon?.methodLabel).toContain('Agua');
     expect(jolteon?.isRevealed).toBe(true);
     expect(flareon?.isRevealed).toBe(false);
+
+    // Con todas las regiones desbloqueadas, aparecen los 8 hábitats de Eevee
+    const eeveeFullGuide = getSpeciesEvolutionGuide(
+      133,
+      SPECIES_LIST.map((s) => s.id),
+    );
+    expect(eeveeFullGuide.length).toBeGreaterThanOrEqual(8);
 
     // Bulbasaur (#1): evolución por nivel
     const bulbaGuide = getSpeciesEvolutionGuide(1, [1]);
@@ -471,6 +478,7 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
 
     state = {
       ...state,
+      discoveredSpeciesIds: SPECIES_LIST.map((s) => s.id),
       pokemon: [...state.pokemon, pikaElec, pikaPsi, slowA, slowB, kirliaM, kirliaF, clamM, clamF, nincada, wurmple],
     };
 
@@ -518,8 +526,9 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
     expect(areSpeciesCrossBreedable(414, 413)).toBe(true); // Mothim ↔ Wormadam
     expect(areSpeciesCrossBreedable(10023, 680)).toBe(true); // Braviary de Hisui ↔ Mandibuzz
 
-    // Guía SafariDex de Pikachu: muestra Piedratrueno + Piedratrueno en Hábitat Psíquico sin spoilers
-    const pikaGuide = getSpeciesEvolutionGuide(25, [25, 26], []);
+    // Guía SafariDex de Pikachu con Alola desbloqueada: muestra Piedratrueno + Piedratrueno en Hábitat Psíquico sin spoilers
+    const preAlolaIds = SPECIES_LIST.filter((s) => s.id < 772).map((s) => s.id);
+    const pikaGuide = getSpeciesEvolutionGuide(25, preAlolaIds, []);
     const raichuEntry = pikaGuide.find((g) => g.targetSpeciesId === 26);
     const raichuAlolaEntry = pikaGuide.find((g) => g.targetSpeciesId === 10000);
     expect(raichuEntry?.isRevealed).toBe(true);

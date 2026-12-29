@@ -355,6 +355,19 @@ export const INCUBATION_SECONDS: Readonly<Record<GrowthTier, number>> = {
 };
 
 /**
+ * Tiempo de crecimiento acumulado (segundos) para que los 19 Pokémon bebé (Nv. 1)
+ * evolucionen automáticamente, escalado por `getLineGrowthTier()` (acelerable ×1,5 con Campana Alivio,
+ * pausado en PC).
+ */
+export const BABY_GROWTH_SECONDS: Readonly<Record<GrowthTier, number>> = {
+  fast: 900, // 15 min
+  normal: 1800, // 30 min
+  slow: 3600, // 60 min
+  special: 5400, // 90 min
+  legendary: 5400,
+};
+
+/**
  * Valor base fijo de captura (₽) por nivel unificado de la línea evolutiva (`getLineGrowthTier`),
  * antes de aplicar multiplicadores de nivel, IVs, ★, Shiny y bono por etapa evolutiva (`+0/+10/+20 ₽`).
  */

@@ -1,5 +1,5 @@
 import type { Species } from '../types';
-import { SPECIES_LIST } from './speciesCatalog';
+import { getSpeciesById, SPECIES_LIST } from './speciesCatalog';
 
 export type RegionId =
   | 'kanto'
@@ -268,4 +268,53 @@ export function isRegionUnlocked(
     isRegionUnlocked(prevId, discoveredSpeciesIds) &&
     getRegionDexProgress(prevId, discoveredSpeciesIds).completed
   );
+}
+
+/** Devuelve el orden numérico (0..8) de la mayor región desbloqueada por el jugador (mínimo 0 = Kanto). */
+export function getMaxUnlockedRegionOrder(
+  discoveredSpeciesIds: readonly number[],
+): number {
+  let maxOrder = 0;
+  for (const region of REGIONS) {
+    if (isRegionUnlocked(region.id, discoveredSpeciesIds)) {
+      if (region.order > maxOrder) {
+        maxOrder = region.order;
+      }
+    } else {
+      break;
+    }
+  }
+  return maxOrder;
+}
+
+/** Comprueba si la especie pertenece a una región ya desbloqueada por el jugador. */
+export function isSpeciesRegionUnlocked(
+  speciesId: number,
+  discoveredSpeciesIds: readonly number[],
+): boolean {
+  const species = getSpeciesById(speciesId);
+  if (!species) return false;
+  return getRegionOrder(getSpeciesRegionId(species)) <= getMaxUnlockedRegionOrder(discoveredSpeciesIds);
+}
+
+/**
+ * Determina si `speciesId` es etapa final efectiva dado el progreso regional del jugador:
+ * - Si no se pasan `discoveredSpeciesIds`, devuelve `species.isFinalStage`.
+ * - Si se pasan, devuelve `true` cuando no tiene ninguna evolución cuya región esté desbloqueada
+ *   (ej. `Golbat`, `Onix` o `Scyther` en Kanto antes de desbloquear Johto).
+ */
+export function isEffectiveFinalStage(
+  speciesId: number,
+  discoveredSpeciesIds?: readonly number[],
+): boolean {
+  const species = getSpeciesById(speciesId);
+  if (!species) return true;
+  if (species.isFinalStage || species.evolvesTo.length === 0) return true;
+  if (!discoveredSpeciesIds) return false;
+  const maxOrder = getMaxUnlockedRegionOrder(discoveredSpeciesIds);
+  return !species.evolvesTo.some((evo) => {
+    const target = getSpeciesById(evo.id);
+    if (!target) return false;
+    return getRegionOrder(getSpeciesRegionId(target)) <= maxOrder;
+  });
 }

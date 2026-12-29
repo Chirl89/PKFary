@@ -80,6 +80,33 @@ export const TYROGUE_FINAL_IDS: ReadonlySet<number> = new Set([
   HITMONTOP_SPECIES_ID,
 ]);
 
+/** Los 19 Pokémon bebé oficiales: no pueden criar, permanecen en Nv. 1 y evolucionan por tiempo. */
+export const BABY_SPECIES_IDS: ReadonlySet<number> = new Set([
+  172, // Pichu
+  173, // Cleffa
+  174, // Igglybuff
+  175, // Togepi
+  236, // Tyrogue
+  238, // Smoochum
+  239, // Elekid
+  240, // Magby
+  298, // Azurill
+  360, // Wynaut
+  406, // Budew
+  433, // Chingling
+  438, // Bonsly
+  439, // Mime Jr.
+  440, // Happiny
+  446, // Munchlax
+  447, // Riolu
+  458, // Mantyke
+  898, // Toxel
+]);
+
+export function isBabySpecies(speciesId: number): boolean {
+  return BABY_SPECIES_IDS.has(speciesId);
+}
+
 export const COSMOEM_SPECIES_ID = 840;
 export const SOLGALEO_SPECIES_ID = 841;
 export const LUNALA_SPECIES_ID = 842;
@@ -174,29 +201,77 @@ export function getSpeciesGenderMode(species: Pick<Species, 'hasGender' | 'isDit
   return 'both';
 }
 
-/** Busca la definición de pareja cruzada 1:1 para una etapa final (`maleFinalId` o `femaleFinalId`). */
+/** Busca la definición de pareja cruzada 1:1 para una especie (etapa final o pre-evolución de esa línea). */
 export function getCrossSpeciesBreedingPair(
   speciesId: number,
 ): CrossSpeciesBreedingPair | undefined {
+  const sp = SPECIES_BY_ID.get(speciesId);
   return CROSS_SPECIES_BREEDING_PAIRS.find(
-    (pair) => pair.maleFinalId === speciesId || pair.femaleFinalId === speciesId,
+    (pair) =>
+      pair.maleFinalId === speciesId ||
+      pair.femaleFinalId === speciesId ||
+      (sp !== undefined &&
+        (pair.maleBaseId === sp.baseStageId || pair.femaleBaseId === sp.baseStageId)),
   );
 }
 
+function canSpeciesReach(
+  fromId: number,
+  targetId: number,
+  visited: Set<number> = new Set(),
+): boolean {
+  if (fromId === targetId) return true;
+  if (visited.has(fromId)) return false;
+  visited.add(fromId);
+  const sp = SPECIES_BY_ID.get(fromId);
+  if (!sp) return false;
+  for (const evo of sp.evolvesTo) {
+    if (canSpeciesReach(evo.id, targetId, visited)) return true;
+  }
+  return false;
+}
+
 /**
- * Comprueba si dos especies en etapa final pueden formar pareja cruzada entre sí
- * (misma familia Tyrogue o pareja cruzada 1:1 como Nidoking/Nidoqueen, Tauros/Miltank, etc.).
+ * Comprueba si dos especies pueden formar pareja entre sí:
+ * - Misma especie (`Charmander + Charmander`, `Eevee + Eevee`, `Charizard + Charizard`).
+ * - Misma línea evolutiva sin mezclar ramas ni formas regionales (`Charmander + Charizard`, `Pikachu + Raichu`).
+ * - Pareja cruzada 1:1 de monogénero (`Nidoking/Nidoqueen` y sus pre-evoluciones, `Tauros/Miltank`, `Volbeat/Illumise`, etc.)
+ *   o familia `Tyrogue` (`Hitmonlee/Hitmonchan/Hitmontop`).
  */
 export function areSpeciesCrossBreedable(speciesIdA: number, speciesIdB: number): boolean {
   if (speciesIdA === speciesIdB) return true;
   if (TYROGUE_FINAL_IDS.has(speciesIdA) && TYROGUE_FINAL_IDS.has(speciesIdB)) {
     return true;
   }
-  return CROSS_SPECIES_BREEDING_PAIRS.some(
-    (pair) =>
-      (pair.maleFinalId === speciesIdA && pair.femaleFinalId === speciesIdB) ||
-      (pair.femaleFinalId === speciesIdA && pair.maleFinalId === speciesIdB),
-  );
+
+  const spA = SPECIES_BY_ID.get(speciesIdA);
+  const spB = SPECIES_BY_ID.get(speciesIdB);
+  if (!spA || !spB) return false;
+
+  // Parejas cruzadas 1:1 (tanto en etapa final como pre-evoluciones de la pareja cruzada)
+  const isCrossPair = CROSS_SPECIES_BREEDING_PAIRS.some((pair) => {
+    const aIsMaleLine =
+      pair.maleFinalId === speciesIdA ||
+      (pair.maleBaseId !== pair.femaleBaseId && pair.maleBaseId === spA.baseStageId);
+    const aIsFemaleLine =
+      pair.femaleFinalId === speciesIdA ||
+      (pair.maleBaseId !== pair.femaleBaseId && pair.femaleBaseId === spA.baseStageId);
+    const bIsMaleLine =
+      pair.maleFinalId === speciesIdB ||
+      (pair.maleBaseId !== pair.femaleBaseId && pair.maleBaseId === spB.baseStageId);
+    const bIsFemaleLine =
+      pair.femaleFinalId === speciesIdB ||
+      (pair.maleBaseId !== pair.femaleBaseId && pair.femaleBaseId === spB.baseStageId);
+    return (aIsMaleLine && bIsFemaleLine) || (aIsFemaleLine && bIsMaleLine);
+  });
+  if (isCrossPair) return true;
+
+  // Mismo `baseStageId` y una etapa es ancestro/descendiente directo de la otra (sin parejas mixtas de ramas/formas regionales)
+  if (spA.baseStageId === spB.baseStageId) {
+    return canSpeciesReach(speciesIdA, speciesIdB) || canSpeciesReach(speciesIdB, speciesIdA);
+  }
+
+  return false;
 }
 
 /**
