@@ -2018,6 +2018,8 @@ export interface BreederUpgradeInfo {
   uid: string;
   score: number;
   delta: number;
+  /** Diferencia de objetivos estratégicos cumplidos en la Zona de Cría (`> 0` si cumple más que el padre actual). */
+  matchDelta?: number;
   replacesUid: string | null;
   label: string;
 }

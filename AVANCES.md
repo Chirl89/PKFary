@@ -1937,3 +1937,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 71 queda cerrado y fusionado en `main` en `v0.72.0` (`eslint` 0/0, `vitest` 20 suites / 154 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 72.0** (`pasos/paso_72.md`).
+
+
+---
+
+## [v0.73.0] - Paso 72.0: Selector Estratégico de Naturaleza y Habilidad en Zona de Cría
+* **Fecha:** 2026-12-29
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Retirada completa de los sesgos fijos globales `bestNatures` y `bestAbilities` en motor, economía y UI, sustituyéndolos por **selectores estratégicos opcionales por Zona de Cría** (`targetNature` y `targetAbility`, `Ninguna` por defecto = igualdad total por IVs) con prioridad estricta **Opción A** (`2 > 1 > 0` objetivos cumplidos → IVs / `6×31` / etapa / nivel) en ranking, alertas `⚠️`, retención en cola y `autoReplaceBreeders`.
+- Redefinido **`⭐ Perfecto`** global como estrictamente **`6×31 IVs`** (`calculateIvTotal === 186`, incluyendo pre-evoluciones ramificadas y manteniendo `+1 PE` en capturas de visitantes), y retirados los multiplicadores `×1,15` de naturaleza/habilidad en `calculateVisitorCaptureReward()`.
+- Incorporados los modificadores oficiales de las **25/25 naturalezas** (`+Atq / -AtE`, `Neutra`…) y las **286/286 descripciones oficiales ES de habilidades** extraídas de PokéAPI para poder decidir objetivos directamente dentro de la app sin consultar guías externas.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor y Tipos (`src/types/index.ts`, `src/engine/pokemonFactory.ts`, `src/engine/economyEngine.ts`, `src/engine/breedingZoneEngine.ts`, `src/engine/habitatEngine.ts`, `src/store/gameStore.ts`):**
+  - Añadidos `targetNature?: NatureId | null` y `targetAbility?: string | null` en `BreedingZoneState` (`saveVersion: 2` 100 % compatible) con reseteo automático al vaciar/reasignar la zona.
+  - Simplificado `remapAbilityForEvolution()` a mapeo puro (nombre exacto → mismo índice de slot → slot 0), añadidos `projectAbilityToSpecies()`, `evaluateBreedingTargetMatch()`, `comparePokemonQualityForZoneDesc()`, `isCandidateBetterBreederForZone()`, `resolveZoneTargetSpecies()`, `getZoneBreedingTargets()` y `updateBreedingZoneTargets()`.
+  - `calculateGeneticScore()` queda neutro en `IVs (0..186) + Shiny (+40)`.
+- **Datos Oficiales de Naturalezas y Habilidades (`src/data/natures.ts`, `scripts/sync-pokeapi-ability-descriptions.mjs`, `src/data/abilityDescriptions.json`, `src/data/abilities.ts`):**
+  - Tabla tipada de las 25 naturalezas y script ETL RFC-4180 sobre `ability_names.csv` + `ability_flavor_text.csv` (`language_id = 7`, versión más reciente) cubriendo `286/286` habilidades.
+- **UI y Tests (`src/components/BreedingZoneDetail.tsx`, `src/components/SpeciesDetailSheet.tsx`, `tests/`):**
+  - Nueva tarjeta `🎯 Objetivos de Cría` con desplegable de naturalezas (`Firme (+Atq / -AtE)`), selector de habilidad de la especie objetivo y lista clicable compacta con las `1–3` descripciones oficiales ES; eliminados los `★` globales y añadido resaltado `🎯` en padres, cola y selector del PC.
+  - Añadidos tests unitarios para Opción A, reseteo de objetivos y cobertura `25/25` naturalezas + `286/286` descripciones ES (**20 suites / 156 tests** en verde).
+
+### 3. Resultado Operativo
+- El Paso 72 queda cerrado y fusionado en `main` en `v0.73.0` (`eslint` 0/0, `vitest` 20 suites / 156 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 73.0** (`pasos/paso_73.md`).

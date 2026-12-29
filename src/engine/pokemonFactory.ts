@@ -107,17 +107,12 @@ export function calculateIvPercent(ivs: Ivs): number {
   return Math.round((calculateIvTotal(ivs) / MAX_IV_TOTAL) * 1000) / 10;
 }
 
-export function isBestNature(species: Species, nature: NatureId): boolean {
-  return species.bestNatures.includes(nature);
-}
-
-export function isBestAbility(species: Species, ability: string): boolean {
-  return species.bestAbilities.includes(ability);
-}
-
 /**
- * Remapea una habilidad al evolucionar de `oldSpecies` a `newSpecies`.
- * Fuente única de verdad compartida entre evolución real y proyección genética a etapa final.
+ * Remapea una habilidad al evolucionar de `oldSpecies` a `newSpecies`:
+ * 1. Coincidencia exacta por nombre.
+ * 2. Mismo índice de slot en `abilities`.
+ * 3. Fallback al slot 0.
+ * Fuente única de verdad compartida entre evolución real y proyección genética.
  */
 export function remapAbilityForEvolution(
   currentAbility: string,
@@ -126,10 +121,6 @@ export function remapAbilityForEvolution(
 ): string {
   if (newSpecies.abilities.includes(currentAbility)) {
     return currentAbility;
-  }
-
-  if (isBestAbility(oldSpecies, currentAbility) && newSpecies.bestAbilities.length > 0) {
-    return newSpecies.bestAbilities[0];
   }
 
   const oldIndex = oldSpecies.abilities.indexOf(currentAbility);
@@ -179,21 +170,21 @@ export function getEvaluationSpecies(
 }
 
 /**
- * Proyecta la habilidad de un ejemplar hasta su especie de evaluación (etapa final)
- * siguiendo exactamente la cadena evolutiva real.
+ * Proyecta la habilidad de un ejemplar hasta `targetSpecies` siguiendo la cadena evolutiva real
+ * (o mapeo directo por slot si no hay ruta directa entre ambas).
  */
-export function projectAbilityToEvaluationSpecies(
-  pokemon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId' | 'ability'>,
+export function projectAbilityToSpecies(
+  pokemon: Pick<PokemonInstance, 'speciesId' | 'ability'>,
+  targetSpecies: Species,
 ): string {
   const currentSpecies = getSpeciesById(pokemon.speciesId);
-  const evalSpecies = getEvaluationSpecies(pokemon);
-  if (!currentSpecies || !evalSpecies || currentSpecies.id === evalSpecies.id) {
+  if (!currentSpecies || currentSpecies.id === targetSpecies.id) {
     return pokemon.ability;
   }
 
-  const path = findEvolutionPathIds(currentSpecies.id, evalSpecies.id);
+  const path = findEvolutionPathIds(currentSpecies.id, targetSpecies.id);
   if (!path || path.length < 2) {
-    return remapAbilityForEvolution(pokemon.ability, currentSpecies, evalSpecies);
+    return remapAbilityForEvolution(pokemon.ability, currentSpecies, targetSpecies);
   }
 
   let ability = pokemon.ability;
@@ -206,58 +197,74 @@ export function projectAbilityToEvaluationSpecies(
   return ability;
 }
 
-export function isBestNatureForEvaluation(
-  pokemon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId' | 'nature'>,
-): boolean {
+/**
+ * Proyecta la habilidad de un ejemplar hasta su especie de evaluación (etapa final)
+ * siguiendo exactamente la cadena evolutiva real.
+ */
+export function projectAbilityToEvaluationSpecies(
+  pokemon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId' | 'ability'>,
+): string {
   const evalSpecies = getEvaluationSpecies(pokemon);
-  if (!evalSpecies) return false;
-  return isBestNature(evalSpecies, pokemon.nature);
+  if (!evalSpecies) return pokemon.ability;
+  return projectAbilityToSpecies(pokemon, evalSpecies);
 }
 
-export function isBestAbilityForEvaluation(
-  pokemon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId' | 'ability'>,
-): boolean {
-  const evalSpecies = getEvaluationSpecies(pokemon);
-  if (!evalSpecies) return false;
-  const projectedAbility = projectAbilityToEvaluationSpecies(pokemon);
-  return isBestAbility(evalSpecies, projectedAbility);
+export interface BreedingZoneTargets {
+  targetNature?: NatureId | null;
+  targetAbility?: string | null;
+  targetSpecies?: Species | null;
+}
+
+export interface BreedingTargetMatch {
+  matchesNature: boolean;
+  matchesAbility: boolean;
+  matchCount: number;
 }
 
 /**
- * Indica si un ejemplar es genéticamente perfecto (ignorando Shiny):
- * - 6×31 IVs (100 % = 186)
- * - Naturaleza ★ proyectada a su especie de evaluación (o sin bestNatures definidas)
- * - Habilidad ★ proyectada a su especie de evaluación (o sin bestAbilities definidas, ej. Magearna)
- * Las pre-evoluciones ramificadas sin rama definida (`Eevee`/`Pikachu` salvaje) no reciben marca
- * hasta tener rama o etapa final concreta.
+ * Evalúa cuántos objetivos estratégicos de una Zona de Cría (Naturaleza y/o Habilidad)
+ * cumple un ejemplar. Para Habilidad proyecta pre-evoluciones hacia `targetSpecies`
+ * y excluye a Ditto (Ditto solo puede heredar naturaleza, no habilidad).
  */
-export function isPerfectPokemon(
-  pokemon: Pick<
-    PokemonInstance,
-    'speciesId' | 'ivs' | 'nature' | 'ability' | 'inheritedBranchId'
-  >,
-): boolean {
-  const groupId = getSpeciesGroupId(pokemon.speciesId, pokemon.inheritedBranchId);
-  if (isUnbranchedPreEvoGroup(groupId)) {
-    return false;
+export function evaluateBreedingTargetMatch(
+  pokemon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId' | 'nature' | 'ability'>,
+  targets?: BreedingZoneTargets | null,
+): BreedingTargetMatch {
+  if (!targets || (!targets.targetNature && !targets.targetAbility)) {
+    return { matchesNature: false, matchesAbility: false, matchCount: 0 };
   }
-  if (calculateIvTotal(pokemon.ivs) !== MAX_IV_TOTAL) {
-    return false;
+
+  const matchesNature = Boolean(targets.targetNature && pokemon.nature === targets.targetNature);
+  let matchesAbility = false;
+  if (targets.targetAbility) {
+    const sp = getSpeciesById(pokemon.speciesId);
+    if (sp && !sp.isDitto) {
+      const projected = targets.targetSpecies
+        ? projectAbilityToSpecies(pokemon, targets.targetSpecies)
+        : projectAbilityToEvaluationSpecies(pokemon);
+      matchesAbility = projected === targets.targetAbility;
+    }
   }
-  const evalSpecies = getEvaluationSpecies(pokemon);
-  if (!evalSpecies) return false;
-  const natureOk =
-    evalSpecies.bestNatures.length === 0 || isBestNatureForEvaluation(pokemon);
-  if (!natureOk) return false;
-  const abilityOk =
-    evalSpecies.bestAbilities.length === 0 || isBestAbilityForEvaluation(pokemon);
-  return abilityOk;
+
+  return {
+    matchesNature,
+    matchesAbility,
+    matchCount: (matchesNature ? 1 : 0) + (matchesAbility ? 1 : 0),
+  };
+}
+
+/**
+ * Indica si un ejemplar es genéticamente perfecto (ignorando Shiny, Naturaleza y Habilidad):
+ * estrictamente `6×31 IVs` (`100 % = 186`), incluyendo pre-evoluciones ramificadas.
+ */
+export function isPerfectPokemon(pokemon: Pick<PokemonInstance, 'ivs'>): boolean {
+  return calculateIvTotal(pokemon.ivs) === MAX_IV_TOTAL;
 }
 
 /**
  * Comparador determinista de calidad entre dos ejemplares (mejor primero):
  * 1. Mayor puntuación genética (`calculateGeneticScore`)
- * 2. Marca de Perfecto (`isPerfectPokemon`)
+ * 2. Marca de Perfecto (`isPerfectPokemon` = `6×31 IVs`)
  * 3. Etapa evolutiva más avanzada (`isFinalStage` / `getEvolutionStageIndex`)
  * 4. Mayor nivel (`level`)
  * 5. Orden determinista por `uid`
@@ -292,20 +299,61 @@ export function comparePokemonQualityDesc(
 }
 
 /**
- * Puntuación genética unificada usada para economía del Safari, comparación de cría y suelta automática.
- * Evalúa naturaleza ★ y habilidad ★ proyectadas a la última etapa evolutiva del grupo.
- * Combina IVs (0..186), naturaleza ★ (+18), habilidad ★ (+18) y shiny (+40).
+ * Comparador de calidad dentro de una Zona de Cría (Opción A):
+ * 1. Mayor número de objetivos estratégicos cumplidos (`targetNature` / `targetAbility`).
+ * 2. A igualdad de objetivos, `comparePokemonQualityDesc` (IVs / `6×31` / etapa / nivel).
+ */
+export function comparePokemonQualityForZoneDesc(
+  a: Pick<
+    PokemonInstance,
+    'uid' | 'speciesId' | 'level' | 'ivs' | 'nature' | 'ability' | 'isShiny' | 'inheritedBranchId'
+  >,
+  b: Pick<
+    PokemonInstance,
+    'uid' | 'speciesId' | 'level' | 'ivs' | 'nature' | 'ability' | 'isShiny' | 'inheritedBranchId'
+  >,
+  targets?: BreedingZoneTargets | null,
+): number {
+  if (targets && (targets.targetNature || targets.targetAbility)) {
+    const matchDiff =
+      evaluateBreedingTargetMatch(b, targets).matchCount -
+      evaluateBreedingTargetMatch(a, targets).matchCount;
+    if (matchDiff !== 0) return matchDiff;
+  }
+  return comparePokemonQualityDesc(a, b);
+}
+
+/**
+ * Evalúa si `candidate` es estrictamente mejor reproductor que `current` según los objetivos
+ * de la Zona de Cría (Opción A: prioridad estricta a objetivos cumplidos; a igualdad, mayor score).
+ */
+export function isCandidateBetterBreederForZone(
+  candidate: Pick<
+    PokemonInstance,
+    'speciesId' | 'inheritedBranchId' | 'ivs' | 'nature' | 'ability' | 'isShiny'
+  >,
+  current: Pick<
+    PokemonInstance,
+    'speciesId' | 'inheritedBranchId' | 'ivs' | 'nature' | 'ability' | 'isShiny'
+  >,
+  targets?: BreedingZoneTargets | null,
+): { isBetter: boolean; matchDelta: number; scoreDelta: number } {
+  const candMatches = evaluateBreedingTargetMatch(candidate, targets).matchCount;
+  const currMatches = evaluateBreedingTargetMatch(current, targets).matchCount;
+  const matchDelta = candMatches - currMatches;
+  const scoreDelta = calculateGeneticScore(candidate) - calculateGeneticScore(current);
+  const isBetter = matchDelta > 0 || (matchDelta === 0 && scoreDelta > 0);
+  return { isBetter, matchDelta, scoreDelta };
+}
+
+/**
+ * Puntuación genética global unificada (sin sesgos fijos de naturaleza/habilidad):
+ * combina IVs (`0..186`) y Shiny (`+40`).
  */
 export function calculateGeneticScore(
-  pokemon: Pick<
-    PokemonInstance,
-    'speciesId' | 'ivs' | 'nature' | 'ability' | 'isShiny' | 'inheritedBranchId'
-  >,
+  pokemon: Pick<PokemonInstance, 'ivs' | 'isShiny'>,
 ): number {
   let score = calculateIvTotal(pokemon.ivs);
-
-  if (isBestNatureForEvaluation(pokemon)) score += 18;
-  if (isBestAbilityForEvaluation(pokemon)) score += 18;
 
   if (pokemon.isShiny) {
     score += 40;

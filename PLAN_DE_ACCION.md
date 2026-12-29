@@ -1,6 +1,6 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.72.0`
+* **Versión Activa:** `0.73.0`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
 * **Última Actualización:** `2026-12-29`
@@ -83,7 +83,7 @@
 | 69.0 | Hábitats Progresivos `Nv. 1` (Bicho y Planta + Regla Oficial `18 × 10`) | Fijación de la regla oficial `18 × 10` idéntica a `fuego` para los 18 hábitats, generación SoulSilver `768×384` WebP + máscaras conexas `24×12` (`384×192`, `minLevel: 1, maxLevel: 1`) de `bicho_lv1` (*Rincón de los Insectos*) y `planta_lv1` (*Claro Esmeralda*), y recolocación de `planta_t1` a `Nv. 4` (`512×256`, *Senda Esmeralda*); `agua_lv1`..`veneno_lv1` pasan al Paso 70 por cuota `HTTP 429` | Gemini 4 Neon / Image Generator | implementado |
 | 70.0 | Resumen de Expedición, QoL de Captura/Cría/PC y Limpieza de Código Muerto | Historial y tarjeta resumen HGSS al cerrar expedición con botón *Repetir zona*, badges tácticos (`Comiendo`/`Enfadado`) en `CaptureScene`, equipado en 1 clic de piedra evolutiva faltante en `BreedingZoneDetail`, limpieza de filtros redundantes (`Evolución`) en `PcHubView` y eliminación de módulos muertos heredados del Paso 11 (`GardenView`, `gardenEngine`, `recipes`, `eggShopEngine`) manteniendo compatibilidad `saveVersion: 2` | Claude Sonnet 5.5 | implementado |
 | 71.0 | Catálogo Oficial PokéAPI (Tipos y Habilidades WikiDex ES) | Script ETL reproducible desde PokéAPI con los tipos y habilidades oficiales Gen 9 en español de España (WikiDex) para las `1.052` especies y formas regionales `10000..10026`, actualización de `species.json`, remapeo de habilidades y verificación completa de zonas de expedición y tests | Gemini 4 Neon | implementado |
-| 72.0 | Selector Estratégico de Naturaleza y Habilidad en Zona de Cría | Retirada de `bestNatures`/`bestAbilities` fijos globales; selector opcional en cada Zona de Cría (`Ninguna` por defecto = igualdad total); `⭐ Perfecto` global = `6×31 IVs` (sin romper visitantes/`+1 PE`); ranking de cría, alertas y `autoReplaceBreeders` potenciados por los objetivos elegidos en cada zona | Claude Sonnet 5.5 | pendiente |
+| 72.0 | Selector Estratégico de Naturaleza y Habilidad en Zona de Cría | Retirada de `bestNatures`/`bestAbilities` fijos globales; selector opcional en cada Zona de Cría (`Ninguna` por defecto = igualdad total) con modificadores de las 25 naturalezas y `286/286` descripciones oficiales ES de habilidades; `⭐ Perfecto` global = `6×31 IVs`; prioridad Opción A en ranking, alertas y `autoReplaceBreeders` | Claude Sonnet 5.5 | implementado |
 | 73.0 | Cría Universal (excepto 19 Bebés por Tiempo) y Bloqueo Regional | Cría habilitada para todas las especies salvo los 19 Pokémon bebé; mezcla de líneas evolutivas y formas regionales (criterio de hábitat/objeto o azar si no hay criterio); bebés congelados en Nv. 1 evolucionando por tiempo escalado por `growthTier` (`15/30/60/90 min`, acelerable `×1,5` con `Campana Alivio`, pausado en PC); bloqueo por mayor región desbloqueada en evoluciones, pre-evoluciones al criar, formas regionales y `SafariDex`; `Tauros + Ditto → 100 % Tauros`; Nv. 100 sin evolución retroactiva por nivel | Claude Opus 5.5 | pendiente |
 | 74.0 | Hábitats Progresivos `Nv. 1` (Lote 2: Agua, Normal, Volador, Veneno, Tierra, Roca) | Generación SoulSilver `768×384` WebP + máscaras conexas `24×12` (`384×192`, `minLevel: 1, maxLevel: 1`) de los 6 siguientes hábitats `Nv. 1` (`agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`) | Gemini 4 Neon / Image Generator | pendiente |
 | 75.0 | Hábitats Progresivos `Nv. 1` (Lotes restantes: Eléctrico → Dragón) | Continuación y cierre `18/18` de los mapas `Nv. 1` (`electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`) en lotes de 5–6 según cuota | Gemini 4 Neon / Image Generator | pendiente |
@@ -104,6 +104,6 @@
    - **Ronda `Nv. 1` (`3/18` hechos: `fuego`, `bicho`, `planta` → 15 pendientes):** `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`.
    - **Rondas siguientes:** todos los `Nv. 2` (`17`), luego `Nv. 3` (`17`), `Nv. 4` (`16`), `Nv. 5` (`17`), `Nv. 6` (`17`), `Nv. 8` (`17`), `Nv. 9` (`17`) y `Nv. 10` (`17`) hasta completar `18 × 10`.
 
-### Estado Actual (`v0.72.0`)
-* **Estado:** `72` hitos (`Paso 0.0` → `Paso 71.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 20 suites / 154 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
-* **Próximo paso planificado:** **Paso 72.0** (*Selector Estratégico de Naturaleza y Habilidad en Zona de Cría*), seguido de **Paso 73.0** (*Cría Universal excepto 19 Bebés por Tiempo + Bloqueo Regional*). Ejecutar `siguiente paso` o `"procede"` para abrir `paso-72`.
+### Estado Actual (`v0.73.0`)
+* **Estado:** `73` hitos (`Paso 0.0` → `Paso 72.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 20 suites / 156 tests, `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2`).
+* **Próximo paso planificado:** **Paso 73.0** (*Cría Universal excepto 19 Bebés por Tiempo + Bloqueo Regional*). Ejecutar `siguiente paso` o `"procede"` para abrir `paso-73`.

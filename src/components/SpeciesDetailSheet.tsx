@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { getAbilityDescription } from '../data/abilities';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
+import { formatNatureWithEffect, getNatureShortLabel } from '../data/natures';
 import { getSpeciesById, isUnbranchedPreEvoGroup } from '../data/speciesCatalog';
 import {
   MATE_SEARCH_GENDER_CHANCE,
@@ -18,8 +20,6 @@ import {
   getPokemonExposureWarning,
   getPokemonGroupId,
   getStarterExpeditionPasses,
-  isBestAbilityForEvaluation,
-  isBestNatureForEvaluation,
   isPerfectPokemon,
   type PokemonExposureWarning,
   type StartExpeditionOptions,
@@ -143,8 +143,6 @@ export function SpeciesDetailSheet({
     const sp = getSpeciesById(mon.speciesId);
     if (!sp) return null;
 
-    const starNature = isBestNatureForEvaluation(mon);
-    const starAbility = isBestAbilityForEvaluation(mon);
     const isPerfect = isPerfectPokemon(mon);
     const ivPct = calculateIvPercent(mon.ivs);
     const score = calculateGeneticScore(mon);
@@ -194,7 +192,7 @@ export function SpeciesDetailSheet({
                 {isPerfect && (
                   <span
                     className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 ring-1 ring-amber-400/35"
-                    title="6×31 IVs + Naturaleza ★ + Habilidad ★"
+                    title="6×31 IVs (100 %)"
                   >
                     ⭐ Perfecto
                   </span>
@@ -212,13 +210,17 @@ export function SpeciesDetailSheet({
               </div>
 
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                <span className={starNature ? 'font-semibold text-amber-300' : 'text-slate-300'}>
-                  {starNature ? '★ ' : ''}
-                  {mon.nature}
+                <span className="text-slate-300" title={formatNatureWithEffect(mon.nature)}>
+                  {mon.nature}{' '}
+                  <span className="text-[10px] text-slate-400">
+                    ({getNatureShortLabel(mon.nature)})
+                  </span>
                 </span>
                 <span className="text-slate-600">·</span>
-                <span className={starAbility ? 'font-semibold text-amber-300' : 'text-slate-300'}>
-                  {starAbility ? '★ ' : ''}
+                <span
+                  className="text-slate-300"
+                  title={getAbilityDescription(mon.ability) ?? undefined}
+                >
                   {mon.ability}
                 </span>
               </div>

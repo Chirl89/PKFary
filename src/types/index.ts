@@ -181,6 +181,10 @@ export interface BreedingZoneState {
   autoReleaseKeepUpgrades?: boolean;
   /** Si es `true`, sustituye automáticamente a los padres por crías mejores en etapa final (reinicia afinidad). */
   autoReplaceBreeders?: boolean;
+  /** Naturaleza objetivo opcional en esta Zona de Cría (`null` / `undefined` = cualquiera). */
+  targetNature?: NatureId | null;
+  /** Habilidad objetivo opcional en esta Zona de Cría (`null` / `undefined` = cualquiera). */
+  targetAbility?: string | null;
   /** Objeto evolutivo permanente equipado en esta Zona de Cría (piedras, manzanas, armaduras...), o `null`. */
   equippedEvolutionItemId?: EvolutionShopItemId | null;
   /** Objeto especial permanente equipado en esta Zona de Cría (Lazo Destino, Huevo Suerte...), o `null`. */

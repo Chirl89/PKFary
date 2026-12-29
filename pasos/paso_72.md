@@ -1,9 +1,16 @@
 # Paso 72.0 — Selector Estratégico de Naturaleza y Habilidad en Zona de Cría
 
-* **Estado:** Pendiente (listo para debate con Carlos con `siguiente paso` y ejecución en rama `paso-72` tras `"procede"`)
-* **Rama prevista:** `paso-72` (desde `main` `v0.72.0`)
+* **Estado:** Implementado y fusionado en `main` (`v0.73.0`) — **CONGELADO**
+* **Rama:** `paso-72` (desde `main` `v0.72.0`)
 * **Nivel de Complejidad:** Media-Alta (retirada de `bestNatures`/`bestAbilities` globales fijos, redefinición de `⭐ Perfecto` = `6×31 IVs`, selector opcional de Naturaleza y Habilidad objetivo por Zona de Cría con impacto en ranking, alertas `⚠️` y `autoReplaceBreeders`)
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5**
+
+### Decisiones Técnicas Cerradas con Carlos
+1. **Prioridad estricta por objetivos en Zona de Cría (Opción A):** con `targetNature`/`targetAbility` configurados, primero manda el número de objetivos cumplidos (`2 > 1 > 0`) y, a igualdad de objetivos, desempata por `comparePokemonQualityDesc` (IVs / `6×31` / etapa / nivel). Con `Ninguna`/`Ninguna`, igualdad total por IVs.
+2. **Economía neutra por naturaleza/habilidad:** retirados los multiplicadores `×1,15` de naturaleza y habilidad en `calculateVisitorCaptureReward()`; la calidad económica depende solo de IVs, nivel, etapa y Shiny.
+3. **`⭐ Perfecto` global = `6×31 IVs` puro:** retirada la exclusión de pre-evoluciones ramificadas (`isUnbranchedPreEvoGroup`); cualquier Pokémon `6×31` es `⭐ Perfecto`.
+4. **Especie objetivo automática para el desplegable de Habilidad:** deducida automáticamente por etapa final del grupo o por evolución prevista por objeto/hábitat (`resolveZoneTargetSpecies`), dejando las reglas de formas regionales y cría universal para el **Paso 73.0**.
+5. **Información inline de Naturalezas y Habilidades:** tabla oficial de las 25 naturalezas (`src/data/natures.ts`: `+Atq / -AtE`, `Neutra`, etc.) en el `<select>` y en fichas, y extracción reproducible de las `286/286` descripciones oficiales ES desde PokéAPI (`scripts/sync-pokeapi-ability-descriptions.mjs` → `src/data/abilityDescriptions.json`) mostradas como lista clicable compacta bajo el selector en `BreedingZoneDetail.tsx` y como tooltip en fichas.
 
 ---
 

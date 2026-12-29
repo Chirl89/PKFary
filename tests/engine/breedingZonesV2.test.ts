@@ -22,6 +22,7 @@ import {
   getHabitatIncubatorCount,
   getPokemonExposureWarning,
   getTotalBreedingAttentionCount,
+  getZoneBreedingTargets,
   getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
   INCUBATION_SECONDS,
@@ -31,6 +32,7 @@ import {
   replaceBreederInBreedingZone,
   setBreedingZoneEquippedItem,
   updateBreedingZoneOptions,
+  updateBreedingZoneTargets,
 } from '../../src/engine';
 import { compareLocalAndRemoteSave } from '../../src/persistence/cloudSaveRepository';
 import {
@@ -756,5 +758,135 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(findBreedingZone(state, 'volador', voladorZoneId)!.groupId).toBeNull();
     expect(state.habitats.volador.pokemonUids).toContain(charizard.uid);
     expect(state.pokemon.find((p) => p.uid === charizard.uid)?.location).toBe('habitat');
+  });
+
+  it('Paso 72.0: objetivos estratégicos (targetNature/targetAbility) aplican Opción A en alertas, autoReplaceBreeders, proyección de pre-evos y reseteo al vaciar', () => {
+    const rng = createSeededRng(7201);
+    const highIvs = { hp: 28, atk: 28, def: 28, spa: 28, spd: 28, spe: 28 }; // 168
+    const midIvs = { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 }; // 120
+    const perfectIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }; // 186
+
+    // Pareja inicial: Macho con IVs altos (168) pero Seria + Ojo Compuesto
+    const maleHighWrong = createPokemonInstance(
+      {
+        uid: 'bf_m_high_wrong',
+        speciesId: 12,
+        level: 30,
+        gender: 'M',
+        ivs: highIvs,
+        nature: 'Seria',
+        ability: 'Ojo Compuesto',
+        isShiny: false,
+        location: 'pc',
+      },
+      rng,
+    );
+    const femaleBase = createPokemonInstance(
+      {
+        uid: 'bf_f_base',
+        speciesId: 12,
+        level: 30,
+        gender: 'F',
+        ivs: midIvs,
+        nature: 'Seria',
+        ability: 'Ojo Compuesto',
+        isShiny: false,
+        location: 'pc',
+      },
+      rng,
+    );
+    // Candidato macho con IVs más bajos (120) pero Modesta + Cromolente (oculta)
+    const maleTargetMatch = createPokemonInstance(
+      {
+        uid: 'bf_m_target',
+        speciesId: 12,
+        level: 25,
+        gender: 'M',
+        ivs: midIvs,
+        nature: 'Modesta',
+        ability: 'Cromolente',
+        isShiny: false,
+        location: 'pc',
+      },
+      rng,
+    );
+    // Candidato macho 6×31 (186) pero SIN naturaleza ni habilidad objetivo
+    const malePerfectWrong = createPokemonInstance(
+      {
+        uid: 'bf_m_perf_wrong',
+        speciesId: 12,
+        level: 25,
+        gender: 'M',
+        ivs: perfectIvs,
+        nature: 'Firme',
+        ability: 'Ojo Compuesto',
+        isShiny: false,
+        location: 'pc',
+      },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState('bicho'),
+      pokemon: [maleHighWrong, femaleBase, maleTargetMatch, malePerfectWrong],
+    };
+    const zoneId = getHabitatBreedingZones(state.habitats.bicho)[0].id;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, maleHighWrong.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, femaleBase.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, maleTargetMatch.uid, 'queue') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'bicho', zoneId, malePerfectWrong.uid, 'queue') as { ok: true; state: SaveState }).state;
+
+    // 1) Con objetivos en «Ninguna» (defecto): manda únicamente IVs -> gana malePerfectWrong (186 > 168), maleTargetMatch (120) no es mejora
+    const statusNone = evaluateBreedingZoneStatus(state, 'bicho', findBreedingZone(state, 'bicho', zoneId)!);
+    expect(statusNone.betterMaleCandidate?.uid).toBe(malePerfectWrong.uid);
+    expect(statusNone.candidateUpgrades[maleTargetMatch.uid]).toBeUndefined();
+
+    // 2) Al fijar targetNature = 'Modesta' y targetAbility = 'Cromolente' (Opción A):
+    //    maleTargetMatch (2 objetivos, 120 IVs) supera a maleHighWrong (0 objetivos, 168 IVs) y a malePerfectWrong (0 objetivos, 186 IVs)
+    const setTargetsRes = updateBreedingZoneTargets(state, 'bicho', zoneId, {
+      targetNature: 'Modesta',
+      targetAbility: 'Cromolente',
+    });
+    expect(setTargetsRes.ok).toBe(true);
+    if (!setTargetsRes.ok) return;
+    state = setTargetsRes.state;
+
+    const statusTargeted = evaluateBreedingZoneStatus(state, 'bicho', findBreedingZone(state, 'bicho', zoneId)!);
+    expect(statusTargeted.betterMaleCandidate?.uid).toBe(maleTargetMatch.uid);
+    expect(statusTargeted.betterMaleCandidate?.matchDelta).toBe(2);
+
+    // 3) Al activar autoReplaceBreeders, promociona a maleTargetMatch (2 objetivos) y NO lo reemplaza después por malePerfectWrong (0 objetivos)
+    const autoRes = updateBreedingZoneOptions(state, 'bicho', zoneId, {
+      autoReplaceBreeders: true,
+    });
+    expect(autoRes.ok).toBe(true);
+    if (!autoRes.ok) return;
+    state = autoRes.state;
+
+    const zoneAfterAuto = findBreedingZone(state, 'bicho', zoneId)!;
+    expect(zoneAfterAuto.breederUids).toContain(maleTargetMatch.uid);
+    expect(zoneAfterAuto.breederUids).not.toContain(malePerfectWrong.uid);
+    const statusAfterAuto = evaluateBreedingZoneStatus(state, 'bicho', zoneAfterAuto);
+    expect(statusAfterAuto.betterMaleCandidate).toBeNull();
+
+    // 4) Proyección de especie objetivo en entorno: Eevee en Fuego resuelve Flareon y sus habilidades
+    const eevee = createPokemonInstance({ uid: 'eevee_f', speciesId: 133, level: 10, gender: 'M', location: 'pc' }, rng);
+    let fireState: SaveState = {
+      ...createInitialSaveState('fuego'),
+      pokemon: [eevee],
+    };
+    const fireZoneId = getHabitatBreedingZones(fireState.habitats.fuego)[0].id;
+    fireState = (assignPokemonToBreedingZone(fireState, 'fuego', fireZoneId, eevee.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    const fireTargets = getZoneBreedingTargets(findBreedingZone(fireState, 'fuego', fireZoneId)!, 'fuego');
+    expect(fireTargets.targetSpecies?.id).toBe(136); // Flareon
+
+    // 5) Vaciar la zona resetea targetNature y targetAbility a null
+    const cleared = clearBreedingZone(state, 'bicho', zoneId);
+    expect(cleared.ok).toBe(true);
+    if (!cleared.ok) return;
+    const zoneCleared = findBreedingZone(cleared.state, 'bicho', zoneId)!;
+    expect(zoneCleared.groupId).toBeNull();
+    expect(zoneCleared.targetNature).toBeNull();
+    expect(zoneCleared.targetAbility).toBeNull();
   });
 });

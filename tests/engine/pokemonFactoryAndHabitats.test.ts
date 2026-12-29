@@ -23,7 +23,6 @@ import {
   getPokemonExposureWarning,
   HABITAT_UNLOCK_COSTS,
   HABITAT_UPGRADE_COSTS,
-  isBestNatureForEvaluation,
   isPerfectPokemon,
   MAX_HABITAT_LEVEL,
   migrateSpeciesConfigsToFinalStage,
@@ -54,18 +53,17 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(ditto.gender).toBeNull();
   });
 
-  it('calcula puntuación genética proyectada a la última etapa evolutiva (Caterpie evaluado como Butterfree)', () => {
+  it('calcula puntuación genética global neutra (solo IVs 0..186 + Shiny +40, sin sesgos de naturaleza/habilidad)', () => {
     const butterfree = getSpeciesById(12)!;
     const caterpie = getSpeciesById(10)!;
     const sameIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
 
-    // Caterpie con la mejor naturaleza de Butterfree (ej. Modesta) recibe +18 ★
     const caterpieModest = createPokemonInstance(
       {
         speciesId: 10,
         ivs: sameIvs,
-        nature: butterfree.bestNatures[0],
-        ability: caterpie.bestAbilities[0],
+        nature: 'Modesta',
+        ability: caterpie.abilities[0],
         isShiny: true,
       },
       createSeededRng(7),
@@ -73,11 +71,10 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
 
     expect(calculateIvTotal(caterpieModest.ivs)).toBe(186);
     expect(calculateIvPercent(caterpieModest.ivs)).toBe(100);
-    expect(isBestNatureForEvaluation(caterpieModest)).toBe(true);
-    // 186 IVs + 18 naturaleza ★ (de Butterfree) + 18 habilidad ★ (proyectada a Butterfree) + 40 shiny = 262
-    expect(calculateGeneticScore(caterpieModest)).toBe(262);
+    // 186 IVs + 40 shiny = 226 (sin sesgos globales de naturaleza/habilidad)
+    expect(calculateGeneticScore(caterpieModest)).toBe(226);
 
-    // Caterpie Firme (física, NO es mejor naturaleza de Butterfree) NO suma +18 y queda por debajo de Butterfree Modesto
+    // Mismos IVs -> misma puntuación genética global independientemente de la naturaleza/habilidad
     const caterpieAdamant = createPokemonInstance(
       {
         speciesId: 10,
@@ -92,16 +89,14 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       {
         speciesId: 12,
         ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
-        nature: butterfree.bestNatures[0],
-        ability: butterfree.bestAbilities[0],
+        nature: 'Modesta',
+        ability: butterfree.abilities[0],
         isShiny: false,
       },
       createSeededRng(9),
     );
-    expect(isBestNatureForEvaluation(caterpieAdamant)).toBe(false);
-    expect(calculateGeneticScore(caterpieAdamant)).toBeLessThan(
-      calculateGeneticScore(butterfreeModest),
-    );
+    expect(calculateGeneticScore(caterpieAdamant)).toBe(120);
+    expect(calculateGeneticScore(butterfreeModest)).toBe(120);
   });
 
   it('desbloquea hábitats por cantidad (no por tipo) con 6 plazas iniciales y mejoras uniformes hasta 100', () => {
@@ -605,7 +600,7 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(getPokemonExposureWarning(legState, 'leg_1', 'release')?.kind).toBe('last_pokemon');
   });
 
-  it('isPerfectPokemon evalúa 6×31 + Naturaleza ★ + Habilidad ★ ignorando Shiny y contempla Magearna y pre-evos ramificadas', () => {
+  it('isPerfectPokemon evalúa estrictamente 6×31 IVs ignorando Shiny, Naturaleza, Habilidad y ramas', () => {
     const rng = createSeededRng(888);
     const butterfree = getSpeciesById(12)!;
     const perfectIvs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
@@ -614,8 +609,8 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       {
         speciesId: 12,
         ivs: perfectIvs,
-        nature: butterfree.bestNatures[0],
-        ability: butterfree.bestAbilities[0],
+        nature: 'Modesta',
+        ability: butterfree.abilities[0],
         isShiny: false,
       },
       rng,
@@ -624,8 +619,8 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       {
         speciesId: 12,
         ivs: perfectIvs,
-        nature: butterfree.bestNatures[0],
-        ability: butterfree.bestAbilities[0],
+        nature: 'Modesta',
+        ability: butterfree.abilities[0],
         isShiny: true,
       },
       rng,
@@ -634,18 +629,18 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       {
         speciesId: 12,
         ivs: { ...perfectIvs, spe: 30 },
-        nature: butterfree.bestNatures[0],
-        ability: butterfree.bestAbilities[0],
+        nature: 'Modesta',
+        ability: butterfree.abilities[0],
         isShiny: true,
       },
       rng,
     );
-    const wrongNature = createPokemonInstance(
+    const anyNaturePerfect = createPokemonInstance(
       {
         speciesId: 12,
         ivs: perfectIvs,
         nature: 'Seria',
-        ability: butterfree.bestAbilities[0],
+        ability: butterfree.abilities[0],
         isShiny: false,
       },
       rng,
@@ -654,18 +649,16 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       {
         speciesId: 133,
         ivs: perfectIvs,
-        nature: getSpeciesById(133)!.bestNatures[0],
-        ability: getSpeciesById(133)!.bestAbilities[0],
+        nature: 'Seria',
         isShiny: false,
       },
       rng,
     );
-    const magearnaSpecies = getSpeciesById(851)!;
     const perfectMagearna = createPokemonInstance(
       {
         speciesId: 851,
         ivs: perfectIvs,
-        nature: magearnaSpecies.bestNatures[0],
+        nature: 'Seria',
         isShiny: false,
       },
       rng,
@@ -674,8 +667,8 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
     expect(isPerfectPokemon(perfectNormal)).toBe(true);
     expect(isPerfectPokemon(perfectShiny)).toBe(true);
     expect(isPerfectPokemon(missingOneIv)).toBe(false);
-    expect(isPerfectPokemon(wrongNature)).toBe(false);
-    expect(isPerfectPokemon(unbranchedEevee)).toBe(false);
+    expect(isPerfectPokemon(anyNaturePerfect)).toBe(true);
+    expect(isPerfectPokemon(unbranchedEevee)).toBe(true);
     expect(isPerfectPokemon(perfectMagearna)).toBe(true);
   });
 
@@ -722,9 +715,9 @@ describe('RNG, PokemonFactory y HabitatEngine', () => {
       rng,
     );
 
-    expect(calculateGeneticScore(shinyCaterpieLv90)).toBe(262);
-    expect(calculateGeneticScore(shinyButterfreeLv20)).toBe(262);
-    expect(calculateGeneticScore(shinyButterfreeLv80)).toBe(262);
+    expect(calculateGeneticScore(shinyCaterpieLv90)).toBe(226);
+    expect(calculateGeneticScore(shinyButterfreeLv20)).toBe(226);
+    expect(calculateGeneticScore(shinyButterfreeLv80)).toBe(226);
 
     const sorted = [shinyCaterpieLv90, shinyButterfreeLv20, shinyButterfreeLv80].sort(
       comparePokemonQualityDesc,
