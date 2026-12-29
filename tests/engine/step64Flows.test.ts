@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getRegionSpecies, type RegionId } from '../../src/data/regions';
 import {
   assignFamilyToBreedingZone,
   createPokemonInstance,
@@ -97,17 +98,24 @@ describe('Paso 64.0 — Settings en cascada, Dex obtenibles (?) y flujos PC ↔ 
     });
   });
 
-  it('muestra exactamente 3 (?) para Pikachu (Raichu, Raichu Alola y Pichu) y solo 1 salto para Caterpie', () => {
-    const pikachuMissing = getObtainableMissingDexEntries([25]);
-    const pikachuIds = pikachuMissing.map((e) => e.speciesId).sort((a, b) => a - b);
-    expect(pikachuIds).toEqual([26, 172, 10000]);
+  it('muestra (?) respetando el bloqueo regional para Pikachu (1 en Kanto, +Pichu en Johto, +Raichu Alola en Alola) y 1 salto para Caterpie', () => {
+    // En Kanto solo aparece Raichu (#26), ocultando Pichu (Johto) y Raichu Alola (Alola)
+    const pikachuKanto = getObtainableMissingDexEntries([25]);
+    expect(pikachuKanto.map((e) => e.speciesId)).toEqual([26]);
 
-    const pichuEntry = pikachuMissing.find((e) => e.speciesId === 172);
+    // Con Kanto completa (Johto desbloqueada), aparece Pichu (#172) por cría de Pikachu
+    const kantoIds = getRegionSpecies('kanto').map((s) => s.id);
+    const johtoMissing = getObtainableMissingDexEntries(kantoIds);
+    const pichuEntry = johtoMissing.find((e) => e.speciesId === 172);
     expect(pichuEntry?.kind).toBe('breeding');
     expect(pichuEntry?.hintLabel).toContain('Pikachu');
     expect(pichuEntry?.hintLabel).not.toContain('Pichu');
 
-    const raichuAlolaEntry = pikachuMissing.find((e) => e.speciesId === 10000);
+    // Con Alola desbloqueada (Kanto..Kalos 100 % completas), aparece Raichu Alola (#10000)
+    const preAlolaRegions: RegionId[] = ['kanto', 'johto', 'hoenn', 'sinnoh', 'teselia', 'kalos'];
+    const preAlolaIds = preAlolaRegions.flatMap((r) => getRegionSpecies(r).map((s) => s.id));
+    const alolaMissing = getObtainableMissingDexEntries(preAlolaIds);
+    const raichuAlolaEntry = alolaMissing.find((e) => e.speciesId === 10000);
     expect(raichuAlolaEntry?.kind).toBe('evolution');
     expect(raichuAlolaEntry?.hintLabel).toContain('Pikachu');
     expect(raichuAlolaEntry?.hintLabel).not.toContain('Raichu');
@@ -117,7 +125,7 @@ describe('Paso 64.0 — Settings en cascada, Dex obtenibles (?) y flujos PC ↔ 
     expect(caterpieMissing.map((e) => e.speciesId)).toEqual([11]);
   });
 
-  it('detecta líneas evolutivas faltantes en Dex y evoluciones específicas por hábitat', () => {
+  it('detecta líneas evolutivas faltantes en Dex y evoluciones específicas por hábitat respetando bloqueo regional', () => {
     // Línea Bulbasaur completa (#1, #2, #3)
     expect(getFamilyMissingDexInfo(3, [1, 2, 3], 'planta')).toEqual({
       missingCount: 0,
@@ -128,10 +136,17 @@ describe('Paso 64.0 — Settings en cascada, Dex obtenibles (?) y flujos PC ↔ 
       missingCount: 2,
       hasHabitatSpecificMissing: false,
     });
-    // Solo Pikachu (#25) en Psíquico → falta Raichu Alola (#10000) específico de Psíquico
-    const pikaPsy = getFamilyMissingDexInfo(25, [25], 'psiquico');
-    expect(pikaPsy.missingCount).toBe(3);
-    expect(pikaPsy.hasHabitatSpecificMissing).toBe(true);
+    // Solo Pikachu (#25) en Kanto → falta solo Raichu (#26); Raichu Alola aún está bloqueado
+    const pikaPsyKanto = getFamilyMissingDexInfo(25, [25], 'psiquico');
+    expect(pikaPsyKanto.missingCount).toBe(1);
+    expect(pikaPsyKanto.hasHabitatSpecificMissing).toBe(false);
+
+    // Con Alola desbloqueada (Kanto..Kalos completas), en Psíquico falta Raichu Alola (#10000)
+    const preAlolaRegions: RegionId[] = ['kanto', 'johto', 'hoenn', 'sinnoh', 'teselia', 'kalos'];
+    const preAlolaIds = preAlolaRegions.flatMap((r) => getRegionSpecies(r).map((s) => s.id));
+    const pikaPsyAlola = getFamilyMissingDexInfo(25, preAlolaIds, 'psiquico');
+    expect(pikaPsyAlola.missingCount).toBe(1);
+    expect(pikaPsyAlola.hasHabitatSpecificMissing).toBe(true);
   });
 
   it('asigna familia en modo mejor pareja + excedentes a cola y libera zona ocupada devolviendo objetos', () => {

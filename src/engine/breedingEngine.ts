@@ -1,8 +1,15 @@
 import {
+  getMaxUnlockedRegionOrder,
+  getRegionOrder,
+  getSpeciesRegionId,
+  isEffectiveFinalStage,
+} from '../data/regions';
+import {
   areSpeciesCrossBreedable,
   getCrossSpeciesBreedingPair,
   getLineGrowthTier,
   getSpeciesById,
+  isBabySpecies,
   SPECIES_LIST,
   TYROGUE_SPECIES_ID,
 } from '../data/speciesCatalog';
@@ -70,7 +77,7 @@ export function familyHasBranchedEvolution(baseStageId: number): boolean {
 }
 
 export function isEligibleBreeder(species: Species): boolean {
-  return species.isFinalStage || species.isDitto;
+  return !isBabySpecies(species.id);
 }
 
 export function canPairBreed(
@@ -319,11 +326,59 @@ export function getBreedingShinyChance(
   return BASE_SHINY_CHANCE;
 }
 
+/**
+ * Resuelve la especie más temprana desbloqueada de una línea evolutiva a partir de `startSpeciesId`,
+ * respetando el bloqueo regional (`maxRegionOrder`).
+ * - Si `startSpeciesId` ya está desbloqueado, devuelve `[startSpeciesId]`.
+ * - Si es un bebé de región aún bloqueada (ej. Pichu en Kanto, Munchlax en Kanto, Tyrogue en Kanto),
+ *   avanza por `evolvesTo` hasta la primera capa con especies desbloqueadas (ej. `[Pikachu]`, `[Snorlax]`, `[Hitmonchan, Hitmonlee]`).
+ */
+export function resolveEarliestUnlockedEggSpeciesIds(
+  startSpeciesId: number,
+  maxRegionOrder: number,
+): number[] {
+  const startSp = getSpeciesById(startSpeciesId);
+  if (!startSp) return [startSpeciesId];
+  if (getRegionOrder(getSpeciesRegionId(startSp)) <= maxRegionOrder) {
+    return [startSpeciesId];
+  }
+
+  let frontier: number[] = [startSpeciesId];
+  const visited = new Set<number>([startSpeciesId]);
+
+  while (frontier.length > 0) {
+    const nextLayer: number[] = [];
+    const unlockedInNext: number[] = [];
+    for (const id of frontier) {
+      const sp = getSpeciesById(id);
+      if (!sp) continue;
+      for (const evo of sp.evolvesTo) {
+        if (visited.has(evo.id)) continue;
+        visited.add(evo.id);
+        const targetSp = getSpeciesById(evo.id);
+        if (!targetSp) continue;
+        if (getRegionOrder(getSpeciesRegionId(targetSp)) <= maxRegionOrder) {
+          unlockedInNext.push(evo.id);
+        } else {
+          nextLayer.push(evo.id);
+        }
+      }
+    }
+    if (unlockedInNext.length > 0) {
+      return unlockedInNext;
+    }
+    frontier = nextLayer;
+  }
+
+  return [startSpeciesId];
+}
+
 export function createEggFromParents(
   parentA: PokemonInstance,
   parentB: PokemonInstance,
   rng: Rng = defaultRng,
   equippedItemId?: BreedingZoneItemId | null,
+  discoveredSpeciesIds?: readonly number[],
 ): Egg {
   if (!canPairBreed(parentA, parentB)) {
     throw new Error(
@@ -334,18 +389,54 @@ export function createEggFromParents(
   const speciesA = getSpeciesById(parentA.speciesId)!;
   const speciesB = getSpeciesById(parentB.speciesId)!;
   const nonDittoSpecies = speciesA.isDitto ? speciesB : speciesA;
+  const maxRegionOrder =
+    discoveredSpeciesIds !== undefined ? getMaxUnlockedRegionOrder(discoveredSpeciesIds) : 8;
 
   // Resolución de cría cruzada (ej. Nidoking/Nidoqueen, Tauros/Miltank, incluso con Ditto)
+  // filtrada por bloqueo regional: si una especie del par pertenece a una región aún bloqueada
+  // (p. ej. Miltank en Kanto con Tauros + Ditto), solo salen los candidatos desbloqueados.
   const crossPair = getCrossSpeciesBreedingPair(nonDittoSpecies.id);
   let baseSpecies: Species;
   let gender: ReturnType<typeof rollGender>;
   if (crossPair && crossPair.maleBaseId !== crossPair.femaleBaseId) {
-    const isMale = rng.next() < 0.5;
-    const chosenBaseId = isMale ? crossPair.maleBaseId : crossPair.femaleBaseId;
-    baseSpecies = getSpeciesById(chosenBaseId) ?? getSpeciesById(nonDittoSpecies.baseStageId) ?? nonDittoSpecies;
+    const maleCandidates = resolveEarliestUnlockedEggSpeciesIds(crossPair.maleBaseId, maxRegionOrder).filter(
+      (id) => {
+        const sp = getSpeciesById(id);
+        return sp !== undefined && getRegionOrder(getSpeciesRegionId(sp)) <= maxRegionOrder;
+      },
+    );
+    const femaleCandidates = resolveEarliestUnlockedEggSpeciesIds(crossPair.femaleBaseId, maxRegionOrder).filter(
+      (id) => {
+        const sp = getSpeciesById(id);
+        return sp !== undefined && getRegionOrder(getSpeciesRegionId(sp)) <= maxRegionOrder;
+      },
+    );
+
+    const maleValid = maleCandidates.length > 0;
+    const femaleValid = femaleCandidates.length > 0;
+    let chosenBaseId: number;
+    if (maleValid && femaleValid) {
+      const pickMale = rng.next() < 0.5;
+      chosenBaseId = pickRandom(rng, pickMale ? maleCandidates : femaleCandidates);
+    } else if (maleValid) {
+      chosenBaseId = pickRandom(rng, maleCandidates);
+    } else if (femaleValid) {
+      chosenBaseId = pickRandom(rng, femaleCandidates);
+    } else {
+      chosenBaseId = nonDittoSpecies.baseStageId;
+    }
+    baseSpecies =
+      getSpeciesById(chosenBaseId) ?? getSpeciesById(nonDittoSpecies.baseStageId) ?? nonDittoSpecies;
     gender = rollGender(baseSpecies, rng);
   } else {
-    baseSpecies = getSpeciesById(nonDittoSpecies.baseStageId) ?? nonDittoSpecies;
+    const unlockedBaseIds = resolveEarliestUnlockedEggSpeciesIds(
+      nonDittoSpecies.baseStageId,
+      maxRegionOrder,
+    );
+    const chosenBaseId =
+      unlockedBaseIds.length === 1 ? unlockedBaseIds[0] : pickRandom(rng, unlockedBaseIds);
+    baseSpecies =
+      getSpeciesById(chosenBaseId) ?? getSpeciesById(nonDittoSpecies.baseStageId) ?? nonDittoSpecies;
     gender = rollGender(baseSpecies, rng);
   }
 
@@ -447,8 +538,7 @@ export function processBreedingTick(
       ).length;
       const waitingEvoCount = queueMons.filter((m) => {
         if (m.isShiny && !effectiveSettings.autoReleaseShinies) return false;
-        const sp = getSpeciesById(m.speciesId);
-        return sp && !sp.isFinalStage;
+        return !isEffectiveFinalStage(m.speciesId, state.discoveredSpeciesIds);
       }).length;
 
       const isQueuePaused =
@@ -542,7 +632,13 @@ export function processBreedingTick(
           return zone;
         }
 
-        const egg = createEggFromParents(parentA, parentB, rng, equippedSpecialItemId);
+        const egg = createEggFromParents(
+          parentA,
+          parentB,
+          rng,
+          equippedSpecialItemId,
+          state.discoveredSpeciesIds,
+        );
         egg.habitatId = habitatId;
         egg.breedingZoneId = zone.id;
         nextEggs.push(egg);
@@ -633,7 +729,7 @@ export function processBreedingTick(
 
     if (nextProgress >= cycleSeconds) {
       const [parentA, parentB] = pickRandom(rng, pairs);
-      const egg = createEggFromParents(parentA, parentB, rng);
+      const egg = createEggFromParents(parentA, parentB, rng, undefined, state.discoveredSpeciesIds);
       nextEggs.push(egg);
       eggsCreated.push(egg);
 

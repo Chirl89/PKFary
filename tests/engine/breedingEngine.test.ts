@@ -84,20 +84,25 @@ describe('BreedingEngine: genética Gen 9 (3/5 IVs, Nat 20/20/60, Hab 40/40/20),
     expect(count6x31 / samples).toBeLessThan(0.045);
   });
 
-  it('valida reglas de emparejamiento: etapa final M+F, Ditto+especie, nunca Ditto+Ditto ni pre-evoluciones', () => {
+  it('valida reglas de emparejamiento: cría universal (excepto 19 bebés), Ditto+especie, nunca Ditto+Ditto ni parejas mixtas', () => {
     const rng = createSeededRng(11);
     const bfM = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_m' }, rng);
     const bfF = createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'bf_f' }, rng);
     const bfM2 = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_m2' }, rng);
     const caterpieM = createPokemonInstance({ speciesId: 10, gender: 'M', uid: 'cat_m' }, rng);
     const caterpieF = createPokemonInstance({ speciesId: 10, gender: 'F', uid: 'cat_f' }, rng);
+    const pichuM = createPokemonInstance({ speciesId: 172, gender: 'M', uid: 'pichu_m' }, rng);
+    const pichuF = createPokemonInstance({ speciesId: 172, gender: 'F', uid: 'pichu_f' }, rng);
     const ditto1 = createPokemonInstance({ speciesId: 132, uid: 'd1' }, rng);
     const ditto2 = createPokemonInstance({ speciesId: 132, uid: 'd2' }, rng);
     const mewtwo = createPokemonInstance({ speciesId: 150, gender: 'M', uid: 'm2' }, rng);
 
     expect(canPairBreed(bfM, bfF)).toBe(true);
     expect(canPairBreed(bfM, bfM2)).toBe(false);
-    expect(canPairBreed(caterpieM, caterpieF)).toBe(false); // No son etapa final
+    expect(canPairBreed(caterpieM, caterpieF)).toBe(true); // Paso 73: cría universal (no bebé)
+    expect(canPairBreed(caterpieM, bfF)).toBe(true); // Paso 73: mezcla de etapas misma línea
+    expect(canPairBreed(pichuM, pichuF)).toBe(false); // Los 19 bebés no pueden criar
+    expect(canPairBreed(ditto1, pichuM)).toBe(false); // Bebé tampoco cría con Ditto
     expect(canPairBreed(ditto1, bfM)).toBe(true);
     expect(canPairBreed(ditto1, mewtwo)).toBe(true);
     expect(canPairBreed(ditto1, ditto2)).toBe(false); // Nunca Ditto + Ditto
@@ -437,19 +442,19 @@ describe('BreedingEngine: genética Gen 9 (3/5 IVs, Nat 20/20/60, Hab 40/40/20),
     const rng = createSeededRng(6901);
 
     // - Bicho zona 0: Butterfree ♂ + ♀ (active)
-    // - Bicho zona 1: Caterpie ♂ + Caterpie ♀ (inactive, phase === 'growing')
-    // - Fuego zona 0: Charizard ♂ solo sin cola (inactive, phase === 'idle')
-    // - Fuego zona 1: vacía (empty)
+    // - Fuego zona 0: Magby ♂ + Magby ♀ (bebés -> inactive, phase === 'growing')
+    // - Fuego zona 1: Charizard ♂ solo sin cola (inactive, phase === 'idle')
+    // - Bicho zona 1: vacía (empty)
     const bfM = createPokemonInstance({ speciesId: 12, gender: 'M', uid: 'bf_m2', level: 20 }, rng);
     const bfF = createPokemonInstance({ speciesId: 12, gender: 'F', uid: 'bf_f2', level: 20 }, rng);
-    const catM = createPokemonInstance({ speciesId: 10, gender: 'M', uid: 'cat_m2', level: 5 }, rng);
-    const catF = createPokemonInstance({ speciesId: 10, gender: 'F', uid: 'cat_f2', level: 5 }, rng);
+    const magbyM = createPokemonInstance({ speciesId: 240, gender: 'M', uid: 'magby_m2', level: 1 }, rng);
+    const magbyF = createPokemonInstance({ speciesId: 240, gender: 'F', uid: 'magby_f2', level: 1 }, rng);
     const charSolo = createPokemonInstance({ speciesId: 6, gender: 'M', uid: 'char_solo', level: 40 }, rng);
 
     let state: SaveState = {
       ...createInitialSaveState(),
       money: 500_000,
-      pokemon: [bfM, bfF, catM, catF, charSolo],
+      pokemon: [bfM, bfF, magbyM, magbyF, charSolo],
     };
 
     const uFuego = unlockHabitat(state, 'fuego');
@@ -478,9 +483,9 @@ describe('BreedingEngine: genética Gen 9 (3/5 IVs, Nat 20/20/60, Hab 40/40/20),
     for (const [hId, zId, uid] of [
       ['bicho', bichoZones[0].id, 'bf_m2'],
       ['bicho', bichoZones[0].id, 'bf_f2'],
-      ['bicho', bichoZones[1].id, 'cat_m2'],
-      ['bicho', bichoZones[1].id, 'cat_f2'],
-      ['fuego', fuegoZones[0].id, 'char_solo'],
+      ['fuego', fuegoZones[0].id, 'magby_m2'],
+      ['fuego', fuegoZones[0].id, 'magby_f2'],
+      ['fuego', fuegoZones[1].id, 'char_solo'],
     ] as const) {
       const r = assignPokemonToBreedingZone(state, hId, zId, uid, 'breeder');
       expect(r.ok).toBe(true);
@@ -491,9 +496,9 @@ describe('BreedingEngine: genética Gen 9 (3/5 IVs, Nat 20/20/60, Hab 40/40/20),
     const ordered = getOrderedGlobalBreedingZones(state);
     expect(ordered.map((e) => `${e.bucket}:${e.habitatId}:${e.zoneIndex}`)).toEqual([
       'active:bicho:0',
-      'inactive:bicho:1',
       'inactive:fuego:0',
-      'empty:fuego:1',
+      'inactive:fuego:1',
+      'empty:bicho:1',
     ]);
     expect(ordered[1].status.phase).toBe('growing');
     expect(ordered[2].status.phase).toBe('idle');

@@ -1989,3 +1989,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 72.1 queda cerrado y fusionado en `main` en `v0.73.1` (`eslint` 0/0, `vitest` 20 suites / 157 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado sigue siendo el **Paso 73.0** (`pasos/paso_73.md`).
+
+
+
+---
+
+## [v0.74.0] - Paso 73.0: Cría Universal (excepto 19 Bebés por Tiempo) y Bloqueo Regional
+* **Fecha:** 2026-12-29
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Cría Universal sin parejas mixtas:** habilitada la cría para todas las etapas evolutivas (incluyendo mezcla de etapas dentro de la misma línea, como *Charmander + Charizard* o *Pikachu + Raichu*) excepto los **19 Pokémon bebé oficiales**, rechazando parejas mixtas de ramas/formas regionales y parejas de distinto `baseStageId` (manteniendo intactas las `CROSS_SPECIES_BREEDING_PAIRS` monogénero y *Ditto*).
+- **19 Pokémon Bebé congelados en Nv. 1 con evolución por tiempo:** `Pichu`, `Cleffa`, `Igglybuff`, `Togepi`, `Tyrogue`, `Smoochum`, `Elekid`, `Magby`, `Azurill`, `Wynaut`, `Budew`, `Chingling`, `Bonsly`, `Mime Jr.`, `Happiny`, `Munchlax`, `Riolu`, `Mantyke` y `Toxel` ya no ganan XP/niveles; acumulan `babyGrowthProgress?: number` (`saveVersion: 2`) escalado por `getLineGrowthTier()` (`15 / 30 / 60 / 90 min`), acelerable `×1,5` con `Campana Alivio` y pausado en PC, evolucionando automáticamente al completarse.
+- **Bloqueo transversal por Mayor Región Desbloqueada:** aplicado en evoluciones (nivel, objeto y hábitat, manteniendo el sistema actual de Hábitat/Objeto sin añadir selectores nuevos), en etapa final efectiva (`isEffectiveFinalStage` para que `autoReleaseFinalStageOnly` no se atasque con *Golbat*, *Onix*, *Scyther*, etc. en Kanto), en huevos de cría (etapa más temprana desbloqueada; `Tauros + Ditto → 100 % Tauros` en Kanto y `50/50` con *Miltank* en Johto; `Hitmonlee + Ditto → 50/50 Hitmonlee/Hitmonchan` en Kanto y `100 % Tyrogue` en Johto) y en `SafariDex` (sin mostrar `?` ni guías evolutivas de regiones bloqueadas hasta su desbloqueo).
+- **Nivel 100 sin evolución retroactiva por nivel:** confirmado y blindado en tests unitarios (sí evoluciona por objeto evolutivo si cumple condiciones y región).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo, Regiones y Tipos (`src/data/speciesCatalog.ts`, `src/data/regions.ts`, `src/types/index.ts`, `src/engine/constants.ts`):** añadidos `BABY_SPECIES_IDS` (19 IDs), `isBabySpecies()`, `BABY_GROWTH_SECONDS`, `babyGrowthProgress?: number`, `getMaxUnlockedRegionOrder()`, `isSpeciesRegionUnlocked()`, `isEffectiveFinalStage()` y comprobación de ancestro/descendiente directo en `areSpeciesCrossBreedable()`.
+- **Motores y UI (`src/engine/breedingEngine.ts`, `src/engine/breedingZoneEngine.ts`, `src/engine/habitatEngine.ts`, `src/engine/evolutionEngine.ts`, `src/components/BreedingZoneDetail.tsx`, `src/views/SafariDexView.tsx`):** añadido `resolveEarliestUnlockedEggSpeciesIds()`, filtrado regional en `createEggFromParents()`, `getAvailableEvolutions()`, `getHabitatEvolutionTarget()`, `getItemEvolutionTarget()`, `getSpeciesEvolutionGuide()`, `getObtainableMissingDexEntries()` y `getFamilyMissingDexInfo()`, evolución por tiempo de bebés en `processLevelingAndEvolutionTick()` y selector de regiones desbloqueadas en `SafariDexView`.
+- **Tests (`tests/engine/universalBreedingAndRegionalLock.test.ts` + actualización de suites heredadas):** 5 nuevos tests integrales cubriendo las 19 especies bebé, evolución por tiempo + `Campana Alivio` + pausa en PC, bloqueo regional en evoluciones/cría/SafariDex, `isEffectiveFinalStage` y Nv. 100 (**21 suites / 162 tests** en verde).
+
+### 3. Resultado Operativo
+- El Paso 73 queda cerrado y fusionado en `main` en `v0.74.0` (`eslint` 0/0, `vitest` 21 suites / 162 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 74.0** (`pasos/paso_74.md`).

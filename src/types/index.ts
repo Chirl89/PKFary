@@ -216,6 +216,8 @@ export interface PokemonInstance {
   speciesId: number;
   level: number;
   xpProgress?: number;
+  /** Tiempo acumulado (segundos) para la evolución automática por tiempo de los 19 Pokémon bebé (Nv. 1). */
+  babyGrowthProgress?: number;
   gender: PokemonGender;
   ivs: Ivs;
   nature: NatureId;

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   getRegionDexProgress,
   getSpeciesRegionId,
+  isRegionUnlocked,
   REGIONS,
   type RegionId,
 } from '../data/regions';
@@ -53,6 +54,11 @@ export function SafariDexView({
     }
     return set;
   }, [discoveredSpeciesIds, seenSpeciesIds]);
+
+  const unlockedRegions = useMemo(
+    () => REGIONS.filter((r) => isRegionUnlocked(r.id, discoveredSpeciesIds)),
+    [discoveredSpeciesIds],
+  );
 
   const selectedRegionProgress = useMemo(
     () =>
@@ -149,8 +155,8 @@ export function SafariDexView({
             }}
             className="h-9 min-w-0 rounded-xl border border-slate-700 bg-slate-950 px-2 text-xs text-white focus:border-emerald-400 focus:outline-none"
           >
-            <option value="ALL">Regiones (9)</option>
-            {REGIONS.map((r) => {
+            <option value="ALL">Regiones ({unlockedRegions.length})</option>
+            {unlockedRegions.map((r) => {
               const p = getRegionDexProgress(r.id, discoveredSpeciesIds);
               return (
                 <option key={r.id} value={r.id}>
