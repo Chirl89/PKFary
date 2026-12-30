@@ -17,6 +17,7 @@ import {
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { HabitatId, PokemonInstance, SaveState } from '../types';
+import { ConfirmTeamToBreedingModal } from './ConfirmTeamToBreedingModal';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeIcon } from './TypeIcon';
 
@@ -33,6 +34,8 @@ interface AssignableGroupEntry {
   groupId: number;
   sampleSpeciesId: number;
   members: PokemonInstance[];
+  freeCount: number;
+  teamCount: number;
   hasMale: boolean;
   hasFemale: boolean;
   missingDexCount: number;
@@ -48,16 +51,20 @@ export function AssignPcToZoneModal({
   onClose,
 }: AssignPcToZoneModalProps) {
   const config = HABITAT_MAP[habitatId];
+  const habitatName = getHabitatDisplayName(habitatId, state.habitats[habitatId].level);
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
   const [pairMode, setPairMode] = useState<AssignFamilyPairMode>('best_pair');
   const [overflowAction, setOverflowAction] = useState<AssignFamilyOverflowAction>('leave_pc');
   const [approvedSpecialUids, setApprovedSpecialUids] = useState<Record<string, boolean>>({});
+  const [pendingTeamQueue, setPendingTeamQueue] = useState<string[]>([]);
+  const [resolvedTeamReplacements, setResolvedTeamReplacements] = useState<
+    Record<string, string | null>
+  >({});
 
   const assignablePcGroups = useMemo<AssignableGroupEntry[]>(() => {
     const byGroup = new Map<number, PokemonInstance[]>();
     for (const mon of state.pokemon) {
       if (mon.location !== 'pc') continue;
-      if (isPokemonInBattleTeam(state, mon.uid)) continue;
       const sp = getSpeciesById(mon.speciesId);
       if (!sp || sp.isDitto) continue;
       if (!isSpeciesCompatibleWithHabitatBreeding(mon.speciesId, habitatId)) continue;
@@ -69,12 +76,21 @@ export function AssignPcToZoneModal({
 
     const entries: AssignableGroupEntry[] = [];
     for (const [groupId, list] of byGroup.entries()) {
-      const sorted = [...list].sort(comparePokemonQualityDesc);
+      const sorted = [...list].sort((a, b) => {
+        const aInTeam = isPokemonInBattleTeam(state, a.uid) ? 1 : 0;
+        const bInTeam = isPokemonInBattleTeam(state, b.uid) ? 1 : 0;
+        if (aInTeam !== bInTeam) return aInTeam - bInTeam;
+        return comparePokemonQualityDesc(a, b);
+      });
+      const teamCount = sorted.filter((m) => isPokemonInBattleTeam(state, m.uid)).length;
+      const freeCount = sorted.length - teamCount;
       const dexInfo = getFamilyMissingDexInfo(groupId, state.discoveredSpeciesIds, habitatId);
       entries.push({
         groupId,
         sampleSpeciesId: sorted[0].speciesId,
         members: sorted,
+        freeCount,
+        teamCount,
         hasMale: sorted.some((m) => m.gender === 'M'),
         hasFemale: sorted.some((m) => m.gender === 'F'),
         missingDexCount: dexInfo.missingCount,
@@ -122,19 +138,28 @@ export function AssignPcToZoneModal({
       if (bestM) chosenUids.add(bestM.uid);
       if (bestF) chosenUids.add(bestF.uid);
     }
-    const remaining = selectedEntry.members.filter((m) => !chosenUids.has(m.uid));
+    const chosenTeamUids = Array.from(chosenUids).filter((uid) =>
+      isPokemonInBattleTeam(state, uid),
+    );
+    const remaining = selectedEntry.members.filter(
+      (m) => !chosenUids.has(m.uid) && !isPokemonInBattleTeam(state, m.uid),
+    );
     const specialRemaining = remaining.filter((m) => m.isShiny || isPerfectPokemon(m));
     return {
       canPair,
       canPairWithDitto,
       effectiveMode,
       chosenCount: chosenUids.size,
+      chosenTeamUids,
       remaining,
       specialRemaining,
     };
-  }, [selectedEntry, pairMode, hasFreeDittoInPc]);
+  }, [selectedEntry, pairMode, hasFreeDittoInPc, state]);
 
-  const handleConfirmAssign = () => {
+  const executeAssign = (
+    detachFromBattleTeam: boolean,
+    teamReplacementsByUid?: Record<string, string | null>,
+  ) => {
     if (!selectedEntry || !selectedConfigPlan) return;
     const allowedSpecials = Object.entries(approvedSpecialUids)
       .filter(([, allowed]) => allowed)
@@ -143,11 +168,23 @@ export function AssignPcToZoneModal({
       mode: selectedConfigPlan.effectiveMode,
       overflowAction: selectedConfigPlan.remaining.length > 0 ? overflowAction : 'leave_pc',
       habitatOverflowAllowSpecialUids: allowedSpecials,
+      detachFromBattleTeam,
+      teamReplacementsByUid,
     });
     if (ok) {
       onAssigned(habitatId, zoneId);
       onClose();
     }
+  };
+
+  const handleConfirmAssign = () => {
+    if (!selectedEntry || !selectedConfigPlan) return;
+    if (selectedConfigPlan.chosenTeamUids.length > 0) {
+      setResolvedTeamReplacements({});
+      setPendingTeamQueue(selectedConfigPlan.chosenTeamUids);
+      return;
+    }
+    executeAssign(false);
   };
 
   return (
@@ -196,8 +233,18 @@ export function AssignPcToZoneModal({
                   <div className="min-w-0">
                     <div className="font-bold text-white">{sp?.name ?? `#${selectedEntry.groupId}`}</div>
                     <div className="text-[11px] text-slate-400">
-                      {selectedEntry.members.length} en PC compatibles con {config.type}
+                      {selectedEntry.freeCount > 0
+                        ? `${selectedEntry.freeCount} libre${selectedEntry.freeCount === 1 ? '' : 's'} en PC`
+                        : 'Sin libres en PC'}
+                      {selectedEntry.teamCount > 0
+                        ? ` · ⚔️ ${selectedEntry.teamCount} en Equipo`
+                        : ''}
                     </div>
+                    {selectedConfigPlan.chosenTeamUids.length > 0 && (
+                      <div className="mt-1 text-[10px] font-bold text-amber-200">
+                        ⚔️ Incluye Pokémon de tu Equipo de Combate (te pedirá confirmación).
+                      </div>
+                    )}
                     {selectedEntry.missingDexCount > 0 && (
                       <div className="mt-1 text-[10px] font-bold text-amber-300">
                         📖 Línea evolutiva no descubierta ({selectedEntry.missingDexCount} pendiente
@@ -451,6 +498,11 @@ export function AssignPcToZoneModal({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-xs font-bold text-white">{sp.name}</span>
+                          {entry.teamCount > 0 && (
+                            <span className="rounded border border-amber-400/55 bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                              ⚔️ Equipo
+                            </span>
+                          )}
                           {hasMissing && (
                             <span className="rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
                               {entry.hasHabitatSpecificMissing
@@ -460,7 +512,9 @@ export function AssignPcToZoneModal({
                           )}
                         </div>
                         <div className="text-[10px] text-slate-400">
-                          {entry.members.length} en PC
+                          {entry.freeCount > 0
+                            ? `${entry.freeCount} en PC${entry.teamCount > 0 ? ` · ${entry.teamCount} en Equipo` : ''}`
+                            : `${entry.teamCount} en Equipo`}
                           {entry.hasMale && entry.hasFemale ? ' · ♂+♀ listo' : ''}
                           {evoPreview
                             ? ` · Evoluciona aquí → ${evoPreview.isDiscovered ? evoPreview.targetName : '?'}`
@@ -478,6 +532,32 @@ export function AssignPcToZoneModal({
           </div>
         )}
       </div>
+
+      <ConfirmTeamToBreedingModal
+        pokemonUid={pendingTeamQueue[0] ?? null}
+        destinationLabel={`la Zona de Cría de ${habitatName}`}
+        state={state}
+        onConfirm={(teamReplacementUid) => {
+          const currentUid = pendingTeamQueue[0];
+          if (!currentUid) return;
+          const nextReplacements = {
+            ...resolvedTeamReplacements,
+            [currentUid]: teamReplacementUid,
+          };
+          if (pendingTeamQueue.length > 1) {
+            setResolvedTeamReplacements(nextReplacements);
+            setPendingTeamQueue(pendingTeamQueue.slice(1));
+          } else {
+            setPendingTeamQueue([]);
+            setResolvedTeamReplacements({});
+            executeAssign(true, nextReplacements);
+          }
+        }}
+        onCancel={() => {
+          setPendingTeamQueue([]);
+          setResolvedTeamReplacements({});
+        }}
+      />
     </div>
   );
 }

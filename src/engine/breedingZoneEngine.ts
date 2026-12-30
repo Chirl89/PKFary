@@ -56,6 +56,7 @@ import {
 import { calculateVisitorCaptureReward } from './economyEngine';
 import {
   addPokemonToBattleTeam,
+  evictSoloDittoFromBreedingZones,
   getBattleTeamUids,
   isPokemonInBattleTeam,
   isPokemonProtectedFromHabitat,
@@ -1230,6 +1231,9 @@ export function assignPokemonToBreedingZone(
   if (role === 'queue' && !options?.skipAutomation) {
     nextState = reconcileBreedingZoneAutomation(nextState, habitatId, zoneId, pokemonUid);
   }
+
+  // Si mover este Pokémon dejó a Ditto solo en otra Zona de Cría (o en esta al pasarlo al Rancho), Ditto vuelve al PC
+  nextState = evictSoloDittoFromBreedingZones(nextState);
 
   return { ok: true, state: nextState };
 }
@@ -3102,6 +3106,8 @@ export interface AssignFamilyToZoneOptions {
   overflowAction: AssignFamilyOverflowAction;
   allowVacateOccupied?: boolean;
   habitatOverflowAllowSpecialUids?: readonly string[];
+  detachFromBattleTeam?: boolean;
+  teamReplacementsByUid?: Readonly<Record<string, string | null>>;
 }
 
 export interface AssignFamilyToZoneOutcome {
@@ -3141,16 +3147,22 @@ export function assignFamilyToBreedingZone(
     nextState = vacated.state;
   }
 
+  const allowTeamMembers = Boolean(options.detachFromBattleTeam);
   const pcCandidates = nextState.pokemon
     .filter((p) => {
       if (p.location !== 'pc') return false;
-      if (isPokemonInBattleTeam(nextState, p.uid)) return false;
+      if (!allowTeamMembers && isPokemonInBattleTeam(nextState, p.uid)) return false;
       const sp = getSpeciesById(p.speciesId);
       if (!sp || sp.isDitto) return false;
       if (!isSpeciesCompatibleWithHabitatBreeding(p.speciesId, habitatId)) return false;
       return getPokemonGroupId(p) === groupId;
     })
-    .sort(comparePokemonQualityDesc);
+    .sort((a, b) => {
+      const aInTeam = isPokemonInBattleTeam(nextState, a.uid) ? 1 : 0;
+      const bInTeam = isPokemonInBattleTeam(nextState, b.uid) ? 1 : 0;
+      if (aInTeam !== bInTeam) return aInTeam - bInTeam;
+      return comparePokemonQualityDesc(a, b);
+    });
 
   if (pcCandidates.length === 0) {
     return { ok: false, error: 'No hay ejemplares compatibles de esta familia en el PC.' };
@@ -3187,11 +3199,28 @@ export function assignFamilyToBreedingZone(
 
   let assignedBreeders = 0;
   for (const uid of chosenBreederUids) {
-    const res = assignPokemonToBreedingZone(nextState, habitatId, zoneId, uid, 'breeder');
-    if (res.ok) {
-      nextState = res.state;
-      assignedBreeders += 1;
+    const isTeamMember = isPokemonInBattleTeam(nextState, uid);
+    const res = assignPokemonToBreedingZone(
+      nextState,
+      habitatId,
+      zoneId,
+      uid,
+      'breeder',
+      isTeamMember
+        ? {
+            detachFromBattleTeam: true,
+            teamReplacementUid: options.teamReplacementsByUid?.[uid] ?? null,
+          }
+        : undefined,
+    );
+    if (!res.ok) {
+      if (isTeamMember) {
+        return res;
+      }
+      continue;
     }
+    nextState = res.state;
+    assignedBreeders += 1;
   }
 
   if (assignedBreeders === 0) {
@@ -3199,7 +3228,9 @@ export function assignFamilyToBreedingZone(
   }
 
   const chosenSet = new Set(chosenBreederUids);
-  const remaining = pcCandidates.filter((p) => !chosenSet.has(p.uid));
+  const remaining = pcCandidates.filter(
+    (p) => !chosenSet.has(p.uid) && !isPokemonInBattleTeam(nextState, p.uid),
+  );
 
   let assignedQueue = 0;
   let sentToHabitat = 0;

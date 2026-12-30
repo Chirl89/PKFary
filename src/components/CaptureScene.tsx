@@ -3,13 +3,11 @@ import {
   getExpeditionZoneById,
   type ExpeditionZoneIconId,
 } from '../data/expeditions';
-import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById, getSpeciesGroupId } from '../data/speciesCatalog';
 import {
   calculateCaptureChance,
   calculateFleeChance,
   getActiveTutorialStep,
-  getCompatibleHabitatIds,
   getPokemonGroupId,
   getStarterExpeditionPasses,
   POKEBALL_SPECS,
@@ -33,7 +31,6 @@ import {
   TicketIcon,
 } from './PixelIcons';
 import { PokemonSprite } from './PokemonSprite';
-import { TypeBadge } from './TypeBadge';
 import { TypeIcon } from './TypeIcon';
 
 interface CaptureSceneProps {
@@ -339,10 +336,6 @@ export function CaptureScene({
         (encounter.gender === 'F' && !hasOwnedFemale && hasOwnedMale)),
   );
 
-  const compatibleUnlockedHabitat = species
-    ? getCompatibleHabitatIds(species).find((hId) => state.habitats[hId]?.unlocked)
-    : undefined;
-
   const catchPct = encounter
     ? Math.round(calculateCaptureChance(encounter, effectiveBallId) * 100)
     : 0;
@@ -514,35 +507,31 @@ export function CaptureScene({
     return `¡Oh, no! ¡${species?.name ?? 'El Pokémon'} se ha liberado!`;
   })();
 
-  const displayedBalls = Math.min(session.ballsRemaining, 10);
-
   return (
-    <section className="space-y-3">
-      {/* Franja superior compacta de la expedición */}
-      <div className="hgss-plate flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-        <div className="flex items-center gap-2.5">
+    <section className="space-y-2">
+      {/* Franja superior en 1 sola línea compacta (sin contadores repetidos) */}
+      <div className="hgss-plate flex items-center justify-between gap-2 px-2.5 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
           <span
-            className="flex h-9 w-9 items-center justify-center rounded border-2 border-[#12161c] bg-slate-900/90"
-            style={{ boxShadow: `inset 0 0 0 2px ${accentColor}55` }}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[#12161c] bg-slate-900/90"
+            style={{ boxShadow: `inset 0 0 0 1.5px ${accentColor}66` }}
             aria-hidden="true"
           >
-            <CompassMapIcon size={18} />
+            <CompassMapIcon size={14} />
           </span>
-          <div>
-            <h2 className="hgss-pixel-shadow text-sm font-black tracking-wide text-white">
-              {zone?.name ?? 'Zona Safari'}
-            </h2>
-            <p className="text-[11px] font-semibold text-slate-300">
-              Encuentro {Math.min(currentEncounterIndex, session.totalEncounters)}/
-              {session.totalEncounters} · Capturados: {session.caughtCount}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="hgss-pixel-shadow truncate text-xs font-black tracking-wide text-white sm:text-sm">
+            {zone?.zoneLabel ?? zone?.name ?? 'Zona Safari'}
+          </h2>
+          <span className="shrink-0 font-mono text-[11px] font-bold text-slate-300">
+            {Math.min(currentEncounterIndex, session.totalEncounters)}/
+            {session.totalEncounters}
+          </span>
+          <span className="hidden shrink-0 text-[11px] font-semibold text-emerald-300 sm:inline">
+            · Capt. {session.caughtCount}
+          </span>
           {session.legendaryRadarActive && (
-            <span className="inline-flex items-center gap-1 rounded border border-fuchsia-400/50 bg-fuchsia-950/70 px-2 py-1 text-[11px] font-bold text-fuchsia-200">
-              <SparkleIcon size={12} /> Radar
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-fuchsia-400/50 bg-fuchsia-950/70 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
+              <SparkleIcon size={10} /> Radar
             </span>
           )}
           {session.mateSearchBoost && (() => {
@@ -552,33 +541,20 @@ export function CaptureScene({
             );
             const gSymbol = session.mateSearchBoost.targetGender === 'M' ? '♂' : '♀';
             return (
-              <span className="rounded border border-pink-400/50 bg-pink-950/70 px-2 py-1 text-[11px] font-bold text-pink-200">
+              <span className="hidden shrink-0 rounded border border-pink-400/50 bg-pink-950/70 px-1.5 py-0.5 text-[10px] font-bold text-pink-200 sm:inline">
                 Cebo: {targetSp?.name ?? 'Pareja'} {gSymbol}
               </span>
             );
           })()}
-
-          <div className="hgss-hud-strip inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-black text-emerald-300">
-            <img
-              src={safariBallUrl}
-              alt=""
-              width={16}
-              height={16}
-              className="pixel-sprite h-4 w-4"
-            />
-            <span>
-              {session.ballsRemaining}/{session.totalBalls}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={onExit}
-            className="hgss-btn hgss-btn-steel min-h-10 px-3 text-xs font-bold"
-          >
-            {session.finished ? 'Volver al mapa' : 'Abandonar'}
-          </button>
         </div>
+
+        <button
+          type="button"
+          onClick={onExit}
+          className="hgss-btn hgss-btn-steel min-h-8 shrink-0 px-2.5 text-[11px] font-bold"
+        >
+          {session.finished ? 'Mapa' : 'Abandonar'}
+        </button>
       </div>
 
       {/* Consola doble pantalla estilo Nintendo DS HeartGold Safari */}
@@ -600,7 +576,7 @@ export function CaptureScene({
                 : undefined
             }
             title={isAnimatingBall ? 'Toca para saltar animación' : undefined}
-            className={`relative min-h-[272px] overflow-hidden border-b-[3px] border-[#12161c] select-none sm:min-h-[296px] ${
+            className={`relative min-h-[214px] overflow-hidden border-b-[3px] border-[#12161c] select-none sm:min-h-[234px] ${
               isAnimatingBall ? 'cursor-pointer' : ''
             }`}
             style={{
@@ -645,11 +621,11 @@ export function CaptureScene({
               aria-hidden="true"
             />
 
-            {/* Placa de estado del Pokémon salvaje (arriba-izquierda estilo HGSS) */}
-            <div className="relative z-20 p-3 sm:max-w-[58%] sm:p-4">
-              <div className="hgss-battle-plate px-3 py-2">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
+            {/* Placa compacta del Pokémon salvaje (2 líneas limpias sin barras ni hábitat redundante) */}
+            <div className="relative z-20 px-2.5 pt-2 sm:max-w-[56%] sm:px-3 sm:pt-2.5">
+              <div className="hgss-battle-plate px-2.5 py-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1">
                     {isAlreadyDiscovered && (
                       <MiniPokeballIcon
                         topColor="#ef4444"
@@ -657,248 +633,145 @@ export function CaptureScene({
                         label="Capturado en SafariDex"
                       />
                     )}
-                    <span className="hgss-pixel-shadow text-sm font-black tracking-wide text-white uppercase sm:text-base">
+                    <span className="hgss-pixel-shadow truncate text-xs font-black tracking-wide text-white uppercase sm:text-sm">
                       {species.name}
                     </span>
                     {encounter.gender && (
                       <span
-                        className={`text-sm font-black ${
+                        className={`text-xs font-black ${
                           encounter.gender === 'M' ? 'text-sky-300' : 'text-pink-300'
                         }`}
                       >
                         {encounter.gender === 'M' ? '♂' : '♀'}
                       </span>
                     )}
+                    <span className="inline-flex items-center gap-0.5">
+                      {species.types.map((type) => (
+                        <TypeIcon key={type} type={type} size={13} />
+                      ))}
+                    </span>
                   </div>
 
-                  <span className="hgss-pixel-shadow rounded border border-[#12161c] bg-[#141920] px-1.5 py-0.5 text-xs font-black text-amber-300">
-                    Nv.{encounter.level}
-                  </span>
-                </div>
-
-                {/* Badges secundarios compactos */}
-                <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                  {species.types.map((type) => (
-                    <TypeBadge key={type} type={type} />
-                  ))}
-                  {rarityInfo && (
-                    <span
-                      className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${rarityInfo.className}`}
-                    >
-                      {rarityInfo.label}
-                    </span>
-                  )}
-                  {!isAlreadyDiscovered && (
-                    <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/60 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
-                      <SparkleIcon size={10} /> Nuevo
-                    </span>
-                  )}
-                  {encounter.isShiny && (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
-                      <SparkleIcon size={10} /> SHINY
-                    </span>
-                  )}
-                  {species.isLegendary && (
-                    <span className="rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-black text-white">
-                      LEGENDARIO
-                    </span>
-                  )}
-                  {species.isRegionalForm && (
-                    <span className="rounded border border-cyan-400/40 bg-cyan-950/70 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
-                      Regional
-                    </span>
-                  )}
-                  {encounter.routeEvent && routeEventStyle && (
-                    <span
-                      className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[10px] font-bold ${routeEventStyle.badgeClass}`}
-                      title={encounter.routeEvent.shortHint}
-                    >
-                      <span>{routeEventStyle.glyph}</span>
-                      <span>{encounter.routeEvent.label}</span>
-                    </span>
-                  )}
-                  {encounter.fleeStage < 0 && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded border border-sky-400/50 bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200"
-                      title="Ha comido cebo: menor probabilidad de huida y captura algo más difícil"
-                    >
-                      <BaitIcon size={11} />
-                      Comiendo
-                    </span>
-                  )}
-                  {encounter.catchStage > 0 && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded border border-orange-400/55 bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-200"
-                      title="Está enfadado por el lodo: más fácil de capturar pero mayor riesgo de huida"
-                    >
-                      <MudIcon size={11} />
-                      Enfadado
-                    </span>
-                  )}
-                </div>
-
-                {/* Barras compactas estilo indicador HGSS (Captura y Huida) */}
-                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-700/70 pt-1.5">
-                  <div>
-                    <div className="flex items-center justify-between text-[10px] font-bold">
-                      <span className="text-slate-400">CAPTURA</span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {rarityInfo && (
                       <span
-                        className={
-                          encounter.catchStage > 0
-                            ? 'text-emerald-300'
-                            : encounter.catchStage < 0
-                              ? 'text-amber-300'
-                              : 'text-slate-100'
-                        }
+                        className={`rounded border px-1 py-0.5 text-[9px] font-bold ${rarityInfo.className}`}
                       >
-                        {catchPct}%
-                        {encounter.catchStage !== 0 &&
-                          ` (${encounter.catchStage > 0 ? '+' : ''}${encounter.catchStage})`}
+                        {rarityInfo.label}
                       </span>
-                    </div>
-                    <div className="mt-0.5 h-1.5 overflow-hidden rounded-xs border border-[#12161c] bg-[#12161c]">
-                      <div
-                        className="h-full bg-emerald-400 transition-all"
-                        style={{ width: `${catchPct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between text-[10px] font-bold">
-                      <span className="text-slate-400">HUIDA</span>
-                      <span
-                        className={
-                          encounter.fleeStage > 0
-                            ? 'text-rose-300'
-                            : encounter.fleeStage < 0
-                              ? 'text-sky-300'
-                              : 'text-slate-100'
-                        }
-                      >
-                        {fleePct}%
-                        {encounter.fleeStage !== 0 &&
-                          ` (${encounter.fleeStage > 0 ? '+' : ''}${encounter.fleeStage})`}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 h-1.5 overflow-hidden rounded-xs border border-[#12161c] bg-[#12161c]">
-                      <div
-                        className="h-full bg-rose-400 transition-all"
-                        style={{ width: `${fleePct}%` }}
-                      />
-                    </div>
+                    )}
+                    <span className="hgss-pixel-shadow rounded border border-[#12161c] bg-[#141920] px-1.5 py-0.5 text-[11px] font-black text-amber-300">
+                      Nv.{encounter.level}
+                    </span>
                   </div>
                 </div>
 
-                {/* Fila inferior: estado de pareja y hábitat compatible */}
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-semibold">
-                  {species.hasGender ? (
-                    <span className="inline-flex items-center gap-1.5 text-slate-200">
-                      <span className="inline-flex items-center gap-0.5">
-                        <MiniPokeballIcon
-                          topColor="#38bdf8"
-                          active={hasOwnedMale}
-                          label={hasOwnedMale ? 'Tienes macho' : 'Sin macho'}
-                        />
-                        <span className={hasOwnedMale ? 'text-sky-300' : 'text-slate-500'}>
+                {/* Línea 2: Estado compacto (Cap/Huida + pareja + tags especiales activos) */}
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-slate-700/60 pt-1 text-[10px] font-bold">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={
+                        encounter.catchStage > 0
+                          ? 'text-emerald-300'
+                          : encounter.catchStage < 0
+                            ? 'text-amber-300'
+                            : 'text-slate-200'
+                      }
+                    >
+                      Cap {catchPct}%
+                      {encounter.catchStage !== 0 &&
+                        ` (${encounter.catchStage > 0 ? '+' : ''}${encounter.catchStage})`}
+                    </span>
+                    <span
+                      className={
+                        encounter.fleeStage > 0
+                          ? 'text-rose-300'
+                          : encounter.fleeStage < 0
+                            ? 'text-sky-300'
+                            : 'text-slate-300'
+                      }
+                    >
+                      Huida {fleePct}%
+                      {encounter.fleeStage !== 0 &&
+                        ` (${encounter.fleeStage > 0 ? '+' : ''}${encounter.fleeStage})`}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1">
+                    {!isAlreadyDiscovered && (
+                      <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/60 bg-amber-500/20 px-1 py-0.2 text-[9px] font-bold text-amber-200">
+                        <SparkleIcon size={9} /> Nuevo
+                      </span>
+                    )}
+                    {encounter.isShiny && (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-amber-400 px-1 py-0.2 text-[9px] font-black text-slate-950">
+                        <SparkleIcon size={9} /> SHINY
+                      </span>
+                    )}
+                    {species.isLegendary && (
+                      <span className="rounded bg-violet-600 px-1 py-0.2 text-[9px] font-black text-white">
+                        LEGENDARIO
+                      </span>
+                    )}
+                    {species.isRegionalForm && (
+                      <span className="rounded border border-cyan-400/40 bg-cyan-950/70 px-1 py-0.2 text-[9px] font-bold text-cyan-200">
+                        Regional
+                      </span>
+                    )}
+                    {encounter.routeEvent && routeEventStyle && (
+                      <span
+                        className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.2 text-[9px] font-bold ${routeEventStyle.badgeClass}`}
+                        title={encounter.routeEvent.shortHint}
+                      >
+                        <span>{routeEventStyle.glyph}</span>
+                        <span>{encounter.routeEvent.label}</span>
+                      </span>
+                    )}
+                    {encounter.fleeStage < 0 && (
+                      <span
+                        className="inline-flex items-center gap-0.5 rounded border border-sky-400/50 bg-sky-500/20 px-1 py-0.2 text-[9px] font-bold text-sky-200"
+                        title="Ha comido cebo: menor probabilidad de huida y captura algo más difícil"
+                      >
+                        <BaitIcon size={10} />
+                        Comiendo
+                      </span>
+                    )}
+                    {encounter.catchStage > 0 && (
+                      <span
+                        className="inline-flex items-center gap-0.5 rounded border border-orange-400/55 bg-orange-500/20 px-1 py-0.2 text-[9px] font-bold text-orange-200"
+                        title="Está enfadado por el lodo: más fácil de capturar pero mayor riesgo de huida"
+                      >
+                        <MudIcon size={10} />
+                        Enfadado
+                      </span>
+                    )}
+
+                    {species.hasGender ? (
+                      <span className="inline-flex items-center gap-1 text-slate-200">
+                        <span className={hasOwnedMale ? 'text-sky-300' : 'text-slate-600'}>
                           ♂
                         </span>
-                      </span>
-                      <span className="inline-flex items-center gap-0.5">
-                        <MiniPokeballIcon
-                          topColor="#f472b6"
-                          active={hasOwnedFemale}
-                          label={hasOwnedFemale ? 'Tienes hembra' : 'Sin hembra'}
-                        />
-                        <span className={hasOwnedFemale ? 'text-pink-300' : 'text-slate-500'}>
+                        <span className={hasOwnedFemale ? 'text-pink-300' : 'text-slate-600'}>
                           ♀
                         </span>
+                        {hasCompletePair ? (
+                          <span className="text-emerald-300">✓</span>
+                        ) : wildCompletesPair ? (
+                          <span className="text-amber-300">¡Pareja!</span>
+                        ) : null}
                       </span>
-                      {hasCompletePair ? (
-                        <span className="text-emerald-300">Pareja ✓</span>
-                      ) : wildCompletesPair ? (
-                        <span className="text-amber-300">¡Completa pareja!</span>
-                      ) : null}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-slate-300">
-                      <MiniPokeballIcon
-                        topColor="#eab308"
-                        active={ownedFamilyPokemon.length > 0}
-                        label={
-                          ownedFamilyPokemon.length > 0
-                            ? `En posesión (${ownedFamilyPokemon.length})`
-                            : 'Sin ejemplares'
-                        }
-                      />
-                      {ownedFamilyPokemon.length > 0
-                        ? `En posesión (×${ownedFamilyPokemon.length})`
-                        : 'Sin ejemplares'}
-                    </span>
-                  )}
-
-                  {compatibleUnlockedHabitat ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-300">
-                      <TypeIcon
-                        type={HABITAT_MAP[compatibleUnlockedHabitat].type}
-                        size={13}
-                      />
-                      {getHabitatDisplayName(
-                        compatibleUnlockedHabitat,
-                        state.habitats[compatibleUnlockedHabitat].level,
-                      )}
-                    </span>
-                  ) : (
-                    <span className="text-amber-300">Sin hábitat (irá a PC)</span>
-                  )}
+                    ) : ownedFamilyPokemon.length > 0 ? (
+                      <span className="text-slate-300">×{ownedFamilyPokemon.length}</span>
+                    ) : null}
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Escenario inferior: Plataforma jugador (izq.) + Plataforma Pokémon salvaje (der.) */}
-            <div className="relative z-10 flex min-h-[178px] items-end justify-between px-4 pb-5 sm:min-h-[192px] sm:px-8">
-              {/* Indicador compacto del jugador en móvil (origen del arco) */}
-              <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1 rounded border border-[#12161c]/80 bg-[#141920]/70 px-2 py-1 sm:hidden">
-                <img
-                  src={safariBallUrl}
-                  alt=""
-                  width={14}
-                  height={14}
-                  className="pixel-sprite h-3.5 w-3.5"
-                />
-                <span className="font-mono text-[10px] font-black text-emerald-300">
-                  ×{session.ballsRemaining}
-                </span>
-              </div>
-
-              {/* Plataforma del jugador (abajo-izquierda en PC/tablet: origen visual del lanzamiento) */}
-              <div className="relative hidden flex-col items-start sm:flex">
-                <div
-                  className="relative flex h-11 w-44 items-center justify-center rounded-[50%]"
-                  style={{
-                    background: `radial-gradient(ellipse at center, color-mix(in srgb, ${accentColor} 38%, #344c37) 0%, color-mix(in srgb, ${accentColor} 18%, #1d2b20) 68%, transparent 100%)`,
-                  }}
-                >
-                  <div className="flex items-center gap-0.5">
-                    {Array.from({ length: displayedBalls }).map((_, i) => (
-                      <img
-                        key={i}
-                        src={safariBallUrl}
-                        alt=""
-                        width={14}
-                        height={14}
-                        className="pixel-sprite h-3.5 w-3.5 drop-shadow-[0_1px_0_rgba(0,0,0,0.75)]"
-                      />
-                    ))}
-                  </div>
-                </div>
-                <span className="mt-1 pl-2 text-[10px] font-bold tracking-wide text-slate-300/80 uppercase">
-                  Safari Balls: {session.ballsRemaining}
-                </span>
-              </div>
-
-              {/* Zona del Pokémon salvaje (arriba-derecha en escritorio, centrado en móvil) */}
-              <div className="relative mx-auto flex flex-col items-center justify-end sm:mx-0 sm:mr-6">
+            {/* Escenario inferior: Pokémon salvaje centrado en móvil / derecha en PC */}
+            <div className="relative z-10 flex min-h-[154px] items-end justify-center px-4 pb-2.5 sm:min-h-[168px] sm:justify-end sm:px-10 sm:pb-3">
+              {/* Zona del Pokémon salvaje */}
+              <div className="relative flex flex-col items-center justify-end">
                 {/* Terreno suave integrado (sin borde duro artificial) */}
                 <div
                   className="pointer-events-none absolute -bottom-2 h-14 w-52 rounded-[50%]"
@@ -1228,53 +1101,48 @@ export function CaptureScene({
           </div>
 
           {/* === CUADRO DE DIÁLOGO OFICIAL HEARTGOLD (.hgss-window) === */}
-          <div className="bg-[#12161c] p-2">
-            <div className="hgss-window min-h-[54px] px-4 py-2.5">
-              <p className="hgss-pixel-shadow text-sm font-bold leading-snug text-slate-100">
+          <div className="bg-[#12161c] px-2 py-1.5">
+            <div className="hgss-window min-h-[42px] px-3 py-2">
+              <p className="hgss-pixel-shadow text-xs font-bold leading-snug text-slate-100 sm:text-sm">
                 {narrativeMessage}
               </p>
             </div>
           </div>
 
           {/* === PANTALLA INFERIOR TÁCTIL: MENÚ SAFARI NINTENDO DS HGSS === */}
-          <div className="hgss-touch-tray border-t-2 border-[#12161c] p-3">
+          <div className="hgss-touch-tray border-t-2 border-[#12161c] p-2.5">
             {effectiveVisualStatus === 'active' ? (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {/* Botón protagonista superior estilo pantalla táctil HGSS */}
                 <button
                   type="button"
                   disabled={effectiveBallStock <= 0 || isBusyAnimating}
                   onClick={handleThrowBall}
-                  className={`hgss-touch-btn hgss-touch-hero hgss-touch-safari flex min-h-[66px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left ${
+                  className={`hgss-touch-btn hgss-touch-hero hgss-touch-safari flex min-h-[52px] w-full items-center justify-between gap-2.5 px-3.5 py-2 text-left ${
                     encounter.tutorialGuaranteed ? 'tutorial-highlight' : ''
                   }`}
                 >
                   <HgssPokeballWatermark />
-                  <span className="relative z-10 flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border-2 border-[#10141a] bg-[#142a1b]/70">
+                  <span className="relative z-10 flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded border-2 border-[#10141a] bg-[#142a1b]/70">
                       <img
                         src={safariBallUrl}
                         alt=""
-                        width={26}
-                        height={26}
-                        className="pixel-sprite h-[26px] w-[26px] drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]"
+                        width={24}
+                        height={24}
+                        className="pixel-sprite h-6 w-6 drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]"
                       />
                     </span>
-                    <span className="flex flex-col">
-                      <span className="hgss-pixel-shadow text-base font-black tracking-wider text-white uppercase">
-                        Lanzar {effectiveBallSpec.name}
-                      </span>
-                      <span className="text-[11px] font-bold text-emerald-100/95">
-                        Prob. captura {catchPct}% · Quedan {effectiveBallStock}
-                      </span>
+                    <span className="hgss-pixel-shadow text-sm font-black tracking-wider text-white uppercase sm:text-base">
+                      Lanzar {effectiveBallSpec.name}
                     </span>
                   </span>
 
-                  <span className="relative z-10 flex shrink-0 flex-col items-end gap-0.5">
-                    <span className="rounded border-2 border-[#10141a] bg-[#112418]/85 px-2.5 py-0.5 font-mono text-sm font-black text-emerald-200">
+                  <span className="relative z-10 flex shrink-0 items-center gap-1.5">
+                    <span className="rounded border-2 border-[#10141a] bg-[#112418]/85 px-2 py-0.5 font-mono text-xs font-black text-emerald-200 sm:text-sm">
                       {catchPct}%
                     </span>
-                    <span className="font-mono text-[10px] font-bold text-emerald-100/90">
+                    <span className="rounded border border-[#10141a] bg-[#112418]/75 px-1.5 py-0.5 font-mono text-xs font-black text-amber-200">
                       ×{effectiveBallStock}
                     </span>
                   </span>
@@ -1286,13 +1154,13 @@ export function CaptureScene({
                     type="button"
                     disabled={isBusyAnimating}
                     onClick={() => handleThrowItem('bait')}
-                    className="hgss-touch-btn hgss-touch-bait flex min-h-[58px] flex-col items-center justify-center px-2 py-2 text-center"
+                    className="hgss-touch-btn hgss-touch-bait flex min-h-[46px] flex-col items-center justify-center px-2 py-1.5 text-center"
                   >
-                    <span className="hgss-pixel-shadow inline-flex items-center gap-1.5 text-xs font-black tracking-wide uppercase sm:text-sm">
-                      <BaitIcon size={18} />
+                    <span className="hgss-pixel-shadow inline-flex items-center gap-1 text-xs font-black tracking-wide uppercase sm:text-sm">
+                      <BaitIcon size={16} />
                       <span>Cebo</span>
                     </span>
-                    <span className="mt-0.5 text-[10px] font-bold text-amber-100/95">
+                    <span className="text-[9px] font-bold text-amber-100/95">
                       -Huida · -Cap
                     </span>
                   </button>
@@ -1301,13 +1169,13 @@ export function CaptureScene({
                     type="button"
                     disabled={isBusyAnimating}
                     onClick={() => handleThrowItem('mud')}
-                    className="hgss-touch-btn hgss-touch-mud flex min-h-[58px] flex-col items-center justify-center px-2 py-2 text-center"
+                    className="hgss-touch-btn hgss-touch-mud flex min-h-[46px] flex-col items-center justify-center px-2 py-1.5 text-center"
                   >
-                    <span className="hgss-pixel-shadow inline-flex items-center gap-1.5 text-xs font-black tracking-wide uppercase sm:text-sm">
-                      <MudIcon size={18} />
+                    <span className="hgss-pixel-shadow inline-flex items-center gap-1 text-xs font-black tracking-wide uppercase sm:text-sm">
+                      <MudIcon size={16} />
                       <span>Lodo</span>
                     </span>
-                    <span className="mt-0.5 text-[10px] font-bold text-orange-100/95">
+                    <span className="text-[9px] font-bold text-orange-100/95">
                       +Cap · +Huida
                     </span>
                   </button>
@@ -1321,15 +1189,15 @@ export function CaptureScene({
                         ? 'Captura este Caterpie del tutorial para avanzar'
                         : undefined
                     }
-                    className={`hgss-touch-btn hgss-touch-flee flex min-h-[58px] flex-col items-center justify-center px-2 py-2 text-center ${
+                    className={`hgss-touch-btn hgss-touch-flee flex min-h-[46px] flex-col items-center justify-center px-2 py-1.5 text-center ${
                       encounter.tutorialGuaranteed ? 'tutorial-locked cursor-not-allowed' : ''
                     }`}
                   >
-                    <span className="hgss-pixel-shadow inline-flex items-center gap-1.5 text-xs font-black tracking-wide uppercase sm:text-sm">
-                      <RunBootIcon size={18} />
+                    <span className="hgss-pixel-shadow inline-flex items-center gap-1 text-xs font-black tracking-wide uppercase sm:text-sm">
+                      <RunBootIcon size={16} />
                       <span>Huir</span>
                     </span>
-                    <span className="mt-0.5 text-[10px] font-bold text-sky-100/95">
+                    <span className="text-[9px] font-bold text-sky-100/95">
                       Siguiente
                     </span>
                   </button>
@@ -1340,7 +1208,7 @@ export function CaptureScene({
                 <button
                   type="button"
                   onClick={onNextEncounter}
-                  className="hgss-touch-btn hgss-touch-safari min-h-14 flex-1 px-4 text-sm font-black tracking-wide uppercase"
+                  className="hgss-touch-btn hgss-touch-safari min-h-12 flex-1 px-4 text-sm font-black tracking-wide uppercase"
                 >
                   <span className="hgss-pixel-shadow">
                     Siguiente encuentro ({session.encountersRemaining} restantes) →
@@ -1352,7 +1220,7 @@ export function CaptureScene({
                 <button
                   type="button"
                   onClick={onExit}
-                  className="hgss-btn hgss-btn-steel min-h-12 flex-1 px-4 text-xs font-black tracking-wide uppercase"
+                  className="hgss-btn hgss-btn-steel min-h-11 flex-1 px-4 text-xs font-black tracking-wide uppercase"
                 >
                   Volver al mapa
                 </button>
@@ -1555,22 +1423,6 @@ export function CaptureScene({
           </div>
         );
       })()}
-
-      {/* Bitácora reciente de la expedición */}
-      {session.log.length > 0 && (
-        <div className="hgss-plate p-3">
-          <div className="text-[11px] font-black tracking-wide text-amber-300/90 uppercase">
-            Registro de expedición
-          </div>
-          <ul className="mt-1.5 space-y-1 text-xs text-slate-300">
-            {session.log.slice(0, 5).map((entry, idx) => (
-              <li key={`${idx}-${entry}`} className="truncate">
-                • {entry}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </section>
   );
 }

@@ -507,7 +507,13 @@ export function App() {
         </div>
       )}
 
-      <main className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:px-4">
+      <main
+        className={`mx-auto max-w-6xl px-3 sm:px-4 ${
+          activeTab === 'world' && activeExpedition !== null
+            ? 'space-y-2 py-2'
+            : 'space-y-4 py-4'
+        }`}
+      >
         {tutorialStep && (
           <TutorialGuideBar
             state={state}
