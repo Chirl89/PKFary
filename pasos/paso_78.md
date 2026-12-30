@@ -1,6 +1,6 @@
 # Paso 78.0 — Reorganización de Navegación (`PC` en Header, `Mundo`, `Equipo`), `⭐ Favoritos` y Rebalanceo de XP en Cría
 
-* **Estado:** Pendiente (listo para `siguiente paso` / planificación detallada antes de `"procede"`)
+* **Estado:** Implementado y congelado (`v0.79.0`, fusionado en `main`, rama `paso-78` eliminada)
 * **Rama prevista:** `paso-78` (desde `main` `v0.78.0`)
 * **Nivel de Complejidad:** Media
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (reorganización de navegación responsive iOS/PC, nueva vista `Equipo` + `Mundo`, gestión de `⭐ Favoritos` y ajuste de constantes de XP en motor)

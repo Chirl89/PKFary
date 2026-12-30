@@ -2083,3 +2083,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 77 queda cerrado y fusionado en `main` en `v0.78.0` (`eslint` 0/0, `vitest` 21 suites / 165 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 78.0** (`pasos/paso_78.md`).
+
+
+---
+
+## [v0.79.0] - Paso 78.0: Reorganización Navegación (`PC` en Header, `Mundo`, `Equipo`), `❤️ Favoritos` y XP `0,1×`
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Navegación reorganizada multiplataforma (iOS PWA + Gamepad + PC):**
+  - Movido el acceso a **`PC` (+ `SafariDex`)** a un icono compacto en la cabecera superior derecha (`[Cría] [PC] [Visitantes] [Ajustes]`, tamaño táctil `40×40 px`), manteniendo la cabecera móvil en 1 sola línea y generalizando el retorno a la última pestaña principal (`lastMainTab`).
+  - Reorganizada `NavBar` en **4 pestañas limpias**: **`Hábitats`**, **`Mundo`** (subpestañas `Explorar` + `Combatir` placeholder HGSS), **`Equipo`** (`Equipo de Combate` + `Entrenamiento` placeholder HGSS) y **`Tienda`**, acompañadas de 4 nuevos iconos pixel-art HGSS (`FavoriteHeartIcon`, `BattleTeamIcon`, `BattleSwordsIcon`, `TrainingDumbbellIcon`).
+- **Vista de Equipo `2×3` con estadísticas reales calculadas y selector sin ir a ciegas:**
+  - Cuadrícula `2×3` (6 plazas en 3 filas de 2) tanto en el **Equipo de Combate** como en el selector **Añadir al Equipo** (con búsqueda y filtro `❤️ Favoritos`).
+  - Al pulsar cualquier Pokémon (dentro del equipo o en el selector) se abre el **modal de detalle de combate** con **Naturaleza (`±10 %`)**, **Habilidad** (descripción ES), tabla de **estadísticas reales Gen 3+** (`Base`, `IV`, `EV`, flechas de naturaleza, barra y `Total` calculado + `Total de puntos`, incluyendo el caso especial Shedinja `1 PS`), **4 ranuras de movimientos** preparadas para Pasos 79–80 y botones de añadir/quitar/reordenar/favorito.
+- **Sistema de `❤️ Favoritos` y protección total de Equipo (`saveVersion: 2` retrocompatible):**
+  - Añadidos `isFavorite?`, `evs?`, `moves?` en `PokemonInstance` y `battleTeamUids?` en `SaveState`.
+  - Los Pokémon marcados como Favorito o en el Equipo pueden convivir con cualquier ubicación protegida (`pc`, `breeding`, `evaluation`) y quedan bloqueados frente a envío/suelta a hábitats, liberación, envío masivo del PC, autosuelta del Rancho y alojamiento desde `HabitatModals` (y si `autoReplaceBreeders` sustituye a un miembro protegido, pasa seguro al `PC`).
+- **Rebalanceo de XP (`0,1×`):**
+  - Ajustados `BREEDING_XP_RATE_FACTOR = 0.1` y `HABITAT_XP_RATE_FACTOR = 0.1` (manteniendo `PC = 0×` y los 19 Pokémon bebé intactos por tiempo) para reservar el ritmo `1×` a la Zona de Entrenamiento (Paso 80).
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Motor y Tipos (`src/types/index.ts`, `src/engine/teamEngine.ts`, `src/engine/constants.ts`, `src/engine/evolutionEngine.ts`, `src/engine/habitatEngine.ts`, `src/engine/breedingZoneEngine.ts`, `src/store/gameStore.ts`):** creado `teamEngine.ts` con gestión de favoritos, equipo (`1..6`), `isPokemonProtectedFromHabitat()`, `getPokemonHabitatProtectionReason()` y `calculatePokemonBattleStats()`; integradas las guardas de protección en todos los flujos de hábitat/cría y acciones en `GameStore`.
+- **UI (`src/components/SafariHeader.tsx`, `src/components/NavBar.tsx`, `src/components/PixelIcons.tsx`, `src/input/types.ts`, `src/App.tsx`, `src/views/TeamView.tsx`, `src/views/PcHubView.tsx`, `src/components/SpeciesDetailSheet.tsx`, `src/components/BreedingZoneDetail.tsx`, `src/components/HabitatModals.tsx`):** nueva vista `TeamView` con modal reutilizable de detalle de combate (`z-[60]`) para miembros y candidatos, filtro rápido `❤️ Favoritos` en PC y bloqueo visual `Protegido` en todos los puntos de envío a hábitat.
+- **Tests (`tests/engine/teamAndFavorites.test.ts` + actualización de `dt` en 3 suites de XP):** 5 nuevos tests integrales cubriendo favoritos, equipo (`6/6`, reordenación, convivencia con Cría), protección contra bulk send / autosuelta / autosustitución, XP `0,1×` y fórmula oficial de stats Gen 3+ (**22 suites / 170 tests** en verde).
+
+### 3. Resultado Operativo
+- El Paso 78 queda cerrado y fusionado en `main` en `v0.79.0` (`eslint` 0/0, `vitest` 22 suites / 170 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 79.0** (`pasos/paso_79.md`).
