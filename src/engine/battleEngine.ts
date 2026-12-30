@@ -14,6 +14,16 @@ import {
   type PokemonType,
   type StatStageKey,
 } from '../types';
+import {
+  classifyFighterRole,
+  computeLeadAimTarget,
+  type BattleTacticalRole,
+} from './battleAi';
+import {
+  buildBasicStrikeMove,
+  resolveBattleAttackPattern,
+  type BlinkSubStyle,
+} from './battlePatterns';
 import type { Rng } from './rng';
 import { calculatePokemonBattleStats } from './teamEngine';
 import { getEffectivePokemonMoves } from './trainingEngine';
@@ -39,6 +49,12 @@ export const BATTLE_BUFF_MAX_STAGE_PER_STAT = 2;
 
 /** Duración de la secuencia visual de cambio de Pokémon (retorno + Pokéball + destello). */
 export const BATTLE_SWITCH_ANIM_SECONDS = 0.9;
+
+/** Máximo de zonas persistentes/hazards simultáneos por bando. */
+export const MAX_GROUND_HAZARDS_PER_SIDE = 2;
+
+/** Máximo global de proyectiles simultáneos en la arena (presupuesto iOS Safari). */
+export const MAX_ACTIVE_PROJECTILES = 28;
 
 const ARENA_MARGIN_ALONG = 38;
 const ARENA_MARGIN_ACROSS = 38;
@@ -141,6 +157,52 @@ export interface BattleDashState {
   /** Opcional: segundos previos inmóvil acumulando energía (p. ej. Cuchilla Solar / Ataque Aéreo). */
   chargeDuration?: number;
   hitApplied: boolean;
+  /** Escala de daño opcional (p. ej. golpe básico entre cooldowns). */
+  damageScale?: number;
+  isBasicStrike?: boolean;
+}
+
+export interface BattleBlinkState {
+  move: MoveDefinition;
+  moveIndex: number;
+  style: BlinkSubStyle;
+  originAlong: number;
+  originAcross: number;
+  targetAlong: number;
+  targetAcross: number;
+  elapsed: number;
+  duration: number;
+  reappeared: boolean;
+  damageScale: number;
+}
+
+export interface BattleConeState {
+  move: MoveDefinition;
+  moveIndex: number;
+  angle: number;
+  range: number;
+  spreadRad: number;
+  elapsed: number;
+  duration: number;
+  ticksApplied: number;
+  totalTicks: number;
+  damageScale: number;
+}
+
+export interface BattleGroundHazard {
+  id: number;
+  side: BattleSide;
+  attackerMemberIndex: number;
+  move: MoveDefinition;
+  along: number;
+  across: number;
+  radius: number;
+  age: number;
+  duration: number;
+  tickTimer: number;
+  tickInterval: number;
+  damageScale: number;
+  slowFactor: number;
 }
 
 export interface BattleBeamTelegraph {
@@ -202,6 +264,8 @@ export interface BattleFighterRuntime {
   beamTelegraph: BattleBeamTelegraph | null;
   pulseTelegraph: BattlePulseTelegraph | null;
   buffCast: BattleBuffCast | null;
+  blinkState: BattleBlinkState | null;
+  coneState: BattleConeState | null;
   /** Tiempo restante inmóvil tras usar un movimiento de recarga (Hiperrayo, Gigaimpacto...). */
   rechargeTimer: number;
   switchAnim: BattleSwitchAnim | null;
@@ -211,6 +275,15 @@ export interface BattleFighterRuntime {
   evadeTimer: number;
   evadeAlong: number;
   evadeAcross: number;
+  /** Dash evasivo rápido con afterimage y cooldown propio. */
+  evadeDashTimer: number;
+  evadeDashCooldown: number;
+  evadeDashAlong: number;
+  evadeDashAcross: number;
+  /** Cooldown del golpe básico rápido cuando todos los movimientos principales están recargando. */
+  basicAttackCooldown: number;
+  /** Rol táctico calculado dinámicamente frente al rival activo. */
+  role: BattleTacticalRole;
   stepPhase: number;
   switchCooldown: number;
   switchedAgainstEnemyUid: string | null;
@@ -230,6 +303,18 @@ export interface BattleProjectile {
   maxLife: number;
   /** `true` para proyectiles de estado/debuff (`Malicioso`, `Gruñido`, `Onda Trueno`, etc.). */
   isDebuff?: boolean;
+  /** Escala de daño para abanicos, boomerangs y golpes básicos. */
+  damageScale?: number;
+  /** Velocidad angular (rad/s) para proyectiles teledirigidos suaves (`homing_orb`). */
+  homingTurnRate?: number;
+  /** Proyectil boomerang (vuelve al lanzador tras `boomerangReturnTime`). */
+  isBoomerang?: boolean;
+  boomerangReturnTime?: number;
+  returning?: boolean;
+  hitOnOutbound?: boolean;
+  hitOnReturn?: boolean;
+  isBasicStrike?: boolean;
+  patternTag?: 'fan' | 'homing' | 'boomerang' | 'basic';
 }
 
 export type MeleeVisualStyle = 'slash' | 'bite' | 'impact' | 'flurry';
@@ -242,6 +327,10 @@ export type BattleVisualEffectKind =
   | 'debuff'
   | 'heal'
   | 'hit'
+  | 'shockwave'
+  | 'blink_vanish'
+  | 'blink_appear'
+  | 'evade_dash'
   | 'status'
   | 'switch';
 
@@ -257,6 +346,8 @@ export interface BattleVisualEffect {
   age: number;
   duration: number;
   meleeStyle?: MeleeVisualStyle;
+  /** Peso visual del impacto para disparar hitstop puramente visual en el renderer. */
+  impactWeight?: 'light' | 'heavy' | 'critical';
 }
 
 export interface BattleFloatingText {
@@ -307,6 +398,7 @@ export interface BattleSimulationState {
   playerActive: BattleFighterRuntime;
   enemyActive: BattleFighterRuntime;
   projectiles: BattleProjectile[];
+  groundHazards: BattleGroundHazard[];
   effects: BattleVisualEffect[];
   floatingTexts: BattleFloatingText[];
   log: BattleLogEntry[];
@@ -314,6 +406,8 @@ export interface BattleSimulationState {
   enemyTrainerName: string;
   enemyTrainerTitle: string;
   arenaTheme: PokemonType | 'Variado';
+  playerAiDifficulty: number;
+  enemyAiDifficulty: number;
 }
 
 export interface CreateBattleOptions {
@@ -324,6 +418,10 @@ export interface CreateBattleOptions {
   arenaTheme?: PokemonType | 'Variado';
   /** Opcional (contrato Paso 82): PS iniciales por UID del jugador para encadenar combates sin curar. */
   initialHpByUid?: Readonly<Record<string, number>>;
+  /** Dificultad táctica de la IA rival (`0..1`, default `0.5`). No altera el RNG de daño. */
+  enemyAiDifficulty?: number;
+  /** Dificultad táctica de la IA del equipo del jugador (`0..1`, default `0.78`). */
+  playerAiDifficulty?: number;
 }
 
 function clamp(val: number, min: number, max: number): number {
@@ -498,6 +596,8 @@ function createFighterRuntime(
     beamTelegraph: null,
     pulseTelegraph: null,
     buffCast: null,
+    blinkState: null,
+    coneState: null,
     rechargeTimer: 0,
     switchAnim: null,
     castBanner: null,
@@ -506,10 +606,62 @@ function createFighterRuntime(
     evadeTimer: 0,
     evadeAlong: 0,
     evadeAcross: 0,
+    evadeDashTimer: 0,
+    evadeDashCooldown: 2.0,
+    evadeDashAlong: 0,
+    evadeDashAcross: 0,
+    basicAttackCooldown: 0.6,
+    role: 'balanced',
     stepPhase: 0,
     switchCooldown: 5,
     switchedAgainstEnemyUid: null,
   };
+}
+
+function isFighterInvulnerable(fighter: BattleFighterRuntime): boolean {
+  return (
+    fighter.switchAnim !== null ||
+    (fighter.blinkState !== null && !fighter.blinkState.reappeared)
+  );
+}
+
+function getSideAiDifficulty(state: BattleSimulationState, side: BattleSide): number {
+  return side === 'player' ? state.playerAiDifficulty : state.enemyAiDifficulty;
+}
+
+function pushProjectileCapped(state: BattleSimulationState, proj: BattleProjectile): void {
+  if (state.projectiles.length >= MAX_ACTIVE_PROJECTILES) {
+    state.projectiles.shift();
+  }
+  state.projectiles.push(proj);
+}
+
+function spawnGroundHazard(
+  state: BattleSimulationState,
+  hazard: Omit<BattleGroundHazard, 'id' | 'age' | 'tickTimer'>,
+): void {
+  const sameSideIndices: number[] = [];
+  for (let i = 0; i < state.groundHazards.length; i += 1) {
+    if (state.groundHazards[i].side === hazard.side) {
+      sameSideIndices.push(i);
+    }
+  }
+  while (sameSideIndices.length >= MAX_GROUND_HAZARDS_PER_SIDE) {
+    const oldestIdx = sameSideIndices.shift();
+    if (oldestIdx !== undefined) {
+      state.groundHazards.splice(oldestIdx, 1);
+      // Reajustar índices restantes tras splice
+      for (let j = 0; j < sameSideIndices.length; j += 1) {
+        if (sameSideIndices[j] > oldestIdx) sameSideIndices[j] -= 1;
+      }
+    }
+  }
+  state.groundHazards.push({
+    ...hazard,
+    id: state.nextEntityId++,
+    age: 0,
+    tickTimer: 0.25,
+  });
 }
 
 function pushLog(
@@ -694,21 +846,96 @@ function getBestOffensiveMultiplier(
   return best;
 }
 
-function getPreferredRange(member: BattleTeamMember, defender: BattleTeamMember): number {
-  let meleeScore = 0;
-  let rangedScore = 0;
-  for (let i = 0; i < member.moves.length; i += 1) {
-    const m = member.moves[i];
-    if (m.category === 'status' || member.ppRemaining[i] <= 0) continue;
-    const eff = getTypeEffectiveness(m.type, defender.types);
-    const weight = (m.power ?? 50) * Math.max(0.25, eff);
-    if (m.archetype2D === 'melee_dash' || m.archetype2D === 'aoe_pulse') {
-      meleeScore += weight;
-    } else {
-      rangedScore += weight;
+function getHazardSlowFactorAt(
+  state: BattleSimulationState,
+  side: BattleSide,
+  along: number,
+  across: number,
+): number {
+  let factor = 1;
+  for (const hz of state.groundHazards) {
+    if (hz.side === side) continue;
+    const dist = Math.hypot(along - hz.along, across - hz.across);
+    if (dist <= hz.radius) {
+      factor = Math.min(factor, hz.slowFactor);
     }
   }
-  return rangedScore > meleeScore * 1.1 ? 215 : 102;
+  return factor;
+}
+
+function tryTriggerEvadeDash(
+  state: BattleSimulationState,
+  side: BattleSide,
+  fighter: BattleFighterRuntime,
+  oppFighter: BattleFighterRuntime,
+  aiDifficulty: number,
+  evadeVec: { along: number; across: number } | null,
+): boolean {
+  if (fighter.evadeDashCooldown > 0 || aiDifficulty < 0.25) return false;
+
+  let urgentDir: { along: number; across: number } | null = null;
+
+  // 1) Rayo rival a punto de disparar
+  if (
+    oppFighter.beamTelegraph &&
+    oppFighter.beamTelegraph.elapsed >= oppFighter.beamTelegraph.duration * 0.55 &&
+    evadeVec
+  ) {
+    urgentDir = evadeVec;
+  }
+
+  // 2) Embestida rival muy cerca (`melee_dash`)
+  if (!urgentDir && oppFighter.dash && aiDifficulty >= 0.45) {
+    const dx = fighter.along - oppFighter.along;
+    const dy = fighter.across - oppFighter.across;
+    const d = Math.hypot(dx, dy);
+    if (d > 1 && d < 92) {
+      const px = -dy / d;
+      const py = dx / d;
+      urgentDir = { along: px * fighter.strafeDir, across: py * fighter.strafeDir };
+    }
+  }
+
+  // 3) Proyectil dañino o abanico muy cercano (`tti < 0.42 s`, no malgastar en debuffs o golpes básicos)
+  if (!urgentDir && evadeVec && aiDifficulty >= 0.35) {
+    for (const proj of state.projectiles) {
+      if (proj.side === side || proj.isDebuff || proj.isBasicStrike) continue;
+      const pSpeed = Math.hypot(proj.vx, proj.vy);
+      if (pSpeed < 1) continue;
+      const ux = proj.vx / pSpeed;
+      const uy = proj.vy / pSpeed;
+      const rx = fighter.along - proj.along;
+      const ry = fighter.across - proj.across;
+      const alongProj = rx * ux + ry * uy;
+      if (alongProj <= 0) continue;
+      const perp = Math.abs(rx * -uy + ry * ux);
+      if (perp <= fighter.radius + proj.radius + 14 && alongProj / pSpeed <= 0.42) {
+        urgentDir = evadeVec;
+        break;
+      }
+    }
+  }
+
+  if (!urgentDir) return false;
+
+  const mag = Math.max(0.01, Math.hypot(urgentDir.along, urgentDir.across));
+  fighter.evadeDashAlong = urgentDir.along / mag;
+  fighter.evadeDashAcross = urgentDir.across / mag;
+  fighter.evadeDashTimer = 0.19;
+  fighter.evadeDashCooldown = clamp(6.2 - aiDifficulty * 3.0, 3.0, 6.0);
+  fighter.evadeTimer = 0;
+
+  pushEffect(state, {
+    kind: 'evade_dash',
+    type: 'Volador',
+    fromAlong: fighter.along,
+    fromAcross: fighter.across,
+    toAlong: fighter.along + fighter.evadeDashAlong * 52,
+    toAcross: fighter.across + fighter.evadeDashAcross * 52,
+    radius: 20,
+    duration: 0.24,
+  });
+  return true;
 }
 
 function isPersistentAilment(ailment: BattleStatusAilment): ailment is PersistentBattleStatus {
@@ -915,8 +1142,13 @@ function scoreCandidateMove(
   defender: BattleTeamMember,
   move: MoveDefinition,
   distance: number,
+  activeOwnHazards = 0,
 ): number {
+  const resolvedPattern = resolveBattleAttackPattern(move);
   if (move.category === 'status') {
+    if (resolvedPattern.pattern === 'ground_hazard') {
+      return activeOwnHazards < MAX_GROUND_HAZARDS_PER_SIDE ? 68 : -40;
+    }
     const spec = resolveEffectiveStatusSpec(move);
     if (spec.role === 'noop') return -100;
     if (spec.role === 'heal') {
@@ -965,9 +1197,15 @@ function scoreCandidateMove(
       : getEffectiveStat(defender, 'spd');
   const acc = (move.accuracy ?? 100) / 100;
 
-  // Preferencia táctica por alcance: a muy larga distancia, los proyectiles son más fáciles de esquivar
+  // Preferencia táctica por alcance según el patrón real 2D
   let rangeFit = 1;
-  if (move.archetype2D === 'melee_dash') {
+  if (resolvedPattern.pattern === 'cone_breath') {
+    rangeFit = distance <= 195 ? 1.18 : 0.55;
+  } else if (resolvedPattern.pattern === 'blink_strike') {
+    rangeFit = distance <= 265 && distance >= 65 ? 1.2 : 0.85;
+  } else if (resolvedPattern.pattern === 'ground_hazard') {
+    rangeFit = activeOwnHazards < MAX_GROUND_HAZARDS_PER_SIDE ? 1.12 : 0.55;
+  } else if (move.archetype2D === 'melee_dash') {
     rangeFit = distance <= 185 ? 1.15 : 0.72;
   } else if (move.archetype2D === 'aoe_pulse') {
     rangeFit = distance <= 125 ? 1.18 : 0.45;
@@ -985,6 +1223,7 @@ function selectReadyMoveForFighter(
   defender: BattleTeamMember,
   distance: number,
   rng: Rng,
+  activeOwnHazards = 0,
 ): { move: MoveDefinition; moveIndex: number } | null {
   let bestScore = -999;
   let bestIdx = -1;
@@ -993,16 +1232,21 @@ function selectReadyMoveForFighter(
   for (let i = 0; i < attacker.moves.length; i += 1) {
     if (attacker.ppRemaining[i] <= 0) continue;
     const move = attacker.moves[i];
-    const baseScore = scoreCandidateMove(attacker, defender, move, distance);
+    const baseScore = scoreCandidateMove(attacker, defender, move, distance, activeOwnHazards);
     if (baseScore <= -90) continue;
     hasAnyValidMove = true;
 
     // Respetar el cooldown individual del movimiento
     if ((attacker.moveCooldowns[i] ?? 0) > 0) continue;
 
-    // Para melee_dash o aoe_pulse demasiado lejos, esperar acercarse a rango real de contacto
-    if (move.archetype2D === 'aoe_pulse' && distance > 145) continue;
-    if (move.archetype2D === 'melee_dash' && distance > 148) continue;
+    const resolvedPattern = resolveBattleAttackPattern(move);
+    if (resolvedPattern.pattern === 'cone_breath' && distance > 205) continue;
+    if (resolvedPattern.pattern === 'blink_strike' && distance > 275) continue;
+    if (resolvedPattern.pattern === 'standard') {
+      // Para melee_dash o aoe_pulse demasiado lejos, esperar acercarse a rango real de contacto
+      if (move.archetype2D === 'aoe_pulse' && distance > 145) continue;
+      if (move.archetype2D === 'melee_dash' && distance > 148) continue;
+    }
 
     const jitter = 0.92 + rng.next() * 0.16;
     const score = baseScore * jitter;
@@ -1143,8 +1387,9 @@ function applyDamageHit(
   defenderFighter: BattleFighterRuntime,
   move: MoveDefinition,
   rng: Rng,
+  options?: { damageScale?: number; isBasicStrike?: boolean },
 ): void {
-  if (defender.fainted || defenderFighter.switchAnim) return;
+  if (defender.fainted || isFighterInvulnerable(defenderFighter)) return;
 
   if (defender.status === 'freeze' && move.type === 'Fuego') {
     defender.status = null;
@@ -1152,7 +1397,7 @@ function applyDamageHit(
     pushLog(state, `${defender.speciesName} se descongeló.`, 'status');
   }
 
-  if (move.accuracy !== null && move.accuracy < 100) {
+  if (move.accuracy !== null && move.accuracy < 100 && !options?.isBasicStrike) {
     if (rng.next() * 100 > move.accuracy) {
       pushFloatingText(state, defenderFighter.along, defenderFighter.across - 16, '¡Falló!', '#cbd5e1');
       pushLog(
@@ -1168,12 +1413,14 @@ function applyDamageHit(
   const eff = isStruggle ? 1 : getTypeEffectiveness(move.type, defender.types);
   if (eff === 0) {
     pushFloatingText(state, defenderFighter.along, defenderFighter.across - 16, 'Inmune', '#94a3b8');
-    pushLog(state, `No afecta a ${defender.speciesName} (${move.name}).`, 'info');
+    if (!options?.isBasicStrike) {
+      pushLog(state, `No afecta a ${defender.speciesName} (${move.name}).`, 'info');
+    }
     return;
   }
 
   const isPhysical = move.category === 'physical';
-  const isCrit = rng.next() < 1 / 16;
+  const isCrit = !options?.isBasicStrike && rng.next() < 1 / 16;
   const atkStage =
     isCrit && attacker.statStages[isPhysical ? 'atk' : 'spa'] < 0
       ? 0
@@ -1192,11 +1439,15 @@ function applyDamageHit(
     defender.stats[isPhysical ? 'def' : 'spd'] * getStatStageMultiplier(defStage),
   );
 
-  const power = move.power ?? 50;
-  const stab = !isStruggle && attacker.types.includes(move.type) ? 1.5 : 1;
-  const hitCount = move.hits
-    ? move.hits[0] + Math.floor(rng.next() * (move.hits[1] - move.hits[0] + 1))
-    : 1;
+  const power = move.power ?? (move.category === 'status' ? 38 : 50);
+  const stab = !isStruggle && !options?.isBasicStrike && attacker.types.includes(move.type) ? 1.5 : 1;
+  // Si el daño ya viene escalado por patrón multi-proyectil/cono/hazard, no repetir `move.hits` dentro de cada impacto
+  const useMultiHitRoll =
+    !options?.damageScale && !options?.isBasicStrike && move.hits !== undefined;
+  const hitCount =
+    useMultiHitRoll && move.hits
+      ? move.hits[0] + Math.floor(rng.next() * (move.hits[1] - move.hits[0] + 1))
+      : 1;
 
   let totalDamage = 0;
   for (let h = 0; h < hitCount; h += 1) {
@@ -1206,11 +1457,21 @@ function applyDamageHit(
     totalDamage += single;
   }
 
-  const scaledDamage = Math.max(1, Math.round(totalDamage * 0.68));
+  const patternScale = options?.damageScale ?? 1;
+  const scaledDamage = Math.max(1, Math.round(totalDamage * 0.68 * patternScale));
   const applied = Math.min(defender.currentHp, scaledDamage);
   defender.currentHp -= applied;
-  defender.hitFlashTimer = 0.22;
+  defender.hitFlashTimer = options?.isBasicStrike ? 0.14 : 0.22;
   attacker.damageDealt += applied;
+
+  const isHeavyHit =
+    !options?.isBasicStrike &&
+    (eff >= 2 || isCrit || applied >= Math.max(18, defender.maxHp * 0.26));
+  const impactWeight: BattleVisualEffect['impactWeight'] = isCrit
+    ? 'critical'
+    : isHeavyHit
+      ? 'heavy'
+      : 'light';
 
   pushEffect(state, {
     kind: 'hit',
@@ -1219,11 +1480,34 @@ function applyDamageHit(
     fromAcross: defenderFighter.across,
     toAlong: defenderFighter.along,
     toAcross: defenderFighter.across,
-    radius: eff >= 2 ? 30 : 20,
-    duration: 0.32,
+    radius: isCrit ? 34 : eff >= 2 ? 30 : options?.isBasicStrike ? 14 : 20,
+    duration: isHeavyHit ? 0.36 : 0.28,
+    impactWeight,
   });
 
-  const dmgColor = eff >= 2 ? '#fde047' : eff < 1 ? '#94a3b8' : '#ffffff';
+  if (isHeavyHit) {
+    pushEffect(state, {
+      kind: 'shockwave',
+      type: move.type,
+      fromAlong: defenderFighter.along,
+      fromAcross: defenderFighter.across,
+      toAlong: defenderFighter.along,
+      toAcross: defenderFighter.across,
+      radius: isCrit ? 52 : 40,
+      duration: 0.32,
+      impactWeight,
+    });
+  }
+
+  const dmgColor = isCrit
+    ? '#fb923c'
+    : eff >= 4
+      ? '#fb923c'
+      : eff >= 2
+        ? '#fde047'
+        : eff < 1
+          ? '#94a3b8'
+          : '#ffffff';
   pushFloatingText(
     state,
     defenderFighter.along,
@@ -1233,7 +1517,16 @@ function applyDamageHit(
     eff >= 2 || isCrit,
   );
 
-  if (eff >= 2) {
+  if (isCrit) {
+    pushFloatingText(
+      state,
+      defenderFighter.along,
+      defenderFighter.across - 34,
+      '¡CRÍTICO!',
+      '#fb923c',
+      true,
+    );
+  } else if (!options?.isBasicStrike && eff >= 2) {
     pushFloatingText(
       state,
       defenderFighter.along,
@@ -1241,7 +1534,7 @@ function applyDamageHit(
       eff >= 4 ? '¡×4 BRUTAL!' : '¡Súper eficaz!',
       '#facc15',
     );
-  } else if (eff < 1) {
+  } else if (!options?.isBasicStrike && eff < 1) {
     pushFloatingText(
       state,
       defenderFighter.along,
@@ -1439,6 +1732,9 @@ function beginSwitchAnimation(
   fighter.beamTelegraph = null;
   fighter.pulseTelegraph = null;
   fighter.buffCast = null;
+  fighter.blinkState = null;
+  fighter.coneState = null;
+  fighter.evadeDashTimer = 0;
   fighter.rechargeTimer = 0;
   fighter.vx = 0;
   fighter.vy = 0;
@@ -1514,6 +1810,9 @@ function handlePokemonFainted(
   fighter.beamTelegraph = null;
   fighter.pulseTelegraph = null;
   fighter.buffCast = null;
+  fighter.blinkState = null;
+  fighter.coneState = null;
+  fighter.evadeDashTimer = 0;
   fighter.rechargeTimer = 0;
   if (killer && killer !== mon) {
     killer.kos += 1;
@@ -1544,6 +1843,8 @@ function maybePerformTacticalSwitch(state: BattleSimulationState, side: BattleSi
     fighter.dash ||
     fighter.beamTelegraph ||
     fighter.pulseTelegraph ||
+    fighter.blinkState ||
+    fighter.coneState ||
     fighter.switchAnim
   ) {
     return false;
@@ -1693,7 +1994,52 @@ function launchMove(
     duration: 0.85,
   };
 
+  const aiDifficulty = getSideAiDifficulty(state, side);
+  const resolvedPattern = resolveBattleAttackPattern(move);
   const archetype: MoveArchetype2D = move.archetype2D;
+
+  // 0) Zonas persistentes / hazards en el suelo (incluye Trampa Rocas, Púas, Giro Fuego, Torbellino...)
+  if (resolvedPattern.pattern === 'ground_hazard') {
+    const aim = computeLeadAimTarget(
+      fighter.along,
+      fighter.across,
+      oppFighter.along,
+      oppFighter.across,
+      oppFighter.vx,
+      oppFighter.vy,
+      240,
+      aiDifficulty,
+      ARENA_MARGIN_ALONG + 16,
+      BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG - 16,
+      ARENA_MARGIN_ACROSS + 16,
+      BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS - 16,
+    );
+    spawnGroundHazard(state, {
+      side,
+      attackerMemberIndex: fighter.memberIndex,
+      move,
+      along: aim.along,
+      across: aim.across,
+      radius: resolvedPattern.hazardRadius ?? 48,
+      duration: resolvedPattern.hazardDuration ?? 5.0,
+      tickInterval: resolvedPattern.hazardTickInterval ?? 0.72,
+      damageScale: resolvedPattern.damageScale,
+      slowFactor: resolvedPattern.hazardSlowFactor ?? 0.85,
+    });
+    pushEffect(state, {
+      kind: 'shockwave',
+      type: move.type,
+      fromAlong: aim.along,
+      fromAcross: aim.across,
+      toAlong: aim.along,
+      toAcross: aim.across,
+      radius: (resolvedPattern.hazardRadius ?? 48) * 0.9,
+      duration: 0.3,
+    });
+    pushLog(state, `${mon.speciesName} desplegó ${move.name} en la arena.`, side);
+    return;
+  }
+
   if (move.category === 'status') {
     const statusSpec = resolveEffectiveStatusSpec(move);
     if (statusSpec.role === 'heal') {
@@ -1715,12 +2061,12 @@ function launchMove(
       return;
     }
     if (statusSpec.role === 'debuff_target') {
-      // Los debuffs viajan como proyectil estilizado esquivable hacia el rival
+      // Los debuffs viajan como proyectil estilizado esquivable a distancia media/larga
+      const projSpeed = 215;
       const dx = oppFighter.along - fighter.along;
       const dy = oppFighter.across - fighter.across;
       const dist = Math.max(1, Math.hypot(dx, dy));
-      const projSpeed = 185;
-      state.projectiles.push({
+      pushProjectileCapped(state, {
         id: state.nextEntityId++,
         side,
         attackerMemberIndex: fighter.memberIndex,
@@ -1736,6 +2082,165 @@ function launchMove(
       });
       return;
     }
+    return;
+  }
+
+  // 1) Saltos / inmersiones / blink agresivo (`Excavar`, `Buceo`, `Vuelo`, `Golpe Fantasma`, `Ataque Rápido`...)
+  if (resolvedPattern.pattern === 'blink_strike') {
+    const style = resolvedPattern.blinkStyle ?? 'quick';
+    fighter.blinkState = {
+      move,
+      moveIndex,
+      style,
+      originAlong: fighter.along,
+      originAcross: fighter.across,
+      targetAlong: oppFighter.along,
+      targetAcross: oppFighter.across,
+      elapsed: 0,
+      duration: resolvedPattern.blinkDuration ?? 0.7,
+      reappeared: false,
+      damageScale: resolvedPattern.damageScale,
+    };
+    pushEffect(state, {
+      kind: 'blink_vanish',
+      type: move.type,
+      fromAlong: fighter.along,
+      fromAcross: fighter.across,
+      toAlong: fighter.along,
+      toAcross: fighter.across,
+      radius: 26,
+      duration: 0.28,
+    });
+    return;
+  }
+
+  // 2) Conos / alientos continuos (`Lanzallamas`, `Dragoaliento`, `Rayo Hielo`, `Ventisca`...)
+  if (resolvedPattern.pattern === 'cone_breath') {
+    const angle = Math.atan2(oppFighter.across - fighter.across, oppFighter.along - fighter.along);
+    fighter.coneState = {
+      move,
+      moveIndex,
+      angle,
+      range: resolvedPattern.coneRange ?? 185,
+      spreadRad: resolvedPattern.spreadRad ?? 0.44,
+      elapsed: 0,
+      duration: resolvedPattern.coneDuration ?? 0.78,
+      ticksApplied: 0,
+      totalTicks: resolvedPattern.coneTicks ?? 3,
+      damageScale: resolvedPattern.damageScale,
+    };
+    return;
+  }
+
+  // 3) Ráfagas / abanicos multi-proyectil (`Bala Semilla`, `Pedrada`, `Pin Misil`, `Rapidez`, `Viento Hielo`...)
+  if (resolvedPattern.pattern === 'fan_barrage') {
+    const projSpeed = 185;
+    const aim = computeLeadAimTarget(
+      fighter.along,
+      fighter.across,
+      oppFighter.along,
+      oppFighter.across,
+      oppFighter.vx,
+      oppFighter.vy,
+      projSpeed,
+      aiDifficulty,
+      ARENA_MARGIN_ALONG,
+      BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG,
+      ARENA_MARGIN_ACROSS,
+      BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS,
+    );
+    const baseAngle = Math.atan2(aim.across - fighter.across, aim.along - fighter.along);
+    const count = resolvedPattern.fanCount ?? 3;
+    const spread = resolvedPattern.spreadRad ?? 0.38;
+    for (let i = 0; i < count; i += 1) {
+      const frac = count > 1 ? i / (count - 1) - 0.5 : 0;
+      const a = baseAngle + frac * spread * 2;
+      const ux = Math.cos(a);
+      const uy = Math.sin(a);
+      pushProjectileCapped(state, {
+        id: state.nextEntityId++,
+        side,
+        attackerMemberIndex: fighter.memberIndex,
+        move,
+        along: fighter.along + ux * (fighter.radius + 8),
+        across: fighter.across + uy * (fighter.radius + 8),
+        vx: ux * projSpeed,
+        vy: uy * projSpeed,
+        radius: 8,
+        age: 0,
+        maxLife: 2.7,
+        damageScale: resolvedPattern.damageScale,
+        patternTag: 'fan',
+      });
+    }
+    return;
+  }
+
+  // 4) Proyectiles teledirigidos suaves (`Esfera Aural`, `Onda Voltio`, `Bola Sombra`...)
+  if (resolvedPattern.pattern === 'homing_orb') {
+    const projSpeed = 158;
+    const dx = oppFighter.along - fighter.along;
+    const dy = oppFighter.across - fighter.across;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    pushProjectileCapped(state, {
+      id: state.nextEntityId++,
+      side,
+      attackerMemberIndex: fighter.memberIndex,
+      move,
+      along: fighter.along + (dx / dist) * (fighter.radius + 8),
+      across: fighter.across + (dy / dist) * (fighter.radius + 8),
+      vx: (dx / dist) * projSpeed,
+      vy: (dy / dist) * projSpeed,
+      radius: 10,
+      age: 0,
+      maxLife: 3.3,
+      damageScale: resolvedPattern.damageScale,
+      homingTurnRate: resolvedPattern.homingTurnRate ?? 2.35,
+      patternTag: 'homing',
+    });
+    return;
+  }
+
+  // 5) Boomerang (`Huesomerang`, `Tajo Aéreo`, `Hoja Aguda`, `Doble Golpe`...)
+  if (resolvedPattern.pattern === 'boomerang') {
+    const projSpeed = 205;
+    const aim = computeLeadAimTarget(
+      fighter.along,
+      fighter.across,
+      oppFighter.along,
+      oppFighter.across,
+      oppFighter.vx,
+      oppFighter.vy,
+      projSpeed,
+      aiDifficulty,
+      ARENA_MARGIN_ALONG,
+      BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG,
+      ARENA_MARGIN_ACROSS,
+      BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS,
+    );
+    const dx = aim.along - fighter.along;
+    const dy = aim.across - fighter.across;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    pushProjectileCapped(state, {
+      id: state.nextEntityId++,
+      side,
+      attackerMemberIndex: fighter.memberIndex,
+      move,
+      along: fighter.along + (dx / dist) * (fighter.radius + 8),
+      across: fighter.across + (dy / dist) * (fighter.radius + 8),
+      vx: (dx / dist) * projSpeed,
+      vy: (dy / dist) * projSpeed,
+      radius: 10,
+      age: 0,
+      maxLife: 2.8,
+      damageScale: resolvedPattern.damageScale,
+      isBoomerang: true,
+      boomerangReturnTime: resolvedPattern.boomerangReturnTime ?? 0.85,
+      returning: false,
+      hitOnOutbound: false,
+      hitOnReturn: false,
+      patternTag: 'boomerang',
+    });
     return;
   }
 
@@ -1784,12 +2289,26 @@ function launchMove(
     return;
   }
 
-  // projectile (más legible y esquivable a larga distancia)
-  const dx = oppFighter.along - fighter.along;
-  const dy = oppFighter.across - fighter.across;
+  // projectile estándar con lead aiming escalado por dificultad
+  const projSpeed = 172;
+  const aim = computeLeadAimTarget(
+    fighter.along,
+    fighter.across,
+    oppFighter.along,
+    oppFighter.across,
+    oppFighter.vx,
+    oppFighter.vy,
+    projSpeed,
+    aiDifficulty,
+    ARENA_MARGIN_ALONG,
+    BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG,
+    ARENA_MARGIN_ACROSS,
+    BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS,
+  );
+  const dx = aim.along - fighter.along;
+  const dy = aim.across - fighter.across;
   const dist = Math.max(1, Math.hypot(dx, dy));
-  const projSpeed = 165;
-  state.projectiles.push({
+  pushProjectileCapped(state, {
     id: state.nextEntityId++,
     side,
     attackerMemberIndex: fighter.memberIndex,
@@ -1964,6 +2483,12 @@ function updateFighterMovementAndActions(
   if (fighter.switchCooldown > 0) {
     fighter.switchCooldown = Math.max(0, fighter.switchCooldown - dt);
   }
+  if (fighter.evadeDashCooldown > 0) {
+    fighter.evadeDashCooldown = Math.max(0, fighter.evadeDashCooldown - dt);
+  }
+  if (fighter.basicAttackCooldown > 0) {
+    fighter.basicAttackCooldown = Math.max(0, fighter.basicAttackCooldown - dt);
+  }
 
   // Si el rival está cambiando de Pokémon, esperar en guardia sin desperdiciar ataques
   if (oppFighter.switchAnim) {
@@ -1982,11 +2507,140 @@ function updateFighterMovementAndActions(
     return;
   }
 
+  // 0a) Dash evasivo rápido en curso (afterimage + desplazamiento corto sin ataques)
+  if (fighter.evadeDashTimer > 0) {
+    fighter.evadeDashTimer = Math.max(0, fighter.evadeDashTimer - dt);
+    const dashSpd = 315;
+    fighter.vx = fighter.evadeDashAlong * dashSpd;
+    fighter.vy = fighter.evadeDashAcross * dashSpd;
+    fighter.along = clamp(
+      fighter.along + fighter.vx * dt,
+      ARENA_MARGIN_ALONG,
+      BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG,
+    );
+    fighter.across = clamp(
+      fighter.across + fighter.vy * dt,
+      ARENA_MARGIN_ACROSS,
+      BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS,
+    );
+    fighter.stepPhase += dt * 14;
+    return;
+  }
+
   // 0b) Recarga obligatoria tras ataques pesados (Hiperrayo, Gigaimpacto, Anillo Ígneo...)
   if (fighter.rechargeTimer > 0) {
     fighter.rechargeTimer = Math.max(0, fighter.rechargeTimer - dt);
     fighter.vx = 0;
     fighter.vy = 0;
+    return;
+  }
+
+  // 0c) Salto / inmersión / blink en curso (`Excavar`, `Buceo`, `Vuelo`, `Golpe Fantasma`, `Ataque Rápido`...)
+  if (fighter.blinkState) {
+    const blink = fighter.blinkState;
+    blink.elapsed += dt;
+    fighter.vx = 0;
+    fighter.vy = 0;
+    // Seguir la posición del rival suavemente hasta el instante previo a reaparecer
+    if (!blink.reappeared && blink.elapsed < blink.duration * 0.72) {
+      blink.targetAlong = oppFighter.along;
+      blink.targetAcross = oppFighter.across;
+    }
+    if (!blink.reappeared && blink.elapsed >= blink.duration * 0.85) {
+      blink.reappeared = true;
+      const dx = blink.targetAlong - blink.originAlong;
+      const dy = blink.targetAcross - blink.originAcross;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      const offset = fighter.radius + oppFighter.radius + 4;
+      fighter.along = clamp(
+        blink.targetAlong - (dx / dist) * offset,
+        ARENA_MARGIN_ALONG,
+        BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG,
+      );
+      fighter.across = clamp(
+        blink.targetAcross - (dy / dist) * offset,
+        ARENA_MARGIN_ACROSS,
+        BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS,
+      );
+      fighter.facingAlong = dx / dist;
+      fighter.facingAcross = dy / dist;
+
+      pushEffect(state, {
+        kind: 'blink_appear',
+        type: blink.move.type,
+        fromAlong: fighter.along,
+        fromAcross: fighter.across,
+        toAlong: oppFighter.along,
+        toAcross: oppFighter.across,
+        radius: 30,
+        duration: 0.3,
+      });
+
+      const hitDist = Math.hypot(oppFighter.along - fighter.along, oppFighter.across - fighter.across);
+      if (hitDist <= fighter.radius + oppFighter.radius + 36) {
+        pushEffect(state, {
+          kind: 'dash_slash',
+          type: blink.move.type,
+          fromAlong: fighter.along,
+          fromAcross: fighter.across,
+          toAlong: oppFighter.along,
+          toAcross: oppFighter.across,
+          radius: 30,
+          duration: 0.28,
+          meleeStyle: resolveMeleeVisualStyle(blink.move),
+        });
+        applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, blink.move, rng, {
+          damageScale: blink.damageScale,
+        });
+      } else {
+        pushFloatingText(state, oppFighter.along, oppFighter.across - 18, '¡Esquivó!', '#cbd5e1');
+      }
+    }
+    if (blink.elapsed >= blink.duration) {
+      fighter.blinkState = null;
+    }
+    return;
+  }
+
+  // 0d) Cono / aliento continuo en curso (`Lanzallamas`, `Dragoaliento`, `Rayo Hielo`, `Ventisca`...)
+  if (fighter.coneState) {
+    const cone = fighter.coneState;
+    cone.elapsed += dt;
+    fighter.vx = 0;
+    fighter.vy = 0;
+
+    // Giro suave hacia el objetivo para sentirse vivo pero esquivable lateralmente
+    const targetAng = Math.atan2(oppFighter.across - fighter.across, oppFighter.along - fighter.along);
+    let angDiff = targetAng - cone.angle;
+    while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+    while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+    const maxTurn = dt * 1.15;
+    cone.angle += clamp(angDiff, -maxTurn, maxTurn);
+    fighter.facingAlong = Math.cos(cone.angle);
+    fighter.facingAcross = Math.sin(cone.angle);
+
+    const nextTickAt = ((cone.ticksApplied + 1) / (cone.totalTicks + 0.5)) * cone.duration;
+    if (cone.ticksApplied < cone.totalTicks && cone.elapsed >= nextTickAt) {
+      cone.ticksApplied += 1;
+      const rx = oppFighter.along - fighter.along;
+      const ry = oppFighter.across - fighter.across;
+      const d = Math.hypot(rx, ry);
+      if (d <= cone.range + oppFighter.radius) {
+        const oppAng = Math.atan2(ry, rx);
+        let diff = oppAng - cone.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) <= cone.spreadRad + 0.14) {
+          applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, cone.move, rng, {
+            damageScale: cone.damageScale,
+          });
+        }
+      }
+    }
+
+    if (cone.elapsed >= cone.duration) {
+      fighter.coneState = null;
+    }
     return;
   }
 
@@ -2032,11 +2686,14 @@ function updateFighterMovementAndActions(
         fromAcross: fighter.across,
         toAlong: oppFighter.along,
         toAcross: oppFighter.across,
-        radius: 28,
-        duration: 0.28,
+        radius: dash.isBasicStrike ? 18 : 28,
+        duration: dash.isBasicStrike ? 0.2 : 0.28,
         meleeStyle: resolveMeleeVisualStyle(dash.move),
       });
-      applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, dash.move, rng);
+      applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, dash.move, rng, {
+        damageScale: dash.damageScale,
+        isBasicStrike: dash.isBasicStrike,
+      });
       if (RECHARGE_MOVE_SLUGS.has(dash.move.slug) && !mon.fainted) {
         fighter.rechargeTimer = BATTLE_RECHARGE_MOVE_SECONDS;
         pushFloatingText(state, fighter.along, fighter.across - 24, '¡Recargando!', '#94a3b8');
@@ -2055,12 +2712,15 @@ function updateFighterMovementAndActions(
           fromAcross: fighter.across,
           toAlong: oppFighter.along,
           toAcross: oppFighter.across,
-          radius: 28,
-          duration: 0.28,
+          radius: dash.isBasicStrike ? 18 : 28,
+          duration: dash.isBasicStrike ? 0.2 : 0.28,
           meleeStyle: resolveMeleeVisualStyle(dash.move),
         });
-        applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, dash.move, rng);
-      } else if (!dash.hitApplied) {
+        applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, dash.move, rng, {
+          damageScale: dash.damageScale,
+          isBasicStrike: dash.isBasicStrike,
+        });
+      } else if (!dash.hitApplied && !dash.isBasicStrike) {
         pushFloatingText(state, oppFighter.along, oppFighter.across - 18, '¡Esquivó!', '#cbd5e1');
       }
       if (RECHARGE_MOVE_SLUGS.has(dash.move.slug) && !mon.fainted) {
@@ -2157,7 +2817,11 @@ function updateFighterMovementAndActions(
     return;
   }
 
-  // 4) Posicionamiento táctico + esquiva activa + anti-atasco contra márgenes
+  // 4) Posicionamiento táctico por rol + esquiva activa + dash evasivo + anti-atasco
+  const aiDifficulty = getSideAiDifficulty(state, side);
+  const roleProfile = classifyFighterRole(mon, oppMon.types);
+  fighter.role = roleProfile.role;
+
   const dx = oppFighter.along - fighter.along;
   const dy = oppFighter.across - fighter.across;
   const dist = Math.max(1, Math.hypot(dx, dy));
@@ -2174,34 +2838,58 @@ function updateFighterMovementAndActions(
   let desiredAcross = 0;
   let isEvading = false;
 
+  const evadeVecNow =
+    fighter.evadeTimer > 0 ? null : computeActiveEvadeVector(state, side, fighter, oppFighter);
+
+  // Dash evasivo táctico con cooldown ante ataques de alto peligro
+  if (tryTriggerEvadeDash(state, side, fighter, oppFighter, aiDifficulty, evadeVecNow)) {
+    return;
+  }
+
   if (fighter.evadeTimer > 0) {
     fighter.evadeTimer = Math.max(0, fighter.evadeTimer - dt);
     desiredAlong = fighter.evadeAlong;
     desiredAcross = fighter.evadeAcross;
     isEvading = true;
   } else {
-    const evadeVec = computeActiveEvadeVector(state, side, fighter, oppFighter);
-    if (evadeVec) {
+    if (evadeVecNow) {
       // Comprometer la esquiva durante 0,35 s en una dirección fija para evitar vibraciones en el borde del proyectil
       fighter.evadeTimer = 0.35;
-      fighter.evadeAlong = evadeVec.along;
-      fighter.evadeAcross = evadeVec.across;
-      desiredAlong = evadeVec.along;
-      desiredAcross = evadeVec.across;
+      fighter.evadeAlong = evadeVecNow.along;
+      fighter.evadeAcross = evadeVecNow.across;
+      desiredAlong = evadeVecNow.along;
+      desiredAcross = evadeVecNow.across;
       isEvading = true;
     } else {
-      const preferredRange = getPreferredRange(mon, oppMon);
-      if (dist > preferredRange + 28) {
+      const preferredRange = roleProfile.preferredRange;
+      if (dist > preferredRange + 26) {
         desiredAlong += nx;
         desiredAcross += ny;
-      } else if (dist < preferredRange - 34 && preferredRange > 140) {
-        desiredAlong -= nx * 0.6;
-        desiredAcross -= ny * 0.6;
+      } else if (roleProfile.retreatThreshold > 0 && dist < roleProfile.retreatThreshold) {
+        desiredAlong -= nx * (roleProfile.role === 'kiter' ? 0.72 : 0.5);
+        desiredAcross -= ny * (roleProfile.role === 'kiter' ? 0.72 : 0.5);
       }
 
-      // Strafe lateral pausado
-      desiredAlong += -ny * fighter.strafeDir * 0.45;
-      desiredAcross += nx * fighter.strafeDir * 0.45;
+      // Strafe lateral según rol (tanques más firmes, kiters más móviles)
+      desiredAlong += -ny * fighter.strafeDir * roleProfile.strafeWeight;
+      desiredAcross += nx * fighter.strafeDir * roleProfile.strafeWeight;
+
+      // Salir suavemente de hazards enemigos en el suelo si estamos pisando uno
+      for (const hz of state.groundHazards) {
+        if (hz.side === side) continue;
+        const hdx = fighter.along - hz.along;
+        const hdy = fighter.across - hz.across;
+        const hdist = Math.hypot(hdx, hdy);
+        if (hdist < hz.radius + 14) {
+          const pushScale = 0.6 + aiDifficulty * 0.6;
+          if (hdist > 1) {
+            desiredAlong += (hdx / hdist) * pushScale;
+            desiredAcross += (hdy / hdist) * pushScale;
+          } else {
+            desiredAlong += fighter.strafeDir * pushScale;
+          }
+        }
+      }
 
       // Seguridad anti-suicidio: tras esquivar un proyectil, no volver a cruzarse en su
       // trayectoria hasta que haya pasado de largo por detrás
@@ -2260,7 +2948,8 @@ function updateFighterMovementAndActions(
   }
 
   const mag = Math.hypot(desiredAlong, desiredAcross);
-  const moveSpeed = getMoveSpeedPxPerSec(mon) * (isEvading ? 1.65 : 1);
+  const hazardSlow = getHazardSlowFactorAt(state, side, fighter.along, fighter.across);
+  const moveSpeed = getMoveSpeedPxPerSec(mon) * (isEvading ? 1.65 : 1) * hazardSlow;
   const targetVx = mag > 0.05 ? (desiredAlong / mag) * moveSpeed : 0;
   const targetVy = mag > 0.05 ? (desiredAcross / mag) * moveSpeed : 0;
   // Suavizado de velocidad (steering) para eliminar cualquier vibración de cambio brusco de dirección
@@ -2289,24 +2978,63 @@ function updateFighterMovementAndActions(
   fighter.facingAlong = nx;
   fighter.facingAcross = ny;
 
-  // 5) Cooldown global + cooldown individual por movimiento
-  // Si está esquivando un proyectil/rayo inminente, posponer solo ataques que inmovilizan
-  // (beam, aoe_pulse, buff_self, heal) y permitir contraataques en movimiento
+  // 5) Cooldown global + cooldown individual por movimiento + golpe básico entre cooldowns
+  // Si el rival está invulnerable (p. ej. Excavar/Vuelo/Golpe Fantasma), no desperdiciar cooldowns
   fighter.globalCooldown -= dt;
-  if (fighter.globalCooldown <= 0) {
-    const picked = selectReadyMoveForFighter(mon, oppMon, dist, rng);
+  if (fighter.globalCooldown <= 0 && !isFighterInvulnerable(oppFighter)) {
+    const ownHazards = state.groundHazards.filter((hz) => hz.side === side).length;
+    const picked = selectReadyMoveForFighter(mon, oppMon, dist, rng, ownHazards);
     if (picked) {
       const statusRole =
         picked.move.category === 'status' ? resolveEffectiveStatusSpec(picked.move).role : null;
+      const pickedPattern = resolveBattleAttackPattern(picked.move).pattern;
       const immobilizesSelf =
         picked.move.archetype2D === 'beam' ||
         picked.move.archetype2D === 'aoe_pulse' ||
+        pickedPattern === 'cone_breath' ||
         statusRole === 'buff_self' ||
         statusRole === 'heal';
       if (isEvading && immobilizesSelf) {
         fighter.globalCooldown = 0.14;
       } else {
         launchMove(state, side, fighter, mon, oppFighter, oppMon, picked.move, picked.moveIndex, rng);
+      }
+    } else if (fighter.basicAttackCooldown <= 0 && !isEvading) {
+      // Golpe básico rápido entre cooldowns para eliminar segundos muertos
+      const isRangedBasic = roleProfile.role === 'kiter' || dist > 125;
+      const basicMove = buildBasicStrikeMove(mon.types[0] ?? 'Normal', isRangedBasic);
+      fighter.basicAttackCooldown = 1.45;
+      fighter.globalCooldown = 0.62;
+      if (!isRangedBasic && dist <= 135) {
+        fighter.dash = {
+          move: basicMove,
+          moveIndex: -1,
+          targetAlong: oppFighter.along,
+          targetAcross: oppFighter.across,
+          elapsed: 0,
+          duration: 0.24,
+          hitApplied: false,
+          damageScale: 0.72,
+          isBasicStrike: true,
+        };
+      } else if (dist <= 285) {
+        const projSpeed = 235;
+        pushProjectileCapped(state, {
+          id: state.nextEntityId++,
+          side,
+          attackerMemberIndex: fighter.memberIndex,
+          move: basicMove,
+          along: fighter.along + nx * (fighter.radius + 7),
+          across: fighter.across + ny * (fighter.radius + 7),
+          vx: nx * projSpeed,
+          vy: ny * projSpeed,
+          radius: 7,
+          age: 0,
+          maxLife: 1.5,
+          damageScale: 0.72,
+          isBasicStrike: true,
+          patternTag: 'basic',
+        });
       }
     } else {
       fighter.globalCooldown = 0.2;
@@ -2318,6 +3046,52 @@ function updateProjectiles(state: BattleSimulationState, dt: number, rng: Rng): 
   const remaining: BattleProjectile[] = [];
   for (const proj of state.projectiles) {
     proj.age += dt;
+
+    const targetSide: BattleSide = proj.side === 'player' ? 'enemy' : 'player';
+    const targetFighter = targetSide === 'player' ? state.playerActive : state.enemyActive;
+    const targetTeam = targetSide === 'player' ? state.playerTeam : state.enemyTeam;
+    const attackerFighter = proj.side === 'player' ? state.playerActive : state.enemyActive;
+    const attackerTeam = proj.side === 'player' ? state.playerTeam : state.enemyTeam;
+
+    // 1) Guiado suave para `homing_orb` durante los primeros 1.7 s
+    if (
+      proj.homingTurnRate &&
+      proj.age < 1.7 &&
+      !isFighterInvulnerable(targetFighter)
+    ) {
+      const speed = Math.max(1, Math.hypot(proj.vx, proj.vy));
+      const curAng = Math.atan2(proj.vy, proj.vx);
+      const desiredAng = Math.atan2(
+        targetFighter.across - proj.across,
+        targetFighter.along - proj.along,
+      );
+      let diff = desiredAng - curAng;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const maxTurn = proj.homingTurnRate * dt;
+      const nextAng = curAng + clamp(diff, -maxTurn, maxTurn);
+      proj.vx = Math.cos(nextAng) * speed;
+      proj.vy = Math.sin(nextAng) * speed;
+    }
+
+    // 2) Retorno de `boomerang` hacia su lanzador tras `boomerangReturnTime`
+    if (proj.isBoomerang && proj.boomerangReturnTime) {
+      if (!proj.returning && proj.age >= proj.boomerangReturnTime) {
+        proj.returning = true;
+      }
+      if (proj.returning) {
+        const speed = Math.max(1, Math.hypot(proj.vx, proj.vy));
+        const rdx = attackerFighter.along - proj.along;
+        const rdy = attackerFighter.across - proj.across;
+        const rdist = Math.hypot(rdx, rdy);
+        if (rdist <= attackerFighter.radius + proj.radius + 6) {
+          continue; // Recogido por el lanzador
+        }
+        proj.vx = (rdx / rdist) * speed;
+        proj.vy = (rdy / rdist) * speed;
+      }
+    }
+
     proj.along += proj.vx * dt;
     proj.across += proj.vy * dt;
 
@@ -2330,21 +3104,37 @@ function updateProjectiles(state: BattleSimulationState, dt: number, rng: Rng): 
       continue;
     }
 
-    const targetSide: BattleSide = proj.side === 'player' ? 'enemy' : 'player';
-    const targetFighter = targetSide === 'player' ? state.playerActive : state.enemyActive;
-    const targetTeam = targetSide === 'player' ? state.playerTeam : state.enemyTeam;
-    const attackerFighter = proj.side === 'player' ? state.playerActive : state.enemyActive;
-    const attackerTeam = proj.side === 'player' ? state.playerTeam : state.enemyTeam;
-
     const targetMon = targetTeam[targetFighter.memberIndex];
     const attackerMon = attackerTeam[proj.attackerMemberIndex];
 
-    if (targetMon && !targetMon.fainted && !targetFighter.switchAnim && attackerMon) {
+    if (targetMon && !targetMon.fainted && !isFighterInvulnerable(targetFighter) && attackerMon) {
       const dist = Math.hypot(
         proj.along - targetFighter.along,
         proj.across - targetFighter.across,
       );
       if (dist <= proj.radius + targetFighter.radius) {
+        if (proj.isBoomerang) {
+          const canHitNow = proj.returning ? !proj.hitOnReturn : !proj.hitOnOutbound;
+          if (canHitNow) {
+            if (proj.returning) proj.hitOnReturn = true;
+            else proj.hitOnOutbound = true;
+            applyDamageHit(
+              state,
+              proj.side,
+              attackerMon,
+              attackerFighter,
+              targetMon,
+              targetFighter,
+              proj.move,
+              rng,
+              { damageScale: proj.damageScale },
+            );
+          }
+          // El boomerang atraviesa en lugar de destruirse al primer toque
+          remaining.push(proj);
+          continue;
+        }
+
         if (proj.isDebuff) {
           executeStatusMove(
             state,
@@ -2366,6 +3156,10 @@ function updateProjectiles(state: BattleSimulationState, dt: number, rng: Rng): 
             targetFighter,
             proj.move,
             rng,
+            {
+              damageScale: proj.damageScale,
+              isBasicStrike: proj.isBasicStrike,
+            },
           );
         }
         continue;
@@ -2375,6 +3169,49 @@ function updateProjectiles(state: BattleSimulationState, dt: number, rng: Rng): 
     remaining.push(proj);
   }
   state.projectiles = remaining;
+}
+
+function updateGroundHazards(state: BattleSimulationState, dt: number, rng: Rng): void {
+  const alive: BattleGroundHazard[] = [];
+  for (const hz of state.groundHazards) {
+    hz.age += dt;
+    if (hz.age >= hz.duration) continue;
+
+    hz.tickTimer -= dt;
+    if (hz.tickTimer <= 0) {
+      hz.tickTimer = hz.tickInterval;
+      const targetSide: BattleSide = hz.side === 'player' ? 'enemy' : 'player';
+      const targetFighter = targetSide === 'player' ? state.playerActive : state.enemyActive;
+      const targetTeam = targetSide === 'player' ? state.playerTeam : state.enemyTeam;
+      const attackerFighter = hz.side === 'player' ? state.playerActive : state.enemyActive;
+      const attackerTeam = hz.side === 'player' ? state.playerTeam : state.enemyTeam;
+
+      const targetMon = targetTeam[targetFighter.memberIndex];
+      const attackerMon = attackerTeam[hz.attackerMemberIndex];
+      if (targetMon && !targetMon.fainted && !isFighterInvulnerable(targetFighter) && attackerMon) {
+        const dist = Math.hypot(
+          targetFighter.along - hz.along,
+          targetFighter.across - hz.across,
+        );
+        if (dist <= hz.radius + targetFighter.radius * 0.65) {
+          applyDamageHit(
+            state,
+            hz.side,
+            attackerMon,
+            attackerFighter,
+            targetMon,
+            targetFighter,
+            hz.move,
+            rng,
+            { damageScale: hz.damageScale },
+          );
+        }
+      }
+    }
+
+    alive.push(hz);
+  }
+  state.groundHazards = alive;
 }
 
 function updateEffectsAndTexts(state: BattleSimulationState, dt: number): void {
@@ -2416,6 +3253,7 @@ export function createBattleState(options: CreateBattleOptions): BattleSimulatio
     playerActive: createFighterRuntime('player', firstPlayerIdx, playerTeam[firstPlayerIdx]),
     enemyActive: createFighterRuntime('enemy', firstEnemyIdx, enemyTeam[firstEnemyIdx]),
     projectiles: [],
+    groundHazards: [],
     effects: [],
     floatingTexts: [],
     log: [],
@@ -2423,6 +3261,8 @@ export function createBattleState(options: CreateBattleOptions): BattleSimulatio
     enemyTrainerName: options.enemyTrainerName,
     enemyTrainerTitle: options.enemyTrainerTitle ?? 'Entrenador',
     arenaTheme: options.arenaTheme ?? 'Normal',
+    playerAiDifficulty: clamp(options.playerAiDifficulty ?? 0.78, 0.1, 1),
+    enemyAiDifficulty: clamp(options.enemyAiDifficulty ?? 0.5, 0.1, 1),
   };
 
   const pActive = playerTeam[firstPlayerIdx];
@@ -2476,10 +3316,17 @@ export function stepBattle(
   if (!state.finished) {
     updateProjectiles(state, dt, rng);
   }
+  if (!state.finished) {
+    updateGroundHazards(state, dt, rng);
+  }
   updateEffectsAndTexts(state, dt);
 
   // Separación suave si ambos combatientes se superponen (sin empujar contra el borde)
-  if (!state.finished && !state.playerActive.switchAnim && !state.enemyActive.switchAnim) {
+  if (
+    !state.finished &&
+    !isFighterInvulnerable(state.playerActive) &&
+    !isFighterInvulnerable(state.enemyActive)
+  ) {
     const dx = state.enemyActive.along - state.playerActive.along;
     const dy = state.enemyActive.across - state.playerActive.across;
     const dist = Math.hypot(dx, dy);

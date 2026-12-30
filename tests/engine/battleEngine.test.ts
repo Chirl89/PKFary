@@ -5,9 +5,13 @@ import {
   BATTLE_FIXED_DT,
   BATTLE_MAX_DURATION_SECONDS,
   BATTLE_MAX_HEAL_USES,
+  classifyFighterRole,
+  computeLeagueAiDifficulty,
   createBattleState,
   createSeededRng,
   forfeitBattle,
+  MAX_GROUND_HAZARDS_PER_SIDE,
+  resolveBattleAttackPattern,
   resolveBattleToCompletion,
   stepBattle,
 } from '../../src/engine';
@@ -178,5 +182,137 @@ describe('battleEngine (Paso 81)', () => {
     expect(fullState.finished).toBe(true);
     expect(['all_fainted', 'timeout']).toContain(fullOutcome.reason);
     expect(fullOutcome.playerResults).toHaveLength(6);
+  });
+});
+
+describe('battleEngine (Paso 86 — Arquetipos Poke2D Arena, IA Táctica y Determinismo)', () => {
+  const findMoveBySlug = (slug: string) => {
+    const move = MOVES_LIST.find((m) => m.slug === slug);
+    expect(move, `Falta el movimiento ${slug} en moves.json`).toBeDefined();
+    return move!;
+  };
+
+  it('clasifica correctamente los 6 nuevos patrones 2D sobre moves.json', () => {
+    expect(resolveBattleAttackPattern(findMoveBySlug('swift')).pattern).toBe('fan_barrage');
+    expect(resolveBattleAttackPattern(findMoveBySlug('fire-spin')).pattern).toBe('ground_hazard');
+    expect(resolveBattleAttackPattern(findMoveBySlug('aura-sphere')).pattern).toBe('homing_orb');
+    expect(resolveBattleAttackPattern(findMoveBySlug('air-slash')).pattern).toBe('boomerang');
+    expect(resolveBattleAttackPattern(findMoveBySlug('dig')).pattern).toBe('blink_strike');
+    expect(resolveBattleAttackPattern(findMoveBySlug('flamethrower')).pattern).toBe('cone_breath');
+  });
+
+  it('ejecuta abanicos, hazards (tope ≤ 2 por bando), teledirigidos, boomerang, blink y conos con determinismo total', () => {
+    const swift = findMoveBySlug('swift');
+    const fireSpin = findMoveBySlug('fire-spin');
+    const auraSphere = findMoveBySlug('aura-sphere');
+    const airSlash = findMoveBySlug('air-slash');
+    const dig = findMoveBySlug('dig');
+    const flamethrower = findMoveBySlug('flamethrower');
+
+    const playerTeam = [
+      makeTestMon('p_fan', 6, { moves: [swift.id, fireSpin.id, flamethrower.id, airSlash.id] }),
+      makeTestMon('p_blink', 448, { moves: [auraSphere.id, dig.id, swift.id, airSlash.id] }),
+    ];
+    const enemyTeam = [
+      makeEnemySpec(143, { moves: [fireSpin.id, dig.id, flamethrower.id, swift.id], ivValue: 25 }),
+      makeEnemySpec(9, { moves: [auraSphere.id, airSlash.id, flamethrower.id, dig.id], ivValue: 25 }),
+    ];
+
+    // 1) Simulación paso a paso inspeccionando la activación de los nuevos patrones
+    const stepped = createBattleState({
+      playerTeam,
+      enemyTeam,
+      enemyTrainerName: 'Maestro Arena',
+      enemyAiDifficulty: 0.9,
+    });
+    const rngStepped = createSeededRng(4242);
+
+    let sawFan = false;
+    let sawHazard = false;
+    let maxPlayerHazards = 0;
+    let maxEnemyHazards = 0;
+    let sawHoming = false;
+    let sawBoomerang = false;
+    let sawBlink = false;
+    let sawCone = false;
+    let sawBasicOrEvade = false;
+
+    while (!stepped.finished) {
+      stepBattle(stepped, BATTLE_FIXED_DT, rngStepped);
+      if (stepped.projectiles.some((p) => p.patternTag === 'fan')) sawFan = true;
+      if (stepped.projectiles.some((p) => p.patternTag === 'homing')) sawHoming = true;
+      if (stepped.projectiles.some((p) => p.isBoomerang)) sawBoomerang = true;
+      if (stepped.projectiles.some((p) => p.isBasicStrike)) sawBasicOrEvade = true;
+      if (stepped.playerActive.evadeDashTimer > 0 || stepped.enemyActive.evadeDashTimer > 0) {
+        sawBasicOrEvade = true;
+      }
+      if (stepped.groundHazards.length > 0) {
+        sawHazard = true;
+        maxPlayerHazards = Math.max(
+          maxPlayerHazards,
+          stepped.groundHazards.filter((h) => h.side === 'player').length,
+        );
+        maxEnemyHazards = Math.max(
+          maxEnemyHazards,
+          stepped.groundHazards.filter((h) => h.side === 'enemy').length,
+        );
+      }
+      if (stepped.playerActive.blinkState || stepped.enemyActive.blinkState) sawBlink = true;
+      if (stepped.playerActive.coneState || stepped.enemyActive.coneState) sawCone = true;
+    }
+
+    // 2) Paridad exacta bit a bit con resolveBattleToCompletion (Saltar)
+    const instant = createBattleState({
+      playerTeam,
+      enemyTeam,
+      enemyTrainerName: 'Maestro Arena',
+      enemyAiDifficulty: 0.9,
+    });
+    const instantOutcome = resolveBattleToCompletion(instant, createSeededRng(4242));
+
+    expect(stepped.outcome).toEqual(instantOutcome);
+    expect(maxPlayerHazards).toBeLessThanOrEqual(MAX_GROUND_HAZARDS_PER_SIDE);
+    expect(maxEnemyHazards).toBeLessThanOrEqual(MAX_GROUND_HAZARDS_PER_SIDE);
+    expect(sawFan || sawHoming || sawBoomerang).toBe(true);
+    expect(sawHazard || sawCone || sawBlink).toBe(true);
+    expect(sawBasicOrEvade).toBe(true);
+  });
+
+  it('clasifica roles tácticos y escala la dificultad progresiva de la Liga', () => {
+    const auraSphere = findMoveBySlug('aura-sphere');
+    const flamethrower = findMoveBySlug('flamethrower');
+    const dig = findMoveBySlug('dig');
+
+    const kiterProfile = classifyFighterRole(
+      {
+        stats: { hp: 130, atk: 70, def: 75, spa: 150, spd: 100, spe: 135 },
+        moves: [auraSphere],
+        ppRemaining: [20],
+      },
+      ['Normal'],
+    );
+    expect(kiterProfile.role).toBe('kiter');
+    expect(kiterProfile.preferredRange).toBeGreaterThan(200);
+
+    const meleeProfile = classifyFighterRole(
+      {
+        stats: { hp: 140, atk: 145, def: 90, spa: 60, spd: 80, spe: 115 },
+        moves: [dig, flamethrower],
+        ppRemaining: [10, 15],
+      },
+      ['Normal'],
+    );
+    expect(meleeProfile.role).toBe('melee');
+
+    const introDiff = computeLeagueAiDifficulty({ challengeKind: 'intro', badgesEarned: 0 });
+    const gym1Diff = computeLeagueAiDifficulty({ challengeKind: 'gym', badgesEarned: 0, isBoss: true });
+    const gym8Diff = computeLeagueAiDifficulty({ challengeKind: 'gym', badgesEarned: 7, isBoss: true });
+    const eliteDiff = computeLeagueAiDifficulty({ challengeKind: 'elite', badgesEarned: 8, stepIndex: 2 });
+    const rematchDiff = computeLeagueAiDifficulty({ challengeKind: 'rematch', badgesEarned: 8, isBoss: true });
+
+    expect(introDiff).toBeLessThan(gym1Diff);
+    expect(gym1Diff).toBeLessThan(gym8Diff);
+    expect(gym8Diff).toBeLessThan(eliteDiff);
+    expect(eliteDiff).toBeLessThan(rematchDiff);
   });
 });

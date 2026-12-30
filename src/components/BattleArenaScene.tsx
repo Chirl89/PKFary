@@ -21,6 +21,9 @@ import { getOrLoadFollowerSprite } from '../utils/canvasAssetCache';
 import { formatDuration } from '../utils/formatters';
 import {
   createArenaVfxRuntime,
+  drawBlinkIndicator,
+  drawConeBreath,
+  drawGroundHazard,
   drawParticles,
   drawStyledEffect,
   drawStyledProjectile,
@@ -607,6 +610,17 @@ function drawFighter(
     return;
   }
 
+  // Salto / inmersión / blink: mientras es invulnerable, mostrar indicador en el suelo en lugar del sprite
+  if (fighter.blinkState && !fighter.blinkState.reappeared) {
+    drawBlinkIndicator(
+      ctx,
+      fighter.blinkState,
+      (along, across) => projectPoint(along, across, orientation),
+      fighter.blinkState.elapsed * 4,
+    );
+    return;
+  }
+
   // Sprite acompañante ChirlGold
   const spriteEntry = getOrLoadFollowerSprite(member.speciesId, member.speciesSlug, member.isShiny);
   const dir = projectFacingToDir(fighter.facingAlong, fighter.facingAcross, orientation);
@@ -741,16 +755,28 @@ function renderArenaFrame(
   ctx.drawImage(backdrop, 0, 0);
   const project = (along: number, across: number) => projectPoint(along, across, orientation);
 
-  // 1) Afterimages de embestida (`melee_dash`) detrás de los Pokémon
+  // 0) Zonas persistentes / hazards en el suelo (debajo de combatientes)
+  for (const hz of state.groundHazards) {
+    drawGroundHazard(ctx, hz, project, vfx.time);
+  }
+
+  // 1) Afterimages de embestida (`melee_dash`) y dash evasivo detrás de los Pokémon
   for (const ai of vfx.afterimages) {
     const spriteEntry = getOrLoadFollowerSprite(ai.speciesId, ai.speciesSlug, ai.isShiny);
     if (spriteEntry.status !== 'ready') continue;
-    const alpha = Math.max(0, (1 - ai.age / ai.life) * 0.42);
+    const alpha = Math.max(0, (1 - ai.age / ai.life) * (ai.isEvade ? 0.5 : 0.44));
     const drawSize = ai.isLarge ? 60 : 42;
     const drawX = Math.round(ai.x - drawSize / 2);
     const drawY = Math.round(ai.y - drawSize + 10);
     ctx.save();
     ctx.globalAlpha = alpha;
+    if (ai.isEvade) {
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(ai.x, ai.y + 4, 15, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     if (spriteEntry.isFollowerSheet) {
       const cellW = Math.floor(spriteEntry.img.naturalWidth / 8);
       const sheetH = spriteEntry.img.naturalHeight;
@@ -791,32 +817,47 @@ function renderArenaFrame(
     drawFighter(ctx, item.fighter, item.team, orientation, finishOutroSec);
   }
 
+  // 2b) Conos / alientos continuos activos (`coneState`)
+  for (const fighter of [state.playerActive, state.enemyActive]) {
+    if (fighter.coneState) {
+      drawConeBreath(ctx, fighter, fighter.coneState, project, vfx.time);
+    }
+  }
+
   // 3) Partículas vivas y efectos espaciales multi-capa
   drawParticles(ctx, vfx);
   for (const fx of state.effects) {
     drawStyledEffect(ctx, fx, project, vfx.time);
   }
 
-  // 4) Proyectiles multi-capa con silueta por tipo
+  // 4) Proyectiles multi-capa con silueta por tipo y estela ribbon
   for (const proj of state.projectiles) {
-    drawStyledProjectile(ctx, proj, project, vfx.time);
+    drawStyledProjectile(ctx, proj, project, vfx.time, vfx);
   }
 
-  // 5) Textos flotantes de daño / efectividad / KO
+  // 5) Textos flotantes de daño / efectividad / KO con contorno negro completo y pop-in elástico
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const ft of state.floatingTexts) {
     const t = Math.min(1, ft.age / Math.max(0.01, ft.duration));
     const pos = project(ft.along, ft.across);
     const tx = Math.round(pos.x);
-    const ty = Math.round(pos.y - 18 - t * 26);
+    const ty = Math.round(pos.y - 18 - t * 28);
+    const popScale =
+      ft.age < 0.14
+        ? (ft.isBig ? 1.45 : 1.22) - (ft.age / 0.14) * (ft.isBig ? 0.45 : 0.22)
+        : 1;
     ctx.save();
     ctx.globalAlpha = t > 0.7 ? Math.max(0, (1 - t) / 0.3) : 1;
-    ctx.font = ft.isBig ? 'bold 14px monospace' : 'bold 12px monospace';
-    ctx.fillStyle = '#090d12';
-    ctx.fillText(ft.text, tx + 1, ty + 1);
+    ctx.translate(tx, ty);
+    ctx.scale(popScale, popScale);
+    ctx.font = ft.isBig ? '900 15px monospace' : '800 12px monospace';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = ft.isBig ? 4 : 3.2;
+    ctx.strokeStyle = '#090d12';
+    ctx.strokeText(ft.text, 0, 0);
     ctx.fillStyle = ft.color;
-    ctx.fillText(ft.text, tx, ty);
+    ctx.fillText(ft.text, 0, 0);
     ctx.restore();
   }
 
@@ -1064,7 +1105,11 @@ export function BattleArenaScene({
 
       const sim = simRef.current;
       if (sim) {
-        if (!sim.finished) {
+        const vfx = vfxRef.current;
+        const hitstopActive = vfx.hitstopFrames > 0 && speedRef.current <= 2;
+        if (hitstopActive) {
+          vfx.hitstopFrames -= 1;
+        } else if (!sim.finished) {
           accumulator += rawDt * speedRef.current;
           let steps = 0;
           const maxStepsPerFrame = speedRef.current * 4;
@@ -1087,21 +1132,21 @@ export function BattleArenaScene({
           }
         }
 
-        const vfx = vfxRef.current;
         const curOrientation = orientationRef.current;
         const project = (along: number, across: number) =>
           projectPoint(along, across, curOrientation);
         updateArenaVfx(vfx, sim, project, rawDt * speedRef.current);
 
-        // Afterimages durante `melee_dash`
+        // Afterimages durante `melee_dash` y dash evasivo táctico (`evadeDashTimer > 0`)
         vfx.afterimageTimer += rawDt * speedRef.current;
-        if (vfx.afterimageTimer >= 0.045) {
+        if (vfx.afterimageTimer >= 0.042) {
           vfx.afterimageTimer = 0;
           for (const pair of [
             { fighter: sim.playerActive, team: sim.playerTeam },
             { fighter: sim.enemyActive, team: sim.enemyTeam },
           ]) {
-            if (!pair.fighter.dash) continue;
+            const isDashing = pair.fighter.dash !== null || pair.fighter.evadeDashTimer > 0;
+            if (!isDashing) continue;
             const mon = pair.team[pair.fighter.memberIndex];
             if (!mon || mon.fainted) continue;
             const pos = project(pair.fighter.along, pair.fighter.across);
@@ -1111,6 +1156,9 @@ export function BattleArenaScene({
               curOrientation,
             );
             const frameIdx = DIR_FRAME_BASE[dir] + (Math.floor(pair.fighter.stepPhase) % 2);
+            const tint = pair.fighter.dash
+              ? (TYPE_VFX_PALETTES[pair.fighter.dash.move.type]?.main ?? '#ffffff')
+              : '#38bdf8';
             pushDashAfterimage(vfx, {
               x: pos.x,
               y: pos.y,
@@ -1119,7 +1167,8 @@ export function BattleArenaScene({
               isShiny: mon.isShiny,
               isLarge: mon.isLarge,
               frameIdx,
-              tint: TYPE_VFX_PALETTES[pair.fighter.dash.move.type]?.main ?? '#ffffff',
+              tint,
+              isEvade: pair.fighter.evadeDashTimer > 0 && pair.fighter.dash === null,
             });
           }
         }
