@@ -12,6 +12,8 @@ import {
   calculatePokemonBattleStats,
   EV_RESET_ALL_COST,
   EV_RESET_STAT_COST,
+  findTutorialStarterPokemon,
+  getActiveTutorialStep,
   getBattleTeamPokemon,
   getBreederReplacementInfo,
   getEffectivePokemonMoves,
@@ -489,7 +491,13 @@ export function PokemonDetailModal({
                   setDraftMoves(effectiveMoveIds);
                   setEditingMoves(true);
                 }}
-                className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-emerald-300 hover:border-emerald-400/60"
+                className={`rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-emerald-300 hover:border-emerald-400/60 ${
+                  getActiveTutorialStep(state) === 'retrieve_starter' &&
+                  !state.tutorial?.starterMovesReviewed &&
+                  findTutorialStarterPokemon(state)?.uid === mon.uid
+                    ? 'tutorial-highlight border-amber-300 text-amber-200'
+                    : ''
+                }`}
               >
                 Editar movimientos
               </button>
@@ -616,7 +624,12 @@ export function PokemonDetailModal({
                     onAddedToTeam(teamMembers.length + 1);
                   }
                 }}
-                className="hgss-btn hgss-btn-safari min-h-9 px-3.5 text-xs font-extrabold disabled:opacity-45"
+                className={`hgss-btn hgss-btn-safari min-h-9 px-3.5 text-xs font-extrabold disabled:opacity-45 ${
+                  getActiveTutorialStep(state) === 'retrieve_starter' &&
+                  findTutorialStarterPokemon(state)?.uid === mon.uid
+                    ? 'tutorial-highlight'
+                    : ''
+                }`}
               >
                 + Añadir al Equipo ({teamMembers.length}/{MAX_BATTLE_TEAM_SIZE})
               </button>
@@ -747,10 +760,22 @@ export function PokemonDetailModal({
                 disabled={draftMoves.length === 0}
                 onClick={() => {
                   if (store.setPokemonMoves(mon.uid, draftMoves)) {
+                    if (
+                      getActiveTutorialStep(state) === 'retrieve_starter' &&
+                      findTutorialStarterPokemon(state)?.uid === mon.uid
+                    ) {
+                      store.markTutorialStarterMovesReviewed();
+                    }
                     setEditingMoves(false);
                   }
                 }}
-                className="hgss-btn hgss-btn-safari min-h-9 px-4 text-xs font-extrabold disabled:opacity-45"
+                className={`hgss-btn hgss-btn-safari min-h-9 px-4 text-xs font-extrabold disabled:opacity-45 ${
+                  getActiveTutorialStep(state) === 'retrieve_starter' &&
+                  !state.tutorial?.starterMovesReviewed &&
+                  findTutorialStarterPokemon(state)?.uid === mon.uid
+                    ? 'tutorial-highlight'
+                    : ''
+                }`}
               >
                 Guardar ({draftMoves.length}/{MAX_POKEMON_MOVES})
               </button>

@@ -34,42 +34,48 @@ function createMemoryStorage(): StorageLike {
 }
 
 describe('GameStore (Paso 3)', () => {
-  it('pide elegir inicial en arranque vacío y crea nueva partida con inicial de Kanto + Ditto + hábitat del tipo', () => {
+  it('pide elegir inicial en arranque vacío y crea nueva partida con inicial de Kanto, 0 hábitats y tutorial activo (o Ditto si se omite)', () => {
     const repo = new LocalSaveRepository(createMemoryStorage());
     const store = new GameStore(repo);
     expect(store.getSnapshot().needsStarterSelection).toBe(true);
     expect(store.getSnapshot().state.pokemon).toHaveLength(0);
 
-    // Elegir Charmander (#4 -> hábitat Fuego)
+    // Elegir Charmander (#4 -> 0 hábitats iniciales, tutorial activo y sin Ditto hasta recompensa)
     store.startNewGame(4, createSeededRng(40));
     const snap = store.getSnapshot();
     expect(snap.needsStarterSelection).toBe(false);
-    expect(snap.state.pokemon).toHaveLength(2);
-    expect(snap.state.habitats.fuego.unlocked).toBe(true);
-    expect(snap.state.habitats.bicho.unlocked).toBe(false);
-    expect(snap.state.habitats.planta.unlocked).toBe(false);
-    expect(snap.state.habitats.agua.unlocked).toBe(false);
+    expect(snap.state.pokemon).toHaveLength(1);
+    expect(snap.state.starterSpeciesId).toBe(4);
+    expect(snap.state.tutorial?.completed).toBe(false);
+    expect(snap.state.tutorial?.step).toBe('train_starter');
+    expect(Object.values(snap.state.habitats).filter((h) => h.unlocked)).toHaveLength(0);
 
     const starter = snap.state.pokemon.find((p) => p.speciesId === 4);
-    const ditto = snap.state.pokemon.find((p) => p.speciesId === DITTO_SPECIES_ID);
     expect(starter?.location).toBe('pc');
     expect(starter?.level).toBe(STARTER_INITIAL_LEVEL);
+    expect(calculateIvTotal(starter!.ivs)).toBeGreaterThanOrEqual(STARTER_IV_SUM_MIN);
+    expect(calculateIvTotal(starter!.ivs)).toBeLessThanOrEqual(STARTER_IV_SUM_MAX);
+    expect(snap.state.discoveredSpeciesIds).toEqual([4]);
+
+    // Si se inicia omitiendo el tutorial, entrega a Ditto automáticamente en el PC
+    store.startNewGame(1, createSeededRng(41), { skipTutorial: true });
+    const skippedSnap = store.getSnapshot();
+    expect(skippedSnap.state.tutorial?.completed).toBe(true);
+    expect(skippedSnap.state.tutorial?.skipped).toBe(true);
+    const ditto = skippedSnap.state.pokemon.find((p) => p.speciesId === DITTO_SPECIES_ID);
     expect(ditto?.location).toBe('pc');
     expect(ditto?.level).toBe(STARTER_INITIAL_LEVEL);
     expect(ditto?.gender).toBeNull();
-    expect(calculateIvTotal(starter!.ivs)).toBeGreaterThanOrEqual(STARTER_IV_SUM_MIN);
-    expect(calculateIvTotal(starter!.ivs)).toBeLessThanOrEqual(STARTER_IV_SUM_MAX);
     expect(calculateIvTotal(ditto!.ivs)).toBeGreaterThanOrEqual(STARTER_IV_SUM_MIN);
     expect(calculateIvTotal(ditto!.ivs)).toBeLessThanOrEqual(STARTER_IV_SUM_MAX);
-    expect(snap.state.discoveredSpeciesIds).toEqual(expect.arrayContaining([4, DITTO_SPECIES_ID]));
+    expect(skippedSnap.state.discoveredSpeciesIds).toEqual(
+      expect.arrayContaining([1, DITTO_SPECIES_ID]),
+    );
 
-    // Verificar también Bulbasaur (#1 -> Planta) y Squirtle (#7 -> Agua)
-    const bulbaSave = createStarterSaveState(1, createSeededRng(41));
-    expect(bulbaSave.habitats.planta.unlocked).toBe(true);
-    expect(bulbaSave.habitats.fuego.unlocked).toBe(false);
+    // Verificar también Squirtle (#7)
     const squirtleSave = createStarterSaveState(7, createSeededRng(42));
-    expect(squirtleSave.habitats.agua.unlocked).toBe(true);
-    expect(squirtleSave.habitats.planta.unlocked).toBe(false);
+    expect(squirtleSave.starterSpeciesId).toBe(7);
+    expect(Object.values(squirtleSave.habitats).filter((h) => h.unlocked)).toHaveLength(0);
   });
 
   it('simula progreso offline sin mostrar popup si la ausencia es menor a 1 hora (< 3600 s)', () => {
@@ -276,7 +282,8 @@ describe('GameStore (Paso 3)', () => {
     expect(freshStore.hasPendingCloudChanges()).toBe(true);
     expect(receivedEvents[0]?.priority).toBe('immediate');
 
-    // Acción de gestión (alojar inicial en su hábitat desbloqueado) emite 'debounced'
+    // Acción de gestión (desbloquear 1.er hábitat gratis y alojar inicial) emite 'debounced'
+    expect(freshStore.unlockHabitat('planta')).toBe(true);
     const starter = freshStore.getSnapshot().state.pokemon.find((p) => p.speciesId === 1)!;
     expect(freshStore.assignToHabitat(starter.uid, 'planta')).toBe(true);
     expect(receivedEvents[1]?.priority).toBe('debounced');

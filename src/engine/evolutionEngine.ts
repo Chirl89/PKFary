@@ -77,6 +77,7 @@ import {
 } from './habitatEngine';
 import { remapAbilityForEvolution } from './pokemonFactory';
 import { getAvailableItemCount } from './shopEngine';
+import { isTutorialActive } from './tutorialEngine';
 
 /**
  * Curva progresiva en 2 tramos de tiempo (en segundos) necesario para subir 1 nivel:
@@ -560,7 +561,7 @@ export function processLevelingAndEvolutionTick(
   > = ITEM_EVOLUTION_RULES,
   forcedLevelUpUids?: ReadonlySet<string>,
 ): LevelingEvolutionTickResult {
-  if (dtSeconds <= 0 || state.pokemon.length === 0) {
+  if (dtSeconds <= 0 || state.pokemon.length === 0 || isTutorialActive(state)) {
     return { state, evolved: [], pendingEvolutionUids: [] };
   }
 

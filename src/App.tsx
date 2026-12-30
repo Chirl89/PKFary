@@ -3,6 +3,7 @@ import { getExpeditionZoneById } from './data/expeditions';
 import { getRegionDexProgress, isRegionUnlocked } from './data/regions';
 import {
   calculateSafariEconomySnapshot,
+  getActiveTutorialStep,
   getBattleTeamUids,
   getRegionLockReason,
   getStarterExpeditionPasses,
@@ -37,6 +38,11 @@ import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
 import { TabErrorBoundary } from './components/TabErrorBoundary';
 import { TrainerCardModal } from './components/TrainerCardModal';
+import { TutorialGuideBar } from './components/TutorialGuideBar';
+import {
+  TutorialDittoModal,
+  TutorialEvolutionStonesModal,
+} from './components/TutorialRewardModals';
 import { VisitorReportModal } from './components/VisitorReportModal';
 import { BagView } from './views/BagView';
 import { ExpeditionView } from './views/ExpeditionView';
@@ -83,6 +89,29 @@ export function App() {
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
   const starterModalOpen = needsStarterSelection || newGameModalOpen;
+  const tutorialStep = starterModalOpen ? null : getActiveTutorialStep(state);
+  const tutorialAllowedTabs = useMemo<readonly MainTab[] | null>(() => {
+    if (!tutorialStep) return null;
+    switch (tutorialStep) {
+      case 'train_starter':
+      case 'retrieve_starter':
+        return ['team'];
+      case 'expedition_caterpies':
+      case 'first_battle':
+        return ['world'];
+      case 'unlock_bug_habitat':
+      case 'breed_caterpies':
+        return ['habitats'];
+      case 'ditto_reward':
+      case 'evolution_stones':
+        return [];
+    }
+  }, [tutorialStep]);
+  const tutorialHighlightTab: MainTab | null =
+    tutorialAllowedTabs && tutorialAllowedTabs.length === 1
+      ? tutorialAllowedTabs[0]
+      : null;
+
   const offlineModalOpen = offlineSummary !== null;
   const expeditionModalOpen =
     activeTab === 'world' &&
@@ -169,7 +198,7 @@ export function App() {
   }, [lastMainTab]);
 
   const handleTabPrev = useCallback(() => {
-    if (hasAnyModalOpen()) {
+    if (hasAnyModalOpen() || tutorialStep !== null) {
       return;
     }
     setActiveTab((prev) => {
@@ -182,10 +211,10 @@ export function App() {
       setLastMainTab(next);
       return next;
     });
-  }, [hasAnyModalOpen, lastMainTab]);
+  }, [hasAnyModalOpen, lastMainTab, tutorialStep]);
 
   const handleTabNext = useCallback(() => {
-    if (hasAnyModalOpen()) {
+    if (hasAnyModalOpen() || tutorialStep !== null) {
       return;
     }
     setActiveTab((prev) => {
@@ -197,7 +226,7 @@ export function App() {
       setLastMainTab(next);
       return next;
     });
-  }, [hasAnyModalOpen, lastMainTab]);
+  }, [hasAnyModalOpen, lastMainTab, tutorialStep]);
 
   const handleCancel = useCallback(() => {
     if (starterModalOpen) {
@@ -290,8 +319,11 @@ export function App() {
   ]);
 
   const handleSelectStarter = useCallback(
-    (starterSpeciesId: KantoStarterSpeciesId) => {
-      store.startNewGame(starterSpeciesId);
+    (
+      starterSpeciesId: KantoStarterSpeciesId,
+      options?: { skipTutorial?: boolean },
+    ) => {
+      store.startNewGame(starterSpeciesId, undefined, options);
       setNewGameModalOpen(false);
       setSelectedFamilyId(null);
       setSelectedExpeditionZoneId(null);
@@ -430,6 +462,7 @@ export function App() {
           setPcSubTab('storage');
           selectMainTab('pc');
         }}
+        tutorialActive={tutorialStep !== null}
       />
 
       <NavBar
@@ -438,6 +471,8 @@ export function App() {
         hasActiveExpedition={activeExpedition !== null}
         battleTeamCount={battleTeamCount}
         trainingAttentionCount={getTrainingAttentionCount(state)}
+        tutorialAllowedTabs={tutorialAllowedTabs}
+        tutorialHighlightTab={tutorialHighlightTab}
       />
 
       {mode === 'gamepad' && gamepadConnected && (
@@ -473,6 +508,17 @@ export function App() {
       )}
 
       <main className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:px-4">
+        {tutorialStep && (
+          <TutorialGuideBar
+            state={state}
+            step={tutorialStep}
+            activeTab={activeTab}
+            worldSubTab={worldSubTab}
+            inActiveExpedition={activeExpedition !== null}
+            onSkipTutorial={store.skipTutorial}
+          />
+        )}
+
         {/* Toast de feedback de acciones */}
         {feedback && (
           <div
@@ -534,11 +580,20 @@ export function App() {
                     type="button"
                     role="tab"
                     aria-selected={worldSubTab === 'explore'}
+                    disabled={tutorialStep === 'first_battle'}
                     onClick={() => setWorldSubTab('explore')}
                     className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-2 px-4 text-xs font-bold sm:flex-none ${
                       worldSubTab === 'explore'
                         ? 'hgss-tab-active'
                         : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+                    } ${
+                      tutorialStep === 'expedition_caterpies' && worldSubTab !== 'explore'
+                        ? 'tutorial-highlight'
+                        : ''
+                    } ${
+                      tutorialStep === 'first_battle'
+                        ? 'tutorial-locked cursor-not-allowed'
+                        : ''
                     }`}
                   >
                     <CompassMapIcon size={16} />
@@ -548,11 +603,20 @@ export function App() {
                     type="button"
                     role="tab"
                     aria-selected={worldSubTab === 'battle'}
+                    disabled={tutorialStep === 'expedition_caterpies'}
                     onClick={() => setWorldSubTab('battle')}
                     className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-2 px-4 text-xs font-bold sm:flex-none ${
                       worldSubTab === 'battle'
                         ? 'hgss-tab-active'
                         : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+                    } ${
+                      tutorialStep === 'first_battle' && worldSubTab !== 'battle'
+                        ? 'tutorial-highlight'
+                        : ''
+                    } ${
+                      tutorialStep === 'expedition_caterpies'
+                        ? 'tutorial-locked cursor-not-allowed'
+                        : ''
                     }`}
                   >
                     <BattleSwordsIcon size={16} />
@@ -562,11 +626,20 @@ export function App() {
                     type="button"
                     role="tab"
                     aria-selected={worldSubTab === 'shop'}
+                    disabled={
+                      tutorialStep === 'expedition_caterpies' ||
+                      tutorialStep === 'first_battle'
+                    }
                     onClick={() => setWorldSubTab('shop')}
                     className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-2 px-4 text-xs font-bold sm:flex-none ${
                       worldSubTab === 'shop'
                         ? 'hgss-tab-active'
                         : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+                    } ${
+                      tutorialStep === 'expedition_caterpies' ||
+                      tutorialStep === 'first_battle'
+                        ? 'tutorial-locked cursor-not-allowed'
+                        : ''
                     }`}
                   >
                     <PokeMartIcon size={16} />
@@ -711,6 +784,21 @@ export function App() {
       <OfflineSummaryModal
         summary={offlineSummary}
         onClose={store.dismissOfflineSummary}
+      />
+
+      <TutorialDittoModal
+        isOpen={tutorialStep === 'ditto_reward'}
+        onClaimDitto={store.claimTutorialDitto}
+      />
+
+      <TutorialEvolutionStonesModal
+        isOpen={tutorialStep === 'evolution_stones'}
+        onFinishAndOpenShop={() => {
+          store.completeTutorial();
+          setWorldSubTab('shop');
+          selectMainTab('world');
+        }}
+        onFinishTutorial={store.completeTutorial}
       />
 
       <ExpeditionDetailModal

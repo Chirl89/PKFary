@@ -48,6 +48,7 @@ interface SafariHeaderProps {
   onOpenVisitorReport: () => void;
   onOpenSettings: () => void;
   onGoToPendingEvolutions: () => void;
+  tutorialActive?: boolean;
 }
 
 export function SafariHeader({
@@ -69,6 +70,7 @@ export function SafariHeader({
   onOpenVisitorReport,
   onOpenSettings,
   onGoToPendingEvolutions,
+  tutorialActive = false,
 }: SafariHeaderProps) {
   const [showSatisfactionInfo, setShowSatisfactionInfo] = useState(false);
   const cloudIndicator = !cloudSignedIn
@@ -195,27 +197,33 @@ export function SafariHeader({
 
             <button
               type="button"
+              disabled={tutorialActive}
               onClick={onOpenTrainerCard}
               aria-label="Abrir Ficha de Entrenador y medallas"
-              title="Ficha de Entrenador y Medallero"
-              className="hgss-btn hgss-btn-steel relative flex min-h-10 min-w-10 items-center justify-center sm:min-h-11 sm:min-w-11"
+              title={tutorialActive ? 'Disponible al terminar el tutorial' : 'Ficha de Entrenador y Medallero'}
+              className={`hgss-btn hgss-btn-steel relative flex min-h-10 min-w-10 items-center justify-center sm:min-h-11 sm:min-w-11 ${
+                tutorialActive ? 'tutorial-locked cursor-not-allowed' : ''
+              }`}
             >
               <TrainerIcon size={17} />
             </button>
 
             <button
               type="button"
+              disabled={tutorialActive}
               onClick={onToggleBreeding}
               aria-label="Todas las Zonas de Cría"
               aria-pressed={isBreedingOpen}
               title={
-                breedingAttentionCount > 0
-                  ? `Todas las Zonas de Cría (${breedingAttentionCount} requieren atención)`
-                  : 'Todas las Zonas de Cría'
+                tutorialActive
+                  ? 'Disponible al terminar el tutorial'
+                  : breedingAttentionCount > 0
+                    ? `Todas las Zonas de Cría (${breedingAttentionCount} requieren atención)`
+                    : 'Todas las Zonas de Cría'
               }
               className={`hgss-btn relative flex min-h-10 min-w-10 items-center justify-center sm:min-h-11 sm:min-w-11 ${
                 isBreedingOpen ? 'hgss-btn-safari' : 'hgss-btn-steel'
-              }`}
+              } ${tutorialActive ? 'tutorial-locked cursor-not-allowed' : ''}`}
             >
               <EggNestIcon size={17} />
               {breedingAttentionCount > 0 && (
@@ -230,13 +238,14 @@ export function SafariHeader({
 
             <button
               type="button"
+              disabled={tutorialActive}
               onClick={onTogglePc}
               aria-label="Abrir PC y SafariDex"
               aria-pressed={isPcOpen}
-              title="Almacén PC y SafariDex"
+              title={tutorialActive ? 'Disponible al terminar el tutorial' : 'Almacén PC y SafariDex'}
               className={`hgss-btn relative flex min-h-10 min-w-10 items-center justify-center sm:min-h-11 sm:min-w-11 ${
                 isPcOpen ? 'hgss-btn-safari' : 'hgss-btn-steel'
-              }`}
+              } ${tutorialActive ? 'tutorial-locked cursor-not-allowed' : ''}`}
             >
               <PcBoxIcon size={17} />
             </button>

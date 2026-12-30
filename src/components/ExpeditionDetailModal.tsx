@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { ExpeditionZone } from '../data/expeditions';
 import {
   canStartExpedition,
+  getActiveTutorialStep,
   getSeenSpeciesSet,
   getZoneBucketProbabilities,
   getZoneEncounterPool,
@@ -412,6 +413,10 @@ export function ExpeditionDetailModal({
                   freePassCheck.ok
                     ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
                     : 'cursor-not-allowed bg-slate-800 text-slate-400'
+                } ${
+                  getActiveTutorialStep(state) === 'expedition_caterpies' && freePassCheck.ok
+                    ? 'tutorial-highlight'
+                    : ''
                 }`}
               >
                 <TicketIcon size={14} />
@@ -424,8 +429,17 @@ export function ExpeditionDetailModal({
 
               <button
                 type="button"
-                disabled={!paidCheck.ok}
-                title={!paidCheck.ok ? paidCheck.error : undefined}
+                disabled={
+                  !paidCheck.ok ||
+                  getActiveTutorialStep(state) === 'expedition_caterpies'
+                }
+                title={
+                  getActiveTutorialStep(state) === 'expedition_caterpies'
+                    ? 'Usa tu pase gratis en el tutorial'
+                    : !paidCheck.ok
+                      ? paidCheck.error
+                      : undefined
+                }
                 onClick={() =>
                   onStartExpedition({
                     useLegendaryRadar: effectiveRadar,
@@ -433,7 +447,7 @@ export function ExpeditionDetailModal({
                   })
                 }
                 className={`min-h-11 w-full rounded-xl border px-3 text-xs font-bold transition ${
-                  paidCheck.ok
+                  paidCheck.ok && getActiveTutorialStep(state) !== 'expedition_caterpies'
                     ? 'border-slate-600 bg-slate-800 text-white hover:border-emerald-400 hover:bg-slate-700'
                     : 'cursor-not-allowed border-slate-800 bg-slate-900/70 text-slate-500'
                 }`}

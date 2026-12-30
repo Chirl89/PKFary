@@ -4,6 +4,8 @@ import {
   calculateGeneticScore,
   EV_MAX_PER_STAT,
   EV_MAX_TOTAL,
+  findTutorialStarterPokemon,
+  getActiveTutorialStep,
   getBabyGrowthRequiredSeconds,
   getBattleTeamUids,
   getPokemonEvs,
@@ -61,6 +63,11 @@ export function TrainingSection({
   const levelTrainers = useMemo(() => getTrainingLevelPokemon(state), [state]);
   const evTrainers = useMemo(() => getTrainingEvPokemon(state), [state]);
   const teamUidSet = useMemo(() => new Set(getBattleTeamUids(state)), [state]);
+  const tutorialStep = getActiveTutorialStep(state);
+  const tutorialStarterUid =
+    tutorialStep === 'retrieve_starter'
+      ? (findTutorialStarterPokemon(state)?.uid ?? null)
+      : null;
 
   useEffect(() => {
     if (!pickerTarget && !pendingEvPokemonUid && !finishingEvUid) return;
@@ -256,7 +263,11 @@ export function TrainingSection({
                   <button
                     type="button"
                     onClick={() => store.removePokemonFromTraining(mon.uid)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/60 hover:text-rose-200"
+                    className={`rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/60 hover:text-rose-200 ${
+                      tutorialStarterUid === mon.uid
+                        ? 'tutorial-highlight border-amber-300 text-amber-200'
+                        : ''
+                    }`}
                   >
                     Retirar
                   </button>
@@ -270,7 +281,9 @@ export function TrainingSection({
               key={`empty-lv-${i}`}
               type="button"
               onClick={() => setPickerTarget({ mode: 'level' })}
-              className="flex min-h-[118px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-700/90 bg-slate-900/40 p-3 text-center transition hover:border-emerald-400/60 hover:bg-slate-900/70"
+              className={`flex min-h-[118px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-700/90 bg-slate-900/40 p-3 text-center transition hover:border-emerald-400/60 hover:bg-slate-900/70 ${
+                tutorialStep === 'train_starter' && i === 0 ? 'tutorial-highlight border-amber-400' : ''
+              }`}
             >
               <span className="font-mono text-[10px] font-bold text-slate-500">
                 Nivel #{levelTrainers.length + i + 1}
@@ -298,7 +311,11 @@ export function TrainingSection({
           </div>
           <button
             type="button"
-            disabled={evTrainers.length >= MAX_TRAINING_EV_SLOTS}
+            disabled={
+              evTrainers.length >= MAX_TRAINING_EV_SLOTS ||
+              tutorialStep === 'train_starter' ||
+              tutorialStep === 'retrieve_starter'
+            }
             onClick={() => setPickerTarget({ mode: 'ev' })}
             className="hgss-btn hgss-btn-steel min-h-9 px-3 text-xs font-extrabold text-sky-200 disabled:opacity-45"
           >
@@ -430,7 +447,11 @@ export function TrainingSection({
                   <button
                     type="button"
                     onClick={() => store.removePokemonFromTraining(mon.uid)}
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/60 hover:text-rose-200"
+                    className={`rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/60 hover:text-rose-200 ${
+                      tutorialStarterUid === mon.uid
+                        ? 'tutorial-highlight border-amber-300 text-amber-200'
+                        : ''
+                    }`}
                   >
                     Retirar
                   </button>
@@ -541,10 +562,15 @@ export function TrainingSection({
                     const currentEvShort =
                       EV_STAT_OPTIONS.find((s) => s.key === mon.trainingEvStat)?.short ?? 'EVs';
                     const evTotal = getPokemonEvTotal(mon);
+                    const isTutorialPickStarter =
+                      tutorialStep === 'train_starter' &&
+                      findTutorialStarterPokemon(state)?.uid === mon.uid;
                     return (
                       <div
                         key={mon.uid}
-                        className="hgss-plate flex flex-col justify-between gap-2 p-2.5"
+                        className={`hgss-plate flex flex-col justify-between gap-2 p-2.5 ${
+                          isTutorialPickStarter ? 'tutorial-highlight border-amber-400' : ''
+                        }`}
                       >
                         <button
                           type="button"

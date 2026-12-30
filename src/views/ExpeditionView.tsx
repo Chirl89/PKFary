@@ -7,11 +7,13 @@ import {
   type RegionId,
 } from '../data/regions';
 import {
+  getActiveTutorialStep,
   getRegionLockReason,
   getStarterExpeditionPassSecondsRemaining,
   getStarterExpeditionPasses,
   getZoneEncounterPool,
   STARTER_EXPEDITION_MAX_PASSES,
+  TUTORIAL_EXPEDITION_ZONE_ID,
   type ExpeditionSession,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
@@ -73,6 +75,8 @@ export function ExpeditionView({
     () => new Set(state.discoveredSpeciesIds),
     [state.discoveredSpeciesIds],
   );
+  const tutorialStep = getActiveTutorialStep(state);
+  const isTutorialExpedition = tutorialStep === 'expedition_caterpies';
   const starterPasses = getStarterExpeditionPasses(state);
   const nextPassSeconds = getStarterExpeditionPassSecondsRemaining(state);
 
@@ -237,15 +241,23 @@ export function ExpeditionView({
           const totalCount = visiblePoolSpecies.length;
           const isCompleted = totalCount > 0 && caughtCount >= totalCount;
 
+          const isTutorialTarget =
+            isTutorialExpedition && zone.id === TUTORIAL_EXPEDITION_ZONE_ID;
+          const isTutorialLocked =
+            isTutorialExpedition && zone.id !== TUTORIAL_EXPEDITION_ZONE_ID;
+
           return (
             <button
               key={zone.id}
               type="button"
+              disabled={isTutorialLocked}
               onClick={() => onSelectZone(zone.id)}
               className={`group flex min-h-[60px] w-full flex-col justify-between rounded-xl border px-2.5 py-2 text-left transition ${
                 isCompleted
                   ? 'border-emerald-500/35 bg-slate-900/85 hover:border-emerald-400/65 hover:bg-slate-900'
                   : 'border-slate-800 bg-slate-900/85 hover:border-emerald-400/50 hover:bg-slate-800/85'
+              } ${isTutorialTarget ? 'tutorial-highlight border-amber-400' : ''} ${
+                isTutorialLocked ? 'tutorial-locked cursor-not-allowed' : ''
               }`}
             >
               {/* Línea 1: Icono + Nombre + Estado */}

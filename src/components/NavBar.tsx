@@ -14,6 +14,8 @@ interface NavBarProps {
   hasActiveExpedition: boolean;
   battleTeamCount: number;
   trainingAttentionCount?: number;
+  tutorialAllowedTabs?: readonly MainTab[] | null;
+  tutorialHighlightTab?: MainTab | null;
 }
 
 interface NavItem {
@@ -31,6 +33,8 @@ export function NavBar({
   hasActiveExpedition,
   battleTeamCount,
   trainingAttentionCount = 0,
+  tutorialAllowedTabs = null,
+  tutorialHighlightTab = null,
 }: NavBarProps) {
   const navItems: NavItem[] = [
     {
@@ -73,13 +77,24 @@ export function NavBar({
             <ActionPrompt gamepadLabel="LB" className="mr-1" />
             {navItems.map((item) => {
               const active = activeTab === item.id;
+              const isLocked =
+                tutorialAllowedTabs !== null && !tutorialAllowedTabs.includes(item.id);
+              const isHighlighted = tutorialHighlightTab === item.id && !active;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  disabled={isLocked}
                   onClick={() => onSelectTab(item.id)}
+                  title={
+                    isLocked
+                      ? 'Completa el paso actual del tutorial (o pulsa Omitir)'
+                      : undefined
+                  }
                   className={`hgss-btn relative flex min-h-11 items-center gap-2 px-4 text-sm font-bold tracking-wide ${
                     active ? 'hgss-btn-safari' : 'hgss-btn-steel'
+                  } ${isHighlighted ? 'tutorial-highlight' : ''} ${
+                    isLocked ? 'tutorial-locked cursor-not-allowed' : ''
                   }`}
                 >
                   {item.renderIcon(18)}
@@ -115,13 +130,19 @@ export function NavBar({
         <div className="mx-auto grid max-w-xl grid-cols-4 gap-1.5 px-2 py-1.5">
           {navItems.map((item) => {
             const active = activeTab === item.id;
+            const isLocked =
+              tutorialAllowedTabs !== null && !tutorialAllowedTabs.includes(item.id);
+            const isHighlighted = tutorialHighlightTab === item.id && !active;
             return (
               <button
                 key={item.id}
                 type="button"
+                disabled={isLocked}
                 onClick={() => onSelectTab(item.id)}
                 className={`hgss-btn relative flex min-h-12 flex-col items-center justify-center px-1 py-1 text-[10px] font-bold tracking-wide ${
                   active ? 'hgss-btn-safari' : 'hgss-btn-steel text-slate-300'
+                } ${isHighlighted ? 'tutorial-highlight' : ''} ${
+                  isLocked ? 'tutorial-locked cursor-not-allowed' : ''
                 }`}
               >
                 {item.renderIcon(18)}

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { getHabitatDisplayName } from '../data/habitats';
 import {
   evaluateBreedingZoneStatus,
+  getActiveTutorialStep,
   getHabitatBreedingAttentionCount,
   getHabitatBreedingZones,
   getHabitatEffectiveBreedingSettings,
@@ -45,7 +46,13 @@ export function HabitatBreedingPanel({
   return (
     <div className="space-y-2.5">
       {/* Bloque inline de Zonas de Cría del hábitat */}
-      <div className="hgss-plate space-y-2.5 p-2.5 sm:p-3.5">
+      <div
+        className={`hgss-plate space-y-2.5 p-2.5 sm:p-3.5 ${
+          getActiveTutorialStep(state) === 'breed_caterpies' && habitatId === 'bicho'
+            ? 'tutorial-highlight border-amber-400'
+            : ''
+        }`}
+      >
         <div className="flex flex-nowrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <h3 className="truncate text-sm font-bold leading-tight text-white">

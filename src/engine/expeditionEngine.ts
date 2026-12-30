@@ -18,6 +18,10 @@ import {
   getSpeciesById,
   SPECIES_LIST,
 } from '../data/speciesCatalog';
+import {
+  getNextGuaranteedTutorialCaterpieGender,
+  TUTORIAL_CATERPIE_SPECIES_ID,
+} from './tutorialEngine';
 import type {
   Ivs,
   NatureId,
@@ -154,6 +158,8 @@ export interface WildEncounter {
   fleeStage: number;
   turns: number;
   ballsThrown?: number;
+  /** Encuentro asegurado del tutorial (100 % captura, 0 % huida). */
+  tutorialGuaranteed?: boolean;
   status: 'active' | 'caught' | 'fled' | 'escaped';
   lastMessage: string;
 }
@@ -1022,6 +1028,9 @@ export function calculateCaptureChance(
   encounter: WildEncounter,
   ballId: PokeballId = 'safari_ball',
 ): number {
+  if (encounter.tutorialGuaranteed) {
+    return 1;
+  }
   const species = getSpeciesById(encounter.speciesId);
   const rawRate = species?.captureRate ?? (species?.isLegendary ? 3 : 90);
   const clampedRate = Math.max(3, Math.min(255, rawRate));
@@ -1047,6 +1056,9 @@ export function calculateFleeChance(
   encounter: WildEncounter,
   ballId?: PokeballId,
 ): number {
+  if (encounter.tutorialGuaranteed) {
+    return 0;
+  }
   const species = getSpeciesById(encounter.speciesId);
   const rarityBase = EXPEDITION_BASE_FLEE_BY_RARITY[encounter.rarity];
   const baseSpeed = species?.stats.spe ?? 55;
@@ -1109,6 +1121,43 @@ export function markSpeciesSeen(state: SaveState, speciesId: number): SaveState 
   };
 }
 
+function createGuaranteedTutorialCaterpieEncounter(
+  gender: 'M' | 'F',
+  rng: Rng,
+): WildEncounter {
+  const species = getSpeciesById(TUTORIAL_CATERPIE_SPECIES_ID);
+  const instance = createPokemonInstance(
+    {
+      speciesId: TUTORIAL_CATERPIE_SPECIES_ID,
+      level: 3,
+      gender,
+      isShiny: false,
+      location: 'pc',
+      habitatId: null,
+    },
+    rng,
+  );
+  const genderLabel = gender === 'M' ? '♂' : '♀';
+  return {
+    uid: instance.uid,
+    speciesId: TUTORIAL_CATERPIE_SPECIES_ID,
+    level: instance.level,
+    gender,
+    ivs: instance.ivs,
+    nature: instance.nature,
+    ability: instance.ability,
+    isShiny: false,
+    rarity: 'common',
+    catchStage: 0,
+    fleeStage: 0,
+    turns: 0,
+    ballsThrown: 0,
+    tutorialGuaranteed: true,
+    status: 'active',
+    lastMessage: `¡Un ${species?.name ?? 'Caterpie'} ${genderLabel} salvaje aparece en el Bosque Verde! Lanza una Safari Ball para atraparlo.`,
+  };
+}
+
 export function startExpedition(
   state: SaveState,
   zoneId: string,
@@ -1122,11 +1171,14 @@ export function startExpedition(
 
   const { zone, usesFreePass, useLegendaryRadar, peCost } = check;
   const mateSearchBoost = options.mateSearchBoost;
-  const firstEncounter = generateWildEncounter(zone, rng, {
-    discoveredSpeciesIds: state.discoveredSpeciesIds,
-    legendaryRadarActive: useLegendaryRadar,
-    mateSearchBoost,
-  });
+  const guaranteedGender = getNextGuaranteedTutorialCaterpieGender(state, zone.id);
+  const firstEncounter = guaranteedGender
+    ? createGuaranteedTutorialCaterpieEncounter(guaranteedGender, rng)
+    : generateWildEncounter(zone, rng, {
+        discoveredSpeciesIds: state.discoveredSpeciesIds,
+        legendaryRadarActive: useLegendaryRadar,
+        mateSearchBoost,
+      });
   const species = getSpeciesById(firstEncounter.speciesId);
 
   const nextState: SaveState = markSpeciesSeen(
@@ -1205,11 +1257,14 @@ export function advanceExpeditionEncounter(
     return { ...session, currentEncounter: null, finished: true };
   }
 
-  const nextEncounter = generateWildEncounter(zone, rng, {
-    discoveredSpeciesIds: state?.discoveredSpeciesIds,
-    legendaryRadarActive: session.legendaryRadarActive,
-    mateSearchBoost: session.mateSearchBoost,
-  });
+  const guaranteedGender = getNextGuaranteedTutorialCaterpieGender(state, zone.id);
+  const nextEncounter = guaranteedGender
+    ? createGuaranteedTutorialCaterpieEncounter(guaranteedGender, rng)
+    : generateWildEncounter(zone, rng, {
+        discoveredSpeciesIds: state?.discoveredSpeciesIds,
+        legendaryRadarActive: session.legendaryRadarActive,
+        mateSearchBoost: session.mateSearchBoost,
+      });
   const species = getSpeciesById(nextEncounter.speciesId);
   const encounterNumber = session.totalEncounters - session.encountersRemaining + 1;
 

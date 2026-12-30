@@ -26,7 +26,8 @@ import { computeLeagueAiDifficulty } from './battleAi';
 import type { BattleOutcome, CreateBattleOptions } from './battleEngine';
 import type { ActionResult } from './constants';
 import { createSeededRng } from './rng';
-import { calculatePokemonBattleStats, getBattleTeamPokemon, getBattleTeamUids } from './teamEngine';
+import { calculatePokemonBattleStats, getBattleTeamPokemon, getBattleTeamUids, ZERO_EVS } from './teamEngine';
+import { getWeakStarterSpeciesId } from './tutorialEngine';
 
 /** Cada 6 min (360 s) se recupera un 10 % de PS máx. (10 pasos = 60 min para un KO). */
 export const BATTLE_RECOVERY_STEP_SECONDS = 360;
@@ -450,6 +451,20 @@ export function getRegionCurrentChallenge(
   // 2) Entrenadores introductorios pendientes
   if (progress.introClearedCount < league.introTrainers.length) {
     const intro = league.introTrainers[progress.introClearedCount];
+    // En el 1.er combate introductorio de Kanto, si el jugador tiene inicial registrado,
+    // el rival usa el inicial débil frente al suyo para garantizar una primera victoria épica.
+    const introTeam =
+      regionId === 'kanto' && intro.id === 'kanto-intro-1' && state.starterSpeciesId
+        ? [
+            {
+              speciesId: getWeakStarterSpeciesId(state.starterSpeciesId),
+              moveLevel: 6,
+              ivValue: 4,
+              evs: { ...ZERO_EVS },
+              nature: 'Fuerte' as const,
+            },
+          ]
+        : intro.team;
     return {
       kind: 'intro',
       regionId,
@@ -462,7 +477,7 @@ export function getRegionCurrentChallenge(
           id: intro.id,
           trainerName: intro.name,
           trainerTitle: intro.trainerClass,
-          team: intro.team,
+          team: introTeam,
           rewardMoney: intro.rewardMoney,
           rewardPe: 0,
         },
