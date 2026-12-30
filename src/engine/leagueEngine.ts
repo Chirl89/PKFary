@@ -22,6 +22,7 @@ import {
   type RouteCheckpointConfig,
   type SaveState,
 } from '../types';
+import { computeLeagueAiDifficulty } from './battleAi';
 import type { BattleOutcome, CreateBattleOptions } from './battleEngine';
 import type { ActionResult } from './constants';
 import { createSeededRng } from './rng';
@@ -650,6 +651,14 @@ export function startLeagueBattle(
     };
   }
 
+  const progressForRegion = getRegionLeagueProgress(nextState, regionId);
+  const enemyAiDifficulty = computeLeagueAiDifficulty({
+    challengeKind: challenge.kind,
+    badgesEarned: progressForRegion.badgesEarned,
+    isBoss: step.isBoss,
+    stepIndex: challenge.currentStepIndex,
+  });
+
   const battleOptions: CreateBattleOptions = {
     playerTeam: [...team],
     enemyTeam: step.team,
@@ -657,6 +666,7 @@ export function startLeagueBattle(
     enemyTrainerTitle: step.trainerTitle,
     arenaTheme: challenge.specialtyType,
     initialHpByUid: buildInitialHpMapForTeam(team),
+    enemyAiDifficulty,
   };
 
   return {
