@@ -2386,3 +2386,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 88 queda cerrado y fusionado en `main` en `v0.89.0` (`eslint` 0/0, `vitest` 27 suites / 203 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 89.0** (`pasos/paso_89.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).
+
+
+
+---
+
+## [v0.89.2] - Paso 88.1 *(Out of plan)*: Submenú de Ayuda en Ajustes y Aviso en Cierre del Tutorial
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Catálogo completo de mecánicas (`src/data/helpGuide.ts`):**
+  - Centralizadas `10` secciones estructuradas con todas las mecánicas reales de PKFary sincronizadas con `src/engine/constants.ts`: *Hábitats y Offline*, *Cría/Parejas/Afinidad/Incubadoras*, *Genética (IVs Gen 9, Naturalezas, Habilidades, Perfectos, Shinies)*, *Automatización en Cascada*, *Visitantes/Felicidad/Economía (`₽` y `PE`)*, *XP/Evoluciones/Bebés/Formas Regionales*, *Expediciones/Pases/Eventos/Legendarios*, *Equipo/Entrenamiento (Nivel y EVs)/Movimientos/Liga 2D*, *Tienda y Mochila (objetos permanentes)* y *PC/Favoritos/SafariDex/Ficha/Nube*.
+  - Añadido `filterHelpGuideSections()` con normalización insensible a tildes y mayúsculas sobre títulos, subtítulos, palabras clave y contenido.
+- **Panel HGSS y Submenú en Ajustes (`src/components/HelpGuidePanel.tsx`, `src/components/SettingsModal.tsx`):**
+  - Integrada la subpestaña **`📖 Ayuda`** en `SettingsModal` (`🧬 Cría` | `📖 Ayuda` | `☁️ Cuenta` + `🛠️ Dev` en local) acortando etiquetas para mantener 1 sola línea táctil en móvil (`390 px`).
+  - Diseñado `HelpGuidePanel` como acordeón HGSS colapsable por defecto con botón `Abrir todo` / `Plegar todo` y buscador instantáneo que despliega automáticamente las secciones coincidentes.
+- **Aviso al final del tutorial (`src/components/TutorialRewardModals.tsx`):**
+  - Añadido recuadro `.hgss-plate` destacado en la página 2 de `TutorialEvolutionStonesModal` indicando que toda la guía detallada queda siempre disponible en **Ajustes (`⚙️`) → 📖 Ayuda**.
+- **Cobertura Vitest (`tests/data/helpGuide.test.ts`):** 2 nuevos tests verificando integridad de las 10 secciones y búsqueda sin tildes (**28 suites / 205 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 88.1 queda cerrado y fusionado en `main` en `v0.89.2` (`eslint` 0/0, `vitest` 28 suites / 205 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado sigue siendo el **Paso 89.0** (`pasos/paso_89.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).
