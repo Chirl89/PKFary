@@ -135,6 +135,16 @@ export default defineConfig({
           if (id.includes('src/data/species.json') || id.includes('src\\data\\species.json')) {
             return 'species-data';
           }
+          if (
+            id.includes('src/data/moves.json') ||
+            id.includes('src\\data\\moves.json') ||
+            id.includes('src/data/learnsets.json') ||
+            id.includes('src\\data\\learnsets.json') ||
+            id.includes('src/data/league.ts') ||
+            id.includes('src\\data\\league.ts')
+          ) {
+            return 'battle-data';
+          }
           if (id.includes('node_modules/@firebase/firestore') || id.includes('node_modules/firebase/firestore')) {
             return 'firebase-firestore';
           }

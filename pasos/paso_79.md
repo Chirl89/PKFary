@@ -1,9 +1,24 @@
 # Paso 79.0 — Datos de Combate (ETL PokéAPI: Tabla de Tipos `18×18`, Movimientos ES, Learnsets y Liga Regional)
 
-* **Estado:** Pendiente (listo para `siguiente paso` / planificación detallada antes de `"procede"`)
-* **Rama prevista:** `paso-79` (desde `main` `v0.79.0`)
+* **Estado:** En curso (rama `paso-79` creada desde `main` `v0.79.2`, `"procede"` aprobado por Carlos)
+* **Rama prevista:** `paso-79` (desde `main` `v0.79.2`)
 * **Nivel de Complejidad:** Media-Alta (procesamiento masivo de CSV oficiales de PokéAPI, clasificación de arquetipos 2D y diseño curado de 9 Ligas Regionales)
 * **Modelo de IA Sugerido:** **Gemini 4 Neon** (procesamiento de contextos masivos y scripts ETL deterministas sobre `1.052` especies y cientos de movimientos oficiales ES)
+
+---
+
+## Decisiones Cerradas con Carlos (2026-12-30)
+1. **Learnsets estrictos por nivel (`pokemon_move_method_id = 1`):**
+   - Solo movimientos aprendidos por subida de nivel de la generación más reciente disponible por especie en PokéAPI (sin MTs por ahora; las MTs se diseñarán en un paso futuro desde Tienda).
+   - **Sin herencia automática desde pre-evoluciones:** si un Pokémon evoluciona por piedra antes de aprender un movimiento, conserva sus 4 movimientos actuales y solo verá los de su propia especie (`level <= pokemon.level`). Los movimientos de evolución (`level = 0`) se normalizan a `level = 1`.
+2. **Combates fijados a `Nv. 50` (`BATTLE_FLAT_LEVEL = 50`) y 6 Pokémon por Líder / Alto Mando / Campeón:**
+   - Todos los combates recalculan estadísticas al **Nivel 50** (como el competitivo oficial), sin alterar evoluciones ni movimientos aprendidos.
+   - Los 117 entrenadores principales (`8` Gimnasios + `4` Alto Mando + `1` Campeón × `9` regiones) llevan **6 Pokémon** (usando acompañantes canónicos de la misma región en tipos escasos).
+   - **Dificultad progresiva:** etapa evolutiva/BST + `moveLevel` + IVs (`8 → 31`) + EVs (`0 → 510`) + Naturaleza.
+   - **Gimnasios con entrenadores previos (`preTrainers`):** `1` entrenador previo en Kanto (`1–2` o `2–3` Pokémon) escalando a `2–3` en regiones avanzadas, combatidos **en cadena antes del Líder sin curar ni cambiar de equipo**, con opción de abandonar y empezar de 0 (`allowAbandon: true`).
+   - **Alto Mando + Campeón (`isLeagueGauntlet: true`):** vencer a los 5 seguidos **sin cambiar de equipo ni entrenar**, pero **permitiendo curar entre combates** (y con opción de abandonar y empezar de 0).
+   - **Combates de ruta de transición + Tutorial inicial:** `2` entrenadores sencillos fijos antes del Gimnasio 1 de Kanto (base del futuro tutorial) y `1–2` combates aleatorios de ruta entre gimnasios generados a partir de arquetipos temáticos de entrenador de cada región.
+3. **Movimientos rivales deterministas:** `moves?: number[]` opcional en `league.ts`, resueltos determinísticamente con `pickDefaultMovesForSpecies(speciesId, moveLevel)`.
 
 ---
 
