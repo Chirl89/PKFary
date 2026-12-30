@@ -2408,3 +2408,26 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 88.1 queda cerrado y fusionado en `main` en `v0.89.2` (`eslint` 0/0, `vitest` 28 suites / 205 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado sigue siendo el **Paso 89.0** (`pasos/paso_89.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).
+
+
+
+---
+
+## [v0.89.3] - Paso 88.2 *(Out of plan)*: Confirmación de Equipo en Hábitat/Cría, Exploración Compacta y Retirada de Ditto Solo
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Confirmación de miembros del Equipo en Zonas de Cría y Hábitats (`AssignPcToZoneModal.tsx`, `HabitatModals.tsx`, `ConfirmTeamToBreedingModal.tsx`, `breedingZoneEngine.ts`, `habitatEngine.ts`, `gameStore.ts`):**
+  - Incluidos los miembros del Equipo de Combate (`location === 'pc'`) en `AssignPcToZoneModal` con badge `⚔️ Equipo` (priorizando siempre ejemplares libres del PC cuando existen) y confirmación atómica mediante `ConfirmTeamToBreedingModal` al confirmar la entrada.
+  - Habilitado el botón `Alojar` para miembros del Equipo en `HabitatOccupancyModal` (manteniendo bloqueados Favoritos y Entrenamiento) abriendo `ConfirmTeamToBreedingModal` con aviso `extraWarning` sobre exposición a visitantes y último género/especie.
+- **Pantalla de Exploraciones compacta sin scroll (`CaptureScene.tsx`, `App.tsx`):**
+  - Reducida la franja superior a 1 sola línea (`Zona · 1/6 · Capt. X` + `Abandonar`), eliminando contadores duplicados de Safari Balls en cabecera y arena.
+  - Compactada la placa del Pokémon salvaje a 2 líneas (con `TypeIcon`s y `Cap % · Huida %` sin barras gruesas ni fila de hábitat destino), ajustada la altura de arena/diálogo/botones táctiles y retirado el bloque redundante de registro al pie.
+- **Auto-retirada de Ditto solo en Zona de Cría + aviso de huevos (`teamEngine.ts`, `habitatEngine.ts`, `breedingZoneEngine.ts`, `BreedingZoneDetail.tsx`):**
+  - Creado `evictSoloDittoFromBreedingZones(state)` para devolver automáticamente a Ditto al PC cuando queda como único reproductor en `breederUids` (reseteando la zona a `groupId: null` si no quedan Pokémon ni huevos, y saneando partidas existentes al cargar).
+  - Actualizado `willEmptyZoneWithEggs(uid)` en `BreedingZoneDetail` para mostrar el popup de 2 opciones (*Mantener zona hasta abrir huevos* / *Vaciar y descartar huevos*) cuando retirar al compañero de Ditto deja la zona vacía de Pokémon con huevos incubando.
+- **Cobertura Vitest (`tests/engine/teamAndFavorites.test.ts`):** 3 nuevos tests (28 suites / 208 tests en verde).
+
+### 2. Resultado Operativo
+- El Paso 88.2 queda cerrado y fusionado en `main` en `v0.89.3` (`eslint` 0/0, `vitest` 28 suites / 208 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado sigue siendo el **Paso 89.0** (`pasos/paso_89.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).

@@ -778,3 +778,9 @@ Este documento registra los hallazgos técnicos, arquitecturas validadas, patron
 * **Guía de Ayuda completa dentro de `SettingsModal` sin saturar móvil ni desincronizarse (Paso 88.1):**
   - *Problema:* Mostrar 10 secciones extensas de mecánicas desplegadas a la vez dentro de `SettingsModal` crea un muro de texto incómodo en iPhone (`390×844`), y añadir una 3.ª/4.ª pestaña con etiquetas largas (`Cuenta y datos`) provocaba saltos de línea en la tira de pestañas.
   - *Solución Definitiva Comprobada:* Acortar la etiqueta a `☁️ Cuenta` junto a `🧬 Cría` y `📖 Ayuda`, desacoplar el contenido tipado en `src/data/helpGuide.ts` sincronizado directamente con `src/engine/constants.ts`, y renderizar `HelpGuidePanel.tsx` como acordeón HGSS plegado por defecto con botón `Abrir todo`/`Plegar todo` y buscador instantáneo insensible a tildes que auto-despliega coincidencias.
+
+
+
+* **Ditto solo en Zona de Cría y aviso de pérdida de huevos al retirar a su compañero (Paso 88.2):**
+  - *Problema:* Al retirar al compañero de Ditto (PC, hábitat, Equipo o cambio de zona), la Zona de Cría quedaba con `breederUids: [ditto]` y `groupId` de la línea anterior mostrando un sprite fantasma de etapa final; además, `willEmptyZoneWithEggs` comprobaba `breeders + queue === 1`, omitiendo el aviso de pérdida de huevos cuando había `[compañero, Ditto]` (`2`).
+  - *Solución Definitiva Comprobada:* Centralizar `evictSoloDittoFromBreedingZones(state)` en `src/engine/teamEngine.ts` (evitando ciclos de importación) e invocarlo al finalizar toda retirada real y al cargar partidas (`migrateSpeciesConfigsToFinalStage`), nunca en el paso intermedio de un swap (`replaceBreederInBreedingZone`); y evaluar `willEmptyZoneWithEggs(removingUid)` en `BreedingZoneDetail.tsx` descontando también a Ditto si quedaría solo.
