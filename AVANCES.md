@@ -2313,3 +2313,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 85 queda cerrado y fusionado en `main` en `v0.86.0` (`eslint` 0/0, `vitest` 26 suites / 194 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 86.0** (`pasos/paso_86.md` — *Combate 2D Espectacular*), seguido de los 3 lotes consecutivos de arte con Image Generator (`87.0`, `88.0`, `89.0`).
+
+
+
+---
+
+## [v0.87.0] - Paso 86.0: Combate 2D Espectacular (Arquetipos Poke2D Arena, IA Táctica y VFX)
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Ampliación Algorítmica Determinista del Motor (`src/engine/battlePatterns.ts`, `src/engine/battleAi.ts`, `src/engine/battleEngine.ts`, `src/engine/leagueEngine.ts`):**
+  - Extraídos los resolutores puros de patrones y la IA táctica a módulos propios para mantener modularidad sin romper la API pública de `battleEngine.ts` ni modificar `moves.json` ni `saveVersion: 2`.
+  - Implementados los **6 nuevos patrones 2D deterministas** a paso fijo (`FIXED_DT = 1/30 s`):
+    1. **Ráfagas / abanicos multi-proyectil** (`fan_barrage`: `3..5` proyectiles con daño escalado por impacto).
+    2. **Zonas persistentes / hazards en el suelo** (`ground_hazard`: tope `MAX_GROUND_HAZARDS_PER_SIDE = 2`, ticks periódicos acotados y ralentización).
+    3. **Proyectiles teledirigidos suaves** (`homing_orb` con `homingTurnRate` acotado).
+    4. **Boomerang** (`boomerang`: ida y vuelta al lanzador golpeando en ambos pases).
+    5. **Saltos / inmersiones / blink** (`blink_strike`: *Excavar*, *Buceo*, *Vuelo*, *Golpe Fantasma*, *Ataque Rápido* con breve invulnerabilidad y reaparición agresiva).
+    6. **Conos / alientos continuos** (`cone_breath`: *Lanzallamas*, *Dragoaliento*, *Rayo Hielo*, *Ventisca* con 3 pulsos de daño en sector angular).
+  - Añadido **golpe básico rápido entre cooldowns** (`buildBasicStrikeMove`, `power: 20`) para eliminar segundos muertos.
+  - Añadida **IA táctica por rol** (`melee`, `kiter`, `tank`, `balanced`), **predicción de trayectoria (*lead aiming*)**, **dash evasivo con cooldown y *afterimage*** ante ataques de alto peligro (ignorando debuffs y golpes básicos) y **dificultad progresiva de Liga** (`computeLeagueAiDifficulty`: `0,25` intro → `0,98` Campeón Revancha) inyectada desde `startLeagueBattle()`.
+- **Rediseño VFX estilo Nintendo DS sin `shadowBlur` (`src/components/battleArenaVfx.ts`, `src/components/BattleArenaScene.tsx`):**
+  - ***Hitstop* puramente visual** (`2` frames en impactos fuertes, `4` en críticos; activo en `1×/2×`, omitido en `4×` y `Saltar`) preservando paridad bit a bit con `resolveBattleToCompletion`.
+  - Paleta de 18 tipos con contorno oscuro DS (`dark`), estelas *ribbon* reales siguiendo la trayectoria de proyectiles (`projectileTrails`), chorros volumétricos de `14` eslabones animados para conos/alientos, hazards con arte propio por arquetipo (llamas giratorias, rocas/grietas, remolinos de agua, charcos burbujeantes), flash blanco + estrella de 8 puntas en impactos, 3 líneas de velocidad en dash evasivo y números flotantes con contorno negro completo (`strokeText`) + *pop-in* elástico.
+- **Cobertura Vitest (`tests/engine/battleEngine.test.ts`):** 3 nuevos tests verificando los 6 patrones, tope de hazards, clasificación de roles, dificultad progresiva y paridad bit a bit paso a paso vs. `Saltar` (**26 suites / 197 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 86 queda cerrado y fusionado en `main` en `v0.87.0` (`eslint` 0/0, `vitest` 26 suites / 197 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 87.0** (`pasos/paso_87.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).

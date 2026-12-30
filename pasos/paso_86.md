@@ -1,6 +1,6 @@
 # Paso 86.0 — Combate 2D Espectacular (Arquetipos Poke2D Arena, IA Táctica y VFX)
 
-* **Estado:** Pendiente (reubicado desde Paso 85.0; listo tras cerrar Paso 85.0)
+* **Estado:** Implementado y fusionado en `main` (`v0.87.0`) — **CONGELADO**
 * **Rama prevista:** `paso-86` (desde `main`)
 * **Nivel de Complejidad:** Alta (ampliación algorítmica del motor físico determinista `src/engine/battleEngine.ts` + VFX Canvas multi-capa en `src/components/battleArenaVfx.ts` y `src/components/BattleArenaScene.tsx`, sin romper `1×/2×/4×`, `Saltar`, rotación horizontal/vertical ni `saveVersion: 2`)
 * **Modelo de IA Sugerido:** **Claude Opus 5.5** (lógica algorítmica compleja, determinismo a paso fijo `FIXED_DT = 1/30 s`, IA táctica y equilibrio de combate sin regresiones).
