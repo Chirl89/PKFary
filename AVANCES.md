@@ -2431,3 +2431,21 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 88.2 queda cerrado y fusionado en `main` en `v0.89.3` (`eslint` 0/0, `vitest` 28 suites / 208 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado sigue siendo el **Paso 89.0** (`pasos/paso_89.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).
+
+
+
+---
+
+## [v0.89.4] - Paso 88.3 *(Out of plan)*: Fix de Spoiler en Captura y Símbolos de Género SVG en Expediciones
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Eliminación de spoilers durante la animación de Safari Ball (`src/store/gameStore.ts`, `src/components/CaptureScene.tsx`):**
+  - Retirado el toast global `¡X capturado!` en `performSafariAction` (`feedback: null`) para no adelantar el resultado ni desplazar verticalmente el layout en móvil, delegando el desenlace al cuadro de diálogo HGSS y al sello `¡ATRAPADO!` al terminar la animación.
+  - Añadido `preThrowSnapshot` en `CaptureScene` para congelar durante `isAnimatingBall` los indicadores de posesión/SafariDex (`Nuevo`, mini Pokéball, `♂`/`♀`/`¡Pareja!`/`✓`), el contador `Capt.` y el botón `Abandonar`/`Mapa` hasta el final de la secuencia (o hasta tocar para saltar).
+- **Símbolos de género pixel-art inmunes a iOS Safari (`src/components/PixelIcons.tsx`, `src/components/CaptureScene.tsx`):**
+  - Creado `GenderIcon` (`'M' | 'F'`, SVG `11×11` `crispEdges` con `currentColor` y misma altura visual `y=1..9`) y aplicado en la placa del Pokémon salvaje, el indicador de pareja (`♂ ♀ ¡Pareja! / ✓`), el badge de Cebo de pareja y el resumen final de expedición.
+
+### 2. Resultado Operativo
+- El Paso 88.3 queda cerrado y fusionado en `main` en `v0.89.4` (`eslint` 0/0, `vitest` 28 suites / 208 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado sigue siendo el **Paso 89.0** (`pasos/paso_89.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).
