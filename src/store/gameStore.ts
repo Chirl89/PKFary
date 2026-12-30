@@ -800,9 +800,7 @@ export class GameStore {
       ...this.snapshot,
       state: nextState,
       activeExpedition: nextSession,
-      feedback: result.caughtSpeciesName
-        ? { kind: 'ok', text: `¡${result.caughtSpeciesName} capturado!` }
-        : null,
+      feedback: null,
     };
     if (result.caughtSpeciesName) {
       this.emitMutation('immediate', 'expedition_capture');
