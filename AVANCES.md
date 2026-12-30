@@ -2111,3 +2111,22 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 3. Resultado Operativo
 - El Paso 78 queda cerrado y fusionado en `main` en `v0.79.0` (`eslint` 0/0, `vitest` 22 suites / 170 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 79.0** (`pasos/paso_79.md`).
+
+
+---
+
+## [v0.79.1] - Ajuste Post-Paso 78: Arrastre Físico de Equipo, Limpieza de Stats, `Tienda` en `Mundo` y Pestaña `Mochila`
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado (parche sobre `v0.79.0`)
+
+### 1. Qué se ha hecho
+- **Limpieza visual del Equipo y arrastre físico (PC + móvil):**
+  - Eliminado el total agregado de estadísticas (`Tot XXX`, `Total: XXX pts`, `Base: XXX`) tanto en tarjetas del Equipo y selector como en el modal de detalle (la columna final pasa a llamarse `Valor`).
+  - Eliminados los botones `↑ ↓` de las tarjetas `2×3` del Equipo (conservándolos dentro del modal de detalle para teclado/Gamepad) y añadido intercambio directo `swapBattleTeamMembers(uidA, uidB)` mediante **arrastre físico con tarjeta flotante** (`Pointer Events` + clon `fixed` a 60 fps con `translate3d`, arrastre >8 px con ratón y pulsación breve ~200 ms en móvil para convivir con el scroll vertical).
+- **Reorganización `Mundo → Tienda` y nueva pestaña principal `Mochila`:**
+  - Barra principal de 4 pestañas actualizada a **`Hábitats` · `Mundo` · `Equipo` · `Mochila`** (con nuevo icono pixel-art `BackpackIcon`).
+  - `Mundo` agrupa ahora las 3 subpestañas **`Explorar` · `Combatir` · `Tienda`** (`ShopView` enfocada a compra con filtros compactos `Evolutivos` / `Especiales`).
+  - Extraída la nueva vista **`BagView`** (`src/views/BagView.tsx`) para consultar objetos poseídos, unidades libres/equipadas, zonas donde están en uso y enlace directo a `Mundo → Tienda`.
+
+### 2. Resultado Operativo
+- Fusionado en `main` en `v0.79.1` (`eslint` 0/0, `vitest` 22 suites / 170 tests incluyendo test de `swapBattleTeamMembers`, y `tsc -b && vite build` PWA 77 entradas en verde). Listo para iniciar el **Paso 79.0** (`pasos/paso_79.md`).
