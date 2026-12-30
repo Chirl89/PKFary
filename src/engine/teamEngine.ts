@@ -113,7 +113,7 @@ export function getBattleTeamUids(state: SaveState): string[] {
   for (const uid of raw) {
     if (seen.has(uid)) continue;
     const mon = byUid.get(uid);
-    if (!mon || mon.location === 'habitat') continue;
+    if (!mon || mon.location === 'habitat' || mon.location === 'training') continue;
     seen.add(uid);
     result.push(uid);
     if (result.length >= MAX_BATTLE_TEAM_SIZE) break;
@@ -351,12 +351,18 @@ export function addPokemonToBattleTeam(
     };
   }
 
-  // Exclusividad Equipo ↔ Cría: si estaba en una Zona de Cría, sale limpiamente dejando el hueco libre
+  // Exclusividad Equipo ↔ Cría y Entrenamiento: sale limpiamente de Cría o Entrenamiento
   const detachedState = detachPokemonFromBreedingZonesInState(state, pokemonUid);
 
   const nextPokemon = detachedState.pokemon.map((p) => {
     if (p.uid !== pokemonUid) return p;
     const copy: PokemonInstance = { ...p };
+    if (copy.location === 'training') {
+      copy.location = 'pc';
+      copy.habitatId = null;
+      copy.breedingZoneId = null;
+      delete copy.trainingMode;
+    }
     if (copy.pendingAutoRelease) {
       delete copy.pendingAutoRelease;
     }

@@ -39,6 +39,7 @@ import { TabErrorBoundary } from './components/TabErrorBoundary';
 import { VisitorReportModal } from './components/VisitorReportModal';
 import { BagView } from './views/BagView';
 import { ExpeditionView } from './views/ExpeditionView';
+import { BattleView } from './views/BattleView';
 import { HabitatsView } from './views/HabitatsView';
 import { PcHubView } from './views/PcHubView';
 import { SafariDexView } from './views/SafariDexView';
@@ -574,26 +575,7 @@ export function App() {
               ) : worldSubTab === 'shop' ? (
                 <ShopView state={state} store={store} />
               ) : (
-                <div className="hgss-window space-y-3 p-5">
-                  <div className="flex items-center gap-2.5">
-                    <BattleSwordsIcon size={22} />
-                    <div>
-                      <h2 className="hgss-pixel-shadow text-sm font-extrabold text-white">
-                        Liga Regional · Gimnasios y Alto Mando
-                      </h2>
-                      <p className="text-xs text-slate-400">
-                        Disponible en los Pasos 81–82
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-xs leading-relaxed text-slate-300">
-                    Desafía a los <strong className="text-amber-300">8 Líderes de Gimnasio</strong>{' '}
-                    y al <strong className="text-fuchsia-300">Alto Mando</strong> de cada región en
-                    combates automáticos 2D estilo arena HGSS usando tu{' '}
-                    <strong className="text-emerald-300">Equipo de Combate</strong>. Prepara tu
-                    equipo desde la pestaña <strong>Equipo</strong>.
-                  </p>
-                </div>
+                <BattleView state={state} onGoToTeam={() => selectMainTab('team')} />
               )}
             </div>
           )}

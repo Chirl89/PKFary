@@ -1,7 +1,7 @@
 # Paso 81.0 — Motor Puro + Arena 2D Automática Visual (estilo Poke2D Arena HGSS)
 
-* **Estado:** Pendiente (listo para `siguiente paso` / planificación detallada antes de `"procede"`)
-* **Rama prevista:** `paso-81` (desde `main` `v0.81.0`)
+* **Estado:** Implementado (`v0.82.0`, fusionado en `main`, congelado)
+* **Rama:** `paso-81` (fusionada y eliminada)
 * **Nivel de Complejidad:** Alta (simulador determinista `1v1` en tiempo real con física 2D, 7 arquetipos espaciales de movimiento, relevos tácticos automáticos hasta `6v6`, y renderizado Canvas 2D HGSS con sprites acompañantes y efectos pixel-art por los 18 tipos)
 * **Modelo de IA Sugerido:** **Claude Opus 5.5** (lógica algorítmica compleja y determinista de combate en tiempo real + arquitectura limpia desacoplada entre `src/engine/battleEngine.ts` y `BattleArenaScene.tsx`)
 
