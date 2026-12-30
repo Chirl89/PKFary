@@ -2063,3 +2063,23 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 76 queda cerrado y fusionado en `main` en `v0.77.0` (`eslint` 0/0, `vitest` 21 suites / 163 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 77.0** (`pasos/paso_77.md`).
+
+
+---
+
+## [v0.78.0] - Paso 77.0: Fix de Protección de Género y Autosuelta en Pre-evoluciones Ramificadas
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Corregido el bug por el que pre-evoluciones de líneas con evolución ramificada (`Pikachu`, `Pichu`, `Eevee`, `Poliwhirl`, `Gloom`, `Slowpoke`, `Exeggcute`, `Cubone`, `Koffing`, `Scyther`, etc.) mostraban erróneamente el aviso rojo **`⚠️ Último Pokémon`** y bloqueaban su autosuelta al hábitat aunque el jugador ya tuviera su pareja evolucionada (`Raichu ♂ + Raichu ♀`) protegida en la Zona de Cría.
+
+### 2. Cómo se hizo (Detalle Técnico)
+- **Catálogo (`src/data/speciesCatalog.ts`):** exportada `canSpeciesReach(fromId, targetId)` para consultar alcance evolutivo sin dependencias circulares.
+- **Protección por linaje (`src/engine/habitatEngine.ts`, `src/engine/breedingZoneEngine.ts`):**
+  - Añadido helper `isPokemonProtectedLineageBackup(mon, other)`: cuando `mon` pertenece a un grupo de pre-evolución ramificada (`isUnbranchedPreEvoGroup`), cualquier descendiente evolucionado protegido (`canSpeciesReach(mon.speciesId, other.speciesId)`) cuenta como respaldo de especie y género; las etapas finales (como `Raichu de Alola` o `Flareon`) mantienen exigencia estricta de `groupId` para no desproteger nunca el último ejemplar de una rama o forma regional.
+  - Integrado en `getPokemonExposureWarning()` y en `enforceAutoReleaseForBreedingZone()` con seguimiento dinámico de desplazamientos en lote (`displacedUidSet`).
+- **Tests (`tests/engine/breedingZonesV2.test.ts`):** añadidos 2 tests de regresión validando `Raichu ♂ + Raichu ♀ + Pikachu ♀` (sin falso aviso y con autosuelta al hábitat Eléctrico), `Pikachu ♀` único y `Raichu de Alola ♀` único junto a `Raichu` Kanto (**21 suites / 165 tests** en verde).
+
+### 3. Resultado Operativo
+- El Paso 77 queda cerrado y fusionado en `main` en `v0.78.0` (`eslint` 0/0, `vitest` 21 suites / 165 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 78.0** (`pasos/paso_78.md`).
