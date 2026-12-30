@@ -1001,4 +1001,103 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(clearedZone.breederUids).toHaveLength(0);
     expect(discardRes.state.eggs.map((e) => e.uid)).toEqual(['egg-z2']);
   });
+
+  it('pre-evolución ramificada (Pikachu ♀) respaldada por Raichu ♀ no muestra Último Pokémon y se autosuelta al hábitat', () => {
+    const rng = createSeededRng(7701);
+    const raichuM = createPokemonInstance(
+      {
+        speciesId: 26,
+        level: 34,
+        gender: 'M',
+        ivs: { hp: 31, atk: 31, def: 29, spa: 31, spd: 10, spe: 26 },
+        nature: 'Floja',
+        location: 'pc',
+        habitatId: null,
+      },
+      rng,
+    );
+    const raichuF = createPokemonInstance(
+      {
+        speciesId: 26,
+        level: 73,
+        gender: 'F',
+        ivs: { hp: 29, atk: 28, def: 22, spa: 31, spd: 12, spe: 23 },
+        nature: 'Osada',
+        location: 'pc',
+        habitatId: null,
+      },
+      rng,
+    );
+    const pikachuF = createPokemonInstance(
+      {
+        speciesId: 25,
+        level: 12,
+        gender: 'F',
+        ivs: { hp: 31, atk: 31, def: 22, spa: 13, spd: 20, spe: 28 },
+        nature: 'Miedosa',
+        location: 'pc',
+        habitatId: null,
+      },
+      rng,
+    );
+
+    let state: SaveState = {
+      ...createInitialSaveState('electrico'),
+      pokemon: [raichuM, raichuF, pikachuF],
+    };
+    const zoneId = getHabitatBreedingZones(state.habitats.electrico)[0].id;
+    state = (assignPokemonToBreedingZone(state, 'electrico', zoneId, raichuM.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'electrico', zoneId, raichuF.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'electrico', zoneId, pikachuF.uid, 'queue') as { ok: true; state: SaveState }).state;
+
+    // 1) Con Raichu ♀ en Pareja, Pikachu ♀ NO es último Pokémon ni última ♀
+    expect(getPokemonExposureWarning(state, pikachuF.uid, 'habitat')).toBeNull();
+    expect(getPokemonExposureWarning(state, pikachuF.uid, 'release')).toBeNull();
+
+    // 2) Al activar autosuelta (sin autoReleaseFinalStageOnly), Pikachu ♀ sale al hábitat Eléctrico
+    const autoRes = updateBreedingZoneOptions(state, 'electrico', zoneId, {
+      autoRelease: true,
+      autoReleaseFinalStageOnly: false,
+    });
+    expect(autoRes.ok).toBe(true);
+    if (!autoRes.ok) return;
+    const movedPika = autoRes.state.pokemon.find((p) => p.uid === pikachuF.uid)!;
+    expect(movedPika.location).toBe('habitat');
+    expect(movedPika.habitatId).toBe('electrico');
+    expect(findBreedingZone(autoRes.state, 'electrico', zoneId)!.queueUids).toHaveLength(0);
+  });
+
+  it('mantiene protección de Último Pokémon para Pikachu ♀ único y para Raichu de Alola ♀ único junto a Raichu Kanto', () => {
+    const rng = createSeededRng(7702);
+    const soloPika = createPokemonInstance(
+      { speciesId: 25, level: 12, gender: 'F', location: 'pc', habitatId: null },
+      rng,
+    );
+    const soloState: SaveState = {
+      ...createInitialSaveState('electrico'),
+      pokemon: [soloPika],
+    };
+    expect(getPokemonExposureWarning(soloState, soloPika.uid, 'habitat')?.kind).toBe('last_pokemon');
+
+    const raichuM = createPokemonInstance(
+      { speciesId: 26, level: 40, gender: 'M', location: 'pc', habitatId: null },
+      rng,
+    );
+    const raichuF = createPokemonInstance(
+      { speciesId: 26, level: 40, gender: 'F', location: 'pc', habitatId: null },
+      rng,
+    );
+    const raichuAlolaF = createPokemonInstance(
+      { speciesId: 10000, level: 40, gender: 'F', location: 'pc', habitatId: null },
+      rng,
+    );
+    const branchState: SaveState = {
+      ...createInitialSaveState('electrico'),
+      pokemon: [raichuM, raichuF, raichuAlolaF],
+    };
+    // Raichu de Alola ♀ es etapa final única: Raichu Kanto NO la desprotege
+    expect(getPokemonExposureWarning(branchState, raichuAlolaF.uid, 'habitat')?.kind).toBe(
+      'last_pokemon',
+    );
+  });
 });

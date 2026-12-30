@@ -58,6 +58,7 @@ import {
   getCompatibleHabitatIds,
   getOrderedUnlockedHabitatIds,
   getPokemonGroupId,
+  isPokemonProtectedLineageBackup,
   isSpeciesCompatibleWithHabitat,
   type BreederUpgradeInfo,
   type NewPokemonRouteOutcome,
@@ -1854,25 +1855,30 @@ export function enforceAutoReleaseForBreedingZone(
   // 2) Espera automática de evolución en doble tipo: si aún no es compatible con `habitatId`
   //    y todavía puede evolucionar (ej. Charmander creciendo en Volador).
   // 3) Protección universal de último macho (`♂`), última hembra (`♀`) o último sin género
-  //    de su línea protegida (`breeding` / `pc` / `evaluation`), igual para todas las especies.
-  const protectedGenderCounts = new Map<string, number>();
-  for (const mon of state.pokemon) {
+  //    de su línea protegida (`breeding` / `pc` / `evaluation`), respetando que las
+  //    pre-evoluciones ramificadas (ej. Pikachu, Eevee) quedan respaldadas por sus etapas
+  //    evolucionadas protegidas (ej. Raichu ♀ respalda a Pikachu ♀).
+  const protectedPool = state.pokemon.filter((mon) => {
     if (mon.location !== 'breeding' && mon.location !== 'pc' && mon.location !== 'evaluation') {
-      continue;
+      return false;
     }
     const sp = getSpeciesById(mon.speciesId);
-    if (!sp || sp.isDitto) continue;
-    const key = `${getPokemonGroupId(mon)}:${mon.gender ?? 'none'}`;
-    protectedGenderCounts.set(key, (protectedGenderCounts.get(key) ?? 0) + 1);
-  }
+    return Boolean(sp && !sp.isDitto);
+  });
+  const displacedUidSet = new Set<string>();
 
   const toDisplace: PokemonInstance[] = [];
   for (const mon of surplus) {
     const sp = getSpeciesById(mon.speciesId);
     if (!sp) continue;
-    const genderKey = `${getPokemonGroupId(mon)}:${mon.gender ?? 'none'}`;
-    const remainingOfGender = protectedGenderCounts.get(genderKey) ?? 0;
-    if (remainingOfGender <= 1) {
+    const hasProtectedBackup = protectedPool.some(
+      (other) =>
+        other.uid !== mon.uid &&
+        !displacedUidSet.has(other.uid) &&
+        other.gender === mon.gender &&
+        isPokemonProtectedLineageBackup(mon, other),
+    );
+    if (!hasProtectedBackup) {
       // Último macho / última hembra / último ejemplar sin género: nunca se autosuelta.
       continue;
     }
@@ -1883,7 +1889,7 @@ export function enforceAutoReleaseForBreedingZone(
         continue;
       }
     }
-    protectedGenderCounts.set(genderKey, remainingOfGender - 1);
+    displacedUidSet.add(mon.uid);
     toDisplace.push(mon);
   }
 

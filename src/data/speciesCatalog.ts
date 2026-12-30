@@ -215,7 +215,7 @@ export function getCrossSpeciesBreedingPair(
   );
 }
 
-function canSpeciesReach(
+export function canSpeciesReach(
   fromId: number,
   targetId: number,
   visited: Set<number> = new Set(),
