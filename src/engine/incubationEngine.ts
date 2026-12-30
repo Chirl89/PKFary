@@ -7,6 +7,7 @@ import {
   findBreedingZone,
   getHabitatBreedingZones,
   resolveEffectiveZoneSettings,
+  syncZoneTeamCandidate,
 } from './breedingZoneEngine';
 import { MAX_SHOP_INCUBATORS } from './constants';
 import {
@@ -151,12 +152,37 @@ export function processIncubationTick(
           egg.habitatId,
           targetZone,
         ).settings;
-        if (effectiveTargetSettings.autoReplaceBreeders) {
-          stateWithQueued = applyAutoReplaceBreedersForZone(
+        if (
+          effectiveTargetSettings.reserveBestForTeam &&
+          effectiveTargetSettings.prioritizeTeamOverBreeders
+        ) {
+          stateWithQueued = syncZoneTeamCandidate(
             stateWithQueued,
             egg.habitatId,
             egg.breedingZoneId,
-          ).state;
+          );
+          if (effectiveTargetSettings.autoReplaceBreeders) {
+            stateWithQueued = applyAutoReplaceBreedersForZone(
+              stateWithQueued,
+              egg.habitatId,
+              egg.breedingZoneId,
+            ).state;
+          }
+        } else {
+          if (effectiveTargetSettings.autoReplaceBreeders) {
+            stateWithQueued = applyAutoReplaceBreedersForZone(
+              stateWithQueued,
+              egg.habitatId,
+              egg.breedingZoneId,
+            ).state;
+          }
+          if (effectiveTargetSettings.reserveBestForTeam) {
+            stateWithQueued = syncZoneTeamCandidate(
+              stateWithQueued,
+              egg.habitatId,
+              egg.breedingZoneId,
+            );
+          }
         }
         const zoneAfterReplace = findBreedingZone(
           stateWithQueued,

@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { getAbilityDescription } from '../data/abilities';
+import { getMoveById } from '../data/battleCatalog';
 import { HABITAT_MAP } from '../data/habitats';
 import {
   formatNatureWithEffect,
@@ -9,18 +10,24 @@ import {
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculatePokemonBattleStats,
+  EV_RESET_ALL_COST,
+  EV_RESET_STAT_COST,
   getBattleTeamPokemon,
+  getEffectivePokemonMoves,
   getPokemonEvs,
+  getSelectableMoveIdsForPokemon,
   isPerfectPokemon,
   MAX_BATTLE_TEAM_SIZE,
   MAX_IV_TOTAL,
+  MAX_POKEMON_MOVES,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
-import type { Ivs, PokemonInstance, SaveState } from '../types';
+import { BATTLE_FLAT_LEVEL, type Evs, type Ivs, type MoveArchetype2D, type PokemonInstance, type SaveState } from '../types';
 import { formatSpeciesNumber } from '../utils/formatters';
 import { BattleSwordsIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
+import { TypeIcon } from './TypeIcon';
 
 export interface PokemonDetailModalProps {
   pokemonUid: string | null;
@@ -50,10 +57,36 @@ const STAT_ROWS: ReadonlyArray<{
   { key: 'spe', label: 'Vel', natureCode: 'Vel', barColor: 'bg-fuchsia-400' },
 ];
 
+const EV_SHORT_LABEL: Record<keyof Evs, string> = {
+  hp: 'PS',
+  atk: 'Atq',
+  def: 'Def',
+  spa: 'AtE',
+  spd: 'DfE',
+  spe: 'Vel',
+};
+
+const ARCHETYPE_LABEL: Record<MoveArchetype2D, string> = {
+  melee_dash: 'Embestida',
+  projectile: 'Proyectil',
+  beam: 'Rayo',
+  aoe_pulse: 'Área',
+  buff_self: 'Mejora',
+  debuff_target: 'Debilita',
+  heal: 'Curación',
+};
+
 function getPokemonLocationLabel(mon: PokemonInstance): string {
   if (mon.location === 'habitat') {
     const habType = mon.habitatId ? HABITAT_MAP[mon.habitatId]?.type : null;
     return habType ? `En Hábitat (${habType})` : 'En Hábitat';
+  }
+  if (mon.location === 'training') {
+    if (mon.trainingMode === 'ev') {
+      const statLabel = mon.trainingEvStat ? EV_SHORT_LABEL[mon.trainingEvStat] : 'EVs';
+      return `Entrenando EVs (${statLabel})`;
+    }
+    return 'Entrenando Nivel';
   }
   if (mon.location === 'breeding') return 'En Cría (Pareja)';
   if (mon.location === 'evaluation') return 'En Cría (Rancho)';
@@ -70,17 +103,33 @@ export function PokemonDetailModal({
   onOpenContextActions,
   contextActionsLabel = 'Acciones…',
 }: PokemonDetailModalProps) {
+  // Toggle común en toda la app: siempre abre por defecto en nivel actual real.
+  const [statsMode, setStatsMode] = useState<'actual' | 'battle50'>('actual');
+  const [editingMoves, setEditingMoves] = useState(false);
+  const [draftMoves, setDraftMoves] = useState<number[]>([]);
+  const [confirmEvReset, setConfirmEvReset] = useState<'all' | keyof Evs | null>(null);
+
+  useEffect(() => {
+    setStatsMode('actual');
+    setEditingMoves(false);
+    setConfirmEvReset(null);
+  }, [pokemonUid]);
+
   useEffect(() => {
     if (!pokemonUid) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        if (editingMoves) {
+          setEditingMoves(false);
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [pokemonUid, onClose]);
+  }, [editingMoves, pokemonUid, onClose]);
 
   if (!pokemonUid) return null;
 
@@ -88,7 +137,10 @@ export function PokemonDetailModal({
   if (!mon) return null;
 
   const sp = getSpeciesById(mon.speciesId);
-  const stats = calculatePokemonBattleStats(mon);
+  const stats = calculatePokemonBattleStats(
+    mon,
+    statsMode === 'battle50' ? BATTLE_FLAT_LEVEL : undefined,
+  );
   if (!sp || !stats) return null;
 
   const teamMembers = getBattleTeamPokemon(state);
@@ -102,7 +154,8 @@ export function PokemonDetailModal({
     mon.ivs.hp + mon.ivs.atk + mon.ivs.def + mon.ivs.spa + mon.ivs.spd + mon.ivs.spe;
   const natureMod = NATURE_MODIFIERS[mon.nature];
   const abilityDesc = getAbilityDescription(mon.ability);
-  const moves = mon.moves ?? [];
+  const effectiveMoveIds = getEffectivePokemonMoves(mon);
+  const selectableMoves = editingMoves ? getSelectableMoveIdsForPokemon(mon) : null;
   const maxStatInBar = Math.max(
     120,
     stats.hp,
@@ -218,6 +271,34 @@ export function PokemonDetailModal({
               <h4 className="text-xs font-extrabold tracking-wide text-slate-200 uppercase">
                 Estadísticas de combate
               </h4>
+              <div
+                className="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-[10px] font-bold"
+                role="group"
+                aria-label="Nivel de cálculo de estadísticas"
+              >
+                <button
+                  type="button"
+                  onClick={() => setStatsMode('actual')}
+                  className={`rounded-md px-2 py-1 transition ${
+                    statsMode === 'actual'
+                      ? 'bg-emerald-500/25 text-emerald-200'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Nv. {mon.level}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatsMode('battle50')}
+                  className={`rounded-md px-2 py-1 transition ${
+                    statsMode === 'battle50'
+                      ? 'bg-amber-500/25 text-amber-200'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Nv. {BATTLE_FLAT_LEVEL}
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-[44px_34px_34px_38px_1fr_44px] items-center gap-1.5 text-[10px] font-bold text-slate-500 uppercase">
@@ -292,36 +373,115 @@ export function PokemonDetailModal({
               <span>
                 IVs: <strong className="text-amber-300">{ivTotal}/{MAX_IV_TOTAL}</strong>
               </span>
-              <span>
-                EVs: <strong className="text-sky-300">{evTotal}/510</strong>
-              </span>
+              <div className="flex items-center gap-2">
+                <span>
+                  EVs: <strong className="text-sky-300">{evTotal}/510</strong>
+                </span>
+                {evTotal > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmEvReset((prev) => (prev === 'all' ? null : 'all'))}
+                    className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 font-sans text-[10px] font-bold text-slate-300 hover:border-rose-400/60 hover:text-rose-200"
+                  >
+                    Reset EVs
+                  </button>
+                )}
+              </div>
             </div>
+
+            {evTotal > 0 && confirmEvReset !== null && (
+              <div className="space-y-2 rounded-lg border border-slate-700/80 bg-slate-900/90 p-2.5 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-slate-200">Resetear EVs</span>
+                  <button
+                    type="button"
+                    disabled={state.money < EV_RESET_ALL_COST}
+                    onClick={() => {
+                      if (store.resetAllPokemonEvs(mon.uid)) {
+                        setConfirmEvReset(null);
+                      }
+                    }}
+                    className="rounded-md border border-rose-400/60 bg-rose-500/20 px-2 py-1 text-[10px] font-extrabold text-rose-200 hover:bg-rose-500/30 disabled:opacity-45"
+                  >
+                    Todos a 0 · {EV_RESET_ALL_COST.toLocaleString('es-ES')} ₽
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {STAT_ROWS.filter((r) => evs[r.key] > 0).map((r) => (
+                    <button
+                      key={`reset-${r.key}`}
+                      type="button"
+                      disabled={state.money < EV_RESET_STAT_COST}
+                      onClick={() => {
+                        if (store.resetPokemonEvStat(mon.uid, r.key)) {
+                          setConfirmEvReset(null);
+                        }
+                      }}
+                      className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] font-bold text-sky-200 hover:border-rose-400/60 hover:text-rose-200 disabled:opacity-45"
+                    >
+                      {r.label} ({evs[r.key]}) → 0 · {EV_RESET_STAT_COST.toLocaleString('es-ES')} ₽
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Movimientos (4 ranuras preparadas para Paso 80) */}
+          {/* Movimientos (4 ranuras editables mediante popup desde cualquier ubicación) */}
           <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/75 p-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-slate-200 uppercase">
                 <BattleSwordsIcon size={14} />
-                <span>Movimientos (4)</span>
+                <span>Movimientos ({effectiveMoveIds.length}/{MAX_POKEMON_MOVES})</span>
               </h4>
-              <span className="text-[10px] text-slate-500">
-                {moves.length > 0 ? `${moves.length}/4` : 'Entrenamiento · Paso 80'}
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftMoves(effectiveMoveIds);
+                  setEditingMoves(true);
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-emerald-300 hover:border-emerald-400/60"
+              >
+                Editar movimientos
+              </button>
             </div>
+
             <div className="grid grid-cols-2 gap-1.5">
-              {Array.from({ length: 4 }, (_, idx) => {
-                const moveName = moves[idx];
+              {Array.from({ length: MAX_POKEMON_MOVES }, (_, idx) => {
+                const moveId = effectiveMoveIds[idx];
+                const move = moveId !== undefined ? getMoveById(moveId) : undefined;
+                if (!move) {
+                  return (
+                    <div
+                      key={`move-empty-${idx}`}
+                      className="rounded-lg border border-dashed border-slate-800 bg-slate-950/60 px-2.5 py-2 text-xs text-slate-500"
+                    >
+                      Ranura {idx + 1} · Vacía
+                    </div>
+                  );
+                }
+                const catLabel =
+                  move.category === 'physical'
+                    ? 'Fís'
+                    : move.category === 'special'
+                      ? 'Esp'
+                      : 'Est';
                 return (
                   <div
-                    key={`move-${idx}`}
-                    className={`rounded-lg border px-2.5 py-2 text-xs ${
-                      moveName
-                        ? 'border-slate-700 bg-slate-900 font-bold text-white'
-                        : 'border-dashed border-slate-800 bg-slate-950/60 text-slate-500'
-                    }`}
+                    key={`move-${move.id}-${idx}`}
+                    className="rounded-lg border border-slate-700/90 bg-slate-900 px-2.5 py-2"
                   >
-                    {moveName ?? `Ranura ${idx + 1} · Vacía`}
+                    <div className="flex items-center gap-1.5">
+                      <TypeIcon type={move.type} size={13} />
+                      <span className="truncate text-xs font-bold text-white">{move.name}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-400">
+                      <span>{catLabel}</span>
+                      <span>·</span>
+                      <span>Pot {move.power ?? '—'}</span>
+                      <span>·</span>
+                      <span>{ARCHETYPE_LABEL[move.archetype2D]}</span>
+                    </div>
                   </div>
                 );
               })}
@@ -411,6 +571,140 @@ export function PokemonDetailModal({
           </div>
         </div>
       </div>
+
+      {/* Popup modal dedicado para editar los 4 movimientos */}
+      {editingMoves && selectableMoves && (
+        <div
+          className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/85 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          data-focus-scope="modal"
+          aria-label={`Editar movimientos de ${sp.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            setEditingMoves(false);
+          }}
+        >
+          <div
+            className="flex max-h-[86dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-slate-700 bg-slate-900 shadow-2xl sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/85 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <BattleSwordsIcon size={16} />
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-extrabold text-white">
+                    Movimientos · {sp.name} (Nv.{mon.level})
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Seleccionados:{' '}
+                    <strong className="font-mono text-emerald-300">
+                      {draftMoves.length}/{MAX_POKEMON_MOVES}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-modal-close
+                aria-label="Cerrar editor de movimientos"
+                onClick={() => setEditingMoves(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
+              {[
+                ...selectableMoves.retainedLegacyIds.map((moveId) => ({
+                  moveId,
+                  levelLabel: 'Prev.',
+                })),
+                ...selectableMoves.learnable.map((e) => ({
+                  moveId: e.moveId,
+                  levelLabel: `Nv.${e.level}`,
+                })),
+              ].map(({ moveId, levelLabel }) => {
+                const move = getMoveById(moveId);
+                if (!move) return null;
+                const selected = draftMoves.includes(moveId);
+                const disabled = !selected && draftMoves.length >= MAX_POKEMON_MOVES;
+                const catLabel =
+                  move.category === 'physical'
+                    ? 'Físico'
+                    : move.category === 'special'
+                      ? 'Especial'
+                      : 'Estado';
+
+                return (
+                  <button
+                    key={`pick-move-${moveId}`}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      setDraftMoves((prev) =>
+                        prev.includes(moveId)
+                          ? prev.filter((id) => id !== moveId)
+                          : prev.length < MAX_POKEMON_MOVES
+                            ? [...prev, moveId]
+                            : prev,
+                      );
+                    }}
+                    className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition disabled:opacity-40 ${
+                      selected
+                        ? 'border-emerald-400/70 bg-emerald-500/15'
+                        : 'border-slate-800 bg-slate-950/75 hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <TypeIcon type={move.type} size={16} />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold text-white">{move.name}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {levelLabel} · {catLabel} · Pot {move.power ?? '—'} · Prec{' '}
+                          {move.accuracy ?? '—'} · {ARCHETYPE_LABEL[move.archetype2D]}
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-extrabold ${
+                        selected
+                          ? 'bg-emerald-500/25 text-emerald-200'
+                          : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {selected ? '✓' : '+'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/85 px-4 py-3">
+              <button
+                type="button"
+                onClick={() => setEditingMoves(false)}
+                className="hgss-btn hgss-btn-steel min-h-9 px-3.5 text-xs font-bold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={draftMoves.length === 0}
+                onClick={() => {
+                  if (store.setPokemonMoves(mon.uid, draftMoves)) {
+                    setEditingMoves(false);
+                  }
+                }}
+                className="hgss-btn hgss-btn-safari min-h-9 px-4 text-xs font-extrabold disabled:opacity-45"
+              >
+                Guardar ({draftMoves.length}/{MAX_POKEMON_MOVES})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

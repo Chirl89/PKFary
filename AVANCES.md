@@ -2183,3 +2183,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - Integrado en `main` en `v0.80.1` (`eslint` 0/0, `vitest` 23 suites / 175 tests y `tsc -b && vite build` PWA 77 entradas en verde). Listo para iniciar el **Paso 80.0** (`pasos/paso_80.md`).
+
+
+---
+
+## [v0.81.0] - Paso 80.0: Zona de Entrenamiento (`6 + 2`), Exclusividad Equipo/Cría, 4 Movimientos y Piedras Libres
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Zona de Entrenamiento (`6 + 2` plazas abiertas de serie en `Equipo → Entrenamiento`):**
+  - Nueva ubicación protegida `location: 'training'` (`saveVersion: 2` 100 % retrocompatible) dividida en **`6` plazas de Nivel puro** (`1× XP` offline por `dt` con barra `EXP actual / necesaria` subiendo de `1` en `1` cada segundo, evoluciones lineales por nivel y crecimiento de bebés sin tocar EVs) y **`2` plazas de EVs** (`~10,5 EVs/h`, `0× XP`, topes `252` por stat y `510` totales, popup de elección de estadística al asignar y reset de EVs por `6.000 ₽` individual / `10.000 ₽` total).
+  - Avisos **`⚠️` en cascada** (`NavBar → Equipo`, subpestaña `Entrenamiento` y tarjeta del Pokémon) cuando cualquier Pokémon alcanza `Nv. 100` en Nivel o `252/510` en EVs.
+- **Exclusividad total Equipo / Entrenamiento frente a Zonas de Cría:**
+  - Un Pokémon en Equipo o Entrenamiento no puede estar en ninguna Zona de Cría (si entra desde Cría, sale automáticamente dejando su hueco libre; migración automática `detachBattleTeamFromBreedingZones()` al cargar saves previos), y `BreedingZoneDetail` muestra bajo el Rancho una nota informativa con los ejemplares de esa línea en Equipo o Entrenamiento.
+- **Sustitución en Cría (`Guardar mejor para equipo` + `Priorizar sobre padres`):**
+  - Retirada `Soltar solo etapa final` (`autoReleaseFinalStageOnly`) en toda la cascada `Global → Hábitat → Zona`, sustituida por `Guardar mejor para equipo` (`reserveBestForTeam`) + subopción `Priorizar sobre padres` (`prioritizeTeamOverBreeders`) con slot dedicado `teamCandidateUid` entre Pareja y Rancho (oculto si está desactivado) y reconciliación automática `reconcileBreedingZoneAutomation()` al mover al Rancho o abrir/cerrar la Zona de Cría.
+- **Ficha única (`PokemonDetailModal`) y Mochila (`BagView`):**
+  - Toggle común **`Nv. real` / `Nv. 50`** (abriendo siempre por defecto en `Nv. real`), aprendizaje automático por nivel de los 4 mejores movimientos y editor **popup modal** (`z-[80]`) desde cualquier ubicación conservando movimientos previos de pre-evolución.
+  - Botón **`Aplicar ›`** en objetos evolutivos con unidades libres (`available > 0`) en `BagView` para evolucionar al instante sin consumir la piedra a Pokémon compatibles en Equipo, Entrenamiento o PC.
+
+### 2. Resultado Operativo
+- El Paso 80 queda cerrado y fusionado en `main` en `v0.81.0` (`eslint` 0/0, `vitest` 24 suites / 180 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 81.0** (`pasos/paso_81.md`).

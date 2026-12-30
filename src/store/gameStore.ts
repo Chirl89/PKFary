@@ -5,17 +5,21 @@ import { getSpeciesById } from '../data/speciesCatalog';
 import {
   addPokemonToBattleTeam,
   advanceExpeditionEncounter,
+  applyFreeEvolutionItemToPokemon,
   assignFamilyToBreedingZone,
   assignGroupToBreedingZone,
   assignPokemonToBreeding,
   assignPokemonToBreedingZone,
+  assignPokemonToEvTraining,
   assignPokemonToHabitat,
+  assignPokemonToLevelTraining,
   buyHabitatBreedingZone,
   buyHabitatIncubator,
   buyShopItem,
   chooseEvolutionBranch,
   clearBreedingZone,
   createPokemonInstance,
+  detachBattleTeamFromBreedingZones,
   DITTO_SPECIES_ID,
   executeBulkSendPcToHabitats,
   isPerfectPokemon,
@@ -28,13 +32,19 @@ import {
   movePokemonToEvaluation,
   movePokemonToPc,
   performSafariAction,
+  reconcileBreedingZoneAutomation,
   releasePokemon,
   removePokemonFromBattleTeam,
+  removePokemonFromTraining,
   replaceBreederInBreedingZone,
   replaceBreederInGroup,
+  resetAllPokemonEvs,
   resetBreedingZoneOptionsToInherited,
+  resetPokemonEvStat,
   rollReasonableStarterIvs,
   setBreedingZoneEquippedItem,
+  setPokemonMoves,
+  setTrainingEvStat,
   type AssignFamilyToZoneOptions,
   type BreedingZoneItemSlot,
   type ClearBreedingZoneOptions,
@@ -75,6 +85,8 @@ import {
 import type {
   BreedingZoneItemId,
   BreedingZoneSettings,
+  Evs,
+  EvolutionShopItemId,
   HabitatId,
   ImportSaveResult,
   SaveRepository,
@@ -317,10 +329,12 @@ export class GameStore {
 
     if (loaded) {
       this.bootLoadedUpdatedAt = loaded.updatedAt;
-      const migrated = trimBreedingZoneQueuesToCap(
-        migrateEconomyScaleToCurrent(
-          syncHabitatCapacitiesToCurve(
-            migrateSpeciesConfigsToFinalStage(loaded),
+      const migrated = detachBattleTeamFromBreedingZones(
+        trimBreedingZoneQueuesToCap(
+          migrateEconomyScaleToCurrent(
+            syncHabitatCapacitiesToCurve(
+              migrateSpeciesConfigsToFinalStage(loaded),
+            ),
           ),
         ),
       );
@@ -1199,10 +1213,12 @@ export class GameStore {
       return result;
     }
 
-    const nextState: SaveState = trimBreedingZoneQueuesToCap(
-      migrateEconomyScaleToCurrent(
-        syncHabitatCapacitiesToCurve(
-          migrateSpeciesConfigsToFinalStage(result.state),
+    const nextState: SaveState = detachBattleTeamFromBreedingZones(
+      trimBreedingZoneQueuesToCap(
+        migrateEconomyScaleToCurrent(
+          syncHabitatCapacitiesToCurve(
+            migrateSpeciesConfigsToFinalStage(result.state),
+          ),
         ),
       ),
     );
@@ -1306,10 +1322,12 @@ export class GameStore {
   };
 
   replaceStateFromCloud = (remoteState: SaveState): void => {
-    let nextState: SaveState = trimBreedingZoneQueuesToCap(
-      migrateEconomyScaleToCurrent(
-        syncHabitatCapacitiesToCurve(
-          migrateSpeciesConfigsToFinalStage(remoteState),
+    let nextState: SaveState = detachBattleTeamFromBreedingZones(
+      trimBreedingZoneQueuesToCap(
+        migrateEconomyScaleToCurrent(
+          syncHabitatCapacitiesToCurve(
+            migrateSpeciesConfigsToFinalStage(remoteState),
+          ),
         ),
       ),
     );
@@ -1441,6 +1459,76 @@ export class GameStore {
     return this.applyEngineResult(
       swapBattleTeamMembers(this.snapshot.state, firstUid, secondUid),
     );
+  };
+
+  assignPokemonToLevelTraining = (pokemonUid: string): boolean => {
+    return this.applyEngineResult(
+      assignPokemonToLevelTraining(this.snapshot.state, pokemonUid),
+      'Pokémon enviado a Entrenamiento de Nivel (1× XP).',
+    );
+  };
+
+  assignPokemonToEvTraining = (pokemonUid: string, stat: keyof Evs): boolean => {
+    return this.applyEngineResult(
+      assignPokemonToEvTraining(this.snapshot.state, pokemonUid, stat),
+      'Pokémon enviado a Entrenamiento de EVs.',
+    );
+  };
+
+  setTrainingEvStat = (pokemonUid: string, stat: keyof Evs): boolean => {
+    return this.applyEngineResult(
+      setTrainingEvStat(this.snapshot.state, pokemonUid, stat),
+    );
+  };
+
+  removePokemonFromTraining = (pokemonUid: string): boolean => {
+    return this.applyEngineResult(
+      removePokemonFromTraining(this.snapshot.state, pokemonUid),
+      'Pokémon retirado de Entrenamiento al PC.',
+    );
+  };
+
+  resetPokemonEvStat = (pokemonUid: string, stat: keyof Evs): boolean => {
+    return this.applyEngineResult(
+      resetPokemonEvStat(this.snapshot.state, pokemonUid, stat),
+      'EVs de la estadística reseteados a 0.',
+    );
+  };
+
+  resetAllPokemonEvs = (pokemonUid: string): boolean => {
+    return this.applyEngineResult(
+      resetAllPokemonEvs(this.snapshot.state, pokemonUid),
+      'Todos los EVs del Pokémon han sido reseteados a 0.',
+    );
+  };
+
+  setPokemonMoves = (pokemonUid: string, moveIds: number[]): boolean => {
+    return this.applyEngineResult(
+      setPokemonMoves(this.snapshot.state, pokemonUid, moveIds),
+      'Movimientos de combate actualizados.',
+    );
+  };
+
+  applyFreeEvolutionItem = (
+    itemId: EvolutionShopItemId,
+    pokemonUid: string,
+    targetSpeciesId?: number,
+  ): boolean => {
+    const targetSp = targetSpeciesId ? getSpeciesById(targetSpeciesId) : undefined;
+    return this.applyEngineResult(
+      applyFreeEvolutionItemToPokemon(this.snapshot.state, itemId, pokemonUid, targetSpeciesId),
+      targetSp ? `¡Ha evolucionado a ${targetSp.name}!` : '¡Evolución completada!',
+    );
+  };
+
+  /**
+   * Reconcilia las automatizaciones de una Zona de Cría al abrirla o cerrarla.
+   * No hace nada (sin guardar ni emitir) si el estado ya estaba sincronizado.
+   */
+  reconcileBreedingZone = (habitatId: HabitatId, zoneId: string): void => {
+    const nextState = reconcileBreedingZoneAutomation(this.snapshot.state, habitatId, zoneId);
+    if (nextState === this.snapshot.state) return;
+    this.applyEngineResult({ ok: true, state: nextState });
   };
 }
 

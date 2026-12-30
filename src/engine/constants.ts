@@ -55,6 +55,21 @@ export type KantoStarterSpeciesId = (typeof KANTO_STARTER_CHOICES)[number]['spec
 
 export const MAX_LEVEL = 100;
 export const MAX_BATTLE_TEAM_SIZE = 6;
+export const MAX_POKEMON_MOVES = 4;
+
+/** Plazas de la Zona de Entrenamiento (6 de Nivel puro + 2 de EVs). */
+export const MAX_TRAINING_LEVEL_SLOTS = 6;
+export const MAX_TRAINING_EV_SLOTS = 2;
+
+/** Límites y velocidad del entrenamiento de EVs (`252 EVs / 24 h = 10,5 EVs/h`). */
+export const EV_MAX_PER_STAT = 252;
+export const EV_MAX_TOTAL = 510;
+export const TRAINING_EV_PER_HOUR = 10.5;
+export const TRAINING_SECONDS_PER_EV = 3600 / TRAINING_EV_PER_HOUR;
+
+/** Costes simbólicos en ₽ para resetear EVs. */
+export const EV_RESET_ALL_COST = 10_000;
+export const EV_RESET_STAT_COST = 6_000;
 export const MAX_BREEDERS_PER_SPECIES = 2;
 export const MAX_BACKLOG_PER_GROUP = 4;
 export const MAX_CONCURRENT_EGGS_WHEN_BACKLOG_FULL = 1;
@@ -392,6 +407,9 @@ export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
   legendary: 2.2,
 };
 
+/** Factor de velocidad de XP en Zona de Entrenamiento (Nivel puro `1×`, EVs `0×`). */
+export const TRAINING_XP_RATE_FACTOR = 1;
+export const TRAINING_EV_XP_RATE_FACTOR = 0;
 /** Factor de velocidad de XP en Zona de Cría y su cola de espera (`0,1×`; `1×` reservado a Entrenamiento). */
 export const BREEDING_XP_RATE_FACTOR = 0.1;
 /** Factor de velocidad de XP en hábitats Safari (`0,1×`; `1×` reservado a Entrenamiento). */

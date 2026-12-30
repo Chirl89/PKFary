@@ -1,3 +1,4 @@
+import { pickDefaultMovesForSpecies } from '../data/battleCatalog';
 import { HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById } from '../data/items';
 import {
@@ -32,6 +33,7 @@ import { defaultRng, type Rng } from './rng';
 import type {
   BreedingZoneItemId,
   EvolutionOption,
+  EvolutionShopItemId,
   HabitatId,
   PokemonInstance,
   SaveState,
@@ -48,6 +50,8 @@ import {
   MAX_LEVEL,
   PC_XP_RATE_FACTOR,
   SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER,
+  TRAINING_EV_XP_RATE_FACTOR,
+  TRAINING_XP_RATE_FACTOR,
   type ActionResult,
   type ItemEvolutionRuleEntry,
 } from './constants';
@@ -72,6 +76,7 @@ import {
   registerDiscoveredSpecies,
 } from './habitatEngine';
 import { remapAbilityForEvolution } from './pokemonFactory';
+import { getAvailableItemCount } from './shopEngine';
 
 /**
  * Curva progresiva en 2 tramos de tiempo (en segundos) necesario para subir 1 nivel:
@@ -161,11 +166,16 @@ export function applyEvolutionToInstance(
         : newGenderMode === 'genderless'
           ? null
           : pokemon.gender;
+  const preservedMoves =
+    pokemon.moves && pokemon.moves.length > 0
+      ? pokemon.moves
+      : pickDefaultMovesForSpecies(pokemon.speciesId, pokemon.level);
   const nextInstance: PokemonInstance = {
     ...pokemon,
     speciesId: newSpecies.id,
     gender: nextGender,
     ability: nextAbility,
+    moves: preservedMoves,
     pendingEvolution: false,
   };
   if (nextInstance.babyGrowthProgress !== undefined) {
@@ -834,7 +844,10 @@ export function processLevelingAndEvolutionTick(
     //    automáticamente tras acumular tiempo en Hábitat / Zona de Cría / Rancho (pausado en PC),
     //    acelerable ×1,5 con Campana Alivio equipada en la Zona de Cría.
     if (isBabySpecies(current.speciesId)) {
-      if (current.location === 'pc') {
+      if (
+        current.location === 'pc' ||
+        (current.location === 'training' && current.trainingMode === 'ev')
+      ) {
         return current;
       }
       const speedMultiplier =
@@ -897,9 +910,13 @@ export function processLevelingAndEvolutionTick(
     const baseXpRateFactor =
       current.location === 'pc'
         ? PC_XP_RATE_FACTOR
-        : current.location === 'breeding' || current.location === 'evaluation'
-          ? BREEDING_XP_RATE_FACTOR
-          : HABITAT_XP_RATE_FACTOR;
+        : current.location === 'training'
+          ? (current.trainingMode ?? 'level') === 'level'
+            ? TRAINING_XP_RATE_FACTOR
+            : TRAINING_EV_XP_RATE_FACTOR
+          : current.location === 'breeding' || current.location === 'evaluation'
+            ? BREEDING_XP_RATE_FACTOR
+            : HABITAT_XP_RATE_FACTOR;
     const xpRateFactor =
       equippedSpecialItemId === 'huevo_suerte' && baseXpRateFactor > 0
         ? baseXpRateFactor * LUCKY_EGG_XP_MULTIPLIER
@@ -909,7 +926,8 @@ export function processLevelingAndEvolutionTick(
       (current.location === 'habitat' ||
         current.location === 'pc' ||
         current.location === 'evaluation' ||
-        current.location === 'breeding') &&
+        current.location === 'breeding' ||
+        current.location === 'training') &&
       xpRateFactor > 0 &&
       current.level < MAX_LEVEL
     ) {
@@ -929,6 +947,9 @@ export function processLevelingAndEvolutionTick(
             ...current,
             level,
             xpProgress,
+            ...(!current.movesCustomized
+              ? { moves: pickDefaultMovesForSpecies(current.speciesId, level) }
+              : {}),
           };
           anyChanged = true;
           if (current.location !== 'pc') {
@@ -1212,5 +1233,119 @@ export function getFamilyMissingDexInfo(
   return {
     missingCount: missingMembers.length,
     hasHabitatSpecificMissing,
+  };
+}
+
+export interface FreeItemEvolutionOption {
+  targetSpeciesId: number;
+  targetName: string;
+}
+
+export interface FreeItemEvolutionCandidate {
+  pokemon: PokemonInstance;
+  options: FreeItemEvolutionOption[];
+}
+
+/**
+ * Devuelve los Pokémon en ubicaciones protegidas fuera de Cría (`pc` o `training`,
+ * incluyendo los del Equipo de Combate) que pueden evolucionar al instante aplicando
+ * un objeto evolutivo **libre** (`available > 0`) desde la Mochila sin consumirlo.
+ */
+export function getFreeItemEvolutionTargets(
+  state: SaveState,
+  itemId: EvolutionShopItemId,
+): FreeItemEvolutionCandidate[] {
+  if (getAvailableItemCount(state, itemId) <= 0) {
+    return [];
+  }
+
+  const results: FreeItemEvolutionCandidate[] = [];
+
+  for (const mon of state.pokemon) {
+    if (mon.location !== 'pc' && mon.location !== 'training') continue;
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp) continue;
+
+    const entry = ITEM_EVOLUTION_RULES[mon.speciesId]?.[itemId];
+    if (!entry) continue;
+
+    const rules = normalizeItemEvolutionRules(entry);
+    const options: FreeItemEvolutionOption[] = [];
+    const seenTargets = new Set<number>();
+
+    for (const rule of rules) {
+      if (seenTargets.has(rule.targetSpeciesId)) continue;
+      if (rule.requiredGender && mon.gender !== rule.requiredGender) continue;
+      if (!isSpeciesRegionUnlocked(rule.targetSpeciesId, state.discoveredSpeciesIds)) continue;
+      const evoOpt = sp.evolvesTo.find((e) => e.id === rule.targetSpeciesId);
+      if (!evoOpt || mon.level < evoOpt.level) continue;
+      const targetSp = getSpeciesById(rule.targetSpeciesId);
+      if (!targetSp) continue;
+      seenTargets.add(rule.targetSpeciesId);
+      options.push({
+        targetSpeciesId: targetSp.id,
+        targetName: targetSp.name,
+      });
+    }
+
+    if (options.length > 0) {
+      results.push({ pokemon: mon, options });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Aplica un objeto evolutivo libre (`available > 0`) desde la Mochila a un Pokémon
+ * en Equipo, Entrenamiento o PC sin consumir el objeto.
+ */
+export function applyFreeEvolutionItemToPokemon(
+  state: SaveState,
+  itemId: EvolutionShopItemId,
+  pokemonUid: string,
+  targetSpeciesId?: number,
+): ActionResult<SaveState> {
+  const item = getBreedingItemById(itemId);
+  if (!item || item.category !== 'evolution') {
+    return { ok: false, error: 'Objeto evolutivo no válido.' };
+  }
+  if (getAvailableItemCount(state, itemId) <= 0) {
+    return {
+      ok: false,
+      error: `No tienes ninguna unidad libre de ${item.name} en la Mochila (desequipa una de Cría o compra otra).`,
+    };
+  }
+
+  const candidates = getFreeItemEvolutionTargets(state, itemId);
+  const match = candidates.find((c) => c.pokemon.uid === pokemonUid);
+  if (!match) {
+    return {
+      ok: false,
+      error: `Este Pokémon no cumple los requisitos para evolucionar con ${item.name}.`,
+    };
+  }
+
+  const chosenOption =
+    targetSpeciesId !== undefined
+      ? match.options.find((opt) => opt.targetSpeciesId === targetSpeciesId)
+      : match.options[0];
+  if (!chosenOption) {
+    return { ok: false, error: 'Opción de evolución no válida para este objeto.' };
+  }
+
+  const evolvedMon = applyEvolutionToInstance(match.pokemon, chosenOption.targetSpeciesId);
+  const nextDiscovered = registerDiscoveredSpecies(
+    state.discoveredSpeciesIds,
+    chosenOption.targetSpeciesId,
+  );
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      discoveredSpeciesIds: nextDiscovered,
+      pokemon: state.pokemon.map((p) => (p.uid === pokemonUid ? evolvedMon : p)),
+    },
   };
 }

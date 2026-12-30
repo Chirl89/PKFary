@@ -53,7 +53,7 @@ import {
   type ItemEvolutionRuleEntry,
 } from './constants';
 import { calculateVisitorCaptureReward } from './economyEngine';
-import { isPokemonProtectedFromHabitat } from './teamEngine';
+import { isPokemonInBattleTeam, isPokemonProtectedFromHabitat } from './teamEngine';
 import {
   areBreedersCompatible,
   getCompatibleHabitatIds,
@@ -80,22 +80,27 @@ export const DEFAULT_BREEDING_ZONE_SETTINGS: Readonly<BreedingZoneSettings> = {
   autoReleaseFinalStageOnly: false,
   autoReleaseKeepUpgrades: true,
   autoReplaceBreeders: false,
+  reserveBestForTeam: false,
+  prioritizeTeamOverBreeders: false,
 };
 
 export function normalizeBreedingZoneSettings(
   partial?: Partial<BreedingZoneSettings> | null,
 ): BreedingZoneSettings {
+  const reserveBestForTeam =
+    partial?.reserveBestForTeam ?? Boolean(DEFAULT_BREEDING_ZONE_SETTINGS.reserveBestForTeam);
   return {
     autoRelease: partial?.autoRelease ?? DEFAULT_BREEDING_ZONE_SETTINGS.autoRelease,
     autoReleaseShinies:
       partial?.autoReleaseShinies ?? DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseShinies,
-    autoReleaseFinalStageOnly:
-      partial?.autoReleaseFinalStageOnly ??
-      DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseFinalStageOnly,
+    autoReleaseFinalStageOnly: false,
     autoReleaseKeepUpgrades:
       partial?.autoReleaseKeepUpgrades ?? DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseKeepUpgrades,
     autoReplaceBreeders:
       partial?.autoReplaceBreeders ?? DEFAULT_BREEDING_ZONE_SETTINGS.autoReplaceBreeders,
+    reserveBestForTeam,
+    prioritizeTeamOverBreeders:
+      reserveBestForTeam && Boolean(partial?.prioritizeTeamOverBreeders),
   };
 }
 
@@ -132,10 +137,12 @@ export function isZoneUsingCustomSettings(zone: BreedingZoneState): boolean {
   return (
     zone.autoRelease !== DEFAULT_BREEDING_ZONE_SETTINGS.autoRelease ||
     zone.autoReleaseShinies !== DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseShinies ||
-    zone.autoReleaseFinalStageOnly !== DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseFinalStageOnly ||
     (zone.autoReleaseKeepUpgrades ?? true) !==
       DEFAULT_BREEDING_ZONE_SETTINGS.autoReleaseKeepUpgrades ||
-    Boolean(zone.autoReplaceBreeders) !== DEFAULT_BREEDING_ZONE_SETTINGS.autoReplaceBreeders
+    Boolean(zone.autoReplaceBreeders) !== DEFAULT_BREEDING_ZONE_SETTINGS.autoReplaceBreeders ||
+    Boolean(zone.reserveBestForTeam) !== Boolean(DEFAULT_BREEDING_ZONE_SETTINGS.reserveBestForTeam) ||
+    Boolean(zone.prioritizeTeamOverBreeders) !==
+      Boolean(DEFAULT_BREEDING_ZONE_SETTINGS.prioritizeTeamOverBreeders)
   );
 }
 
@@ -683,7 +690,8 @@ export function detachPokemonFromAllZonesAndHabitats(
     const nextZones = zones.map((zone) => {
       const inBreeders = zone.breederUids.includes(pokemonUid);
       const inQueue = zone.queueUids.includes(pokemonUid);
-      if (!inBreeders && !inQueue) return zone;
+      const isTeamCandidate = zone.teamCandidateUid === pokemonUid;
+      if (!inBreeders && !inQueue && !isTeamCandidate) return zone;
       zonesChanged = true;
       const nextBreederUids = inBreeders
         ? zone.breederUids.filter((uid) => uid !== pokemonUid)
@@ -691,7 +699,11 @@ export function detachPokemonFromAllZonesAndHabitats(
       const nextQueueUids = inQueue
         ? zone.queueUids.filter((uid) => uid !== pokemonUid)
         : zone.queueUids;
-      const isNowEmpty = nextBreederUids.length === 0 && nextQueueUids.length === 0;
+      const nextTeamCandidateUid = isTeamCandidate ? null : (zone.teamCandidateUid ?? null);
+      const isNowEmpty =
+        nextBreederUids.length === 0 &&
+        nextQueueUids.length === 0 &&
+        nextTeamCandidateUid === null;
       const hasZoneEgg = state.eggs.some((egg) => egg.breedingZoneId === zone.id);
       const shouldResetZone = isNowEmpty && !hasZoneEgg;
       return {
@@ -703,6 +715,7 @@ export function detachPokemonFromAllZonesAndHabitats(
         equippedSpecialItemId: shouldResetZone ? null : zone.equippedSpecialItemId,
         equippedItemId: shouldResetZone ? null : zone.equippedItemId,
         breederUids: nextBreederUids,
+        teamCandidateUid: nextTeamCandidateUid,
         queueUids: nextQueueUids,
         breedingProgress: inBreeders || isNowEmpty ? 0 : zone.breedingProgress,
         affinityEstablished: inBreeders || isNowEmpty ? false : zone.affinityEstablished,
@@ -902,7 +915,11 @@ export function clearBreedingZone(
   );
   const keepZoneForEggs = !discardEggs && hasZoneEggs;
 
-  const returnedUids = new Set([...zone.breederUids, ...zone.queueUids]);
+  const returnedUids = new Set([
+    ...zone.breederUids,
+    ...zone.queueUids,
+    ...(zone.teamCandidateUid ? [zone.teamCandidateUid] : []),
+  ]);
   const nextPokemon = state.pokemon.map((p) => {
     if (!returnedUids.has(p.uid)) return p;
     const copy: PokemonInstance = {
@@ -937,6 +954,7 @@ export function clearBreedingZone(
       equippedSpecialItemId: keepZoneForEggs ? z.equippedSpecialItemId : null,
       equippedItemId: keepZoneForEggs ? z.equippedItemId : null,
       breederUids: [],
+      teamCandidateUid: null,
       queueUids: [],
       breedingProgress: 0,
       affinityEstablished: false,
@@ -987,12 +1005,61 @@ function areZoneBreedersSlotCompatible(
   return null;
 }
 
+/**
+ * Reconcilia las automatizaciones activas de una Zona de Cría (candidato para equipo,
+ * autosustitución de padres y autosuelta al hábitat). Devuelve la misma referencia `state`
+ * si no hubo ningún cambio (no-op seguro al abrir/cerrar una Zona de Cría).
+ */
+export function reconcileBreedingZoneAutomation(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  newcomerUid?: string,
+): SaveState {
+  const initialZone = findBreedingZone(state, habitatId, zoneId);
+  if (!initialZone || initialZone.groupId === null) return state;
+  if (initialZone.queueUids.length === 0 && !initialZone.teamCandidateUid) return state;
+
+  let nextState = state;
+  const effective = resolveEffectiveZoneSettings(nextState, habitatId, initialZone).settings;
+
+  if (effective.reserveBestForTeam && effective.prioritizeTeamOverBreeders) {
+    nextState = syncZoneTeamCandidate(nextState, habitatId, zoneId);
+    if (effective.autoReplaceBreeders) {
+      nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
+    }
+  } else {
+    if (effective.autoReplaceBreeders) {
+      nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
+    }
+    if (effective.reserveBestForTeam || initialZone.teamCandidateUid) {
+      nextState = syncZoneTeamCandidate(nextState, habitatId, zoneId);
+    }
+  }
+
+  const afterAutoZone = findBreedingZone(nextState, habitatId, zoneId);
+  const afterEffective = afterAutoZone
+    ? resolveEffectiveZoneSettings(nextState, habitatId, afterAutoZone).settings
+    : null;
+  if (afterEffective?.autoRelease) {
+    nextState = enforceAutoReleaseForBreedingZone(
+      nextState,
+      habitatId,
+      zoneId,
+      newcomerUid,
+    ).state;
+  }
+
+  return nextState;
+}
+
 export function assignPokemonToBreedingZone(
   state: SaveState,
   habitatId: HabitatId,
   zoneId: string,
   pokemonUid: string,
   role: 'breeder' | 'queue',
+  options?: { skipAutomation?: boolean },
 ): ActionResult<SaveState> {
   const habitat = state.habitats[habitatId];
   const config = HABITAT_MAP[habitatId];
@@ -1006,6 +1073,18 @@ export function assignPokemonToBreedingZone(
   const species = getSpeciesById(pokemon.speciesId);
   if (!species) {
     return { ok: false, error: 'Especie desconocida.' };
+  }
+  if (pokemon.location === 'training') {
+    return {
+      ok: false,
+      error: 'Este Pokémon está en la Zona de Entrenamiento. Retíralo primero de Entrenamiento para asignarlo a una Zona de Cría.',
+    };
+  }
+  if (isPokemonInBattleTeam(state, pokemonUid)) {
+    return {
+      ok: false,
+      error: 'Este Pokémon forma parte de tu Equipo de Combate. Quítalo del equipo para asignarlo a una Zona de Cría.',
+    };
   }
 
   const initialZone = findBreedingZone(state, habitatId, zoneId);
@@ -1050,7 +1129,9 @@ export function assignPokemonToBreedingZone(
   // Si se mueve dentro de la MISMA Zona de Cría (pareja <-> cola), conservamos sus objetos equipados
   // incluso si era el último Pokémon de la zona (la zona no queda vacía).
   const isSameZone =
-    initialZone.breederUids.includes(pokemonUid) || initialZone.queueUids.includes(pokemonUid);
+    initialZone.breederUids.includes(pokemonUid) ||
+    initialZone.queueUids.includes(pokemonUid) ||
+    initialZone.teamCandidateUid === pokemonUid;
   const preservedEvolutionItemId = isSameZone ? initialZone.equippedEvolutionItemId : undefined;
   const preservedSpecialItemId = isSameZone ? initialZone.equippedSpecialItemId : undefined;
   const preservedLegacyItemId = isSameZone ? initialZone.equippedItemId : undefined;
@@ -1096,7 +1177,7 @@ export function assignPokemonToBreedingZone(
     return copy;
   });
 
-  const nextState = updateHabitatZone(
+  let nextState = updateHabitatZone(
     {
       ...detachedState,
       pokemon: nextPokemon,
@@ -1120,6 +1201,12 @@ export function assignPokemonToBreedingZone(
       affinityPairKey: role === 'breeder' ? undefined : z.affinityPairKey,
     }),
   );
+
+  // Si entra un Pokémon al Rancho (`queue`), aplicamos las automatizaciones activas de la zona:
+  // candidato para equipo, autosustitución de padres y autosuelta al hábitat.
+  if (role === 'queue' && !options?.skipAutomation) {
+    nextState = reconcileBreedingZoneAutomation(nextState, habitatId, zoneId, pokemonUid);
+  }
 
   return { ok: true, state: nextState };
 }
@@ -1347,6 +1434,7 @@ export function replaceBreederInBreedingZone(
           zoneId,
           replacedUid,
           'queue',
+          { skipAutomation: true },
         );
         if (queued.ok) {
           const swept = enforceAutoReleaseForBreedingZone(
@@ -1428,6 +1516,98 @@ export function applyAutoReplaceBreedersForZone(
   return { state: nextState, replacedCount };
 }
 
+/**
+ * Sincroniza el slot dedicado `teamCandidateUid` (entre Pareja y Rancho) de una Zona de Cría:
+ * - Si `reserveBestForTeam` está desactivado y había un candidato, lo devuelve a la cola (si cabe) o al PC.
+ * - Si `reserveBestForTeam` está activo, selecciona el mejor candidato (no Ditto) entre el actual
+ *   `teamCandidateUid` y `queueUids` según objetivos de la zona (`comparePokemonQualityForZoneDesc`).
+ *   El anterior candidato reemplazado baja a `queueUids` para que pueda promocionar a padre o autosoltarse.
+ */
+export function syncZoneTeamCandidate(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+): SaveState {
+  const zone = findBreedingZone(state, habitatId, zoneId);
+  if (!zone || zone.groupId === null) return state;
+
+  const effective = resolveEffectiveZoneSettings(state, habitatId, zone).settings;
+  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+  const currentCandidate =
+    zone.teamCandidateUid ? (pokemonByUid.get(zone.teamCandidateUid) ?? null) : null;
+
+  if (!effective.reserveBestForTeam) {
+    if (!zone.teamCandidateUid) return state;
+    if (!currentCandidate) {
+      return updateHabitatZone(state, habitatId, zoneId, (z) => ({
+        ...z,
+        teamCandidateUid: null,
+      }));
+    }
+    const canReturnToQueue = zone.queueUids.length < MAX_BACKLOG_PER_GROUP;
+    const nextState = updateHabitatZone(state, habitatId, zoneId, (z) => ({
+      ...z,
+      teamCandidateUid: null,
+      queueUids: canReturnToQueue ? [...z.queueUids, currentCandidate.uid] : z.queueUids,
+    }));
+    if (canReturnToQueue) {
+      return nextState;
+    }
+    return {
+      ...nextState,
+      pokemon: nextState.pokemon.map((p) =>
+        p.uid === currentCandidate.uid
+          ? { ...p, location: 'pc' as const, habitatId: null, breedingZoneId: null }
+          : p,
+      ),
+    };
+  }
+
+  const zoneTargets = getZoneBreedingTargets(zone, habitatId);
+  const queueMons = zone.queueUids
+    .map((uid) => pokemonByUid.get(uid))
+    .filter((p): p is PokemonInstance => Boolean(p && !getSpeciesById(p.speciesId)?.isDitto));
+
+  const contenders: PokemonInstance[] = [
+    ...(currentCandidate ? [currentCandidate] : []),
+    ...queueMons,
+  ];
+  if (contenders.length === 0) return state;
+
+  contenders.sort((a, b) => comparePokemonQualityForZoneDesc(a, b, zoneTargets));
+  const best = contenders[0];
+
+  if (currentCandidate && best.uid === currentCandidate.uid) {
+    return state;
+  }
+
+  const nextQueueUids = zone.queueUids.filter((uid) => uid !== best.uid);
+  if (currentCandidate) {
+    nextQueueUids.push(currentCandidate.uid);
+  }
+
+  const nextState = updateHabitatZone(state, habitatId, zoneId, (z) => ({
+    ...z,
+    teamCandidateUid: best.uid,
+    queueUids: nextQueueUids,
+  }));
+
+  return {
+    ...nextState,
+    pokemon: nextState.pokemon.map((p) => {
+      if (p.uid !== best.uid) return p;
+      const copy: PokemonInstance = {
+        ...p,
+        location: 'evaluation',
+        habitatId,
+        breedingZoneId: zoneId,
+      };
+      delete copy.pendingAutoRelease;
+      return copy;
+    }),
+  };
+}
+
 function applySettingsChangeSideEffectsForZone(
   state: SaveState,
   habitatId: HabitatId,
@@ -1452,14 +1632,29 @@ function applySettingsChangeSideEffectsForZone(
     };
   }
 
-  if (nextSettings.autoReplaceBreeders && !prevSettings.autoReplaceBreeders) {
-    nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
+  const reserveChanged =
+    Boolean(nextSettings.reserveBestForTeam) !== Boolean(prevSettings.reserveBestForTeam) ||
+    Boolean(nextSettings.prioritizeTeamOverBreeders) !==
+      Boolean(prevSettings.prioritizeTeamOverBreeders);
+
+  if (nextSettings.reserveBestForTeam && nextSettings.prioritizeTeamOverBreeders) {
+    nextState = syncZoneTeamCandidate(nextState, habitatId, zoneId);
+    if (nextSettings.autoReplaceBreeders) {
+      nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
+    }
+  } else {
+    if (nextSettings.autoReplaceBreeders && !prevSettings.autoReplaceBreeders) {
+      nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
+    }
+    if (reserveChanged || nextSettings.reserveBestForTeam) {
+      nextState = syncZoneTeamCandidate(nextState, habitatId, zoneId);
+    }
   }
 
   const shouldSweep =
     nextSettings.autoRelease &&
     (!prevSettings.autoRelease ||
-      (prevSettings.autoReleaseFinalStageOnly && !nextSettings.autoReleaseFinalStageOnly) ||
+      reserveChanged ||
       (!prevSettings.autoReleaseShinies && nextSettings.autoReleaseShinies) ||
       (prevSettings.autoReleaseKeepUpgrades && !nextSettings.autoReleaseKeepUpgrades) ||
       (!prevSettings.autoReplaceBreeders && nextSettings.autoReplaceBreeders));
@@ -1862,7 +2057,12 @@ export function enforceAutoReleaseForBreedingZone(
   //    pre-evoluciones ramificadas (ej. Pikachu, Eevee) quedan respaldadas por sus etapas
   //    evolucionadas protegidas (ej. Raichu ♀ respalda a Pikachu ♀).
   const protectedPool = state.pokemon.filter((mon) => {
-    if (mon.location !== 'breeding' && mon.location !== 'pc' && mon.location !== 'evaluation') {
+    if (
+      mon.location !== 'breeding' &&
+      mon.location !== 'pc' &&
+      mon.location !== 'evaluation' &&
+      mon.location !== 'training'
+    ) {
       return false;
     }
     const sp = getSpeciesById(mon.speciesId);
@@ -1887,7 +2087,6 @@ export function enforceAutoReleaseForBreedingZone(
     }
     if (!forceDisplaceSet.has(mon.uid)) {
       const effectivelyFinal = isEffectiveFinalStage(mon.speciesId, state.discoveredSpeciesIds);
-      if (effectiveSettings.autoReleaseFinalStageOnly && !effectivelyFinal) continue;
       if (!isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId) && !effectivelyFinal) {
         continue;
       }
@@ -2087,6 +2286,7 @@ export interface BreedingZoneStatus {
   groupId: number | null;
   displaySpecies: Species | undefined;
   breeders: PokemonInstance[];
+  teamCandidate: PokemonInstance | null;
   queue: PokemonInstance[];
   hasValidPair: boolean;
   hasDitto: boolean;
@@ -2117,14 +2317,16 @@ export function evaluateBreedingZoneStatus(
   const breeders = zone.breederUids
     .map((uid) => pokemonByUid.get(uid))
     .filter((p): p is PokemonInstance => Boolean(p));
+  const teamCandidate =
+    zone.teamCandidateUid ? (pokemonByUid.get(zone.teamCandidateUid) ?? null) : null;
   const queue = zone.queueUids
     .map((uid) => pokemonByUid.get(uid))
     .filter((p): p is PokemonInstance => Boolean(p));
 
-  // Especie visible = etapa evolutiva más alta poseída dentro de esta zona (pareja + cola)
+  // Especie visible = etapa evolutiva más alta poseída dentro de esta zona (pareja + candidato + cola)
   let displaySpecies: Species | undefined;
   let bestDepth = -1;
-  for (const mon of [...breeders, ...queue]) {
+  for (const mon of [...breeders, ...(teamCandidate ? [teamCandidate] : []), ...queue]) {
     const sp = getSpeciesById(mon.speciesId);
     if (!sp || sp.isDitto) continue;
     const depth = getEvolutionStageIndex(sp.id);
@@ -2148,6 +2350,7 @@ export function evaluateBreedingZoneStatus(
       groupId: null,
       displaySpecies: undefined,
       breeders: [],
+      teamCandidate: null,
       queue: [],
       hasValidPair: false,
       hasDitto: false,
@@ -2187,10 +2390,6 @@ export function evaluateBreedingZoneStatus(
   // Pausas: 2 incubadoras fijas de esta Zona de Cría llenas o rancho lleno
   const zoneEggsCount = getBreedingZoneEggs(state, zone.id).length;
   const untouchableCount = queue.filter((m) => m.isShiny && !effectiveSettings.autoReleaseShinies).length;
-  const waitingEvoCount = queue.filter((m) => {
-    if (m.isShiny && !effectiveSettings.autoReleaseShinies) return false;
-    return !isEffectiveFinalStage(m.speciesId, state.discoveredSpeciesIds);
-  }).length;
 
   const groupSpecies = getSpeciesById(zone.groupId);
   const fullCycleSeconds = groupSpecies
@@ -2206,13 +2405,6 @@ export function evaluateBreedingZoneStatus(
       pauseReason = 'backlog_full';
     } else if (effectiveSettings.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) {
       pauseReason = 'untouchables_full';
-    } else if (
-      effectiveSettings.autoRelease &&
-      effectiveSettings.autoReleaseFinalStageOnly &&
-      untouchableCount + waitingEvoCount >= MAX_BACKLOG_PER_GROUP &&
-      waitingEvoCount > 0
-    ) {
-      pauseReason = 'waiting_evolution';
     } else if (
       zoneEggsCount >= INCUBATORS_PER_BREEDING_ZONE &&
       (zone.breedingProgress ?? 0) >= requiredSecondsForEgg
@@ -2487,6 +2679,7 @@ export function evaluateBreedingZoneStatus(
     groupId: zone.groupId,
     displaySpecies,
     breeders,
+    teamCandidate,
     queue,
     hasValidPair,
     hasDitto,
@@ -2811,7 +3004,8 @@ export function getZoneVacateSummary(
   return {
     groupId: zone.groupId,
     groupName: groupSpecies?.name ?? `#${zone.groupId}`,
-    memberCount: zone.breederUids.length + zone.queueUids.length,
+    memberCount:
+      zone.breederUids.length + zone.queueUids.length + (zone.teamCandidateUid ? 1 : 0),
     hasAffinity: Boolean(zone.affinityEstablished),
     incubatingEggsCount,
     equippedItems,
@@ -2833,7 +3027,11 @@ export function vacateBreedingZone(
   if (!zone) {
     return { ok: false, error: 'Zona de Cría no encontrada.' };
   }
-  const memberSet = new Set([...zone.breederUids, ...zone.queueUids]);
+  const memberSet = new Set([
+    ...zone.breederUids,
+    ...zone.queueUids,
+    ...(zone.teamCandidateUid ? [zone.teamCandidateUid] : []),
+  ]);
   const nextPokemon = state.pokemon.map((p) => {
     if (!memberSet.has(p.uid)) return p;
     const copy: PokemonInstance = {
@@ -2854,6 +3052,7 @@ export function vacateBreedingZone(
       ...z,
       groupId: null,
       breederUids: [],
+      teamCandidateUid: null,
       queueUids: [],
       breedingProgress: 0,
       affinityEstablished: false,

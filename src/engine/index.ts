@@ -3,6 +3,7 @@ export * from './rng';
 export * from './pokemonFactory';
 export * from './habitatEngine';
 export * from './teamEngine';
+export * from './trainingEngine';
 export * from './breedingZoneEngine';
 export * from './shopEngine';
 export * from './breedingEngine';

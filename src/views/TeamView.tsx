@@ -4,6 +4,7 @@ import {
   calculateGeneticScore,
   calculatePokemonBattleStats,
   getBattleTeamPokemon,
+  getTrainingAttentionCount,
   isPerfectPokemon,
   MAX_BATTLE_TEAM_SIZE,
 } from '../engine';
@@ -11,6 +12,7 @@ import type { GameStore } from '../store/gameStore';
 import type { PokemonInstance, SaveState } from '../types';
 import { PokemonDetailModal } from '../components/PokemonDetailModal';
 import { PokemonSprite } from '../components/PokemonSprite';
+import { TrainingSection } from '../components/TrainingSection';
 import {
   BattleTeamIcon,
   FavoriteHeartIcon,
@@ -301,6 +303,18 @@ export function TeamView({ state, store }: TeamViewProps) {
         >
           <TrainingDumbbellIcon size={16} />
           <span>Entrenamiento</span>
+          <span className="font-mono text-[11px] font-bold text-sky-300">
+            {state.pokemon.filter((p) => p.location === 'training').length}/8
+          </span>
+          {getTrainingAttentionCount(state) > 0 && (
+            <span
+              className="text-xs text-amber-300"
+              title="Entrenamiento completado al máximo"
+              aria-label="Entrenamiento completado al máximo"
+            >
+              ⚠️
+            </span>
+          )}
         </button>
       </div>
 
@@ -452,25 +466,11 @@ export function TeamView({ state, store }: TeamViewProps) {
           </div>
         </div>
       ) : (
-        <div className="hgss-window space-y-3 p-5">
-          <div className="flex items-center gap-2.5">
-            <TrainingDumbbellIcon size={22} />
-            <div>
-              <h2 className="hgss-pixel-shadow text-sm font-extrabold text-white">
-                Zona de Entrenamiento
-              </h2>
-              <p className="text-xs text-slate-400">Disponible en el Paso 80</p>
-            </div>
-          </div>
-          <p className="text-xs leading-relaxed text-slate-300">
-            Aquí podrás alojar a tus Pokémon protegidos en plazas ampliables con{' '}
-            <strong className="text-amber-300">₽</strong> para subir de nivel a ritmo{' '}
-            <strong className="text-emerald-300">1× XP</strong> (frente al{' '}
-            <strong className="text-slate-200">0,1×</strong> de Cría y Hábitats), entrenar{' '}
-            <strong className="text-sky-300">EVs</strong> (hasta 252 por stat / 510 total) y
-            configurar sus <strong className="text-fuchsia-300">4 movimientos</strong> de combate.
-          </p>
-        </div>
+        <TrainingSection
+          state={state}
+          store={store}
+          onInspectPokemon={setSelectedDetailUid}
+        />
       )}
 
       {/* Tarjeta flotante física siguiendo al ratón / dedo al arrastrar */}

@@ -109,11 +109,10 @@ describe('Favoritos, Equipo de Combate y XP 0,1x (Paso 78)', () => {
     expect(getBattleTeamUids(state)[0]).toBe(mons[5].uid);
     expect(getBattleTeamUids(state)[5]).toBe(mons[1].uid);
 
-    // Un miembro del equipo puede estar a la vez en Zona de Cría
+    // Exclusividad Equipo ↔ Cría (Paso 80): un miembro del equipo NO puede asignarse a Zona de Cría
     const zoneId = state.habitats.bicho.breedingZones![0].id;
     const breedRes = assignPokemonToBreedingZone(state, 'bicho', zoneId, mons[0].uid, 'breeder');
-    expect(breedRes.ok).toBe(true);
-    if (breedRes.ok) state = breedRes.state;
+    expect(breedRes.ok).toBe(false);
     expect(getBattleTeamUids(state)).toContain(mons[0].uid);
 
     // Pero NO puede soltarse en hábitat ni liberarse
