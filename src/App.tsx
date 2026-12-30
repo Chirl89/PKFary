@@ -29,12 +29,14 @@ import {
   GamepadIcon,
   PcBoxIcon,
   PokeDexIcon,
+  PokeMartIcon,
 } from './components/PixelIcons';
 import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
 import { TabErrorBoundary } from './components/TabErrorBoundary';
 import { VisitorReportModal } from './components/VisitorReportModal';
+import { BagView } from './views/BagView';
 import { ExpeditionView } from './views/ExpeditionView';
 import { HabitatsView } from './views/HabitatsView';
 import { PcHubView } from './views/PcHubView';
@@ -60,7 +62,7 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<MainTab>('habitats');
   const [lastMainTab, setLastMainTab] = useState<MainTab>('habitats');
-  const [worldSubTab, setWorldSubTab] = useState<'explore' | 'battle'>('explore');
+  const [worldSubTab, setWorldSubTab] = useState<'explore' | 'battle' | 'shop'>('explore');
   const [pcSubTab, setPcSubTab] = useState<'storage' | 'dex'>('storage');
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
   const [selectedExpeditionZoneId, setSelectedExpeditionZoneId] = useState<string | null>(null);
@@ -543,6 +545,20 @@ export function App() {
                     <BattleSwordsIcon size={16} />
                     <span>Combatir</span>
                   </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={worldSubTab === 'shop'}
+                    onClick={() => setWorldSubTab('shop')}
+                    className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-2 px-4 text-xs font-bold sm:flex-none ${
+                      worldSubTab === 'shop'
+                        ? 'hgss-tab-active'
+                        : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+                    }`}
+                  >
+                    <PokeMartIcon size={16} />
+                    <span>Tienda</span>
+                  </button>
                 </div>
               )}
 
@@ -553,6 +569,8 @@ export function App() {
                   onSelectZone={setSelectedExpeditionZoneId}
                   store={store}
                 />
+              ) : worldSubTab === 'shop' ? (
+                <ShopView state={state} store={store} />
               ) : (
                 <div className="hgss-window space-y-3 p-5">
                   <div className="flex items-center gap-2.5">
@@ -636,11 +654,14 @@ export function App() {
             </div>
           )}
 
-          {activeTab === 'shop' && (
-            <ShopView
+          {activeTab === 'bag' && (
+            <BagView
               state={state}
-              store={store}
               onNavigateToBreedingZone={handleNavigateToBreedingZone}
+              onOpenShop={() => {
+                setWorldSubTab('shop');
+                selectMainTab('world');
+              }}
             />
           )}
         </TabErrorBoundary>

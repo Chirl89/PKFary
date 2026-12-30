@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import type { MainTab } from '../input';
 import { ActionPrompt } from './ActionPrompt';
 import {
+  BackpackIcon,
   BattleTeamIcon,
   CompassMapIcon,
-  PokeMartIcon,
   SafariBallIcon,
 } from './PixelIcons';
 
@@ -50,10 +50,10 @@ export function NavBar({
       renderIcon: (size) => <BattleTeamIcon size={size} />,
     },
     {
-      id: 'shop',
-      label: 'Tienda',
-      shortLabel: 'Tienda',
-      renderIcon: (size) => <PokeMartIcon size={size} />,
+      id: 'bag',
+      label: 'Mochila',
+      shortLabel: 'Mochila',
+      renderIcon: (size) => <BackpackIcon size={size} />,
     },
   ];
 

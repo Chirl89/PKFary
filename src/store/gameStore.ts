@@ -41,6 +41,7 @@ import {
   simulateTick,
   STARTER_INITIAL_LEVEL,
   startExpedition,
+  swapBattleTeamMembers,
   syncHabitatCapacitiesToCurve,
   togglePokemonFavorite,
   trimBreedingZoneQueuesToCap,
@@ -1433,6 +1434,12 @@ export class GameStore {
   moveBattleTeamMember = (pokemonUid: string, delta: -1 | 1): boolean => {
     return this.applyEngineResult(
       moveBattleTeamMember(this.snapshot.state, pokemonUid, delta),
+    );
+  };
+
+  swapBattleTeamMembers = (firstUid: string, secondUid: string): boolean => {
+    return this.applyEngineResult(
+      swapBattleTeamMembers(this.snapshot.state, firstUid, secondUid),
     );
   };
 }
