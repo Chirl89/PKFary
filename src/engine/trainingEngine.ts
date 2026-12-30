@@ -126,6 +126,12 @@ export function assignPokemonToLevelTraining(
   state: SaveState,
   pokemonUid: string,
 ): ActionResult<SaveState> {
+  if (state.leagueProgress?.activeGauntlet) {
+    return {
+      ok: false,
+      error: 'No puedes entrenar Pokémon mientras tienes un reto de Liga en curso.',
+    };
+  }
   const pokemon = state.pokemon.find((p) => p.uid === pokemonUid);
   if (!pokemon) {
     return { ok: false, error: `Pokémon no encontrado: ${pokemonUid}.` };
@@ -183,6 +189,12 @@ export function assignPokemonToEvTraining(
   pokemonUid: string,
   stat: keyof Evs,
 ): ActionResult<SaveState> {
+  if (state.leagueProgress?.activeGauntlet) {
+    return {
+      ok: false,
+      error: 'No puedes entrenar Pokémon mientras tienes un reto de Liga en curso.',
+    };
+  }
   const pokemon = state.pokemon.find((p) => p.uid === pokemonUid);
   if (!pokemon) {
     return { ok: false, error: `Pokémon no encontrado: ${pokemonUid}.` };

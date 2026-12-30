@@ -185,3 +185,36 @@ export interface RegionLeagueConfig {
   /** Campeón regional. */
   champion: EliteTrainerConfig;
 }
+
+export type ActiveLeagueGauntletKind = 'gym' | 'elite' | 'rematch';
+
+export interface ActiveLeagueGauntlet {
+  kind: ActiveLeagueGauntletKind;
+  regionId: string;
+  /** En `gym`: ID del gimnasio (`kanto-gym-1`); en `elite`/`rematch`: `${regionId}-elite`. */
+  targetId: string;
+  /** Índice del combate actual dentro del gauntlet (0-based). */
+  stepIndex: number;
+  /** UIDs del equipo bloqueado durante el reto (en Alto Mando/Revancha se permite reordenar, nunca cambiar miembros ni entrenar). */
+  lockedTeamUids: string[];
+}
+
+export interface RegionLeagueProgress {
+  /** Entrenadores introductorios vencidos en esta región (`0..introTrainers.length`). */
+  introClearedCount: number;
+  /** Medallas de gimnasio obtenidas en esta región (`0..8`). */
+  badgesEarned: number;
+  /** Combates de ruta superados en el `routeCheckpointAfter` del último gimnasio ganado. */
+  routeBattlesCleared: number;
+  /** `true` tras superar el Alto Mando + Campeón de esta región (desbloquea la región siguiente). */
+  championCleared: boolean;
+  /** Número de Revanchas del Alto Mando completadas en esta región. */
+  rematchClears: number;
+}
+
+export interface LeagueProgressState {
+  byRegion: Record<string, RegionLeagueProgress>;
+  activeGauntlet: ActiveLeagueGauntlet | null;
+  /** Regiones ya abiertas por Pokédex 100 % en partidas anteriores al Paso 82 (migración única). */
+  legacyUnlockedRegions?: string[];
+}

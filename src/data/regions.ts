@@ -1,4 +1,4 @@
-import type { Species } from '../types';
+import type { LeagueProgressState, Species } from '../types';
 import { getSpeciesById, SPECIES_LIST } from './speciesCatalog';
 
 export type RegionId =
@@ -257,13 +257,23 @@ export function areRegionLegendariesUnlocked(
 export function isRegionUnlocked(
   regionId: RegionId,
   discoveredSpeciesIds: readonly number[],
+  leagueProgress?: LeagueProgressState,
 ): boolean {
   const region = REGION_MAP[regionId];
   if (!region.unlockRequiresRegionId) {
     return true;
   }
-  // Desbloqueo encadenado: requiere que todas las regiones anteriores estén al 100%
   const prevId = region.unlockRequiresRegionId;
+  if (leagueProgress !== undefined) {
+    if (leagueProgress.legacyUnlockedRegions?.includes(regionId)) {
+      return true;
+    }
+    return (
+      isRegionUnlocked(prevId, discoveredSpeciesIds, leagueProgress) &&
+      Boolean(leagueProgress.byRegion?.[prevId]?.championCleared)
+    );
+  }
+  // Fallback legacy cuando no se pasa `leagueProgress` (tests previos al Paso 82)
   return (
     isRegionUnlocked(prevId, discoveredSpeciesIds) &&
     getRegionDexProgress(prevId, discoveredSpeciesIds).completed
@@ -273,10 +283,11 @@ export function isRegionUnlocked(
 /** Devuelve el orden numérico (0..8) de la mayor región desbloqueada por el jugador (mínimo 0 = Kanto). */
 export function getMaxUnlockedRegionOrder(
   discoveredSpeciesIds: readonly number[],
+  leagueProgress?: LeagueProgressState,
 ): number {
   let maxOrder = 0;
   for (const region of REGIONS) {
-    if (isRegionUnlocked(region.id, discoveredSpeciesIds)) {
+    if (isRegionUnlocked(region.id, discoveredSpeciesIds, leagueProgress)) {
       if (region.order > maxOrder) {
         maxOrder = region.order;
       }
@@ -291,10 +302,14 @@ export function getMaxUnlockedRegionOrder(
 export function isSpeciesRegionUnlocked(
   speciesId: number,
   discoveredSpeciesIds: readonly number[],
+  leagueProgress?: LeagueProgressState,
 ): boolean {
   const species = getSpeciesById(speciesId);
   if (!species) return false;
-  return getRegionOrder(getSpeciesRegionId(species)) <= getMaxUnlockedRegionOrder(discoveredSpeciesIds);
+  return (
+    getRegionOrder(getSpeciesRegionId(species)) <=
+    getMaxUnlockedRegionOrder(discoveredSpeciesIds, leagueProgress)
+  );
 }
 
 /**
@@ -306,12 +321,13 @@ export function isSpeciesRegionUnlocked(
 export function isEffectiveFinalStage(
   speciesId: number,
   discoveredSpeciesIds?: readonly number[],
+  leagueProgress?: LeagueProgressState,
 ): boolean {
   const species = getSpeciesById(speciesId);
   if (!species) return true;
   if (species.isFinalStage || species.evolvesTo.length === 0) return true;
-  if (!discoveredSpeciesIds) return false;
-  const maxOrder = getMaxUnlockedRegionOrder(discoveredSpeciesIds);
+  if (!discoveredSpeciesIds && !leagueProgress) return false;
+  const maxOrder = getMaxUnlockedRegionOrder(discoveredSpeciesIds ?? [], leagueProgress);
   return !species.evolvesTo.some((evo) => {
     const target = getSpeciesById(evo.id);
     if (!target) return false;

@@ -2226,3 +2226,26 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 81 queda cerrado y fusionado en `main` en `v0.82.0` (`eslint` 0/0, `vitest` 25 suites / 184 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 82.0** (`pasos/paso_82.md`).
+
+
+---
+
+## [v0.83.0] - Paso 82.0: Liga Regional, Recuperación por Vida Perdida, Revanchas y Pulido de Combate 2D
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Motor puro de Liga Regional y Recuperación Pasiva (`src/engine/leagueEngine.ts` + `tests/engine/leagueEngine.test.ts`):**
+  - Persistencia retrocompatible (`saveVersion: 2`) en `SaveState.leagueProgress` cubriendo intro, 8 Gimnasios (combates seguidos sin curar; recuperación pausada durante el gimnasio; salir o perder reinicia desde `#1` conservando daño/`KO`), rutas de transición deterministas (`routeCheckpointAfter`, `0` bytes en save), Alto Mando + Campeón (curación al `100 %` tras cada victoria; permite salir y reordenar el equipo pero bloquea cambiar miembros y entrenar; derrota deja a todo el equipo `KO` y reinicia; abandono conserva el daño y reinicia) y **Revanchas del Alto Mando** repetibles al alcanzar el `100 %` de la Pokédex regional.
+  - Recuperación pasiva integrada en `simulateTick()`: **`10 %` de PS máx. cada `6 min` (`360 s`)**, heridos combatibles con `initialHpByUid`, y **`KO` bloqueado `60 min` (`3600 s`)** hasta recuperar el `100 %`.
+  - **Desbloqueo regional exclusivo por Liga (`src/data/regions.ts`):** las nuevas regiones se desbloquean únicamente venciendo al Alto Mando + Campeón de la región anterior, con migración idempotente `ensureLeagueProgressMigrated()` que conserva en `legacyUnlockedRegions` cualquier región ya desbloqueada en partidas previas.
+  - Recompensas reales `₽` y `PE` en `GameStore` con guardado y sincronización reactiva.
+- **Pulido Integral del Combate 2D (`src/engine/battleEngine.ts`, `src/components/battleArenaVfx.ts`, `src/components/BattleArenaScene.tsx`):**
+  - Resolución fiel por efecto real (`resolveEffectiveStatusSpec` + tabla `MULTI_STAT_STATUS_MOVES`): los debuffs (*Malicioso*, *Gruñido*, *Agitacola*, *Disparo Demora*…) se lanzan como **proyectil estilizado esquivable** y aplican su bajada real al rival; los buffs (*Danza Espada*, *Danza Dragón*, *Paz Mental*, *Corpulencia*, *Reflejo*, *Pantalla de Luz*…) ejecutan un **casteo inmóvil de `0,65 s`** con aura ascendente; y los chips `Atq +1`/`Def -1` se muestran en el HUD de la arena.
+  - **Carga previa larga (`1,35 s` expuesto)** en ataques de 2 turnos (*Rayo Solar*, *Ataque Aéreo*, *Cuchilla Solar*, *Geocontrol*…) y **recarga inmóvil posterior (`1,85 s` con aviso `Recargando…`)** en *Hiperrayo*, *Gigaimpacto*, *Anillo Ígneo*, *Hidrocañón*, *Planta Feroz* y equivalentes.
+  - **Esquiva y movimiento sin vibraciones:** compromiso de esquiva `0,35 s` a `1,65×` velocidad, suavizado de dirección (*steering*), filtro anti-cruce para no volver a meterse en un proyectil ya esquivado, rango real `melee_dash` ajustado a `148 px`, **4 estilos visuales físicos** (`slash`, `bite`, `flurry`, `impact`) y **secuencia final de KO + retorno a la Pokéball (`1,15 s`)** antes de abrir el popup de resultado.
+- **UI HGSS (`src/views/BattleView.tsx`, `src/views/TeamView.tsx`, `src/components/PokemonDetailModal.tsx`):**
+  - Selector de regiones desbloqueadas, medallero `1..8`, banner `"⚔️ Contra el Alto Mando de [Región]"` con botón `Abandonar reto`, y barras de PS reales + cuenta atrás `KO` en `BattleView`, `TeamView` (equipo, drag ghost y selector `+ Añadir Pokémon`) y `PokemonDetailModal`.
+
+### 2. Resultado Operativo
+- El Paso 82 queda cerrado y fusionado en `main` en `v0.83.0` (`eslint` 0/0, `vitest` 26 suites / 193 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 83.0** (`pasos/paso_83.md`).

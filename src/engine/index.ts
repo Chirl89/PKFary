@@ -12,4 +12,5 @@ export * from './evolutionEngine';
 export * from './economyEngine';
 export * from './expeditionEngine';
 export * from './battleEngine';
+export * from './leagueEngine';
 export * from './simulationEngine';

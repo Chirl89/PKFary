@@ -79,6 +79,10 @@ export function createInitialSaveState(starterHabitatId?: HabitatId): SaveState 
     speciesConfigs: {},
     unlockedHms: [],
     discoveredSpeciesIds: [],
+    leagueProgress: {
+      byRegion: {},
+      activeGauntlet: null,
+    },
   };
 }
 

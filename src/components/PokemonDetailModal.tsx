@@ -14,16 +14,21 @@ import {
   EV_RESET_STAT_COST,
   getBattleTeamPokemon,
   getEffectivePokemonMoves,
+  getPokemonBattleCurrentHp,
+  getPokemonBattleMaxHp,
+  getPokemonBattleRecoverySecondsRemaining,
   getPokemonEvs,
   getSelectableMoveIdsForPokemon,
   isPerfectPokemon,
+  isPokemonBattleInjured,
+  isPokemonBattleKo,
   MAX_BATTLE_TEAM_SIZE,
   MAX_IV_TOTAL,
   MAX_POKEMON_MOVES,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import { BATTLE_FLAT_LEVEL, type Evs, type Ivs, type MoveArchetype2D, type PokemonInstance, type SaveState } from '../types';
-import { formatSpeciesNumber } from '../utils/formatters';
+import { formatDuration, formatSpeciesNumber } from '../utils/formatters';
 import { BattleSwordsIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
@@ -244,6 +249,44 @@ export function PokemonDetailModal({
 
         {/* Cuerpo scrollable */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          {isPokemonBattleInjured(mon) && (() => {
+            const maxHp = getPokemonBattleMaxHp(mon);
+            const curHp = getPokemonBattleCurrentHp(mon);
+            const isKo = isPokemonBattleKo(mon);
+            const remSec = getPokemonBattleRecoverySecondsRemaining(mon);
+            const pct = Math.round((curHp / Math.max(1, maxHp)) * 100);
+            const barColor = isKo
+              ? 'bg-rose-500'
+              : pct > 50
+                ? 'bg-emerald-400'
+                : pct > 20
+                  ? 'bg-amber-400'
+                  : 'bg-rose-500';
+            return (
+              <div
+                className={`rounded-xl border p-2.5 ${
+                  isKo
+                    ? 'border-rose-500/50 bg-rose-950/30'
+                    : 'border-amber-500/40 bg-amber-950/20'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className={`font-extrabold ${isKo ? 'text-rose-200' : 'text-amber-200'}`}>
+                    {isKo ? 'Debilitado (KO)' : 'PS de combate (Nv. 50)'}
+                  </span>
+                  <span className="font-mono font-bold text-slate-200">
+                    {isKo
+                      ? `Recupera en ${formatDuration(remSec)}`
+                      : `${curHp}/${maxHp} · 100 % en ${formatDuration(remSec)}`}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-xs border border-[#0c121d] bg-slate-950">
+                  <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Naturaleza y Habilidad */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-2.5">

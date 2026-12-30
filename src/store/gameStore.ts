@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { getHabitatDisplayName } from '../data/habitats';
 import { getBreedingItemById } from '../data/items';
+import type { RegionId } from '../data/regions';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
+  abandonActiveLeagueGauntlet,
   addPokemonToBattleTeam,
   advanceExpeditionEncounter,
   applyFreeEvolutionItemToPokemon,
@@ -18,9 +20,11 @@ import {
   buyShopItem,
   chooseEvolutionBranch,
   clearBreedingZone,
+  completeLeagueBattle,
   createPokemonInstance,
   detachBattleTeamFromBreedingZones,
   DITTO_SPECIES_ID,
+  ensureLeagueProgressMigrated,
   executeBulkSendPcToHabitats,
   isPerfectPokemon,
   KANTO_STARTER_CHOICES,
@@ -45,9 +49,13 @@ import {
   setBreedingZoneEquippedItem,
   setPokemonMoves,
   setTrainingEvStat,
+  startLeagueBattle,
   type AssignFamilyToZoneOptions,
+  type BattleOutcome,
   type BreedingZoneItemSlot,
   type ClearBreedingZoneOptions,
+  type CompleteLeagueBattleResult,
+  type StartLeagueBattleResult,
   simulateTick,
   STARTER_INITIAL_LEVEL,
   startExpedition,
@@ -329,11 +337,13 @@ export class GameStore {
 
     if (loaded) {
       this.bootLoadedUpdatedAt = loaded.updatedAt;
-      const migrated = detachBattleTeamFromBreedingZones(
-        trimBreedingZoneQueuesToCap(
-          migrateEconomyScaleToCurrent(
-            syncHabitatCapacitiesToCurve(
-              migrateSpeciesConfigsToFinalStage(loaded),
+      const migrated = ensureLeagueProgressMigrated(
+        detachBattleTeamFromBreedingZones(
+          trimBreedingZoneQueuesToCap(
+            migrateEconomyScaleToCurrent(
+              syncHabitatCapacitiesToCurve(
+                migrateSpeciesConfigsToFinalStage(loaded),
+              ),
             ),
           ),
         ),
@@ -1213,11 +1223,13 @@ export class GameStore {
       return result;
     }
 
-    const nextState: SaveState = detachBattleTeamFromBreedingZones(
-      trimBreedingZoneQueuesToCap(
-        migrateEconomyScaleToCurrent(
-          syncHabitatCapacitiesToCurve(
-            migrateSpeciesConfigsToFinalStage(result.state),
+    const nextState: SaveState = ensureLeagueProgressMigrated(
+      detachBattleTeamFromBreedingZones(
+        trimBreedingZoneQueuesToCap(
+          migrateEconomyScaleToCurrent(
+            syncHabitatCapacitiesToCurve(
+              migrateSpeciesConfigsToFinalStage(result.state),
+            ),
           ),
         ),
       ),
@@ -1322,11 +1334,13 @@ export class GameStore {
   };
 
   replaceStateFromCloud = (remoteState: SaveState): void => {
-    let nextState: SaveState = detachBattleTeamFromBreedingZones(
-      trimBreedingZoneQueuesToCap(
-        migrateEconomyScaleToCurrent(
-          syncHabitatCapacitiesToCurve(
-            migrateSpeciesConfigsToFinalStage(remoteState),
+    let nextState: SaveState = ensureLeagueProgressMigrated(
+      detachBattleTeamFromBreedingZones(
+        trimBreedingZoneQueuesToCap(
+          migrateEconomyScaleToCurrent(
+            syncHabitatCapacitiesToCurve(
+              migrateSpeciesConfigsToFinalStage(remoteState),
+            ),
           ),
         ),
       ),
@@ -1529,6 +1543,39 @@ export class GameStore {
     const nextState = reconcileBreedingZoneAutomation(this.snapshot.state, habitatId, zoneId);
     if (nextState === this.snapshot.state) return;
     this.applyEngineResult({ ok: true, state: nextState });
+  };
+
+  startLeagueBattle = (regionId: RegionId): StartLeagueBattleResult => {
+    const res = startLeagueBattle(this.snapshot.state, regionId);
+    if (!res.ok) {
+      this.applyEngineResult({ ok: false, error: res.message });
+      return res;
+    }
+    if (res.state !== this.snapshot.state) {
+      this.applyEngineResult({ ok: true, state: res.state });
+    }
+    return res;
+  };
+
+  completeLeagueBattle = (
+    regionId: RegionId,
+    outcome: BattleOutcome,
+  ): CompleteLeagueBattleResult => {
+    const res = completeLeagueBattle(this.snapshot.state, regionId, outcome);
+    if (!res.ok) {
+      this.applyEngineResult({ ok: false, error: res.message });
+      return res;
+    }
+    this.applyEngineResult({ ok: true, state: res.state }, res.message);
+    return res;
+  };
+
+  abandonLeagueGauntlet = (): boolean => {
+    const res = abandonActiveLeagueGauntlet(this.snapshot.state);
+    return this.applyEngineResult(
+      res,
+      'Reto de Liga abandonado. Se conserva el daño recibido.',
+    );
   };
 }
 

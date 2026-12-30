@@ -575,7 +575,11 @@ export function App() {
               ) : worldSubTab === 'shop' ? (
                 <ShopView state={state} store={store} />
               ) : (
-                <BattleView state={state} onGoToTeam={() => selectMainTab('team')} />
+                <BattleView
+                  state={state}
+                  store={store}
+                  onGoToTeam={() => selectMainTab('team')}
+                />
               )}
             </div>
           )}
@@ -633,6 +637,7 @@ export function App() {
                 <SafariDexView
                   discoveredSpeciesIds={state.discoveredSpeciesIds}
                   seenSpeciesIds={state.seenSpeciesIds}
+                  leagueProgress={state.leagueProgress}
                 />
               )}
             </div>

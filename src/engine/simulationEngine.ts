@@ -17,6 +17,7 @@ import {
   type HatchedEggRecord,
 } from './incubationEngine';
 import { processTrainingEvTick } from './trainingEngine';
+import { processBattleRecoveryTick } from './leagueEngine';
 import { defaultRng, type Rng } from './rng';
 
 export interface TickResult {
@@ -137,6 +138,9 @@ export function simulateTick(
     // 6. Entrenamiento pasivo de EVs (`2` plazas, ~10,5 EVs/h sin XP)
     const evTick = processTrainingEvTick(state, step);
     state = evTick.state;
+
+    // 7. Recuperación pasiva de combate (10 % cada 6 min, KO = 60 min; pausada en Gimnasio activo)
+    state = processBattleRecoveryTick(state, step);
   }
 
   return {

@@ -57,10 +57,14 @@ export function ExpeditionView({
     () =>
       REGIONS.map((region) => ({
         region,
-        unlocked: isRegionUnlocked(region.id, state.discoveredSpeciesIds),
+        unlocked: isRegionUnlocked(
+          region.id,
+          state.discoveredSpeciesIds,
+          state.leagueProgress,
+        ),
         progress: getRegionDexProgress(region.id, state.discoveredSpeciesIds),
       })),
-    [state.discoveredSpeciesIds],
+    [state.discoveredSpeciesIds, state.leagueProgress],
   );
 
   const selectedRegionEntry =

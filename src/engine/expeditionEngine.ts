@@ -333,7 +333,7 @@ export function getRegionLockReason(
   state: SaveState,
   regionId: RegionId,
 ): string | null {
-  if (isRegionUnlocked(regionId, state.discoveredSpeciesIds)) {
+  if (isRegionUnlocked(regionId, state.discoveredSpeciesIds, state.leagueProgress)) {
     return null;
   }
   const region = getRegionById(regionId);
@@ -341,6 +341,9 @@ export function getRegionLockReason(
     return null;
   }
   const prevRegion = getRegionById(region.unlockRequiresRegionId);
+  if (state.leagueProgress !== undefined) {
+    return `Supera el Alto Mando y Campeón de ${prevRegion.name} para desbloquear ${region.name}.`;
+  }
   const progress = getRegionDexProgress(
     prevRegion.id,
     state.discoveredSpeciesIds,
@@ -650,7 +653,7 @@ export function findMateSearchInfoForGroup(
     if (!mon.capturedZoneId) continue;
     const originZone = getExpeditionZoneById(mon.capturedZoneId);
     if (!originZone) continue;
-    if (!isRegionUnlocked(originZone.regionId, state.discoveredSpeciesIds)) continue;
+    if (!isRegionUnlocked(originZone.regionId, state.discoveredSpeciesIds, state.leagueProgress)) continue;
     const matchingIds = getMatchingWildIdsInZone(originZone);
     if (matchingIds.length > 0) {
       return {
@@ -668,7 +671,7 @@ export function findMateSearchInfoForGroup(
   // buscar la zona desbloqueada más barata y concentrada donde aparezca su línea evolutiva
   const candidates = EXPEDITION_ZONES.map((zone) => ({
     zone,
-    matchingIds: isRegionUnlocked(zone.regionId, state.discoveredSpeciesIds)
+    matchingIds: isRegionUnlocked(zone.regionId, state.discoveredSpeciesIds, state.leagueProgress)
       ? getMatchingWildIdsInZone(zone)
       : [],
   }))

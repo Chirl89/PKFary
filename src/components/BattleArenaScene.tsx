@@ -356,6 +356,7 @@ function drawFighter(
   fighter: BattleFighterRuntime,
   team: BattleTeamMember[],
   orientation: ArenaOrientation,
+  finishOutroSec = 0,
 ): void {
   // Animación de cambio de Pokémon (`switchAnim`)
   if (fighter.switchAnim) {
@@ -540,6 +541,72 @@ function drawFighter(
     ctx.restore();
   }
 
+  // Secuencia final de debilitamiento y retorno a la Pokéball del último Pokémon caído
+  if (member.fainted && finishOutroSec > 0) {
+    const isPlayer = fighter.side === 'player';
+    const ballOrigin = projectPoint(
+      isPlayer ? 18 : BATTLE_ARENA_ALONG - 18,
+      BATTLE_ARENA_ACROSS / 2,
+      orientation,
+    );
+    if (finishOutroSec >= 0.8) {
+      // Ya regresó a su Pokéball: desaparecer de la arena
+      return;
+    }
+    const spriteEntry = getOrLoadFollowerSprite(member.speciesId, member.speciesSlug, member.isShiny);
+    const baseSize = member.isLarge ? 60 : 42;
+    const isShaking = finishOutroSec < 0.28;
+    const p = isShaking ? 0 : Math.min(1, (finishOutroSec - 0.28) / 0.52);
+    const size = Math.max(6, Math.round(baseSize * (1 - p * 0.82)));
+    const shakeX = isShaking ? Math.round(Math.sin(finishOutroSec * 70) * 4) : 0;
+    const drawX = Math.round(sx + shakeX - size / 2);
+    const drawY = Math.round(sy - size + 10);
+
+    // Sprite parpadeando y encogiéndose al volver a la Pokéball
+    if (spriteEntry.status === 'ready') {
+      ctx.save();
+      ctx.globalAlpha = isShaking ? (Math.floor(finishOutroSec * 24) % 2 === 0 ? 0.5 : 1) : Math.max(0.1, 1 - p);
+      if (spriteEntry.isFollowerSheet) {
+        const cellW = Math.floor(spriteEntry.img.naturalWidth / 8);
+        const sheetH = spriteEntry.img.naturalHeight;
+        if (cellW > 0 && sheetH > 0) {
+          ctx.drawImage(spriteEntry.img, 2 * cellW, 0, cellW, sheetH, drawX, drawY, size, size);
+        }
+      } else {
+        ctx.drawImage(spriteEntry.img, drawX, drawY, size, size);
+      }
+      ctx.restore();
+    }
+
+    // Haz de retorno rojo hacia la Pokéball del entrenador
+    if (!isShaking) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+      ctx.lineWidth = Math.max(3, 14 * (1 - p * 0.65));
+      ctx.beginPath();
+      ctx.moveTo(ballOrigin.x, ballOrigin.y);
+      ctx.lineTo(sx, sy - 6);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 228, 230, 0.9)';
+      ctx.lineWidth = Math.max(1.5, 5 * (1 - p * 0.65));
+      ctx.beginPath();
+      ctx.moveTo(ballOrigin.x, ballOrigin.y);
+      ctx.lineTo(sx, sy - 6);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(244, 63, 94, ${Math.max(0, 0.75 * (1 - p))})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy - 6, 18 * (1 - p * 0.4), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      drawPokeballPixel(ctx, ballOrigin.x, ballOrigin.y, 14);
+    }
+    return;
+  }
+
   // Sprite acompañante ChirlGold
   const spriteEntry = getOrLoadFollowerSprite(member.speciesId, member.speciesSlug, member.isShiny);
   const dir = projectFacingToDir(fighter.facingAlong, fighter.facingAcross, orientation);
@@ -598,6 +665,27 @@ function drawFighter(
   ctx.fillStyle = hpRatio > 0.5 ? '#22c55e' : hpRatio > 0.2 ? '#facc15' : '#f43f5e';
   ctx.fillRect(bx, by, Math.round(barW * hpRatio), barH);
 
+  // Indicador visual claro de recarga tras Hiperrayo / Gigaimpacto / similares
+  if (fighter.rechargeTimer > 0 && !fighter.castBanner) {
+    ctx.save();
+    ctx.font = 'bold 10px monospace';
+    const label = 'Recargando…';
+    const pillW = Math.ceil(ctx.measureText(label).width) + 10;
+    const pillH = 15;
+    const px = Math.round(sx - pillW / 2);
+    const py = by - 21;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(px, py, pillW, pillH);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(px, py, pillW, pillH);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(label, sx, py + pillH / 2 + 0.5);
+    ctx.restore();
+  }
+
   // Pastilla con el nombre del movimiento al lanzarlo
   if (fighter.castBanner) {
     const colors = TYPE_EFFECT_COLORS[fighter.castBanner.type] ?? TYPE_EFFECT_COLORS.Normal;
@@ -636,6 +724,7 @@ function renderArenaFrame(
   state: BattleSimulationState,
   orientation: ArenaOrientation,
   vfx: ArenaVfxRuntime,
+  finishOutroSec = 0,
 ): void {
   ctx.imageSmoothingEnabled = false;
   ctx.save();
@@ -699,7 +788,7 @@ function renderArenaFrame(
   ].sort((a, b) => a.sy - b.sy);
 
   for (const item of fighters) {
-    drawFighter(ctx, item.fighter, item.team, orientation);
+    drawFighter(ctx, item.fighter, item.team, orientation, finishOutroSec);
   }
 
   // 3) Partículas vivas y efectos espaciales multi-capa
@@ -781,6 +870,19 @@ function FighterHudCard({
   const barColor =
     hpRatio > 0.5 ? 'bg-emerald-400' : hpRatio > 0.2 ? 'bg-amber-400' : 'bg-rose-500';
   const statusInfo = member?.status ? STATUS_BADGE[member.status] : null;
+  const stageEntries: Array<{ label: string; value: number }> = member
+    ? (
+        [
+          ['Atq', member.statStages.atk],
+          ['Def', member.statStages.def],
+          ['AtE', member.statStages.spa],
+          ['DfE', member.statStages.spd],
+          ['Vel', member.statStages.spe],
+        ] as const
+      )
+        .filter(([, val]) => val !== 0)
+        .map(([lbl, value]) => ({ label: lbl, value }))
+    : [];
 
   return (
     <div className="hgss-plate px-2.5 py-1.5">
@@ -841,6 +943,25 @@ function FighterHudCard({
           {member ? `${member.currentHp}/${member.maxHp}` : '0/0'}
         </span>
       </div>
+
+      {stageEntries.length > 0 && (
+        <div
+          className={`mt-1 flex flex-wrap gap-1 ${align === 'right' ? 'justify-end' : ''}`}
+        >
+          {stageEntries.map((entry) => (
+            <span
+              key={entry.label}
+              className={`rounded px-1 py-0.2 font-mono text-[9px] font-extrabold ${
+                entry.value > 0
+                  ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40'
+                  : 'bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/40'
+              }`}
+            >
+              {entry.label} {entry.value > 0 ? `+${entry.value}` : entry.value}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -849,9 +970,16 @@ export interface BattleArenaSceneProps {
   battleOptions: CreateBattleOptions;
   seed?: number;
   isPracticeMode?: boolean;
+  rewardSummary?: {
+    money: number;
+    pe: number;
+    unlockedRegionName?: string | null;
+    healedFull?: boolean;
+  } | null;
   onComplete?: (outcome: BattleOutcome) => void;
   onContinueNext?: () => void;
   continueLabel?: string;
+  closeLabel?: string;
   onRematch?: () => void;
   onClose: () => void;
 }
@@ -859,10 +987,12 @@ export interface BattleArenaSceneProps {
 export function BattleArenaScene({
   battleOptions,
   seed = 1337,
-  isPracticeMode = true,
+  isPracticeMode = false,
+  rewardSummary = null,
   onComplete,
   onContinueNext,
   continueLabel = 'Siguiente combate →',
+  closeLabel = 'Cerrar',
   onRematch,
   onClose,
 }: BattleArenaSceneProps) {
@@ -877,6 +1007,8 @@ export function BattleArenaScene({
   const vfxRef = useRef<ArenaVfxRuntime>(createArenaVfxRuntime());
   const rngRef = useRef(createSeededRng(seed));
   const completedNotifiedRef = useRef(false);
+  const finishOutroRef = useRef(0);
+  const [showOutcomeModal, setShowOutcomeModal] = useState(false);
   const onCompleteRef = useRef(onComplete);
   useEffect(() => {
     onCompleteRef.current = onComplete;
@@ -893,6 +1025,8 @@ export function BattleArenaScene({
     simRef.current = fresh;
     vfxRef.current = createArenaVfxRuntime();
     completedNotifiedRef.current = false;
+    finishOutroRef.current = 0;
+    setShowOutcomeModal(false);
     setHud(extractHudSnapshot(fresh));
   }, [battleOptions, seed]);
 
@@ -940,8 +1074,15 @@ export function BattleArenaScene({
             steps += 1;
           }
           if (sim.finished && sim.outcome && !completedNotifiedRef.current) {
+            setHud(extractHudSnapshot(sim));
+          }
+        } else if (sim.outcome && !completedNotifiedRef.current) {
+          // Secuencia visual de KO + retorno a la Pokéball (1,15 s) antes de abrir el popup
+          finishOutroRef.current += rawDt;
+          if (finishOutroRef.current >= 1.15) {
             completedNotifiedRef.current = true;
             setHud(extractHudSnapshot(sim));
+            setShowOutcomeModal(true);
             onCompleteRef.current?.(sim.outcome);
           }
         }
@@ -988,7 +1129,7 @@ export function BattleArenaScene({
         if (canvas && backdrop) {
           const ctx = canvas.getContext('2d');
           if (ctx) {
-            renderArenaFrame(ctx, backdrop, sim, curOrientation, vfx);
+            renderArenaFrame(ctx, backdrop, sim, curOrientation, vfx, finishOutroRef.current);
           }
         }
 
@@ -1012,6 +1153,8 @@ export function BattleArenaScene({
     const outcome = resolveBattleToCompletion(sim, rngRef.current);
     if (!completedNotifiedRef.current) {
       completedNotifiedRef.current = true;
+      finishOutroRef.current = 1.15;
+      setShowOutcomeModal(true);
       onComplete?.(outcome);
     }
     setHud(extractHudSnapshot(sim));
@@ -1023,6 +1166,8 @@ export function BattleArenaScene({
     const outcome = forfeitBattle(sim);
     if (!completedNotifiedRef.current) {
       completedNotifiedRef.current = true;
+      finishOutroRef.current = 1.15;
+      setShowOutcomeModal(true);
       onComplete?.(outcome);
     }
     setHud(extractHudSnapshot(sim));
@@ -1164,8 +1309,8 @@ export function BattleArenaScene({
         </div>
       </div>
 
-      {/* Popup Modal HGSS de Resultado al finalizar */}
-      {outcome && (
+      {/* Popup Modal HGSS de Resultado al finalizar (tras la secuencia de KO y retorno a la Pokéball) */}
+      {outcome && showOutcomeModal && (
         <div
           data-focus-scope="modal"
           className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs"
@@ -1193,8 +1338,32 @@ export function BattleArenaScene({
               </p>
               {isPracticeMode && (
                 <p className="mt-1 text-[11px] font-semibold text-amber-300/90">
-                  Modo simulador (Paso 81): sin pérdida de PS ni recompensas hasta el Paso 82.
+                  Modo práctica: sin pérdida de PS ni recompensas.
                 </p>
+              )}
+              {!isPracticeMode && outcome.winner === 'player' && rewardSummary && (
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold">
+                  {rewardSummary.money > 0 && (
+                    <span className="rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-amber-200">
+                      +{rewardSummary.money.toLocaleString('es-ES')} ₽
+                    </span>
+                  )}
+                  {rewardSummary.pe > 0 && (
+                    <span className="rounded border border-fuchsia-400/40 bg-fuchsia-500/15 px-2 py-0.5 text-fuchsia-200">
+                      +{rewardSummary.pe} PE
+                    </span>
+                  )}
+                  {rewardSummary.healedFull && (
+                    <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-emerald-200">
+                      Equipo curado al 100 %
+                    </span>
+                  )}
+                  {rewardSummary.unlockedRegionName && (
+                    <span className="rounded border border-sky-400/50 bg-sky-500/20 px-2 py-0.5 text-sky-100">
+                      ¡Región {rewardSummary.unlockedRegionName} desbloqueada!
+                    </span>
+                  )}
+                </div>
               )}
             </div>
 
@@ -1269,7 +1438,7 @@ export function BattleArenaScene({
                 onClick={onClose}
                 className="hgss-btn hgss-btn-steel min-h-11 flex-1 px-4 text-xs font-black uppercase"
               >
-                Cerrar
+                {closeLabel}
               </button>
             </div>
           </div>
