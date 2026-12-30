@@ -2269,3 +2269,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 83 queda cerrado y fusionado en `main` en `v0.84.0` (`eslint` 0/0, `vitest` 26 suites / 193 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 84.0** (`pasos/paso_84.md`).
+
+
+---
+
+## [v0.85.0] - Paso 84.0: Rediseño Cero-Scroll de `Mundo` (`Explorar` en 2 Cols y `Combatir` Directo)
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Selector de Región en Popup Compartido (`src/components/RegionSelectorModal.tsx`):**
+  - Modal HGSS reutilizado por `Explorar` y `Combatir` (`data-focus-scope="modal"`, compatible con Gamepad ROG Ally X y `Escape`) mostrando las 9 regiones con emblema, generación y progreso (`X/Y` especies o `X/8` medallas + `♛`). Al pulsar una región bloqueada (`🔒`), muestra el aviso con el motivo del bloqueo dentro del propio popup sin cambiar la vista activa.
+- **`Mundo → Explorar` (`src/views/ExpeditionView.tsx`):**
+  - Eliminados el título, texto descriptivo obsoleto, carrusel horizontal y caja dorada gigante de progreso regional.
+  - Sustituida la cabecera por una fila única compacta: selector de región (`Kanto · X/151 ▼`) a la izquierda y botón `🎟️ X/6` a la derecha que despliega un **menú flotante** con el tiempo restante para el próximo pase gratuito.
+  - Las 8 zonas de la región pasan a cuadrícula `grid-cols-2` con tarjetas compactas de 2 líneas (`ExpeditionZoneIcon` + nombre + `✓`/`♛`; `Capt. X/Y` + coste `₽`), entrando completas sin scroll en móvil (`390×844`) y PC.
+- **`Mundo → Combatir` (`src/views/BattleView.tsx`, `src/engine/leagueEngine.ts`, `src/App.tsx`):**
+  - Eliminada la caja dorada de `Liga Añil` y el medallero (ya presentes en `TrainerCardModal`), sustituidos por fila única con selector de región (`Kanto · 0/8 ▼`) + `Nv. 50` y tira horizontal `1×6` de `Tu Equipo` con mini-sprites, barra fina de PS y badge `KO` clicable hacia `Equipo`.
+  - Reducidas todas las tarjetas de entrenadores del reto a 2 líneas compactas (`#idx Nombre` + `Líder`/`Campeón` + estado arriba, sin recompensas ni subtítulo largo; fila de solo sprites `28px` debajo) dejando el reto y el botón `COMBATIR` visibles sin scroll.
+  - Corregido el texto duplicado `"Medalla Medalla ..."` en `src/engine/leagueEngine.ts`.
+
+### 2. Resultado Operativo
+- El Paso 84 queda cerrado y fusionado en `main` en `v0.85.0` (`eslint` 0/0, `vitest` 26 suites / 193 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 85.0** (`pasos/paso_85.md`).

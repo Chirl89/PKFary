@@ -1,6 +1,6 @@
 # Paso 84.0 — Rediseño Cero-Scroll de `Mundo` (`Explorar` en 2 Cols y `Combatir` Directo)
 
-* **Estado:** Pendiente (listo para `siguiente paso` / planificación detallada antes de `"procede"`)
+* **Estado:** Implementado y congelado (`v0.85.0`, fusionado en `main`)
 * **Rama prevista:** `paso-84` (desde `main` `v0.84.0`)
 * **Nivel de Complejidad:** Baja-Media (refactorización de maquetación responsive en `ExpeditionView.tsx` y `BattleView.tsx`, sin cambios en motor ni en `saveVersion: 2`)
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (desarrollo frontend React + Tailwind HGSS y ergonomía móvil cero-scroll).
