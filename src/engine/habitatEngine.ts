@@ -36,8 +36,11 @@ import {
   isPerfectPokemon,
 } from './pokemonFactory';
 import {
+  evictSoloDittoFromBreedingZones,
   getPokemonHabitatProtectionReason,
+  isPokemonInBattleTeam,
   isPokemonProtectedFromHabitat,
+  replaceOrDetachBattleTeamMember,
 } from './teamEngine';
 
 /**
@@ -245,7 +248,8 @@ export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
 
   const keys = Object.keys(state.speciesConfigs);
   if (keys.length === 0) {
-    return sanitizedPokemonChanged ? { ...state, pokemon: sanitizedPokemon } : state;
+    const baseRes = sanitizedPokemonChanged ? { ...state, pokemon: sanitizedPokemon } : state;
+    return evictSoloDittoFromBreedingZones(baseRes);
   }
 
   const pokemonByUid = new Map(sanitizedPokemon.map((p) => [p.uid, p]));
@@ -428,7 +432,7 @@ export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
   }
 
   if (!changed && detachedExcessUids.size === 0) {
-    return state;
+    return evictSoloDittoFromBreedingZones(state);
   }
 
   const nextPokemon =
@@ -440,11 +444,11 @@ export function migrateSpeciesConfigsToFinalStage(state: SaveState): SaveState {
         )
       : sanitizedPokemon;
 
-  return {
+  return evictSoloDittoFromBreedingZones({
     ...state,
     speciesConfigs: nextConfigs,
     pokemon: nextPokemon,
-  };
+  });
 }
 
 export function registerDiscoveredSpecies(
@@ -751,6 +755,10 @@ export function assignPokemonToHabitat(
   state: SaveState,
   pokemonUid: string,
   habitatId: HabitatId,
+  options?: {
+    detachFromBattleTeam?: boolean;
+    teamReplacementUid?: string | null;
+  },
 ): ActionResult<SaveState> {
   const pokemon = state.pokemon.find((p) => p.uid === pokemonUid);
   if (!pokemon) {
@@ -777,7 +785,27 @@ export function assignPokemonToHabitat(
     };
   }
 
-  const protectionReason = getPokemonHabitatProtectionReason(state, pokemon);
+  let workingState = state;
+  if (isPokemonInBattleTeam(state, pokemonUid) && options?.detachFromBattleTeam) {
+    if (pokemon.isFavorite || pokemon.location === 'training') {
+      const reason = getPokemonHabitatProtectionReason(state, pokemon);
+      return {
+        ok: false,
+        error: reason ?? 'Este Pokémon está protegido.',
+      };
+    }
+    const teamRes = replaceOrDetachBattleTeamMember(
+      state,
+      pokemonUid,
+      options.teamReplacementUid ?? null,
+    );
+    if (!teamRes.ok) {
+      return teamRes;
+    }
+    workingState = teamRes.state;
+  }
+
+  const protectionReason = getPokemonHabitatProtectionReason(workingState, pokemon);
   if (protectionReason) {
     return {
       ok: false,
@@ -792,16 +820,17 @@ export function assignPokemonToHabitat(
     };
   }
 
-  const alreadyInTarget = habitatState.pokemonUids.includes(pokemonUid);
-  if (!alreadyInTarget && habitatState.pokemonUids.length >= habitatState.capacity) {
+  const workingHabitatState = workingState.habitats[habitatId];
+  const alreadyInTarget = workingHabitatState.pokemonUids.includes(pokemonUid);
+  if (!alreadyInTarget && workingHabitatState.pokemonUids.length >= workingHabitatState.capacity) {
     return {
       ok: false,
-      error: `El hábitat ${habitatName} está lleno (${habitatState.capacity}/${habitatState.capacity}).`,
+      error: `El hábitat ${habitatName} está lleno (${workingHabitatState.capacity}/${workingHabitatState.capacity}).`,
     };
   }
 
   const prevHabitatId = pokemon.location === 'habitat' ? pokemon.habitatId : null;
-  const { habitats, speciesConfigs } = detachPokemonFromContainers(state, pokemonUid);
+  const { habitats, speciesConfigs } = detachPokemonFromContainers(workingState, pokemonUid);
   const targetHabitat = habitats[habitatId];
 
   const nextHabitats: Record<HabitatId, HabitatState> = {
@@ -812,7 +841,7 @@ export function assignPokemonToHabitat(
     },
   };
 
-  const nextPokemon = state.pokemon.map((p) =>
+  const nextPokemon = workingState.pokemon.map((p) =>
     p.uid === pokemonUid
       ? clearPendingAutoReleaseFlag({
           ...p,
@@ -823,12 +852,12 @@ export function assignPokemonToHabitat(
       : p,
   );
 
-  const updatedState: SaveState = {
-    ...state,
+  const updatedState: SaveState = evictSoloDittoFromBreedingZones({
+    ...workingState,
     habitats: nextHabitats,
     speciesConfigs,
     pokemon: nextPokemon,
-  };
+  });
 
   return {
     ok: true,
@@ -1104,12 +1133,12 @@ export function movePokemonToPc(
       : p,
   );
 
-  const updatedState: SaveState = {
+  const updatedState: SaveState = evictSoloDittoFromBreedingZones({
     ...state,
     habitats,
     speciesConfigs,
     pokemon: nextPokemon,
-  };
+  });
 
   return {
     ok: true,
@@ -1154,12 +1183,12 @@ export function releasePokemon(
   const { habitats, speciesConfigs } = detachPokemonFromContainers(state, pokemonUid);
   const nextPokemon = state.pokemon.filter((p) => p.uid !== pokemonUid);
 
-  const updatedState: SaveState = {
+  const updatedState: SaveState = evictSoloDittoFromBreedingZones({
     ...state,
     habitats,
     speciesConfigs,
     pokemon: nextPokemon,
-  };
+  });
 
   return {
     ok: true,

@@ -16,6 +16,7 @@ import { TypeIcon } from './TypeIcon';
 export interface ConfirmTeamToBreedingModalProps {
   pokemonUid: string | null;
   destinationLabel: string;
+  extraWarning?: string;
   state: SaveState;
   onConfirm: (teamReplacementUid: string | null) => void;
   onCancel: () => void;
@@ -24,6 +25,7 @@ export interface ConfirmTeamToBreedingModalProps {
 export function ConfirmTeamToBreedingModal({
   pokemonUid,
   destinationLabel,
+  extraWarning,
   state,
   onConfirm,
   onCancel,
@@ -141,10 +143,17 @@ export function ConfirmTeamToBreedingModal({
                     'No puedes sacar Pokémon del equipo mientras tienes un reto de Liga activo.'}
                 </p>
               ) : (
-                <p className="mt-1 text-[11px] text-amber-100/85">
-                  Si lo envías a <strong>{destinationLabel}</strong>,{' '}
-                  <strong>saldrá de tu Equipo de Combate</strong>.
-                </p>
+                <>
+                  <p className="mt-1 text-[11px] text-amber-100/85">
+                    Si lo envías a <strong>{destinationLabel}</strong>,{' '}
+                    <strong>saldrá de tu Equipo de Combate</strong>.
+                  </p>
+                  {extraWarning && (
+                    <p className="mt-1 text-[11px] font-semibold text-rose-200">
+                      ⚠️ {extraWarning}
+                    </p>
+                  )}
+                </>
               )}
             </div>
           </div>

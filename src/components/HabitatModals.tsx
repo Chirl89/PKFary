@@ -27,6 +27,7 @@ import type {
 } from '../types';
 import { formatMoney } from '../utils/formatters';
 import { getMaxVisibleHabitatPokemon } from '../utils/habitatShowcase';
+import { ConfirmTeamToBreedingModal } from './ConfirmTeamToBreedingModal';
 import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonDetailModal } from './PokemonDetailModal';
 import { PokemonSprite } from './PokemonSprite';
@@ -248,6 +249,11 @@ export function HabitatOccupancyModal({
     habitatId: HabitatId;
     warning: PokemonExposureWarning;
   } | null>(null);
+  const [confirmTeamHouse, setConfirmTeamHouse] = useState<{
+    uid: string;
+    habitatId: HabitatId;
+    warning: PokemonExposureWarning | null;
+  } | null>(null);
 
   const habitatName = getHabitatDisplayName(habitatConfig.id, habitatState.level);
   const freeSlots = Math.max(0, habitatState.capacity - habitatState.pokemonUids.length);
@@ -440,6 +446,8 @@ export function HabitatOccupancyModal({
                     const isProtected = isPokemonProtectedFromHabitat(state, mon);
                     const protectionReason = getPokemonHabitatProtectionReason(state, mon);
                     const inTeam = isPokemonInBattleTeam(state, mon.uid);
+                    const isHardProtected = Boolean(mon.isFavorite) || mon.location === 'training';
+                    const isBlocked = isProtected && isHardProtected;
                     const warning = getPokemonExposureWarning(state, mon.uid, 'habitat');
                     const isConfirming =
                       confirmHouse !== null &&
@@ -481,8 +489,12 @@ export function HabitatOccupancyModal({
                                   </span>
                                 )}
                                 {inTeam && (
-                                  <span title="En tu Equipo de Combate (protegido)">
-                                    <BattleTeamIcon size={12} />
+                                  <span
+                                    className="inline-flex items-center gap-0.5 rounded border border-amber-400/55 bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-200"
+                                    title="En tu Equipo de Combate"
+                                  >
+                                    <BattleTeamIcon size={10} />
+                                    <span>Equipo</span>
                                   </span>
                                 )}
                                 {isPerfectPokemon(mon) && <span title="Perfecto">⭐</span>}
@@ -505,7 +517,9 @@ export function HabitatOccupancyModal({
                                 <span>
                                   {mon.location === 'habitat' && mon.habitatId
                                     ? `En ${HABITAT_MAP[mon.habitatId].type}`
-                                    : 'PC'}
+                                    : inTeam
+                                      ? 'Equipo'
+                                      : 'PC'}
                                 </span>
                               </div>
                             </div>
@@ -513,10 +527,18 @@ export function HabitatOccupancyModal({
 
                           <button
                             type="button"
-                            disabled={isFull || isProtected}
-                            title={protectionReason ?? undefined}
+                            disabled={isFull || isBlocked}
+                            title={isBlocked ? (protectionReason ?? undefined) : undefined}
                             onClick={() => {
-                              if (isProtected) return;
+                              if (isBlocked) return;
+                              if (inTeam) {
+                                setConfirmTeamHouse({
+                                  uid: mon.uid,
+                                  habitatId: habitatConfig.id,
+                                  warning,
+                                });
+                                return;
+                              }
                               if (warning) {
                                 setConfirmHouse({
                                   uid: mon.uid,
@@ -528,12 +550,14 @@ export function HabitatOccupancyModal({
                               store.assignToHabitat(mon.uid, habitatConfig.id);
                             }}
                             className={`min-h-10 shrink-0 rounded-lg px-3 text-xs font-bold transition ${
-                              isFull || isProtected
+                              isFull || isBlocked
                                 ? 'cursor-not-allowed bg-slate-800 text-slate-500'
-                                : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                                : inTeam
+                                  ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                  : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
                             }`}
                           >
-                            {isProtected ? 'Protegido' : isFull ? 'Lleno' : 'Alojar'}
+                            {isBlocked ? 'Protegido' : isFull ? 'Lleno' : 'Alojar'}
                           </button>
                         </div>
 
@@ -572,6 +596,31 @@ export function HabitatOccupancyModal({
           )}
         </div>
       </div>
+
+      <ConfirmTeamToBreedingModal
+        pokemonUid={confirmTeamHouse?.uid ?? null}
+        destinationLabel={`el hábitat ${habitatName}`}
+        extraWarning={
+          confirmTeamHouse
+            ? [
+                'En el hábitat quedará expuesto a capturas de visitantes.',
+                confirmTeamHouse.warning?.message,
+              ]
+                .filter(Boolean)
+                .join(' ')
+            : undefined
+        }
+        state={state}
+        onConfirm={(teamReplacementUid) => {
+          if (!confirmTeamHouse) return;
+          store.assignToHabitat(confirmTeamHouse.uid, confirmTeamHouse.habitatId, {
+            detachFromBattleTeam: true,
+            teamReplacementUid,
+          });
+          setConfirmTeamHouse(null);
+        }}
+        onCancel={() => setConfirmTeamHouse(null)}
+      />
 
       <PokemonDetailModal
         pokemonUid={detailUid}

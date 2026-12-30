@@ -853,10 +853,22 @@ export class GameStore {
     this.emit();
   };
 
-  assignToHabitat = (pokemonUid: string, habitatId: HabitatId): boolean => {
+  assignToHabitat = (
+    pokemonUid: string,
+    habitatId: HabitatId,
+    options?: {
+      detachFromBattleTeam?: boolean;
+      teamReplacementUid?: string | null;
+    },
+  ): boolean => {
+    const msg = options?.detachFromBattleTeam
+      ? options.teamReplacementUid
+        ? 'Pokémon enviado al hábitat. Sustituto añadido al Equipo.'
+        : 'Pokémon enviado al hábitat y retirado del Equipo.'
+      : 'Pokémon enviado al hábitat.';
     return this.applyEngineResult(
-      assignPokemonToHabitat(this.snapshot.state, pokemonUid, habitatId),
-      'Pokémon enviado al hábitat.',
+      assignPokemonToHabitat(this.snapshot.state, pokemonUid, habitatId, options),
+      msg,
     );
   };
 

@@ -477,8 +477,25 @@ export function BreedingZoneDetail({
     return getCompatibleHabitatIds(sp).find((hId) => state.habitats[hId]?.unlocked) ?? null;
   };
 
-  const willEmptyZoneWithEggs =
-    status.breeders.length + status.queue.length === 1 && zoneEggs.length > 0;
+  const willEmptyZoneWithEggs = (removingUid: string): boolean => {
+    if (zoneEggs.length === 0) return false;
+    const remainingBreeders = status.breeders.filter((b) => b.uid !== removingUid);
+    const remainingQueue = status.queue.filter((q) => q.uid !== removingUid);
+    const remainingCandidate =
+      status.teamCandidate && status.teamCandidate.uid !== removingUid
+        ? status.teamCandidate
+        : null;
+    const effectiveRemainingBreeders =
+      remainingBreeders.length === 1 &&
+      getSpeciesById(remainingBreeders[0].speciesId)?.isDitto
+        ? []
+        : remainingBreeders;
+    return (
+      effectiveRemainingBreeders.length === 0 &&
+      remainingQueue.length === 0 &&
+      remainingCandidate === null
+    );
+  };
 
   const executeEggsDecision = (
     decision: NonNullable<typeof pendingEggsDecision>,
@@ -527,7 +544,7 @@ export function BreedingZoneDetail({
       setConfirmAction({ uid, action, targetHabitatId: destHabitatId, warning });
       return;
     }
-    if (willEmptyZoneWithEggs) {
+    if (willEmptyZoneWithEggs(uid)) {
       setPendingEggsDecision(
         action === 'habitat'
           ? { kind: 'move_to_habitat', uid, targetHabitatId: destHabitatId }
@@ -1991,7 +2008,7 @@ export function BreedingZoneDetail({
                                   disabled={!targetZone.canAssignAsBreeder}
                                   title={targetZone.breederDisabledReason ?? undefined}
                                   onClick={() => {
-                                    if (willEmptyZoneWithEggs) {
+                                    if (willEmptyZoneWithEggs(moveZonePokemon.uid)) {
                                       setMoveZonePokemonUid(null);
                                       setPendingEggsDecision({
                                         kind: 'move_to_other_zone',
@@ -2026,7 +2043,7 @@ export function BreedingZoneDetail({
                                     type="button"
                                     disabled={!targetZone.canAssignAsQueue}
                                     onClick={() => {
-                                      if (willEmptyZoneWithEggs) {
+                                      if (willEmptyZoneWithEggs(moveZonePokemon.uid)) {
                                         setMoveZonePokemonUid(null);
                                         setPendingEggsDecision({
                                           kind: 'move_to_other_zone',
@@ -2210,7 +2227,7 @@ export function BreedingZoneDetail({
                   type="button"
                   onClick={() => {
                     setActionMenuTarget(null);
-                    if (willEmptyZoneWithEggs) {
+                    if (willEmptyZoneWithEggs(mon.uid)) {
                       setPendingEggsDecision({ kind: 'move_to_pc', uid: mon.uid });
                       return;
                     }
@@ -2265,7 +2282,7 @@ export function BreedingZoneDetail({
                 onClick={() => {
                   const action = confirmAction;
                   setConfirmAction(null);
-                  if (willEmptyZoneWithEggs) {
+                  if (willEmptyZoneWithEggs(action.uid)) {
                     setPendingEggsDecision(
                       action.action === 'habitat'
                         ? {

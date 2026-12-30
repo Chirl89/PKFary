@@ -3,6 +3,7 @@ import {
   addBreederToBattleTeam,
   addPokemonToBattleTeam,
   applyAutoReplaceBreedersForZone,
+  assignFamilyToBreedingZone,
   assignPokemonToBreedingZone,
   assignPokemonToHabitat,
   BREEDING_XP_RATE_FACTOR,
@@ -17,6 +18,7 @@ import {
   isPokemonProtectedFromHabitat,
   MAX_BATTLE_TEAM_SIZE,
   moveBattleTeamMember,
+  movePokemonToPc,
   previewBulkSendPcToHabitats,
   processLevelingAndEvolutionTick,
   releasePokemon,
@@ -426,5 +428,127 @@ describe('Favoritos, Equipo de Combate y XP 0,1x (Paso 78)', () => {
       teamReplacementUid: null,
     });
     expect(res.ok).toBe(false);
+  });
+
+  it('permite asignar una familia del Equipo a Zona de Cría (assignFamilyToBreedingZone) al confirmar detachFromBattleTeam', () => {
+    const charmander = makeMon(4, { gender: 'M', level: 12 });
+    const replacement = makeMon(10, { gender: 'M', level: 10 });
+    const base: SaveState = {
+      ...createInitialSaveState('fuego'),
+      pokemon: [charmander, replacement],
+      discoveredSpeciesIds: [4, 10],
+      battleTeamUids: [charmander.uid],
+    };
+    const zoneId = base.habitats.fuego.breedingZones![0].id;
+
+    // Sin detachFromBattleTeam sigue sin incluir al miembro del equipo
+    const blocked = assignFamilyToBreedingZone(base, 'fuego', zoneId, 6, {
+      mode: 'single',
+      overflowAction: 'leave_pc',
+    });
+    expect(blocked.ok).toBe(false);
+
+    // Con confirmación y sustituto: saca a Charmander del equipo, mete al sustituto y asigna a Zona de Cría
+    const ok = assignFamilyToBreedingZone(base, 'fuego', zoneId, 6, {
+      mode: 'single',
+      overflowAction: 'leave_pc',
+      detachFromBattleTeam: true,
+      teamReplacementsByUid: { [charmander.uid]: replacement.uid },
+    });
+    expect(ok.ok).toBe(true);
+    if (!ok.ok) return;
+    expect(getBattleTeamUids(ok.state.state)).toEqual([replacement.uid]);
+    expect(ok.state.state.habitats.fuego.breedingZones![0].breederUids).toEqual([charmander.uid]);
+  });
+
+  it('permite alojar un miembro del Equipo en un hábitat al confirmar detachFromBattleTeam, manteniendo Favorito protegido', () => {
+    const charmander = makeMon(4, { gender: 'M', level: 12 });
+    const favCharmander = { ...makeMon(4, { gender: 'F', level: 12 }), isFavorite: true };
+    const replacement = makeMon(10, { gender: 'M', level: 10 });
+    const base: SaveState = {
+      ...createInitialSaveState('fuego'),
+      pokemon: [charmander, favCharmander, replacement],
+      discoveredSpeciesIds: [4, 10],
+      battleTeamUids: [charmander.uid, favCharmander.uid],
+    };
+
+    // Sin detachFromBattleTeam bloquea
+    expect(assignPokemonToHabitat(base, charmander.uid, 'fuego').ok).toBe(false);
+
+    // Si además es Favorito sigue bloqueado aunque detachFromBattleTeam sea true
+    const favBlocked = assignPokemonToHabitat(base, favCharmander.uid, 'fuego', {
+      detachFromBattleTeam: true,
+      teamReplacementUid: null,
+    });
+    expect(favBlocked.ok).toBe(false);
+
+    // Miembro de equipo normal con confirmación: sale del equipo, entra sustituto y se aloja en Fuego
+    const housed = assignPokemonToHabitat(base, charmander.uid, 'fuego', {
+      detachFromBattleTeam: true,
+      teamReplacementUid: replacement.uid,
+    });
+    expect(housed.ok).toBe(true);
+    if (!housed.ok) return;
+    expect(getBattleTeamUids(housed.state)).toEqual([replacement.uid, favCharmander.uid]);
+    expect(housed.state.habitats.fuego.pokemonUids).toContain(charmander.uid);
+    expect(housed.state.pokemon.find((p) => p.uid === charmander.uid)?.location).toBe('habitat');
+  });
+
+  it('devuelve automáticamente a Ditto al PC y limpia la zona si se retira a su único compañero (preservando la zona solo si hay huevos)', () => {
+    const charmander = makeMon(4, { gender: 'M', level: 12 });
+    const ditto = makeMon(132, { gender: null, level: 10 });
+    let state: SaveState = {
+      ...createInitialSaveState('fuego'),
+      pokemon: [charmander, ditto],
+      discoveredSpeciesIds: [4, 132],
+    };
+    const zoneId = state.habitats.fuego.breedingZones![0].id;
+
+    const r1 = assignPokemonToBreedingZone(state, 'fuego', zoneId, charmander.uid, 'breeder');
+    expect(r1.ok).toBe(true);
+    if (r1.ok) state = r1.state;
+    const r2 = assignPokemonToBreedingZone(state, 'fuego', zoneId, ditto.uid, 'breeder');
+    expect(r2.ok).toBe(true);
+    if (r2.ok) state = r2.state;
+
+    // Sin huevos: al mandar a Charmander al PC, Ditto también vuelve al PC y la zona se resetea a groupId: null
+    const movedPc = movePokemonToPc(state, charmander.uid);
+    expect(movedPc.ok).toBe(true);
+    if (!movedPc.ok) return;
+    const zoneAfterPc = movedPc.state.habitats.fuego.breedingZones![0];
+    expect(zoneAfterPc.breederUids).toEqual([]);
+    expect(zoneAfterPc.groupId).toBeNull();
+    expect(movedPc.state.pokemon.find((p) => p.uid === ditto.uid)?.location).toBe('pc');
+
+    // Con huevos incubando: al mandar a Charmander al Equipo, Ditto vuelve al PC pero la zona conserva groupId hasta abrir huevos
+    const stateWithEgg: SaveState = {
+      ...state,
+      eggs: [
+        {
+          uid: 'egg-fuego-1',
+          speciesId: 4,
+          ivs: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+          nature: 'Activa',
+          ability: 'Mar Llamas',
+          gender: 'M',
+          isShiny: false,
+          ticksRemaining: 600,
+          totalTicks: 900,
+          source: 'breeding',
+          isLegendary: false,
+          breedingZoneId: zoneId,
+          habitatId: 'fuego',
+        },
+      ],
+    };
+    const toTeam = addBreederToBattleTeam(stateWithEgg, charmander.uid, {
+      replacementBreederUid: null,
+    });
+    expect(toTeam.ok).toBe(true);
+    if (!toTeam.ok) return;
+    const zoneWithEggAfter = toTeam.state.habitats.fuego.breedingZones![0];
+    expect(zoneWithEggAfter.breederUids).toEqual([]);
+    expect(zoneWithEggAfter.groupId).toBe(6);
+    expect(toTeam.state.pokemon.find((p) => p.uid === ditto.uid)?.location).toBe('pc');
   });
 });

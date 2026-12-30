@@ -266,9 +266,92 @@ export function detachPokemonFromBreedingZonesInState(
       })
     : state.pokemon;
 
-  return {
+  const detached: SaveState = {
     ...state,
     habitats: zoneChanged ? nextHabitats : state.habitats,
+    pokemon: nextPokemon,
+  };
+  return evictSoloDittoFromBreedingZones(detached);
+}
+
+/**
+ * Si alguna Zona de Cría queda con Ditto como único reproductor en la pareja (`breederUids`),
+ * devuelve automáticamente a Ditto al PC y resetea la zona a vacía (`groupId: null`) si no
+ * quedan otros Pokémon ni huevos incubando.
+ */
+export function evictSoloDittoFromBreedingZones(state: SaveState): SaveState {
+  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+  const evictedDittoUids = new Set<string>();
+  let habitatsChanged = false;
+  const nextHabitats = { ...state.habitats };
+
+  for (const habitatId of Object.keys(state.habitats) as HabitatId[]) {
+    const hab = state.habitats[habitatId];
+    const zones = hab.breedingZones;
+    if (!zones || zones.length === 0) continue;
+
+    let habChanged = false;
+    const nextZones = zones.map((zone) => {
+      if (zone.breederUids.length !== 1) return zone;
+      const soleUid = zone.breederUids[0];
+      const soleMon = pokemonByUid.get(soleUid);
+      if (!soleMon || !getSpeciesById(soleMon.speciesId)?.isDitto) return zone;
+
+      habChanged = true;
+      evictedDittoUids.add(soleUid);
+
+      const zoneIsEmpty =
+        zone.queueUids.length === 0 && (zone.teamCandidateUid ?? null) === null;
+      const hasZoneEggs = state.eggs.some((egg) => egg.breedingZoneId === zone.id);
+      const shouldResetZone = zoneIsEmpty && !hasZoneEggs;
+
+      return {
+        ...zone,
+        groupId: shouldResetZone ? null : zone.groupId,
+        targetNature: shouldResetZone ? null : (zone.targetNature ?? null),
+        targetAbility: shouldResetZone ? null : (zone.targetAbility ?? null),
+        breederUids: [],
+        breedingProgress: 0,
+        affinityEstablished: false,
+        affinityPairKey: undefined,
+        ...(shouldResetZone
+          ? {
+              equippedEvolutionItemId: null,
+              equippedSpecialItemId: null,
+              equippedItemId: null,
+            }
+          : {}),
+      };
+    });
+
+    if (habChanged) {
+      nextHabitats[habitatId] = {
+        ...hab,
+        breedingZones: nextZones,
+      };
+      habitatsChanged = true;
+    }
+  }
+
+  if (!habitatsChanged && evictedDittoUids.size === 0) {
+    return state;
+  }
+
+  const nextPokemon = state.pokemon.map((p) => {
+    if (!evictedDittoUids.has(p.uid)) return p;
+    const copy: PokemonInstance = {
+      ...p,
+      location: 'pc',
+      habitatId: null,
+      breedingZoneId: null,
+    };
+    delete copy.pendingAutoRelease;
+    return copy;
+  });
+
+  return {
+    ...state,
+    habitats: nextHabitats,
     pokemon: nextPokemon,
   };
 }
