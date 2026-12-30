@@ -3,6 +3,7 @@ import { getHabitatDisplayName } from '../data/habitats';
 import { getBreedingItemById } from '../data/items';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
+  addPokemonToBattleTeam,
   advanceExpeditionEncounter,
   assignFamilyToBreedingZone,
   assignGroupToBreedingZone,
@@ -22,11 +23,13 @@ import {
   markSpeciesSeen,
   migrateEconomyScaleToCurrent,
   migrateSpeciesConfigsToFinalStage,
+  moveBattleTeamMember,
   moveHabitatOrder,
   movePokemonToEvaluation,
   movePokemonToPc,
   performSafariAction,
   releasePokemon,
+  removePokemonFromBattleTeam,
   replaceBreederInBreedingZone,
   replaceBreederInGroup,
   resetBreedingZoneOptionsToInherited,
@@ -39,6 +42,7 @@ import {
   STARTER_INITIAL_LEVEL,
   startExpedition,
   syncHabitatCapacitiesToCurve,
+  togglePokemonFavorite,
   trimBreedingZoneQueuesToCap,
   unlockHabitat,
   updateBreedingZoneOptions,
@@ -1401,6 +1405,35 @@ export class GameStore {
       feedback: null,
     };
     this.emit();
+  };
+
+  togglePokemonFavorite = (pokemonUid: string): boolean => {
+    const mon = this.snapshot.state.pokemon.find((p) => p.uid === pokemonUid);
+    const willBeFav = !mon?.isFavorite;
+    return this.applyEngineResult(
+      togglePokemonFavorite(this.snapshot.state, pokemonUid),
+      willBeFav ? 'Marcado como Favorito.' : 'Quitado de Favoritos.',
+    );
+  };
+
+  addPokemonToBattleTeam = (pokemonUid: string): boolean => {
+    return this.applyEngineResult(
+      addPokemonToBattleTeam(this.snapshot.state, pokemonUid),
+      'Pokémon añadido al Equipo de Combate.',
+    );
+  };
+
+  removePokemonFromBattleTeam = (pokemonUid: string): boolean => {
+    return this.applyEngineResult(
+      removePokemonFromBattleTeam(this.snapshot.state, pokemonUid),
+      'Pokémon retirado del Equipo de Combate.',
+    );
+  };
+
+  moveBattleTeamMember = (pokemonUid: string, delta: -1 | 1): boolean => {
+    return this.applyEngineResult(
+      moveBattleTeamMember(this.snapshot.state, pokemonUid, delta),
+    );
   };
 }
 

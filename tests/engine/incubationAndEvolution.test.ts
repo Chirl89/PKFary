@@ -72,8 +72,8 @@ describe('IncubationEngine y EvolutionEngine', () => {
     if (!assigned.ok) return;
     state = assigned.state;
 
-    // Con curva de XP progresiva, ~16 min (960s) en hábitat (fast) evolucionan Caterpie -> Metapod (Nv.7) -> Butterfree (Nv.10)
-    const evoTick = processLevelingAndEvolutionTick(state, 960);
+    // Con curva de XP progresiva y 0,1× XP en hábitat, ~9.600 s evolucionan Caterpie -> Metapod (Nv.7) -> Butterfree (Nv.10)
+    const evoTick = processLevelingAndEvolutionTick(state, 9600);
     expect(evoTick.state.pokemon[0].speciesId).toBe(12);
     expect(evoTick.evolved.map((e) => e.toSpeciesId)).toEqual([11, 12]);
     expect(evoTick.state.discoveredSpeciesIds).toContain(11);
@@ -163,7 +163,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(chosen.state.habitats.normal.pokemonUids).toEqual([]);
   });
 
-  it('sube de nivel a 1x en PC, Evaluación y Zona de Cría', () => {
+  it('sube de nivel a 0,1x en Evaluación, Zona de Cría y Hábitat (y 0x en PC)', () => {
     const rng = createSeededRng(909);
     const inPc = createPokemonInstance(
       { speciesId: 10, level: 1, uid: 'cat_pc', location: 'pc' },
@@ -193,16 +193,16 @@ describe('IncubationEngine y EvolutionEngine', () => {
       pokemon: [inPc, inEval, inBreeding, inHabitatSameLevel],
     };
 
-    const res = processLevelingAndEvolutionTick(state, 960);
+    const res = processLevelingAndEvolutionTick(state, 9600);
     const pcAfter = res.state.pokemon.find((p) => p.uid === 'cat_pc');
     const evalAfter = res.state.pokemon.find((p) => p.uid === 'cat_eval');
     const breedAfter = res.state.pokemon.find((p) => p.uid === 'bf_breed');
     const habAfter = res.state.pokemon.find((p) => p.uid === 'bf_hab');
 
     expect(pcAfter?.speciesId).toBe(10); // PC general es almacenamiento en frío (0× XP en Paso 44)
-    expect(evalAfter?.speciesId).toBe(12); // Cola de Evaluación (1× XP) evoluciona Caterpie -> Metapod -> Butterfree
+    expect(evalAfter?.speciesId).toBe(12); // Cola de Evaluación (0,1× XP) evoluciona Caterpie -> Metapod -> Butterfree
     expect(breedAfter?.level).toBeGreaterThan(14); // Los reproductores suben de nivel en Zona de Cría
-    expect(breedAfter?.level).toBe(habAfter?.level); // Mismo ritmo 1x que en Hábitat
+    expect(breedAfter?.level).toBe(habAfter?.level); // Mismo ritmo 0,1x que en Hábitat
     expect(breedAfter?.xpProgress ?? 0).toBeCloseTo(habAfter?.xpProgress ?? 0, 6);
   });
 
@@ -402,8 +402,8 @@ describe('IncubationEngine y EvolutionEngine', () => {
     const afterHabitat1s = processLevelingAndEvolutionTick(assigned.state, 1, rng);
     expect(afterHabitat1s.state.pokemon.find((p) => p.uid === 'weedle_pc_8')?.speciesId).toBe(13);
 
-    // Al ganar 1 nivel (Nv. 8 -> 9, ~64 s en fast) evoluciona a Kakuna (#14)
-    const afterLevelUp = processLevelingAndEvolutionTick(afterHabitat1s.state, 80, rng);
+    // Al ganar 1 nivel (Nv. 8 -> 9 a 0,1× XP en hábitat) evoluciona a Kakuna (#14)
+    const afterLevelUp = processLevelingAndEvolutionTick(afterHabitat1s.state, 800, rng);
     expect(afterLevelUp.state.pokemon.find((p) => p.uid === 'weedle_pc_8')?.speciesId).toBe(14);
   });
 
@@ -439,7 +439,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(beforeUp.state.pokemon.find((p) => p.uid === 'weedle_70')?.level).toBe(70);
 
     // Al subir a Nv. 71 evoluciona SOLO a Kakuna (#14), no encadena a Beedrill
-    const up71 = processLevelingAndEvolutionTick(beforeUp.state, 10, rng);
+    const up71 = processLevelingAndEvolutionTick(beforeUp.state, 100, rng);
     const mon71 = up71.state.pokemon.find((p) => p.uid === 'weedle_70')!;
     expect(mon71.level).toBe(71);
     expect(mon71.speciesId).toBe(14);
@@ -451,7 +451,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
         p.uid === 'weedle_70' ? { ...p, xpProgress: 0.999 } : p,
       ),
     };
-    const up72 = processLevelingAndEvolutionTick(state, 10, rng);
+    const up72 = processLevelingAndEvolutionTick(state, 100, rng);
     const mon72 = up72.state.pokemon.find((p) => p.uid === 'weedle_70')!;
     expect(mon72.level).toBe(72);
     expect(mon72.speciesId).toBe(15);
@@ -479,7 +479,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
       pokemon: [weedle, bulbasaur],
     };
 
-    const res = processLevelingAndEvolutionTick(state, 300, rng);
+    const res = processLevelingAndEvolutionTick(state, 3000, rng);
     const weedleAfter = res.state.pokemon.find((p) => p.uid === 'weedle_xp')!;
     const bulbaAfter = res.state.pokemon.find((p) => p.uid === 'bulba_xp')!;
 

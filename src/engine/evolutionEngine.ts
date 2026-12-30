@@ -41,6 +41,7 @@ import {
   BABY_GROWTH_SECONDS,
   BREEDING_XP_RATE_FACTOR,
   HABITAT_EVOLUTION_RULES,
+  HABITAT_XP_RATE_FACTOR,
   ITEM_EVOLUTION_RULES,
   LEVEL_XP_MULTIPLIER,
   LUCKY_EGG_XP_MULTIPLIER,
@@ -898,7 +899,7 @@ export function processLevelingAndEvolutionTick(
         ? PC_XP_RATE_FACTOR
         : current.location === 'breeding' || current.location === 'evaluation'
           ? BREEDING_XP_RATE_FACTOR
-          : 1;
+          : HABITAT_XP_RATE_FACTOR;
     const xpRateFactor =
       equippedSpecialItemId === 'huevo_suerte' && baseXpRateFactor > 0
         ? baseXpRateFactor * LUCKY_EGG_XP_MULTIPLIER

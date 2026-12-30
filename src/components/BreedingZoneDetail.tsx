@@ -17,6 +17,7 @@ import {
   getOwnedItemCount,
   getPokemonExposureWarning,
   getPokemonGroupId,
+  getPokemonHabitatProtectionReason,
   getSpeciesEvolutionGuide,
   getStarterExpeditionPasses,
   getUnlockedItems,
@@ -26,6 +27,8 @@ import {
   getZoneEvolutionPreview,
   getZoneMissingEvolutionItemWarning,
   isPerfectPokemon,
+  isPokemonInBattleTeam,
+  isPokemonProtectedFromHabitat,
   isSpeciesCompatibleWithHabitat,
   MATE_SEARCH_PE_COST,
   MAX_BACKLOG_PER_GROUP,
@@ -46,6 +49,7 @@ import {
 import { formatMoney } from '../utils/formatters';
 import { BreedingZoneScene } from './BreedingZoneScene';
 import { ItemIcon } from './ItemIcon';
+import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeIcon } from './TypeIcon';
 
@@ -641,6 +645,16 @@ export function BreedingZoneDetail({
                     {symbol}
                   </span>
                 )}
+                {mon.isFavorite && (
+                  <span className="shrink-0" title="Favorito (protegido)">
+                    <FavoriteHeartIcon size={12} filled />
+                  </span>
+                )}
+                {isPokemonInBattleTeam(state, mon.uid) && (
+                  <span className="shrink-0" title="En tu Equipo de Combate">
+                    <BattleTeamIcon size={12} />
+                  </span>
+                )}
                 {isPerfectPokemon(mon) && (
                   <span className="shrink-0" title="Perfecto (6×31 IVs)">
                     ⭐
@@ -1100,6 +1114,16 @@ export function BreedingZoneDetail({
                             }`}
                           >
                             {mon.gender === 'M' ? '♂' : '♀'}
+                          </span>
+                        )}
+                        {mon.isFavorite && (
+                          <span className="shrink-0" title="Favorito (protegido)">
+                            <FavoriteHeartIcon size={12} filled />
+                          </span>
+                        )}
+                        {isPokemonInBattleTeam(state, mon.uid) && (
+                          <span className="shrink-0" title="En tu Equipo de Combate">
+                            <BattleTeamIcon size={12} />
                           </span>
                         )}
                         {isPerfectPokemon(mon) && (
@@ -1826,6 +1850,9 @@ export function BreedingZoneDetail({
         const targetHabitatId = resolveTargetHabitatForPokemon(mon);
         const queueIsFull = status.queue.length >= MAX_BACKLOG_PER_GROUP;
         const isBreeder = actionMenuTarget.role === 'breeder';
+        const isInTeam = isPokemonInBattleTeam(state, mon.uid);
+        const isProtected = isPokemonProtectedFromHabitat(state, mon);
+        const protectionReason = getPokemonHabitatProtectionReason(state, mon);
         return (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
@@ -1871,6 +1898,42 @@ export function BreedingZoneDetail({
                   <div onClick={() => setActionMenuTarget(null)}>{renderMateSearchButton(true)}</div>
                 )}
 
+                <button
+                  type="button"
+                  onClick={() => {
+                    store.togglePokemonFavorite(mon.uid);
+                  }}
+                  className={`flex min-h-10 w-full items-center gap-2 rounded-xl border px-3 text-left text-xs font-semibold transition ${
+                    mon.isFavorite
+                      ? 'border-rose-400/50 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30'
+                      : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-rose-400/50'
+                  }`}
+                >
+                  <FavoriteHeartIcon size={14} filled={Boolean(mon.isFavorite)} />
+                  <span>{mon.isFavorite ? 'Quitar de Favoritos' : 'Marcar como Favorito'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isInTeam) {
+                      store.removePokemonFromBattleTeam(mon.uid);
+                    } else {
+                      store.addPokemonToBattleTeam(mon.uid);
+                    }
+                  }}
+                  className={`flex min-h-10 w-full items-center gap-2 rounded-xl border px-3 text-left text-xs font-semibold transition ${
+                    isInTeam
+                      ? 'border-amber-400/50 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
+                      : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-amber-400/50'
+                  }`}
+                >
+                  <BattleTeamIcon size={14} />
+                  <span>
+                    {isInTeam ? 'Quitar del Equipo de Combate' : 'Añadir al Equipo de Combate'}
+                  </span>
+                </button>
+
                 {isBreeder && !sp.isDitto && (
                   <button
                     type="button"
@@ -1881,7 +1944,7 @@ export function BreedingZoneDetail({
                     }}
                     className="min-h-10 w-full rounded-xl border border-indigo-500/35 bg-indigo-500/15 px-3 text-left text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    ↓ Mover al rancho (1× XP)
+                    ↓ Mover al rancho (0,1× XP)
                     {queueIsFull ? ` · Lleno (${MAX_BACKLOG_PER_GROUP}/${MAX_BACKLOG_PER_GROUP})` : ''}
                   </button>
                 )}
@@ -1889,15 +1952,18 @@ export function BreedingZoneDetail({
                 {targetHabitatId && (
                   <button
                     type="button"
+                    disabled={isProtected}
+                    title={protectionReason ?? undefined}
                     onClick={() => {
                       setActionMenuTarget(null);
                       handleRequestHouseOrRelease(mon.uid, 'habitat', targetHabitatId);
                     }}
-                    className="min-h-10 w-full rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-left text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                    className="min-h-10 w-full rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-left text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {targetHabitatId === habitatId
                       ? '🌿 Enviar al hábitat'
                       : `🌿 Enviar a ${HABITAT_MAP[targetHabitatId].type}`}
+                    {isProtected ? ' (protegido)' : ''}
                   </button>
                 )}
 
@@ -1930,13 +1996,15 @@ export function BreedingZoneDetail({
                 {!isBreeder && (
                   <button
                     type="button"
+                    disabled={isProtected}
+                    title={protectionReason ?? undefined}
                     onClick={() => {
                       setActionMenuTarget(null);
                       handleRequestHouseOrRelease(mon.uid, 'release');
                     }}
-                    className="min-h-10 w-full rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-left text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+                    className="min-h-10 w-full rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-left text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    Soltar Pokémon
+                    Soltar Pokémon{isProtected ? ' (protegido)' : ''}
                   </button>
                 )}
               </div>

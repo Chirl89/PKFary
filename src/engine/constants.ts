@@ -54,6 +54,7 @@ export const KANTO_STARTER_CHOICES: readonly KantoStarterChoice[] = [
 export type KantoStarterSpeciesId = (typeof KANTO_STARTER_CHOICES)[number]['speciesId'];
 
 export const MAX_LEVEL = 100;
+export const MAX_BATTLE_TEAM_SIZE = 6;
 export const MAX_BREEDERS_PER_SPECIES = 2;
 export const MAX_BACKLOG_PER_GROUP = 4;
 export const MAX_CONCURRENT_EGGS_WHEN_BACKLOG_FULL = 1;
@@ -391,8 +392,10 @@ export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
   legendary: 2.2,
 };
 
-/** Factor de velocidad de XP en Zona de Cría y su cola de espera (`1×` protegida; PC general = `0×`). */
-export const BREEDING_XP_RATE_FACTOR = 1;
+/** Factor de velocidad de XP en Zona de Cría y su cola de espera (`0,1×`; `1×` reservado a Entrenamiento). */
+export const BREEDING_XP_RATE_FACTOR = 0.1;
+/** Factor de velocidad de XP en hábitats Safari (`0,1×`; `1×` reservado a Entrenamiento). */
+export const HABITAT_XP_RATE_FACTOR = 0.1;
 export const PC_XP_RATE_FACTOR = 0;
 
 /** Probabilidades base de captura por Safari Ball (compartidas entre jugador y visitantes). */

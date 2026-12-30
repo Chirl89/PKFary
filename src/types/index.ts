@@ -102,6 +102,18 @@ export interface Ivs {
   spe: number;
 }
 
+export type Evs = Ivs;
+
+export interface CalculatedBattleStats {
+  hp: number;
+  atk: number;
+  def: number;
+  spa: number;
+  spd: number;
+  spe: number;
+  total: number;
+}
+
 export type PokemonGender = 'M' | 'F' | null;
 
 export type PokemonLocation = 'breeding' | 'evaluation' | 'habitat' | 'pc';
@@ -233,6 +245,12 @@ export interface PokemonInstance {
   capturedZoneId?: string;
   /** Marcado en cola de Reserva esperando hueco o desbloqueo de un hábitat compatible. */
   pendingAutoRelease?: boolean;
+  /** Marcado como Favorito: protegido contra envío/suelta a hábitats Safari. */
+  isFavorite?: boolean;
+  /** Puntos de esfuerzo (EVs, 0..252 por stat, máx. 510 total; entrenables desde Paso 80). */
+  evs?: Evs;
+  /** Hasta 4 movimientos de combate asignados (habilitado en Pasos 79–80). */
+  moves?: string[];
 }
 
 export interface SpeciesBreedingConfig {
@@ -384,6 +402,8 @@ export interface SaveState {
   ownedZoneItems?: Partial<Record<BreedingZoneItemId, number>>;
   /** Ajustes globales por defecto de las Zonas de Cría (heredados por Hábitat → Zona). */
   globalBreedingSettings?: BreedingZoneSettings;
+  /** UIDs ordenados (1..6) de los Pokémon que forman el Equipo de Combate. */
+  battleTeamUids?: string[];
 }
 
 export type ImportSaveResult =

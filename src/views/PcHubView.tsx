@@ -17,7 +17,7 @@ import { POKEMON_TYPES, type HabitatId, type PokemonType, type SaveState } from 
 import { formatSpeciesNumber } from '../utils/formatters';
 import { BulkSendToHabitatModal } from '../components/BulkSendToHabitatModal';
 import { PokemonSprite } from '../components/PokemonSprite';
-import { PcBoxIcon, SparkleIcon } from '../components/PixelIcons';
+import { FavoriteHeartIcon, PcBoxIcon, SparkleIcon } from '../components/PixelIcons';
 import { SendFamilyToBreedingModal } from '../components/SendFamilyToBreedingModal';
 import { TypeBadge } from '../components/TypeBadge';
 
@@ -30,6 +30,7 @@ interface PcHubViewProps {
 
 type PcQuickFilter =
   | 'all'
+  | 'favorites'
   | 'missing_dex'
   | 'in_pc'
   | 'breeding'
@@ -55,6 +56,7 @@ interface PcGroupSummary {
   missingDexCount: number;
   missingPair: boolean;
   missingGender: 'M' | 'F' | null;
+  hasFavorite: boolean;
   hasShiny: boolean;
   perfectCount: number;
   bestScore: number;
@@ -93,6 +95,7 @@ export function PcHubView({
       let breedingZoneCount = 0;
       let habitatCount = 0;
       let pendingEvoCount = 0;
+      let hasFavorite = false;
       let hasShiny = false;
       let perfectCount = 0;
       let bestScore = 0;
@@ -109,12 +112,14 @@ export function PcHubView({
           habitatCount += 1;
         } else if (mon.location === 'breeding' || Boolean(mon.breedingZoneId)) {
           breedingZoneCount += 1;
+          if (mon.isFavorite) hasFavorite = true;
           if (mon.isShiny) hasShiny = true;
           if (isPerfectPokemon(mon)) perfectCount += 1;
           const sc = calculateGeneticScore(mon);
           if (sc > bestScore) bestScore = sc;
         } else {
           pcCount += 1;
+          if (mon.isFavorite) hasFavorite = true;
           if (mon.isShiny) hasShiny = true;
           if (isPerfectPokemon(mon)) perfectCount += 1;
           const sc = calculateGeneticScore(mon);
@@ -164,6 +169,7 @@ export function PcHubView({
         missingDexCount,
         missingPair,
         missingGender,
+        hasFavorite,
         hasShiny,
         perfectCount,
         bestScore,
@@ -177,6 +183,7 @@ export function PcHubView({
     const q = search.trim().toLowerCase();
     const filtered = groups.filter((g) => {
       if (selectedType !== 'ALL' && !g.types.includes(selectedType)) return false;
+      if (quickFilter === 'favorites' && !g.hasFavorite) return false;
       if (quickFilter === 'missing_dex' && g.missingDexCount === 0) return false;
       if (quickFilter === 'in_pc' && g.pcCount === 0) return false;
       if (quickFilter === 'breeding' && g.activeZonesCount === 0) return false;
@@ -204,6 +211,7 @@ export function PcHubView({
   }, [groups, search, selectedType, quickFilter, sortBy]);
 
   const pendingGroups = groups.filter((g) => g.pendingEvoCount > 0);
+  const favoritesGroupsCount = groups.filter((g) => g.hasFavorite).length;
   const missingDexGroupsCount = groups.filter((g) => g.missingDexCount > 0).length;
   const inPcCount = groups.filter((g) => g.pcCount > 0).length;
   const breedingCount = groups.filter((g) => g.activeZonesCount > 0).length;
@@ -295,6 +303,10 @@ export function PcHubView({
             {(
               [
                 ['all', 'Todas'],
+                [
+                  'favorites',
+                  `❤️ Favoritos${favoritesGroupsCount > 0 ? ` (${favoritesGroupsCount})` : ''}`,
+                ],
                 [
                   'missing_dex',
                   `📖 Evo faltante${missingDexGroupsCount > 0 ? ` (${missingDexGroupsCount})` : ''}`,
@@ -394,6 +406,11 @@ export function PcHubView({
 
                 <div className="flex min-w-0 items-center gap-1">
                   <h3 className="truncate text-xs font-bold text-white">{group.name}</h3>
+                  {group.hasFavorite && (
+                    <span className="shrink-0" title="Tiene Favoritos">
+                      <FavoriteHeartIcon size={12} filled />
+                    </span>
+                  )}
                   {group.perfectCount >= 2 ? (
                     <span className="shrink-0 text-xs" title="2+ Pokémon perfectos">
                       🌟
@@ -482,6 +499,12 @@ export function PcHubView({
                   {group.missingGender && (
                     <span className="rounded-md bg-pink-500/15 px-2 py-0.5 font-semibold text-pink-200">
                       💞 Falta {group.missingGender === 'M' ? '♂' : '♀'}
+                    </span>
+                  )}
+                  {group.hasFavorite && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 font-semibold text-rose-200">
+                      <FavoriteHeartIcon size={11} filled />
+                      <span>Favorito</span>
                     </span>
                   )}
                   {group.perfectCount > 0 && (

@@ -35,5 +35,16 @@ Este paso inaugura el arco de **Equipo + Entrenamiento + Combate Arena 2D (estil
    - Actualizar tests afectados por el nuevo `BREEDING_XP_RATE_FACTOR` y añadir tests Vitest para `⭐ Favoritos`, `battleTeamUids` (máx. 6, bloqueo de suelta a hábitat / autosuelta / envío masivo) y navegación.
    - Validar con `npm.cmd run lint`, `npx.cmd vitest run --no-file-parallelism` y `npm.cmd run build`.
 
+### Decisiones de Diseño Cerradas con Carlos (pre-`procede`)
+1. **Rebalanceo de XP (`0,1×` en todo fuera de Entrenamiento):**
+   - `BREEDING_XP_RATE_FACTOR = 0.1` (padres y Rancho) y `HABITAT_XP_RATE_FACTOR = 0.1` (hábitats), manteniendo `PC_XP_RATE_FACTOR = 0` y los 19 Pokémon bebé intactos (`babyGrowthProgress`). La velocidad `1×` queda reservada para la Zona de Entrenamiento del Paso 80.
+   - `autoReleaseFinalStageOnly` se conserva sin cambios de momento (en el Paso 80 se diseñará su integración con la Zona de Entrenamiento).
+2. **Icono de Favoritos (`❤️` / `FavoriteHeartIcon`):**
+   - Usar un icono pixel-art de corazón para **Favoritos** en lugar de `⭐`, evitando cualquier colisión visual con `⭐ Perfecto` (`6×31 IVs`).
+3. **Header móvil (`SafariHeader.tsx`):**
+   - Confirmado mediante captura en iOS que hay holgura suficiente: los 4 botones de la derecha (`[Cría] [PC] [Visitantes] [Ajustes]`) mantienen su tamaño táctil completo `min-h-10 min-w-10` (`40×40 px`) sin recortes.
+4. **Equipo de Combate (`battleTeamUids`):**
+   - Cualquier Pokémon en ubicación protegida (`pc`, `breeding`, `evaluation` y futuro `training`) puede asignarse al Equipo (máx. 6) **sin sacarlo de su Zona de Cría/PC**. Los Pokémon en Equipo o marcados como Favorito quedan bloqueados contra envío/suelta a `habitat` (manual, `autoRelease` y envío masivo); si `autoReplaceBreeders` los desplaza, se mueven a `pc`.
+
 ### Reglas de Gobierno
-- Respetar el protocolo `"procede"`: presentar el análisis crítico y propuesta detallada (confirmando valor exacto de `BREEDING_XP_RATE_FACTOR`, comportamiento de XP en Hábitats y diseño exacto del header móvil con 4 iconos) antes de editar código.
+- Respetar el protocolo `"procede"`: plan cerrado y listo en espera de autorización explícita de Carlos para crear rama `paso-78` e implementar.
