@@ -2362,3 +2362,27 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 87 queda cerrado y fusionado en `main` en `v0.88.0` (`eslint` 0/0, `vitest` 26 suites / 200 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 88.0** (`pasos/paso_88.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).
+
+
+
+---
+
+## [v0.89.0] - Paso 88.0: Tutorial Guiado de Bienvenida y Onboarding HGSS
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Motor puro del tutorial (`src/engine/tutorialEngine.ts` + `src/types/index.ts` + `src/persistence/localSaveRepository.ts`):**
+  - Añadidos campos opcionales `starterSpeciesId?: 1 | 4 | 7` y `tutorial?: TutorialState` en `SaveState` (`saveVersion: 2` 100 % retrocompatible; las partidas anteriores sin `tutorial` se consideran completadas automáticamente).
+  - Nueva partida arranca con `0` hábitats abiertos, solo el inicial elegido (`Nv. 5`) y **XP congeladas** (`processLevelingAndEvolutionTick` pausado mientras el tutorial está activo para evitar *exploits* offline).
+  - Primera expedición en *Bosque Verde* (`src/engine/expeditionEngine.ts`, `src/store/gameStore.ts`) garantiza **2 Caterpie (`♂` + `♀`)** con `100 %` captura, `0 %` huida, botón `Huir` bloqueado y cierre automático de la expedición al capturar ambos.
+  - Al desbloquear el hábitat **Bicho (`0 ₽`)** y colocar la pareja `Caterpie ♂ + ♀` en su Zona de Cría, el inicial sube de forma scriptada a **`Nv. 12`** con sus movimientos aprendidos (*Hoja Afilada* / *Dragoaliento* / *Mordisco*) para que el jugador pueda revisar/cambiar sus 4 ataques.
+  - `kanto-intro-1` en `src/engine/leagueEngine.ts` usa dinámicamente el **inicial débil frente al del jugador** (`Bulbasaur → Squirtle`, `Charmander → Bulbasaur`, `Squirtle → Charmander`) garantizando una primera victoria épica a `Nv. 50`.
+  - Entrega segura del **único Ditto conocido** tras la victoria o automáticamente al pulsar **`Omitir`** en cualquier momento (sin *soft-locks*).
+- **Onboarding HGSS, Guía Visual y Bloqueo Limpio (`NewGameStarterModal.tsx`, `TutorialGuideBar.tsx`, `TutorialRewardModals.tsx`, `src/index.css` y vistas):**
+  - Portada HGSS con login opcional con Google (`☁️ Iniciar sesión con Google` o `▶ Jugar en este dispositivo`), intro en 3 diálogos y selector HGSS de inicial (con opción `Empezar sin tutorial`).
+  - Barra guía HGSS con explicaciones didácticas (XP/EVs, 9 regiones, Bicho, IVs/Naturalezas/Habilidades/Visitantes, ataques, combate automático Nv. 50 y recuperación `10 % / 6 min` y `KO 60 min`), halo dorado pulsante `.tutorial-highlight` sobre cada control/modal objetivo, bloqueo limpio de pestañas/hábitats/acciones fuera de paso, y cierre en 2 páginas (**Piedras Evolutivas permanentes** + **Ajustes en cascada `Global → Hábitat → Zona`**).
+- **Cobertura Vitest (`tests/engine/tutorialEngine.test.ts`, `tests/store/gameStore.test.ts`):** 3 nuevos tests validando congelación de XP, flujo completo scriptado hasta `Nv. 12`, rival débil, entrega de Ditto y `skipTutorial` seguro (**27 suites / 203 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 88 queda cerrado y fusionado en `main` en `v0.89.0` (`eslint` 0/0, `vitest` 27 suites / 203 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 89.0** (`pasos/paso_89.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).

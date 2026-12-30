@@ -1,6 +1,6 @@
 # Paso 88.0 — Tutorial Guiado de Bienvenida y Onboarding HGSS
 
-* **Estado:** En curso (rama `paso-88`)
+* **Estado:** Implementado y congelado en `main` (`v0.89.0`)
 * **Rama:** `paso-88` (desde `main`)
 * **Nivel de Complejidad:** Media-Alta (flujo de bienvenida con login opcional Google, intro HGSS, selección de inicial sin hábitat ni Ditto inicial, secuencia guiada scriptada con XP congeladas y salto a Nv. 12, primera expedición con 2 Caterpie `♂+♀` asegurados, combate intro con inicial débil al del jugador, entrega especial de Ditto, explicación de Piedras Evolutivas, resaltado visual `.tutorial-highlight`, bloqueo guiado de acciones y botón `Omitir tutorial` seguro)
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5 / Gemini 4 Neon**
