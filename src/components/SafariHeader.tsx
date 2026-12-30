@@ -26,7 +26,7 @@ import {
   SafariBallIcon,
   SparkleIcon,
   StarPeIcon,
-  TicketIcon,
+  TrainerIcon,
 } from './PixelIcons';
 
 interface SafariHeaderProps {
@@ -42,6 +42,7 @@ interface SafariHeaderProps {
   isOnline: boolean;
   cloudSyncStatus: CloudSyncStatus;
   cloudSignedIn: boolean;
+  onOpenTrainerCard: () => void;
   onToggleBreeding: () => void;
   onTogglePc: () => void;
   onOpenVisitorReport: () => void;
@@ -62,6 +63,7 @@ export function SafariHeader({
   isOnline,
   cloudSyncStatus,
   cloudSignedIn,
+  onOpenTrainerCard,
   onToggleBreeding,
   onTogglePc,
   onOpenVisitorReport,
@@ -116,12 +118,14 @@ export function SafariHeader({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-nowrap items-center justify-between gap-1.5 sm:flex-none sm:justify-end sm:gap-2">
-          {/* Tira HUD unificada: Saldo | PE | Felicidad (1 línea compacta en móvil) */}
+          {/* Tira HUD unificada: Saldo (táctil → Visitantes) | PE | Felicidad (1 línea compacta en móvil) */}
           <div className="hgss-hud-strip flex min-w-0 items-center divide-x divide-slate-700/80">
-            <div
-              className="flex items-center gap-1 px-1.5 py-1 sm:gap-1.5 sm:px-2.5"
-              aria-label="Saldo del Safari"
-              title={`${formatMoney(money)} · Ingresos por tasa de entrada (10–200 ₽ según variedad) y capturas de visitantes`}
+            <button
+              type="button"
+              onClick={onOpenVisitorReport}
+              className="relative flex min-h-10 items-center gap-1 px-1.5 py-1 transition hover:bg-slate-800/70 active:bg-slate-800 sm:gap-1.5 sm:px-2.5"
+              aria-label="Abrir reporte de visitantes y saldo del Safari"
+              title={`${formatMoney(money)} · Pulsa para ver el reporte de visitantes`}
             >
               <PokeDollarIcon size={14} />
               <div className="text-right leading-tight">
@@ -137,7 +141,13 @@ export function SafariHeader({
                     : 'Sin visitas'}
                 </div>
               </div>
-            </div>
+              {unreadVisitorReportsCount > 0 && (
+                <span
+                  className="absolute top-1 right-1 h-2 w-2 rounded-xs border border-[#0c121d] bg-emerald-400"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
 
             <div
               className="flex items-center gap-1 px-1.5 py-1 text-xs sm:gap-1.5 sm:px-2.5 sm:py-1.5"
@@ -185,6 +195,16 @@ export function SafariHeader({
 
             <button
               type="button"
+              onClick={onOpenTrainerCard}
+              aria-label="Abrir Ficha de Entrenador y medallas"
+              title="Ficha de Entrenador y Medallero"
+              className="hgss-btn hgss-btn-steel relative flex min-h-10 min-w-10 items-center justify-center sm:min-h-11 sm:min-w-11"
+            >
+              <TrainerIcon size={17} />
+            </button>
+
+            <button
+              type="button"
               onClick={onToggleBreeding}
               aria-label="Todas las Zonas de Cría"
               aria-pressed={isBreedingOpen}
@@ -219,22 +239,6 @@ export function SafariHeader({
               }`}
             >
               <PcBoxIcon size={17} />
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenVisitorReport}
-              aria-label="Abrir reporte de visitantes"
-              title="Reporte de visitantes"
-              className="hgss-btn hgss-btn-steel relative flex min-h-10 min-w-10 items-center justify-center sm:min-h-11 sm:min-w-11"
-            >
-              <TicketIcon size={17} />
-              {unreadVisitorReportsCount > 0 && (
-                <span
-                  className="absolute top-1 right-1 h-2 w-2 rounded-xs border border-[#0c121d] bg-emerald-400 sm:h-2.5 sm:w-2.5"
-                  aria-hidden="true"
-                />
-              )}
             </button>
 
             {cloudIndicator && (

@@ -36,6 +36,7 @@ import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
 import { TabErrorBoundary } from './components/TabErrorBoundary';
+import { TrainerCardModal } from './components/TrainerCardModal';
 import { VisitorReportModal } from './components/VisitorReportModal';
 import { BagView } from './views/BagView';
 import { ExpeditionView } from './views/ExpeditionView';
@@ -72,13 +73,13 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newGameModalOpen, setNewGameModalOpen] = useState(false);
   const [habitatViewResetKey, setHabitatViewResetKey] = useState(0);
-  const [lastVisitedHabitatId, setLastVisitedHabitatId] = useState<HabitatId | null>(null);
   const [habitatReturnSignal, setHabitatReturnSignal] = useState(0);
   const [pendingBreedingTarget, setPendingBreedingTarget] = useState<{
     habitatId: HabitatId;
     zoneId: string;
   } | null>(null);
   const [visitorReportOpen, setVisitorReportOpen] = useState(false);
+  const [trainerCardOpen, setTrainerCardOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
   const starterModalOpen = needsStarterSelection || newGameModalOpen;
@@ -114,6 +115,7 @@ export function App() {
       offlineModalOpen ||
       settingsOpen ||
       visitorReportOpen ||
+      trainerCardOpen ||
       selectedFamilyId !== null ||
       expeditionModalOpen
     ) {
@@ -124,6 +126,7 @@ export function App() {
     starterModalOpen,
     offlineModalOpen,
     visitorReportOpen,
+    trainerCardOpen,
     selectedFamilyId,
     settingsOpen,
     expeditionModalOpen,
@@ -211,6 +214,10 @@ export function App() {
       setVisitorReportOpen(false);
       return;
     }
+    if (trainerCardOpen) {
+      setTrainerCardOpen(false);
+      return;
+    }
     if (settingsOpen) {
       setSettingsOpen(false);
       return;
@@ -252,6 +259,7 @@ export function App() {
     offlineModalOpen,
     starterModalOpen,
     visitorReportOpen,
+    trainerCardOpen,
     selectedFamilyId,
     settingsOpen,
     store,
@@ -259,7 +267,9 @@ export function App() {
 
   const handleQuickAction = useCallback(() => {
     if (starterModalOpen || offlineModalOpen || expeditionModalOpen) return;
-    if (visitorReportOpen) {
+    if (trainerCardOpen) {
+      setTrainerCardOpen(false);
+    } else if (visitorReportOpen) {
       setVisitorReportOpen(false);
     } else if (settingsOpen) {
       setSettingsOpen(false);
@@ -273,6 +283,7 @@ export function App() {
     starterModalOpen,
     offlineModalOpen,
     expeditionModalOpen,
+    trainerCardOpen,
     visitorReportOpen,
     selectedFamilyId,
     settingsOpen,
@@ -410,6 +421,7 @@ export function App() {
         isOnline={isOnline}
         cloudSyncStatus={cloudSync.status}
         cloudSignedIn={cloudSync.user !== null}
+        onOpenTrainerCard={() => setTrainerCardOpen(true)}
         onToggleBreeding={handleToggleBreeding}
         onTogglePc={handleTogglePc}
         onOpenVisitorReport={handleOpenVisitorReport}
@@ -490,9 +502,7 @@ export function App() {
               state={state}
               economy={economy}
               store={store}
-              initialHabitatId={lastVisitedHabitatId}
               returnToHabitatSignal={habitatReturnSignal}
-              onSelectHabitatChange={setLastVisitedHabitatId}
               hasActiveExpedition={activeExpedition !== null}
               onStartMateSearch={handleStartMateSearch}
               onGoToActiveExpedition={handleGoToActiveExpedition}
@@ -672,6 +682,13 @@ export function App() {
         reports={visitorReports}
         onClear={store.clearVisitorReports}
         onClose={() => setVisitorReportOpen(false)}
+      />
+
+      <TrainerCardModal
+        isOpen={trainerCardOpen}
+        state={state}
+        economy={economy}
+        onClose={() => setTrainerCardOpen(false)}
       />
 
       <SettingsModal

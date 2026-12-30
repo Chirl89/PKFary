@@ -1,9 +1,9 @@
-# Paso 83.0 — Hábitats Progresivos — Ronda `Nv. 3` (`448×224`, 17 Mapas) *(o Backlog de Gameplay)*
+# Paso 83.0 — Hub Central de Hábitats, Mapa Limpio, Ficha de Entrenador y Visitas en `₽`
 
 * **Estado:** Pendiente (listo para `siguiente paso` / planificación detallada antes de `"procede"`)
 * **Rama prevista:** `paso-83` (desde `main` `v0.83.0`)
-* **Nivel de Complejidad:** Media (lote de arte SoulSilver en modo solo-artefactos siguiendo `docs/GUIA_LOTES_ARTE_HABITATS.md`, recorte `768×384` WebP, calibración visual de máscaras conexas `24×12` y registro en `habitatCollisions.ts`)
-* **Modelo de IA Sugerido:** **Gemini 4 Neon / Image Generator** (para la ronda de arte `Nv. 3`), o **Claude Sonnet 5.5** si Carlos decide priorizar alguno de los hitos del Backlog de Gameplay (*Visitantes Especiales / Encargos Diarios*, *Hitos/Medallas SafariDex* o *Audio retro HGSS*).
+* **Nivel de Complejidad:** Media (refactorización de navegación y vistas en `HabitatsView`, `HabitatScene`, `SafariHeader` y nuevo modal `TrainerCardModal`, sin romper `saveVersion: 2` ni la ergonomía táctil iOS)
+* **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (desarrollo frontend React + Tailwind HGSS, responsive iOS/PC y componentes modales).
 
 ---
 
@@ -11,16 +11,34 @@
 
 ### Contexto
 PKFary está en `v0.83.0` (`main`, `eslint` 0/0, `vitest` 26 suites / 193 tests, `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2`).
-* El arco de **Entrenamiento + Combate Arena 2D + Liga Regional** (Pasos `78.0` → `82.0`) está 100 % completado e integrado en `main`.
-* En la cola de arte progresivo `18 × 10` (`docs/GUIA_LOTES_ARTE_HABITATS.md`):
-  - `18/18` Zonas de Cría dedicadas completadas (`v0.69.0`).
-  - `18/18` Hábitats `Nv. 1` completados (`v0.77.0`).
-  - `18/18` Hábitats `Nv. 2` completados (`v0.80.2`).
-  - Siguiente ronda de arte pendiente: **`Nv. 3` (`448×224`, `17` mapas: `bicho` → `dragon`, salvo `fuego` que ya tiene `10/10`)**.
+* El arco de **Entrenamiento + Combate Arena 2D + Liga Regional** (Pasos `78.0` → `82.0`) está 100 % completado.
+* Carlos abre un nuevo arco de **UX Cero-Scroll + Combate 2D Espectacular + Arenas Temáticas** (Pasos `83.0` → `86.0`), comenzando por este Paso 83.0.
 
-### Objetivos del Paso 83.0
-1. Confirmar con Carlos al iniciar si desea ejecutar la **Ronda `Nv. 3` de Hábitats Progresivos** (`17` mapas siguiendo estrictamente `docs/GUIA_LOTES_ARTE_HABITATS.md` en Fase A solo-artefactos + Fase B integración en `paso-83`) o si prefiere atacar primero un hito del **Backlog de Gameplay** (`PLAN_DE_ACCION.md` §2).
-2. Si se ejecuta la Ronda `Nv. 3`:
-   - Leer `docs/GUIA_LOTES_ARTE_HABITATS.md` y comprobar `src/data/habitatCollisions.ts` para verificar cotas `lv2 < lv3 < siguiente` en cada bioma.
-   - Generar 1 a 1 en modo solo-artefactos (`DurationSeconds: 900` ante `HTTP 503`, temporizador único con duración exacta + margen ante `HTTP 429`).
-   - Recortar a `768×384` WebP, validar máscaras conexas `24×12` con rejillas en `scratch/`, actualizar `habitatCollisions.ts` y verificar `npm.cmd run lint`, `npx.cmd vitest run --no-file-parallelism` y `npm.cmd run build`.
+### Decisiones de Diseño Ya Aprobadas por Carlos
+1. **Hub Central de Hábitats como pantalla de inicio y vista raíz de `Hábitats`:**
+   - Al abrir la app y al pulsar la pestaña `Hábitats` en `NavBar`, se abre directamente la vista **Hub Central de los 18 Hábitats** (cuadrícula `3×6` compacta en móvil, `6×3` o `3×6` en PC, sin scroll en iOS).
+   - Al tocar un hábitat desbloqueado se entra a su vista de detalle (con botón `← Hábitats` + `◀`/`▶` para navegar entre hábitats sin modal redundante). Al tocar un hábitat bloqueado se ofrece desbloquearlo igual que antes.
+   - **Contenido de cada tarjeta desbloqueada en el Hub (SIN mostrar `Nv.X`):**
+     - Cabecera: `TypeIcon` oficial + nombre del tipo + badge `⚠️` si alguna zona de cría de ese hábitat requiere atención.
+     - Ocupación visual: barra fina de ocupación + `X/Y` (coloreada si lleno/activo/vacío).
+     - **Zona de cría visual (fila fija de altura uniforme):**
+       - En móvil (`< sm`): hasta **3 mini-sprites** (`~22×22 px`, estilo *stack* compacto) de especies criando activamente en ese hábitat + pill `+N` si hay más de 3 (en PC hasta `5–6` + `+N`).
+       - Prioridad de los sprites mostrados: primero los que tienen `⚠️` alerta, luego los que tienen huevo incubando, luego el resto.
+       - Si no hay especies criando, mostrar un indicador discreto (`0/N cría`) manteniendo la misma altura de tarjeta en las 18 celdas.
+   - Mantener los botones de reordenación (`habitatOrder`) y filtro (`Todos` / `Activos`) integrados limpiamente en la cabecera del Hub.
+2. **Eliminación definitiva del cartel `"Ruta sin Pokémon exhibidos"`:**
+   - En `HabitatScene.tsx`, eliminar el overlay/cartel central marrón que tapaba el mapa SoulSilver cuando un hábitat está en `0/X`. El mapa debe verse limpio en todo momento; la tarjeta `Ocupación 0 / X` justo debajo ya informa y permite añadir Pokémon.
+3. **Pastilla de dinero (`₽`) táctil → Visitantes (manteniendo 4 botones en cabecera):**
+   - En `SafariHeader.tsx`, convertir el bloque de dinero (`₽`) en un botón táctil accesible que abra `VisitorReportModal` (conservando el puntito verde de novedades cuando haya nuevas visitas sin leer).
+   - Esto libera el hueco del antiguo botón `Ticket` para mantener exactamente **4 botones amplios** del tamaño actual en iOS: **`[Entrenador] [Cría] [PC] [Ajustes]`**.
+4. **Ficha de Entrenador (`TrainerCardModal` estilo HGSS):**
+   - Nuevo icono pixel-art de Entrenador (carita/gorra HGSS en `PixelIcons.tsx`) situado a la izquierda del icono del huevo (`Cría`) en `SafariHeader`.
+   - Al pulsar abre `TrainerCardModal` (`z-[75]` o coherente con el resto de modales) con:
+     - Resumen global del entrenador/Safari (especies descubiertas en SafariDex, capturas/ejemplares, Shinies, Perfectos, hábitats abiertos, medallas totales, etc.).
+     - **Estuche / Medallero de Liga** con todas las regiones y sus 8 medallas + estado del Alto Mando (preparando el terreno para retirar el bloque gigante de medallas de `BattleView` en el Paso 84.0).
+
+### Verificación Obligatoria al Implementar (tras `"procede"`)
+- `npm.cmd run lint` (0 errores / 0 warnings).
+- `npx.cmd vitest run --no-file-parallelism` (todos los tests en verde).
+- `npm.cmd run build` (`tsc -b && vite build` PWA sin errores).
+- Comprobar visualmente en móvil (`375–390 px`) y PC que el Hub `3×6` y la cabecera de 4 botones + `₽` clicable caben sin desbordamiento ni scroll innecesario.

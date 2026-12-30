@@ -579,3 +579,40 @@ export function BackpackIcon({ size = 16, className, style }: PixelIconProps) {
     </svg>
   );
 }
+
+/** Carita/gorra de Entrenador Pokémon pixel-art HGSS para la Ficha de Entrenador */
+export function TrainerIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Contorno gorra y cabeza */}
+      <rect x="4" y="1" width="8" height="1" fill="#101820" />
+      <rect x="3" y="2" width="10" height="1" fill="#101820" />
+      <rect x="2" y="3" width="12" height="3" fill="#101820" />
+      <rect x="3" y="6" width="10" height="5" fill="#101820" />
+      <rect x="4" y="11" width="8" height="1" fill="#101820" />
+      {/* Gorra roja estilo Ethan/HGSS */}
+      <rect x="4" y="2" width="8" height="2" fill="#dc2626" />
+      <rect x="5" y="2" width="5" height="1" fill="#f87171" />
+      {/* Visera y detalle dorado */}
+      <rect x="3" y="4" width="10" height="2" fill="#b91c1c" />
+      <rect x="6" y="4" width="4" height="1" fill="#fde047" />
+      <rect x="11" y="5" width="3" height="1" fill="#101820" />
+      {/* Cara y pelo */}
+      <rect x="4" y="6" width="8" height="5" fill="#f8d4b0" />
+      <rect x="4" y="6" width="1" height="2" fill="#1f2937" />
+      <rect x="11" y="6" width="1" height="2" fill="#1f2937" />
+      {/* Ojos */}
+      <rect x="5" y="7" width="2" height="2" fill="#101820" />
+      <rect x="9" y="7" width="2" height="2" fill="#101820" />
+      <rect x="5" y="7" width="1" height="1" fill="#ffffff" />
+      <rect x="9" y="7" width="1" height="1" fill="#ffffff" />
+      {/* Mejillas / sonrisa */}
+      <rect x="7" y="10" width="2" height="1" fill="#c97a58" />
+      {/* Cuello y chaqueta roja/azul HGSS */}
+      <rect x="3" y="12" width="10" height="3" fill="#101820" />
+      <rect x="4" y="12" width="8" height="2" fill="#dc2626" />
+      <rect x="6" y="12" width="4" height="2" fill="#eef2f6" />
+      <rect x="7" y="13" width="2" height="1" fill="#f59e0b" />
+    </svg>
+  );
+}
