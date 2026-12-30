@@ -523,7 +523,7 @@ export function App() {
           )}
 
           {activeTab === 'world' && (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {activeExpedition === null && (
                 <div
                   role="tablist"

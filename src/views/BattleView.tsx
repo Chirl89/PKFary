@@ -16,6 +16,7 @@ import {
   getPokemonBattleRecoverySecondsRemaining,
   getRegionCurrentChallenge,
   getRegionLeagueProgress,
+  getRegionLockReason,
   isPokemonBattleKo,
   type BattleOutcome,
   type CompleteLeagueBattleResult,
@@ -25,8 +26,13 @@ import type { GameStore } from '../store/gameStore';
 import type { SaveState } from '../types';
 import { formatDuration } from '../utils/formatters';
 import { BattleArenaScene } from '../components/BattleArenaScene';
-import { BattleSwordsIcon, CrownIcon, LockIcon } from '../components/PixelIcons';
+import { RegionEmblemIcon } from '../components/ExpeditionIcons';
+import { CrownIcon } from '../components/PixelIcons';
 import { PokemonSprite } from '../components/PokemonSprite';
+import {
+  RegionSelectorModal,
+  type RegionSelectorItem,
+} from '../components/RegionSelectorModal';
 import { TypeIcon } from '../components/TypeIcon';
 
 interface BattleViewProps {
@@ -40,6 +46,7 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
   const [selectedRegionId, setSelectedRegionId] = useState<RegionId>(
     (activeGauntlet?.regionId as RegionId) ?? 'kanto',
   );
+  const [regionModalOpen, setRegionModalOpen] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
 
   const [activeBattle, setActiveBattle] = useState<{
@@ -78,9 +85,32 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
     [state, effectiveRegionId],
   );
 
+  const regionModalItems: RegionSelectorItem[] = useMemo(
+    () =>
+      REGIONS.map((region) => {
+        const unlocked = isRegionUnlocked(
+          region.id,
+          state.discoveredSpeciesIds,
+          state.leagueProgress,
+        );
+        const prog = getRegionLeagueProgress(state, region.id);
+        return {
+          region,
+          unlocked,
+          progressLabel: `${prog.badgesEarned}/8`,
+          isChampion: prog.championCleared,
+          lockReason: getRegionLockReason(state, region.id),
+        };
+      }),
+    [state],
+  );
+
+  const selectedRegionMeta = getRegionById(effectiveRegionId);
+
   const currentStep =
-    challenge.battles[Math.min(challenge.currentStepIndex, Math.max(0, challenge.battles.length - 1))] ??
-    null;
+    challenge.battles[
+      Math.min(challenge.currentStepIndex, Math.max(0, challenge.battles.length - 1))
+    ] ?? null;
 
   const isLockedByOtherRegion = Boolean(
     activeGauntlet && activeGauntlet.regionId !== effectiveRegionId,
@@ -143,97 +173,59 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
     : null;
 
   return (
-    <section className="space-y-4">
-      {/* Selector de Regiones */}
-      <div className="hgss-window space-y-2.5 p-3 sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <BattleSwordsIcon size={20} />
-            <div>
-              <h2 className="hgss-pixel-shadow text-sm font-extrabold text-white">
-                {regionLeague.leagueName}
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                Combates automáticos a Nv. 50 · Supera el Alto Mando para desbloquear la siguiente región
-              </p>
-            </div>
-          </div>
-          <span className="rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200">
-            Medallas: {regionProgress.badgesEarned}/8
+    <section className="space-y-2.5">
+      {/* Fila superior única: Selector de región compacto */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setRegionModalOpen(true)}
+          className="hgss-plate flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1.5 text-left transition hover:border-amber-400/60 sm:flex-initial sm:min-w-60"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/10"
+              style={{
+                backgroundColor: `${selectedRegionMeta.accentColor}26`,
+              }}
+            >
+              <RegionEmblemIcon regionId={effectiveRegionId} size={18} />
+            </span>
+            <span className="truncate text-xs font-extrabold text-white sm:text-sm">
+              {regionLeague.regionName}
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-bold text-amber-300">
+              <span>{regionProgress.badgesEarned}/8</span>
+              {regionProgress.championCleared && <CrownIcon size={12} />}
+            </span>
           </span>
-        </div>
+          <span className="shrink-0 text-[11px] text-slate-400" aria-hidden="true">
+            ▼
+          </span>
+        </button>
 
-        <div className="flex flex-wrap gap-1.5">
-          {REGIONS.map((region) => {
-            const unlocked = isRegionUnlocked(
-              region.id,
-              state.discoveredSpeciesIds,
-              state.leagueProgress,
-            );
-            const prog = getRegionLeagueProgress(state, region.id);
-            const isSelected = region.id === effectiveRegionId;
-            return (
-              <button
-                key={region.id}
-                type="button"
-                disabled={!unlocked}
-                onClick={() => setSelectedRegionId(region.id)}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded border px-2.5 text-xs font-bold transition ${
-                  isSelected
-                    ? 'border-amber-300 bg-amber-400 text-slate-950'
-                    : unlocked
-                      ? 'border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500'
-                      : 'cursor-not-allowed border-slate-800 bg-slate-950/60 text-slate-500 opacity-60'
-                }`}
-              >
-                {!unlocked && <LockIcon size={12} />}
-                <span>{region.name}</span>
-                {unlocked && prog.championCleared && <CrownIcon size={12} />}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Medallero compacto de la región */}
-        <div className="grid grid-cols-4 gap-1.5 pt-1 sm:grid-cols-8">
-          {regionLeague.gyms.map((gym) => {
-            const earned = regionProgress.badgesEarned >= gym.order;
-            return (
-              <div
-                key={gym.id}
-                title={`Gimnasio ${gym.order}: ${gym.name} · Medalla ${gym.badgeName}`}
-                className={`flex items-center justify-center gap-1 rounded border px-1.5 py-1 text-[10px] font-bold ${
-                  earned
-                    ? 'border-amber-400/70 bg-amber-500/15 text-amber-200'
-                    : 'border-slate-800 bg-slate-950/60 text-slate-500 opacity-60'
-                }`}
-              >
-                <TypeIcon type={gym.specialtyType} size={13} />
-                <span className="truncate">{gym.order}</span>
-              </div>
-            );
-          })}
-        </div>
+        <span className="hgss-hud-strip flex min-h-11 shrink-0 items-center px-3 text-[11px] font-bold text-slate-300">
+          Nv. 50
+        </span>
       </div>
 
-      {/* Banner de reto activo (Alto Mando / Revancha / Gimnasio) */}
+      {/* Banner de reto activo (solo cuando haya uno en curso) */}
       {activeGauntlet && (
-        <div className="hgss-window border-amber-400/80 bg-amber-950/30 p-3">
+        <div className="hgss-window border-amber-400/80 bg-amber-950/30 p-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-extrabold text-amber-200">
                 ⚔️{' '}
                 {activeGauntlet.kind === 'gym'
-                  ? `En curso: Gimnasio de ${activeRegionName}`
+                  ? `Gimnasio de ${activeRegionName}`
                   : activeGauntlet.kind === 'rematch'
-                    ? `Contra la Revancha del Alto Mando de ${activeRegionName}`
-                    : `Contra el Alto Mando de ${activeRegionName}`}
+                    ? `Revancha Alto Mando · ${activeRegionName}`
+                    : `Alto Mando · ${activeRegionName}`}
                 {' · '}Combate {activeGauntlet.stepIndex + 1}
               </p>
-              <p className="mt-0.5 text-[11px] text-amber-100/80">
+              <p className="mt-0.5 text-[10px] text-amber-100/80">
                 {activeGauntlet.kind === 'gym'
-                  ? 'Combates seguidos sin curar. Si abandonas, el gimnasio se reinicia conservando el daño.'
-                  : 'No puedes cambiar miembros ni entrenar (sí puedes reordenar tu equipo en Equipo). Curación al 100 % tras cada victoria.'}
+                  ? 'Sin curar entre combates. Abandonar reinicia el gimnasio conservando el daño.'
+                  : 'Curación al 100 % tras cada victoria. Puedes reordenar en Equipo.'}
               </p>
             </div>
 
@@ -241,25 +233,25 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
               <button
                 type="button"
                 onClick={() => setConfirmAbandon(true)}
-                className="hgss-btn hgss-btn-steel min-h-9 px-3 text-[11px] font-black uppercase"
+                className="hgss-btn hgss-btn-steel min-h-9 px-2.5 text-[10px] font-black uppercase"
               >
-                Abandonar reto
+                Abandonar
               </button>
             ) : (
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleAbandonGauntlet}
-                  className="rounded border border-rose-400 bg-rose-600 px-3 py-1.5 text-[11px] font-black text-white uppercase"
+                  className="rounded border border-rose-400 bg-rose-600 px-2.5 py-1.5 text-[10px] font-black text-white uppercase"
                 >
                   Confirmar
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmAbandon(false)}
-                  className="rounded border border-slate-600 bg-slate-800 px-2.5 py-1.5 text-[11px] font-bold text-slate-200"
+                  className="rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-[10px] font-bold text-slate-200"
                 >
-                  Cancelar
+                  No
                 </button>
               </div>
             )}
@@ -267,33 +259,45 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
         </div>
       )}
 
-      {/* Resumen del Equipo con PS reales y recuperación */}
-      <div className="hgss-plate space-y-2 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-slate-200">
-            Tu Equipo ({usableCount}/{playerTeam.length} listos)
+      {/* Tira horizontal ultra-compacta de Tu Equipo */}
+      <button
+        type="button"
+        onClick={onGoToTeam}
+        className="hgss-plate block w-full space-y-1.5 p-2.5 text-left transition hover:border-emerald-400/50"
+      >
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <span className="font-bold text-slate-200">
+            Tu Equipo{' '}
+            <span className="font-mono text-slate-400">
+              ({usableCount}/{playerTeam.length})
+            </span>
           </span>
-          <button
-            type="button"
-            onClick={onGoToTeam}
-            className="text-[11px] font-bold text-emerald-300 hover:underline"
-          >
+          <span className="font-bold text-emerald-300">
             {activeGauntlet && activeGauntlet.kind !== 'gym'
-              ? 'Reordenar equipo →'
-              : 'Gestionar equipo →'}
-          </button>
+              ? 'Reordenar →'
+              : 'Gestionar →'}
+          </span>
         </div>
 
         {playerTeam.length === 0 ? (
-          <div className="rounded-lg border border-amber-400/40 bg-amber-950/30 p-3 text-xs text-amber-100">
-            <p className="font-bold">Tu Equipo de Combate está vacío.</p>
-            <p className="mt-0.5 text-amber-200/85">
-              Añade entre 1 y 6 Pokémon en la pestaña Equipo para poder combatir.
-            </p>
+          <div className="rounded-lg border border-amber-400/40 bg-amber-950/30 px-2.5 py-1.5 text-[11px] font-semibold text-amber-100">
+            Equipo vacío — pulsa aquí para añadir de 1 a 6 Pokémon.
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-            {playerTeam.map((mon) => {
+          <div className="grid grid-cols-6 gap-1">
+            {Array.from({ length: 6 }).map((_, slotIdx) => {
+              const mon = playerTeam[slotIdx];
+              if (!mon) {
+                return (
+                  <div
+                    key={`empty-slot-${slotIdx}`}
+                    className="flex h-11 items-center justify-center rounded border border-dashed border-slate-800 bg-slate-950/40 text-[10px] text-slate-700"
+                    aria-hidden="true"
+                  >
+                    ·
+                  </div>
+                );
+              }
               const sp = getSpeciesById(mon.speciesId);
               if (!sp) return null;
               const maxHp = getPokemonBattleMaxHp(mon);
@@ -311,64 +315,68 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
               return (
                 <div
                   key={mon.uid}
-                  className={`rounded border px-2 py-1.5 ${
+                  title={
                     isKo
-                      ? 'border-rose-500/40 bg-rose-950/25 opacity-80'
+                      ? `${sp.name} · KO (${formatDuration(remSec)})`
+                      : `${sp.name} · ${curHp}/${maxHp} PS`
+                  }
+                  className={`flex h-11 flex-col items-center justify-between rounded border px-1 py-0.5 ${
+                    isKo
+                      ? 'border-rose-500/45 bg-rose-950/30 opacity-75'
                       : 'border-slate-700/80 bg-slate-900/75'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5">
-                    <PokemonSprite slug={sp.slug} name={sp.name} isShiny={mon.isShiny} size={24} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1 text-[11px]">
-                        <span className="truncate font-bold text-slate-100">{sp.name}</span>
-                        {isKo ? (
-                          <span className="shrink-0 rounded bg-rose-500/25 px-1 font-mono text-[9px] font-black text-rose-200">
-                            KO {formatDuration(remSec)}
-                          </span>
-                        ) : remSec > 0 ? (
-                          <span className="shrink-0 font-mono text-[9px] font-bold text-amber-300">
-                            {curHp}/{maxHp}
-                          </span>
-                        ) : (
-                          <span className="shrink-0 font-mono text-[9px] font-bold text-emerald-300">
-                            {maxHp}/{maxHp}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-xs bg-slate-950">
-                        <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
+                  <div className="relative flex items-center justify-center">
+                    <PokemonSprite
+                      slug={sp.slug}
+                      name={sp.name}
+                      isShiny={mon.isShiny}
+                      size={26}
+                    />
+                    {isKo && (
+                      <span className="absolute -bottom-0.5 rounded bg-rose-600/90 px-1 text-[8px] font-black leading-tight text-white">
+                        KO
+                      </span>
+                    )}
+                  </div>
+                  <div className="h-1 w-full overflow-hidden rounded-xs bg-slate-950">
+                    <div
+                      className={`h-full ${barColor}`}
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-      </div>
+      </button>
 
-      {/* Tarjeta del Reto Actual */}
-      <div className="hgss-plate space-y-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/70 pb-2.5">
-          <div>
+      {/* Tarjeta del Reto Actual (visible directo sin scroll) */}
+      <div className="hgss-plate space-y-2.5 p-3">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-700/70 pb-2">
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               {challenge.specialtyType !== 'Variado' && (
-                <TypeIcon type={challenge.specialtyType} size={16} />
+                <TypeIcon type={challenge.specialtyType} size={15} />
               )}
-              <h3 className="text-sm font-extrabold text-white">{challenge.title}</h3>
+              <h3 className="truncate text-sm font-extrabold text-white">
+                {challenge.title}
+              </h3>
             </div>
-            <p className="text-xs text-slate-400">{challenge.subtitle}</p>
+            <p className="truncate text-[11px] text-slate-400">
+              {challenge.subtitle}
+            </p>
           </div>
           {challenge.battles.length > 1 && (
-            <span className="rounded border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-200">
-              Combate {challenge.currentStepIndex + 1}/{challenge.battles.length}
+            <span className="shrink-0 rounded border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-200">
+              {challenge.currentStepIndex + 1}/{challenge.battles.length}
             </span>
           )}
         </div>
 
         {challenge.kind === 'completed_awaiting_dex' ? (
-          <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/20 p-4 text-center">
+          <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/20 p-3.5 text-center">
             <p className="text-sm font-extrabold text-emerald-200">
               🏆 ¡Eres Campeón de {regionLeague.regionName}!
             </p>
@@ -379,50 +387,43 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
               </strong>
             </p>
             <p className="mt-1 text-[11px] text-slate-400">
-              Cuando alcances el 100 % de la Pokédex de esta región se desbloqueará la{' '}
+              Alcanza el 100 % de la Pokédex regional para desbloquear la{' '}
               <strong className="text-slate-200">Revancha del Alto Mando</strong>.
             </p>
           </div>
         ) : (
           <>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {challenge.battles.map((step, idx) => {
                 const isCurrent = idx === challenge.currentStepIndex;
                 const isCompleted = idx < challenge.currentStepIndex;
                 return (
                   <div
                     key={step.id}
-                    className={`rounded-xl border p-3 transition ${
+                    className={`rounded-xl border px-2.5 py-2 transition ${
                       isCurrent
-                        ? 'border-amber-400/80 bg-slate-900/90 ring-1 ring-amber-400/40'
+                        ? 'border-amber-400/80 bg-slate-900/90 ring-1 ring-amber-400/35'
                         : isCompleted
                           ? 'border-emerald-500/35 bg-emerald-950/20 opacity-75'
                           : 'border-slate-700/70 bg-slate-950/60 opacity-85'
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[10px] font-bold text-slate-400">
-                            #{idx + 1}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="shrink-0 font-mono text-[10px] font-bold text-slate-400">
+                          #{idx + 1}
+                        </span>
+                        <span className="truncate text-xs font-extrabold text-white">
+                          {step.trainerName}
+                        </span>
+                        {step.isBoss && (
+                          <span className="shrink-0 rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                            {challenge.kind === 'gym' ? 'Líder' : 'Campeón'}
                           </span>
-                          <span className="text-xs font-extrabold text-white">
-                            {step.trainerName}
-                          </span>
-                          {step.isBoss && (
-                            <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
-                              {challenge.kind === 'gym' ? 'Líder' : 'Campeón'}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-400">
-                          {step.trainerTitle}
-                          {step.rewardMoney > 0 && ` · +${step.rewardMoney.toLocaleString('es-ES')} ₽`}
-                          {step.rewardPe > 0 && ` · +${step.rewardPe} PE`}
-                        </p>
+                        )}
                       </div>
                       <span
-                        className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                        className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
                           isCompleted
                             ? 'bg-emerald-500/25 text-emerald-200'
                             : isCurrent
@@ -430,26 +431,30 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
                               : 'bg-slate-800 text-slate-400'
                         }`}
                       >
-                        {isCompleted ? 'Vencido ✓' : isCurrent ? 'Siguiente' : 'En espera'}
+                        {isCompleted
+                          ? 'Vencido ✓'
+                          : isCurrent
+                            ? 'Siguiente'
+                            : 'En espera'}
                       </span>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-1.5 flex items-center gap-1 overflow-x-auto">
                       {step.team.map((spec, sIdx) => {
                         const sp = getSpeciesById(spec.speciesId);
                         if (!sp) return null;
                         return (
                           <div
                             key={`${step.id}-${sIdx}-${spec.speciesId}`}
-                            className="flex items-center gap-1 rounded border border-slate-700/70 bg-slate-950/75 px-1.5 py-0.5 text-[10px]"
+                            title={sp.name}
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-700/70 bg-slate-950/80"
                           >
                             <PokemonSprite
                               slug={sp.slug}
                               name={sp.name}
                               isShiny={false}
-                              size={24}
+                              size={28}
                             />
-                            <span className="font-semibold text-slate-200">{sp.name}</span>
                           </div>
                         );
                       })}
@@ -476,6 +481,16 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
           </>
         )}
       </div>
+
+      {regionModalOpen && (
+        <RegionSelectorModal
+          title="Seleccionar Liga Regional"
+          items={regionModalItems}
+          selectedRegionId={effectiveRegionId}
+          onSelect={(regionId) => setSelectedRegionId(regionId)}
+          onClose={() => setRegionModalOpen(false)}
+        />
+      )}
 
       {/* Arena 2D a pantalla completa */}
       {activeBattle && (
