@@ -1,7 +1,7 @@
-# Paso 82.0 — Liga Regional (Gimnasios + Alto Mando), Recuperación por Vida Perdida y Revanchas
+# Paso 82.0 — Liga Regional (Gimnasios + Alto Mando), Recuperación por Vida Perdida y Revanchas *(CONGELADO — Implementado en v0.83.0)*
 
-* **Estado:** Pendiente (listo para `siguiente paso` / planificación detallada antes de `"procede"`)
-* **Rama prevista:** `paso-82` (desde `main` `v0.82.0`)
+* **Estado:** Implementado y fusionado en `main` (`v0.83.0`)
+* **Rama ejecutada:** `paso-82` (eliminada tras merge a `main`)
 * **Nivel de Complejidad:** Alta (persistencia de progreso de Liga por región en `SaveState`, gauntlets de Gimnasios sin curar ni cambiar equipo, rutas de transición, desbloqueo regional por victoria ante Alto Mando + migración segura de partidas existentes, recuperación pasiva offline por vida perdida `10 % = 6 min` / `KO = 60 min`, Revanchas al 100 % Pokédex regional y recompensas `₽`/`PE`)
 * **Modelo de IA Sugerido:** **Claude Opus 5.5 / Claude Sonnet 5.5** (Opus para el motor puro `leagueEngine.ts` + recuperación pasiva determinista y migración segura; Sonnet para la UI HGSS en `BattleView.tsx` y `TeamView.tsx`)
 

@@ -1295,7 +1295,7 @@ export function getGroupBacklogStats(
       untouchableCount += 1;
     } else if (mon.pendingAutoRelease) {
       pendingAutoReleaseCount += 1;
-    } else if (!isEffectiveFinalStage(mon.speciesId, state.discoveredSpeciesIds)) {
+    } else if (!isEffectiveFinalStage(mon.speciesId, state.discoveredSpeciesIds, state.leagueProgress)) {
       waitingEvolutionCount += 1;
     }
   }
@@ -1588,7 +1588,7 @@ export function enforceAutoReleaseForGroup(
   const toDisplace = finalStageOnly
     ? surplus.filter(
         (p) =>
-          isEffectiveFinalStage(p.speciesId, state.discoveredSpeciesIds) ||
+          isEffectiveFinalStage(p.speciesId, state.discoveredSpeciesIds, state.leagueProgress) ||
           forceDisplaceSet.has(p.uid),
       )
     : surplus;

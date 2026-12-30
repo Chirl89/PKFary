@@ -327,6 +327,13 @@ export function addPokemonToBattleTeam(
   state: SaveState,
   pokemonUid: string,
 ): ActionResult<SaveState> {
+  if (state.leagueProgress?.activeGauntlet) {
+    return {
+      ok: false,
+      error: 'No puedes cambiar los miembros del equipo mientras tienes un reto de Liga en curso.',
+    };
+  }
+
   const pokemon = state.pokemon.find((p) => p.uid === pokemonUid);
   if (!pokemon) {
     return { ok: false, error: `Pokémon no encontrado: ${pokemonUid}.` };
@@ -386,6 +393,13 @@ export function removePokemonFromBattleTeam(
   state: SaveState,
   pokemonUid: string,
 ): ActionResult<SaveState> {
+  if (state.leagueProgress?.activeGauntlet) {
+    return {
+      ok: false,
+      error: 'No puedes cambiar los miembros del equipo mientras tienes un reto de Liga en curso.',
+    };
+  }
+
   const currentTeam = getBattleTeamUids(state);
   if (!currentTeam.includes(pokemonUid)) {
     return { ok: false, error: 'Ese Pokémon no está en tu Equipo de Combate.' };
@@ -405,6 +419,13 @@ export function moveBattleTeamMember(
   pokemonUid: string,
   delta: -1 | 1,
 ): ActionResult<SaveState> {
+  if (state.leagueProgress?.activeGauntlet?.kind === 'gym') {
+    return {
+      ok: false,
+      error: 'No puedes reordenar el equipo en medio de un Gimnasio.',
+    };
+  }
+
   const currentTeam = getBattleTeamUids(state);
   const idx = currentTeam.indexOf(pokemonUid);
   if (idx === -1) {
@@ -438,6 +459,13 @@ export function swapBattleTeamMembers(
   firstUid: string,
   secondUid: string,
 ): ActionResult<SaveState> {
+  if (state.leagueProgress?.activeGauntlet?.kind === 'gym') {
+    return {
+      ok: false,
+      error: 'No puedes reordenar el equipo en medio de un Gimnasio.',
+    };
+  }
+
   if (firstUid === secondUid) {
     return { ok: true, state };
   }

@@ -1315,7 +1315,12 @@ export function BreedingZoneDetail({
                   {(upgrade ||
                     exposureWarning ||
                     mon.pendingAutoRelease ||
-                    (!canEnterHabitat && !isEffectiveFinalStage(sp.id, state.discoveredSpeciesIds)) ||
+                    (!canEnterHabitat &&
+                      !isEffectiveFinalStage(
+                        sp.id,
+                        state.discoveredSpeciesIds,
+                        state.leagueProgress,
+                      )) ||
                     queueEvoPreview) && (
                     <div className="flex flex-wrap items-center gap-1 pt-0.5">
                       {exposureWarning && (
@@ -1331,7 +1336,12 @@ export function BreedingZoneDetail({
                           ⏳ Hábitat
                         </span>
                       )}
-                      {!canEnterHabitat && !isEffectiveFinalStage(sp.id, state.discoveredSpeciesIds) && (
+                      {!canEnterHabitat &&
+                        !isEffectiveFinalStage(
+                          sp.id,
+                          state.discoveredSpeciesIds,
+                          state.leagueProgress,
+                        ) && (
                         <span className="rounded bg-indigo-500/20 px-1 py-0.5 text-[8px] text-indigo-200">
                           ⏳ Evo
                         </span>

@@ -131,6 +131,18 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
       ...initial,
       money: 5000,
       discoveredSpeciesIds: kantoIds,
+      leagueProgress: {
+        byRegion: {
+          kanto: {
+            introClearedCount: 2,
+            badgesEarned: 8,
+            routeBattlesCleared: 0,
+            championCleared: true,
+            rematchClears: 0,
+          },
+        },
+        activeGauntlet: null,
+      },
     };
     expect(canStartExpedition(stateReadyForJohto, 'johto-bosque-encinar').ok).toBe(true);
   });

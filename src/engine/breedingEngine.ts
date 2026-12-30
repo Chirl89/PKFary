@@ -19,6 +19,7 @@ import {
   type Egg,
   type HabitatId,
   type Ivs,
+  type LeagueProgressState,
   type NatureId,
   type PokemonInstance,
   type SaveState,
@@ -377,6 +378,7 @@ export function createEggFromParents(
   rng: Rng = defaultRng,
   equippedItemId?: BreedingZoneItemId | null,
   discoveredSpeciesIds?: readonly number[],
+  leagueProgress?: LeagueProgressState,
 ): Egg {
   if (!canPairBreed(parentA, parentB)) {
     throw new Error(
@@ -388,7 +390,9 @@ export function createEggFromParents(
   const speciesB = getSpeciesById(parentB.speciesId)!;
   const nonDittoSpecies = speciesA.isDitto ? speciesB : speciesA;
   const maxRegionOrder =
-    discoveredSpeciesIds !== undefined ? getMaxUnlockedRegionOrder(discoveredSpeciesIds) : 8;
+    discoveredSpeciesIds !== undefined
+      ? getMaxUnlockedRegionOrder(discoveredSpeciesIds, leagueProgress)
+      : 8;
 
   // Resolución de cría cruzada (ej. Nidoking/Nidoqueen, Tauros/Miltank, incluso con Ditto)
   // filtrada por bloqueo regional: si una especie del par pertenece a una región aún bloqueada
@@ -629,6 +633,7 @@ export function processBreedingTick(
           rng,
           equippedSpecialItemId,
           state.discoveredSpeciesIds,
+          state.leagueProgress,
         );
         egg.habitatId = habitatId;
         egg.breedingZoneId = zone.id;

@@ -12,7 +12,7 @@ import {
   getSpeciesEvolutionGuide,
   type ObtainableMissingDexEntry,
 } from '../engine';
-import { POKEMON_TYPES, type PokemonType, type Species } from '../types';
+import { POKEMON_TYPES, type LeagueProgressState, type PokemonType, type Species } from '../types';
 import { formatSpeciesNumber } from '../utils/formatters';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeIcon } from '../components/TypeIcon';
@@ -28,11 +28,13 @@ const PAGE_SIZE = 60;
 interface SafariDexViewProps {
   discoveredSpeciesIds: readonly number[];
   seenSpeciesIds?: readonly number[];
+  leagueProgress?: LeagueProgressState;
 }
 
 export function SafariDexView({
   discoveredSpeciesIds,
   seenSpeciesIds,
+  leagueProgress,
 }: SafariDexViewProps) {
   const [search, setSearch] = useState('');
   const [selectedRegion, setSelectedRegion] = useState<RegionId | 'ALL'>('ALL');
@@ -56,8 +58,8 @@ export function SafariDexView({
   }, [discoveredSpeciesIds, seenSpeciesIds]);
 
   const unlockedRegions = useMemo(
-    () => REGIONS.filter((r) => isRegionUnlocked(r.id, discoveredSpeciesIds)),
-    [discoveredSpeciesIds],
+    () => REGIONS.filter((r) => isRegionUnlocked(r.id, discoveredSpeciesIds, leagueProgress)),
+    [discoveredSpeciesIds, leagueProgress],
   );
 
   const selectedRegionProgress = useMemo(

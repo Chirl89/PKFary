@@ -1059,7 +1059,11 @@ export function processLevelingAndEvolutionTick(
           }
         } else if (
           (afterCheck.location === 'pc' || afterCheck.location === 'evaluation') &&
-          isEffectiveFinalStage(afterCheck.speciesId, nextState.discoveredSpeciesIds)
+          isEffectiveFinalStage(
+            afterCheck.speciesId,
+            nextState.discoveredSpeciesIds,
+            nextState.leagueProgress,
+          )
         ) {
           const groupId = getPokemonGroupId(afterCheck);
           if (getSpeciesBreedingConfig(nextState, groupId).autoRelease) {
@@ -1276,7 +1280,15 @@ export function getFreeItemEvolutionTargets(
     for (const rule of rules) {
       if (seenTargets.has(rule.targetSpeciesId)) continue;
       if (rule.requiredGender && mon.gender !== rule.requiredGender) continue;
-      if (!isSpeciesRegionUnlocked(rule.targetSpeciesId, state.discoveredSpeciesIds)) continue;
+      if (
+        !isSpeciesRegionUnlocked(
+          rule.targetSpeciesId,
+          state.discoveredSpeciesIds,
+          state.leagueProgress,
+        )
+      ) {
+        continue;
+      }
       const evoOpt = sp.evolvesTo.find((e) => e.id === rule.targetSpeciesId);
       if (!evoOpt || mon.level < evoOpt.level) continue;
       const targetSp = getSpeciesById(rule.targetSpeciesId);

@@ -1,15 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { getRegionById, type RegionId } from '../data/regions';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateGeneticScore,
   calculatePokemonBattleStats,
+  getActiveLeagueGauntlet,
   getBattleTeamPokemon,
+  getLeagueTeamLockReason,
+  getPokemonBattleCurrentHp,
+  getPokemonBattleMaxHp,
+  getPokemonBattleRecoverySecondsRemaining,
   getTrainingAttentionCount,
+  isBattleTeamLockedByLeague,
   isPerfectPokemon,
+  isPokemonBattleKo,
   MAX_BATTLE_TEAM_SIZE,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { PokemonInstance, SaveState } from '../types';
+import { formatDuration } from '../utils/formatters';
 import { PokemonDetailModal } from '../components/PokemonDetailModal';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TrainingSection } from '../components/TrainingSection';
@@ -265,9 +274,28 @@ export function TeamView({ state, store }: TeamViewProps) {
   );
 
   const emptySlots = Math.max(0, MAX_BATTLE_TEAM_SIZE - teamMembers.length);
+  const activeGauntlet = getActiveLeagueGauntlet(state);
+  const isTeamLocked = isBattleTeamLockedByLeague(state);
+  const teamLockReason = getLeagueTeamLockReason(state);
+  const activeRegionName = activeGauntlet
+    ? getRegionById(activeGauntlet.regionId as RegionId)?.name ?? activeGauntlet.regionId
+    : null;
 
   return (
     <section className="space-y-4">
+      {activeGauntlet && (
+        <div className="hgss-window border-amber-400/75 bg-amber-950/30 p-3 text-xs text-amber-100">
+          <p className="font-extrabold text-amber-200">
+            ⚔️{' '}
+            {activeGauntlet.kind === 'gym'
+              ? `En medio de un Gimnasio de ${activeRegionName}`
+              : activeGauntlet.kind === 'rematch'
+                ? `Contra la Revancha del Alto Mando de ${activeRegionName}`
+                : `Contra el Alto Mando de ${activeRegionName}`}
+          </p>
+          {teamLockReason && <p className="mt-0.5 text-[11px] text-amber-100/85">{teamLockReason}</p>}
+        </div>
+      )}
       <div
         role="tablist"
         aria-label="Secciones de Equipo"
@@ -328,7 +356,7 @@ export function TeamView({ state, store }: TeamViewProps) {
             </p>
             <button
               type="button"
-              disabled={teamMembers.length >= MAX_BATTLE_TEAM_SIZE}
+              disabled={teamMembers.length >= MAX_BATTLE_TEAM_SIZE || isTeamLocked}
               onClick={() => setPickerMode('multi')}
               className="hgss-btn hgss-btn-safari min-h-10 px-3.5 text-xs font-extrabold disabled:opacity-45"
             >
@@ -431,18 +459,42 @@ export function TeamView({ state, store }: TeamViewProps) {
                     </div>
                   </div>
 
-                  {/* Barra de PS con valor real calculado */}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span className="font-bold text-emerald-300">PS</span>
-                      <span className="font-mono font-semibold text-slate-300">
-                        {stats ? `${stats.hp}/${stats.hp}` : '—'}
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-xs border border-[#0c121d] bg-slate-950">
-                      <div className="h-full w-full bg-emerald-400" />
-                    </div>
-                  </div>
+                  {/* Barra de PS de combate (Nv. 50) con recuperación pasiva / KO */}
+                  {(() => {
+                    const maxHp = getPokemonBattleMaxHp(mon);
+                    const curHp = getPokemonBattleCurrentHp(mon);
+                    const isKo = isPokemonBattleKo(mon);
+                    const remSec = getPokemonBattleRecoverySecondsRemaining(mon);
+                    const pct = Math.round((curHp / Math.max(1, maxHp)) * 100);
+                    const barColor = isKo
+                      ? 'bg-rose-500'
+                      : pct > 50
+                        ? 'bg-emerald-400'
+                        : pct > 20
+                          ? 'bg-amber-400'
+                          : 'bg-rose-500';
+                    return (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1 text-[10px]">
+                          <span className={`font-bold ${isKo ? 'text-rose-300' : 'text-emerald-300'}`}>
+                            {isKo ? 'KO' : 'PS'}
+                          </span>
+                          <span className="truncate font-mono font-semibold text-slate-300">
+                            {isKo
+                              ? `Recupera en ${formatDuration(remSec)}`
+                              : remSec > 0
+                                ? `${curHp}/${maxHp} (${formatDuration(remSec)})`
+                                : stats
+                                  ? `${maxHp}/${maxHp}`
+                                  : '—'}
+                          </span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-xs border border-[#0c121d] bg-slate-950">
+                          <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </article>
               );
             })}
@@ -453,8 +505,9 @@ export function TeamView({ state, store }: TeamViewProps) {
                 <button
                   key={`empty-${slotNum}`}
                   type="button"
+                  disabled={isTeamLocked}
                   onClick={() => setPickerMode('single')}
-                  className="flex min-h-[126px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-700/90 bg-slate-900/40 p-3 text-center transition hover:border-emerald-400/60 hover:bg-slate-900/70 sm:min-h-[138px]"
+                  className="flex min-h-[126px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-700/90 bg-slate-900/40 p-3 text-center transition hover:border-emerald-400/60 hover:bg-slate-900/70 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[138px]"
                 >
                   <span className="font-mono text-[11px] font-bold text-slate-500">
                     Plaza #{slotNum}
@@ -543,17 +596,34 @@ export function TeamView({ state, store }: TeamViewProps) {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[10px]">
-                <span className="font-bold text-emerald-300">PS</span>
-                <span className="font-mono font-semibold text-slate-300">
-                  {stats ? `${stats.hp}/${stats.hp}` : '—'}
-                </span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-xs border border-[#0c121d] bg-slate-950">
-                <div className="h-full w-full bg-emerald-400" />
-              </div>
-            </div>
+            {(() => {
+              const maxHp = getPokemonBattleMaxHp(mon);
+              const curHp = getPokemonBattleCurrentHp(mon);
+              const isKo = isPokemonBattleKo(mon);
+              const pct = Math.round((curHp / Math.max(1, maxHp)) * 100);
+              const barColor = isKo
+                ? 'bg-rose-500'
+                : pct > 50
+                  ? 'bg-emerald-400'
+                  : pct > 20
+                    ? 'bg-amber-400'
+                    : 'bg-rose-500';
+              return (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className={`font-bold ${isKo ? 'text-rose-300' : 'text-emerald-300'}`}>
+                      {isKo ? 'KO' : 'PS'}
+                    </span>
+                    <span className="font-mono font-semibold text-slate-300">
+                      {stats ? `${curHp}/${maxHp}` : '—'}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-xs border border-[#0c121d] bg-slate-950">
+                    <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         );
       })()}
@@ -705,18 +775,46 @@ export function TeamView({ state, store }: TeamViewProps) {
                           </div>
                         </div>
 
-                        {/* Barra de PS con valor real calculado */}
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[10px]">
-                            <span className="font-bold text-emerald-300">PS</span>
-                            <span className="font-mono font-semibold text-slate-300">
-                              {stats ? `${stats.hp}/${stats.hp}` : '—'}
-                            </span>
-                          </div>
-                          <div className="h-2 w-full overflow-hidden rounded-xs border border-[#0c121d] bg-slate-950">
-                            <div className="h-full w-full bg-emerald-400" />
-                          </div>
-                        </div>
+                        {/* Barra de PS real de combate (con estado KO / recuperación) */}
+                        {(() => {
+                          const maxHp = getPokemonBattleMaxHp(mon);
+                          const curHp = getPokemonBattleCurrentHp(mon);
+                          const isKo = isPokemonBattleKo(mon);
+                          const remSec = getPokemonBattleRecoverySecondsRemaining(mon);
+                          const pct = Math.round((curHp / Math.max(1, maxHp)) * 100);
+                          const barColor = isKo
+                            ? 'bg-rose-500'
+                            : pct > 50
+                              ? 'bg-emerald-400'
+                              : pct > 20
+                                ? 'bg-amber-400'
+                                : 'bg-rose-500';
+                          return (
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between gap-1 text-[10px]">
+                                <span
+                                  className={`font-bold ${
+                                    isKo ? 'text-rose-300' : 'text-emerald-300'
+                                  }`}
+                                >
+                                  {isKo ? 'KO' : 'PS'}
+                                </span>
+                                <span className="truncate font-mono font-semibold text-slate-300">
+                                  {isKo
+                                    ? `Recupera en ${formatDuration(remSec)}`
+                                    : remSec > 0
+                                      ? `${curHp}/${maxHp} (${formatDuration(remSec)})`
+                                      : stats
+                                        ? `${maxHp}/${maxHp}`
+                                        : '—'}
+                                </span>
+                              </div>
+                              <div className="h-2 w-full overflow-hidden rounded-xs border border-[#0c121d] bg-slate-950">
+                                <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })()}
 
                         <div className="flex items-center justify-between gap-1 border-t border-slate-800/80 pt-1.5 text-[10px]">
                           <span className="truncate text-slate-400">{getLocationLabel(mon)}</span>

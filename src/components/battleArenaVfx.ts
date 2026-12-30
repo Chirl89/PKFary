@@ -277,6 +277,26 @@ export function updateArenaVfx(
 
     // Partículas convergiendo durante la carga de `beam`
     for (const fighter of [sim.playerActive, sim.enemyActive]) {
+      if (fighter.buffCast) {
+        const pos = project(fighter.along, fighter.across);
+        const pal = TYPE_VFX_PALETTES[fighter.buffCast.move.type] ?? TYPE_VFX_PALETTES.Normal;
+        const ox = (Math.random() - 0.5) * 34;
+        pushParticle(vfx, {
+          x: pos.x + ox,
+          y: pos.y + 10,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -(48 + Math.random() * 42),
+          size: 3 + Math.random() * 2.5,
+          color: Math.random() < 0.45 ? pal.core : pal.mid,
+          age: 0,
+          life: 0.35,
+          drag: 0.96,
+          shape: 'diamond',
+          rotation: 0,
+          spin: 4,
+          additive: true,
+        });
+      }
       if (!fighter.beamTelegraph) continue;
       const pos = project(fighter.along, fighter.across);
       const pal = TYPE_VFX_PALETTES[fighter.beamTelegraph.move.type] ?? TYPE_VFX_PALETTES.Normal;
@@ -400,6 +420,46 @@ export function drawStyledProjectile(
   ctx.arc(0, 0, 14, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+
+  // Proyectil estilizado de debuff/estado (`Malicioso`, `Gruñido`, `Onda Trueno`, etc.)
+  if (proj.isDebuff) {
+    const pulse = 1 + Math.sin(time * 22) * 0.14;
+    // Estela de ondas en espiral
+    ctx.strokeStyle = pal.main;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let i = 0; i <= 10; i += 1) {
+      const x = -i * 2.4;
+      const y = Math.sin(time * 26 + i * 0.9) * (3 + i * 0.35);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Doble anillo giratorio con núcleo contrastado
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#3b0764';
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = pal.core;
+    ctx.beginPath();
+    ctx.moveTo(5, 0);
+    ctx.lineTo(0, -4.5);
+    ctx.lineTo(-5, 0);
+    ctx.lineTo(0, 4.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+    return;
+  }
 
   if (type === 'Fuego' || type === 'Dragón') {
     // Cometa de fuego/dragón con cola flameante y núcleo blanco
@@ -649,25 +709,126 @@ export function drawStyledEffect(
     ctx.stroke();
     ctx.restore();
   } else if (fx.kind === 'dash_slash') {
-    // Corte luminoso en media luna sobre el punto de impacto
+    const style = fx.meleeStyle ?? 'impact';
     const ang = Math.atan2(to.y - from.y, to.x - from.x);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.translate(to.x, to.y);
     ctx.rotate(ang);
-    ctx.strokeStyle = pal.main;
-    ctx.lineWidth = 10 * (1 - t * 0.5);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(-6, 0, 22, -Math.PI * 0.45, Math.PI * 0.45);
-    ctx.stroke();
 
-    ctx.strokeStyle = pal.core;
-    ctx.lineWidth = 4 * (1 - t * 0.5);
+    if (style === 'slash') {
+      // 3 zarpazos luminosos paralelos + corte cruzado
+      ctx.lineCap = 'round';
+      for (const offset of [-10, 0, 10]) {
+        ctx.strokeStyle = pal.main;
+        ctx.lineWidth = 6 * (1 - t * 0.45);
+        ctx.beginPath();
+        ctx.moveTo(-18, offset - 12);
+        ctx.lineTo(18, offset + 12);
+        ctx.stroke();
+
+        ctx.strokeStyle = pal.core;
+        ctx.lineWidth = 2.2 * (1 - t * 0.45);
+        ctx.beginPath();
+        ctx.moveTo(-15, offset - 10);
+        ctx.lineTo(15, offset + 10);
+        ctx.stroke();
+      }
+    } else if (style === 'bite') {
+      // Mandíbulas energéticas superior e inferior cerrándose al centro
+      const gap = Math.max(2, (1 - t) * 18);
+      ctx.fillStyle = pal.main;
+      ctx.strokeStyle = pal.core;
+      ctx.lineWidth = 1.8;
+      for (const sign of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(-16, sign * (gap + 11));
+        ctx.lineTo(-9, sign * gap);
+        ctx.lineTo(-3, sign * (gap + 9));
+        ctx.lineTo(3, sign * gap);
+        ctx.lineTo(9, sign * (gap + 9));
+        ctx.lineTo(16, sign * gap);
+        ctx.lineTo(16, sign * (gap + 13));
+        ctx.lineTo(-16, sign * (gap + 13));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (style === 'flurry') {
+      // Ráfaga de 3 destellos rápidos en abanico
+      for (const [ox, oy, a] of [
+        [-10, -10, -0.35],
+        [4, 0, 0],
+        [-8, 11, 0.35],
+      ] as const) {
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(a);
+        ctx.fillStyle = pal.main;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14 * (1 - t * 0.35), 4.5 * (1 - t * 0.4), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = pal.core;
+        ctx.beginPath();
+        ctx.ellipse(2, 0, 8 * (1 - t * 0.35), 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else {
+      // impact: onda de choque concéntrica + núcleo radial fuerte
+      const ringR = 10 + t * 24;
+      ctx.strokeStyle = pal.main;
+      ctx.lineWidth = 8 * (1 - t * 0.5);
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = pal.core;
+      ctx.lineWidth = 3 * (1 - t * 0.5);
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(4, ringR - 6), 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let i = 0; i < 6; i += 1) {
+        const ra = (i * Math.PI) / 3 + t * 0.6;
+        ctx.strokeStyle = pal.core;
+        ctx.lineWidth = 2.5 * (1 - t * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ra) * 6, Math.sin(ra) * 6);
+        ctx.lineTo(Math.cos(ra) * (ringR + 8), Math.sin(ra) * (ringR + 8));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  } else if (fx.kind === 'buff') {
+    // Aura ascendente de potenciación
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rise = t * 26;
+    ctx.strokeStyle = pal.mid;
+    ctx.lineWidth = 3 * (1 - t * 0.5);
     ctx.beginPath();
-    ctx.arc(-4, 0, 22, -Math.PI * 0.38, Math.PI * 0.38);
+    ctx.ellipse(from.x, from.y + 8 - rise, 22, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = pal.core;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(from.x, from.y + 2 - rise * 1.2, 16, 6, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
+  } else if (fx.kind === 'debuff') {
+    // Anillos descendentes morados al impactar un debuff
+    const drop = t * 22;
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 3.5 * (1 - t * 0.45);
+    ctx.beginPath();
+    ctx.ellipse(from.x, from.y - 16 + drop, 22, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(from.x, from.y - 10 + drop * 1.15, 15, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
   } else if (fx.kind === 'hit') {
     // Starburst + anillo de impacto aditivo
     const r = 8 + t * fx.radius;

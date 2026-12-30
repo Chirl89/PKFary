@@ -2086,7 +2086,11 @@ export function enforceAutoReleaseForBreedingZone(
       continue;
     }
     if (!forceDisplaceSet.has(mon.uid)) {
-      const effectivelyFinal = isEffectiveFinalStage(mon.speciesId, state.discoveredSpeciesIds);
+      const effectivelyFinal = isEffectiveFinalStage(
+        mon.speciesId,
+        state.discoveredSpeciesIds,
+        state.leagueProgress,
+      );
       if (!isSpeciesCompatibleWithHabitat(mon.speciesId, habitatId) && !effectivelyFinal) {
         continue;
       }

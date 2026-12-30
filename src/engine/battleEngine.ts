@@ -99,6 +99,38 @@ export interface BattleTeamMember {
   hitFlashTimer: number;
 }
 
+/** Duración de carga previa para movimientos de 2 turnos (Rayo Solar, Ataque Aéreo, Geocontrol...). */
+export const BATTLE_CHARGE_MOVE_SECONDS = 1.35;
+
+/** Duración de inmovilidad tras lanzar movimientos de recarga (Hiperrayo, Gigaimpacto, Anillo Ígneo...). */
+export const BATTLE_RECHARGE_MOVE_SECONDS = 1.85;
+
+const CHARGE_MOVE_SLUGS = new Set<string>([
+  'solar-beam',
+  'solar-blade',
+  'sky-attack',
+  'skull-bash',
+  'razor-wind',
+  'freeze-shock',
+  'ice-burn',
+  'meteor-beam',
+  'electro-shot',
+  'geomancy',
+]);
+
+const RECHARGE_MOVE_SLUGS = new Set<string>([
+  'hyper-beam',
+  'giga-impact',
+  'frenzy-plant',
+  'blast-burn',
+  'hydro-cannon',
+  'rock-wrecker',
+  'roar-of-time',
+  'prismatic-laser',
+  'eternabeam',
+  'meteor-assault',
+]);
+
 export interface BattleDashState {
   move: MoveDefinition;
   moveIndex: number;
@@ -106,6 +138,8 @@ export interface BattleDashState {
   targetAcross: number;
   elapsed: number;
   duration: number;
+  /** Opcional: segundos previos inmóvil acumulando energía (p. ej. Cuchilla Solar / Ataque Aéreo). */
+  chargeDuration?: number;
   hitApplied: boolean;
 }
 
@@ -146,6 +180,13 @@ export interface BattleCastBanner {
   duration: number;
 }
 
+export interface BattleBuffCast {
+  move: MoveDefinition;
+  moveIndex: number;
+  elapsed: number;
+  duration: number;
+}
+
 export interface BattleFighterRuntime {
   side: BattleSide;
   memberIndex: number;
@@ -160,10 +201,16 @@ export interface BattleFighterRuntime {
   dash: BattleDashState | null;
   beamTelegraph: BattleBeamTelegraph | null;
   pulseTelegraph: BattlePulseTelegraph | null;
+  buffCast: BattleBuffCast | null;
+  /** Tiempo restante inmóvil tras usar un movimiento de recarga (Hiperrayo, Gigaimpacto...). */
+  rechargeTimer: number;
   switchAnim: BattleSwitchAnim | null;
   castBanner: BattleCastBanner | null;
   strafeDir: number;
   strafeTimer: number;
+  evadeTimer: number;
+  evadeAlong: number;
+  evadeAcross: number;
   stepPhase: number;
   switchCooldown: number;
   switchedAgainstEnemyUid: string | null;
@@ -181,7 +228,11 @@ export interface BattleProjectile {
   radius: number;
   age: number;
   maxLife: number;
+  /** `true` para proyectiles de estado/debuff (`Malicioso`, `Gruñido`, `Onda Trueno`, etc.). */
+  isDebuff?: boolean;
 }
+
+export type MeleeVisualStyle = 'slash' | 'bite' | 'impact' | 'flurry';
 
 export type BattleVisualEffectKind =
   | 'beam'
@@ -205,6 +256,7 @@ export interface BattleVisualEffect {
   radius: number;
   age: number;
   duration: number;
+  meleeStyle?: MeleeVisualStyle;
 }
 
 export interface BattleFloatingText {
@@ -445,10 +497,15 @@ function createFighterRuntime(
     dash: null,
     beamTelegraph: null,
     pulseTelegraph: null,
+    buffCast: null,
+    rechargeTimer: 0,
     switchAnim: null,
     castBanner: null,
     strafeDir: isPlayer ? 1 : -1,
     strafeTimer: 1.5,
+    evadeTimer: 0,
+    evadeAlong: 0,
+    evadeAcross: 0,
     stepPhase: 0,
     switchCooldown: 5,
     switchedAgainstEnemyUid: null,
@@ -492,6 +549,51 @@ function pushFloatingText(
   if (state.floatingTexts.length > 28) {
     state.floatingTexts.shift();
   }
+}
+
+function resolveMeleeVisualStyle(move: MoveDefinition): MeleeVisualStyle {
+  const s = move.slug;
+  if (
+    s.includes('bite') ||
+    s.includes('crunch') ||
+    s.includes('fang') ||
+    s.includes('jaw') ||
+    s.includes('chomp') ||
+    s.includes('leech')
+  ) {
+    return 'bite';
+  }
+  if (
+    s.includes('slash') ||
+    s.includes('claw') ||
+    s.includes('scratch') ||
+    s.includes('cut') ||
+    s.includes('blade') ||
+    s.includes('razor') ||
+    s.includes('scythe') ||
+    s.includes('chop') ||
+    s.includes('cutter') ||
+    s.includes('leaf') ||
+    s.includes('horn')
+  ) {
+    return 'slash';
+  }
+  if (
+    (move.hits && move.hits[1] > 1) ||
+    move.priority > 0 ||
+    s.includes('fury') ||
+    s.includes('quick') ||
+    s.includes('double') ||
+    s.includes('triple') ||
+    s.includes('rapid') ||
+    s.includes('mach') ||
+    s.includes('bullet') ||
+    s.includes('aqua-jet') ||
+    s.includes('extreme')
+  ) {
+    return 'flurry';
+  }
+  return 'impact';
 }
 
 function pushEffect(
@@ -633,6 +735,181 @@ function isImmuneToStatus(target: BattleTeamMember, ailment: PersistentBattleSta
   return false;
 }
 
+interface ResolvedStatusSpec {
+  role: 'heal' | 'buff_self' | 'debuff_target' | 'noop';
+  changes: ReadonlyArray<{ stat: StatStageKey; change: number; target: 'self' | 'opponent' }>;
+  resetsAllStages?: boolean;
+}
+
+const MULTI_STAT_STATUS_MOVES: Readonly<Record<string, ResolvedStatusSpec>> = {
+  'dragon-dance': {
+    role: 'buff_self',
+    changes: [
+      { stat: 'atk', change: 1, target: 'self' },
+      { stat: 'spe', change: 1, target: 'self' },
+    ],
+  },
+  'calm-mind': {
+    role: 'buff_self',
+    changes: [
+      { stat: 'spa', change: 1, target: 'self' },
+      { stat: 'spd', change: 1, target: 'self' },
+    ],
+  },
+  'bulk-up': {
+    role: 'buff_self',
+    changes: [
+      { stat: 'atk', change: 1, target: 'self' },
+      { stat: 'def', change: 1, target: 'self' },
+    ],
+  },
+  'quiver-dance': {
+    role: 'buff_self',
+    changes: [
+      { stat: 'spa', change: 1, target: 'self' },
+      { stat: 'spd', change: 1, target: 'self' },
+      { stat: 'spe', change: 1, target: 'self' },
+    ],
+  },
+  coil: {
+    role: 'buff_self',
+    changes: [
+      { stat: 'atk', change: 1, target: 'self' },
+      { stat: 'def', change: 1, target: 'self' },
+    ],
+  },
+  'cosmic-power': {
+    role: 'buff_self',
+    changes: [
+      { stat: 'def', change: 1, target: 'self' },
+      { stat: 'spd', change: 1, target: 'self' },
+    ],
+  },
+  'work-up': {
+    role: 'buff_self',
+    changes: [
+      { stat: 'atk', change: 1, target: 'self' },
+      { stat: 'spa', change: 1, target: 'self' },
+    ],
+  },
+  growth: {
+    role: 'buff_self',
+    changes: [
+      { stat: 'atk', change: 1, target: 'self' },
+      { stat: 'spa', change: 1, target: 'self' },
+    ],
+  },
+  'shell-smash': {
+    role: 'buff_self',
+    changes: [
+      { stat: 'atk', change: 2, target: 'self' },
+      { stat: 'spa', change: 2, target: 'self' },
+      { stat: 'spe', change: 2, target: 'self' },
+      { stat: 'def', change: -1, target: 'self' },
+      { stat: 'spd', change: -1, target: 'self' },
+    ],
+  },
+  curse: {
+    role: 'buff_self',
+    changes: [
+      { stat: 'atk', change: 1, target: 'self' },
+      { stat: 'def', change: 1, target: 'self' },
+      { stat: 'spe', change: -1, target: 'self' },
+    ],
+  },
+  'shift-gear': {
+    role: 'buff_self',
+    changes: [
+      { stat: 'atk', change: 1, target: 'self' },
+      { stat: 'spe', change: 2, target: 'self' },
+    ],
+  },
+  'victory-dance': {
+    role: 'buff_self',
+    changes: [
+      { stat: 'atk', change: 1, target: 'self' },
+      { stat: 'def', change: 1, target: 'self' },
+      { stat: 'spe', change: 1, target: 'self' },
+    ],
+  },
+  geomancy: {
+    role: 'buff_self',
+    changes: [
+      { stat: 'spa', change: 2, target: 'self' },
+      { stat: 'spd', change: 2, target: 'self' },
+      { stat: 'spe', change: 2, target: 'self' },
+    ],
+  },
+  reflect: {
+    role: 'buff_self',
+    changes: [{ stat: 'def', change: 2, target: 'self' }],
+  },
+  'light-screen': {
+    role: 'buff_self',
+    changes: [{ stat: 'spd', change: 2, target: 'self' }],
+  },
+  'aurora-veil': {
+    role: 'buff_self',
+    changes: [
+      { stat: 'def', change: 1, target: 'self' },
+      { stat: 'spd', change: 1, target: 'self' },
+    ],
+  },
+  tickle: {
+    role: 'debuff_target',
+    changes: [
+      { stat: 'atk', change: -1, target: 'opponent' },
+      { stat: 'def', change: -1, target: 'opponent' },
+    ],
+  },
+  'noble-roar': {
+    role: 'debuff_target',
+    changes: [
+      { stat: 'atk', change: -1, target: 'opponent' },
+      { stat: 'spa', change: -1, target: 'opponent' },
+    ],
+  },
+  'tearful-look': {
+    role: 'debuff_target',
+    changes: [
+      { stat: 'atk', change: -1, target: 'opponent' },
+      { stat: 'spa', change: -1, target: 'opponent' },
+    ],
+  },
+  haze: {
+    role: 'buff_self',
+    changes: [],
+    resetsAllStages: true,
+  },
+};
+
+function resolveEffectiveStatusSpec(move: MoveDefinition): ResolvedStatusSpec {
+  if (move.healPercent && move.healPercent > 0) {
+    return { role: 'heal', changes: [] };
+  }
+  const custom = MULTI_STAT_STATUS_MOVES[move.slug];
+  if (custom) {
+    return custom;
+  }
+  if (move.statChange) {
+    const sc = move.statChange;
+    if (sc.target === 'opponent' || sc.change < 0) {
+      return {
+        role: 'debuff_target',
+        changes: [{ stat: sc.stat, change: sc.change, target: 'opponent' }],
+      };
+    }
+    return {
+      role: 'buff_self',
+      changes: [{ stat: sc.stat, change: sc.change, target: 'self' }],
+    };
+  }
+  if (move.ailment) {
+    return { role: 'debuff_target', changes: [] };
+  }
+  return { role: 'noop', changes: [] };
+}
+
 function scoreCandidateMove(
   attacker: BattleTeamMember,
   defender: BattleTeamMember,
@@ -640,29 +917,36 @@ function scoreCandidateMove(
   distance: number,
 ): number {
   if (move.category === 'status') {
-    if (move.archetype2D === 'heal') {
+    const spec = resolveEffectiveStatusSpec(move);
+    if (spec.role === 'noop') return -100;
+    if (spec.role === 'heal') {
       if (attacker.healUses >= BATTLE_MAX_HEAL_USES) return -100;
       const hpRatio = attacker.currentHp / attacker.maxHp;
       return hpRatio < 0.48 ? 115 : -50;
     }
-    if (move.archetype2D === 'buff_self') {
-      const stat = move.statChange?.stat ?? 'atk';
-      if (attacker.statStages[stat] >= BATTLE_BUFF_MAX_STAGE_PER_STAT) return -50;
+    if (spec.role === 'buff_self') {
+      if (spec.resetsAllStages) {
+        const oppHasBuffs = Object.values(defender.statStages).some((v) => v > 0);
+        return oppHasBuffs ? 58 : -60;
+      }
+      const primaryBoost = spec.changes.find((c) => c.target === 'self' && c.change > 0);
+      if (!primaryBoost) return -100;
+      if (attacker.statStages[primaryBoost.stat] >= BATTLE_BUFF_MAX_STAGE_PER_STAT) return -50;
       return attacker.currentHp / attacker.maxHp > 0.55 ? 64 : 10;
     }
-    if (move.archetype2D === 'debuff_target') {
+    if (spec.role === 'debuff_target') {
       if (move.ailment && !defender.status && isPersistentAilment(move.ailment)) {
         if (!isImmuneToStatus(defender, move.ailment)) {
           return 72;
         }
       }
-      const stat = move.statChange?.stat;
-      if (stat && defender.statStages[stat] > -2) {
+      const primaryDrop = spec.changes.find((c) => c.target === 'opponent' && c.change < 0);
+      if (primaryDrop && defender.statStages[primaryDrop.stat] > -2) {
         return 38;
       }
       return -30;
     }
-    return 10;
+    return -100;
   }
 
   const eff = getTypeEffectiveness(move.type, defender.types);
@@ -716,9 +1000,9 @@ function selectReadyMoveForFighter(
     // Respetar el cooldown individual del movimiento
     if ((attacker.moveCooldowns[i] ?? 0) > 0) continue;
 
-    // Para melee_dash o aoe_pulse demasiado lejos, esperar acercarse un poco
-    if (move.archetype2D === 'aoe_pulse' && distance > 155) continue;
-    if (move.archetype2D === 'melee_dash' && distance > 240) continue;
+    // Para melee_dash o aoe_pulse demasiado lejos, esperar acercarse a rango real de contacto
+    if (move.archetype2D === 'aoe_pulse' && distance > 145) continue;
+    if (move.archetype2D === 'melee_dash' && distance > 148) continue;
 
     const jitter = 0.92 + rng.next() * 0.16;
     const score = baseScore * jitter;
@@ -1041,10 +1325,21 @@ function executeStatusMove(
     return;
   }
 
-  if (move.archetype2D === 'buff_self') {
-    const stat = move.statChange?.stat ?? 'atk';
-    const delta = move.statChange?.change ?? 1;
-    applyStatChange(state, attacker, attackerFighter, stat, Math.max(1, delta));
+  const spec = resolveEffectiveStatusSpec(move);
+  if (spec.role === 'buff_self') {
+    if (spec.resetsAllStages) {
+      for (const k of ['atk', 'def', 'spa', 'spd', 'spe'] as const) {
+        attacker.statStages[k] = 0;
+        defender.statStages[k] = 0;
+      }
+      pushFloatingText(state, attackerFighter.along, attackerFighter.across - 20, 'Stats reiniciados', '#cbd5e1');
+    } else {
+      for (const ch of spec.changes) {
+        const scTarget = ch.target === 'self' ? attacker : defender;
+        const scFighter = ch.target === 'self' ? attackerFighter : defenderFighter;
+        applyStatChange(state, scTarget, scFighter, ch.stat, ch.change);
+      }
+    }
     pushEffect(state, {
       kind: 'buff',
       type: move.type,
@@ -1055,7 +1350,7 @@ function executeStatusMove(
       radius: 30,
       duration: 0.55,
     });
-    pushLog(state, `${attacker.speciesName} usó ${move.name} para potenciarse.`, attackerSide);
+    pushLog(state, `${attacker.speciesName} usó ${move.name}.`, attackerSide);
     return;
   }
 
@@ -1079,10 +1374,10 @@ function executeStatusMove(
   if (move.ailment) {
     applyStatusAilment(state, defender, defenderFighter, move.ailment, rng);
   }
-  if (move.statChange) {
-    const scTarget = move.statChange.target === 'self' ? attacker : defender;
-    const scFighter = move.statChange.target === 'self' ? attackerFighter : defenderFighter;
-    applyStatChange(state, scTarget, scFighter, move.statChange.stat, move.statChange.change);
+  for (const ch of spec.changes) {
+    const scTarget = ch.target === 'self' ? attacker : defender;
+    const scFighter = ch.target === 'self' ? attackerFighter : defenderFighter;
+    applyStatChange(state, scTarget, scFighter, ch.stat, ch.change);
   }
   pushLog(state, `${attacker.speciesName} usó ${move.name} sobre ${defender.speciesName}.`, attackerSide);
 }
@@ -1143,6 +1438,8 @@ function beginSwitchAnimation(
   fighter.dash = null;
   fighter.beamTelegraph = null;
   fighter.pulseTelegraph = null;
+  fighter.buffCast = null;
+  fighter.rechargeTimer = 0;
   fighter.vx = 0;
   fighter.vy = 0;
   fighter.switchAnim = {
@@ -1216,6 +1513,8 @@ function handlePokemonFainted(
   fighter.dash = null;
   fighter.beamTelegraph = null;
   fighter.pulseTelegraph = null;
+  fighter.buffCast = null;
+  fighter.rechargeTimer = 0;
   if (killer && killer !== mon) {
     killer.kos += 1;
   }
@@ -1395,12 +1694,53 @@ function launchMove(
   };
 
   const archetype: MoveArchetype2D = move.archetype2D;
-  if (archetype === 'heal' || archetype === 'buff_self' || archetype === 'debuff_target') {
-    executeStatusMove(state, side, mon, fighter, oppMon, oppFighter, move, rng);
+  if (move.category === 'status') {
+    const statusSpec = resolveEffectiveStatusSpec(move);
+    if (statusSpec.role === 'heal') {
+      executeStatusMove(state, side, mon, fighter, oppMon, oppFighter, move, rng);
+      return;
+    }
+    if (statusSpec.role === 'buff_self') {
+      // El buff inmoviliza brevemente al lanzador mientras concentra energía (riesgo táctico real)
+      const isChargeMove = CHARGE_MOVE_SLUGS.has(move.slug);
+      fighter.buffCast = {
+        move,
+        moveIndex,
+        elapsed: 0,
+        duration: isChargeMove ? BATTLE_CHARGE_MOVE_SECONDS : 0.65,
+      };
+      if (isChargeMove) {
+        pushFloatingText(state, fighter.along, fighter.across - 24, '¡Cargando!', '#fef08a');
+      }
+      return;
+    }
+    if (statusSpec.role === 'debuff_target') {
+      // Los debuffs viajan como proyectil estilizado esquivable hacia el rival
+      const dx = oppFighter.along - fighter.along;
+      const dy = oppFighter.across - fighter.across;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      const projSpeed = 185;
+      state.projectiles.push({
+        id: state.nextEntityId++,
+        side,
+        attackerMemberIndex: fighter.memberIndex,
+        move,
+        along: fighter.along + (dx / dist) * (fighter.radius + 8),
+        across: fighter.across + (dy / dist) * (fighter.radius + 8),
+        vx: (dx / dist) * projSpeed,
+        vy: (dy / dist) * projSpeed,
+        radius: 11,
+        age: 0,
+        maxLife: 3.0,
+        isDebuff: true,
+      });
+      return;
+    }
     return;
   }
 
   if (archetype === 'melee_dash') {
+    const isChargeMove = CHARGE_MOVE_SLUGS.has(move.slug);
     fighter.dash = {
       move,
       moveIndex,
@@ -1408,20 +1748,28 @@ function launchMove(
       targetAcross: oppFighter.across,
       elapsed: 0,
       duration: 0.48,
+      ...(isChargeMove ? { chargeDuration: BATTLE_CHARGE_MOVE_SECONDS } : {}),
       hitApplied: false,
     };
+    if (isChargeMove) {
+      pushFloatingText(state, fighter.along, fighter.across - 24, '¡Cargando!', '#fef08a');
+    }
     return;
   }
 
   if (archetype === 'beam') {
+    const isChargeMove = CHARGE_MOVE_SLUGS.has(move.slug);
     fighter.beamTelegraph = {
       move,
       moveIndex,
       targetAlong: oppFighter.along,
       targetAcross: oppFighter.across,
       elapsed: 0,
-      duration: 0.34,
+      duration: isChargeMove ? BATTLE_CHARGE_MOVE_SECONDS : 0.34,
     };
+    if (isChargeMove) {
+      pushFloatingText(state, fighter.along, fighter.across - 24, '¡Cargando energía!', '#fef08a');
+    }
     return;
   }
 
@@ -1454,6 +1802,10 @@ function launchMove(
     age: 0,
     maxLife: 3.4,
   });
+  if (RECHARGE_MOVE_SLUGS.has(move.slug)) {
+    fighter.rechargeTimer = BATTLE_RECHARGE_MOVE_SECONDS;
+    pushFloatingText(state, fighter.along, fighter.across - 24, '¡Recargando!', '#94a3b8');
+  }
 }
 
 /**
@@ -1466,9 +1818,6 @@ function computeActiveEvadeVector(
   fighter: BattleFighterRuntime,
   oppFighter: BattleFighterRuntime,
 ): { along: number; across: number } | null {
-  const centerAlong = BATTLE_ARENA_ALONG / 2;
-  const centerAcross = BATTLE_ARENA_ACROSS / 2;
-
   // 1) Telegráfico de rayo rival apuntando cerca de nosotros
   if (oppFighter.beamTelegraph) {
     const bdx = oppFighter.beamTelegraph.targetAlong - oppFighter.along;
@@ -1480,22 +1829,28 @@ function computeActiveEvadeVector(
     const ry = fighter.across - oppFighter.across;
     const perp = rx * -uy + ry * ux;
     if (Math.abs(perp) < fighter.radius + 36) {
-      // Elegir la perpendicular que lleve hacia el centro o en dirección de `perp`
       const cand1A = -uy;
       const cand1C = ux;
       const cand2A = uy;
       const cand2C = -ux;
-      const d1 = Math.hypot(
-        fighter.along + cand1A * 30 - centerAlong,
-        fighter.across + cand1C * 30 - centerAcross,
-      );
-      const d2 = Math.hypot(
-        fighter.along + cand2A * 30 - centerAlong,
-        fighter.across + cand2C * 30 - centerAcross,
-      );
-      return d1 <= d2
-        ? { along: cand1A * 1.4, across: cand1C * 1.4 }
-        : { along: cand2A * 1.4, across: cand2C * 1.4 };
+      // Elegir la dirección que ya nos aleja del rayo (sin oscilar al cruzar el centro)
+      const inBounds = (ca: number, cc: number) => {
+        const na = fighter.along + ca * 52;
+        const nc = fighter.across + cc * 52;
+        return (
+          na >= ARENA_MARGIN_ALONG + 8 &&
+          na <= BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG - 8 &&
+          nc >= ARENA_MARGIN_ACROSS + 8 &&
+          nc <= BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS - 8
+        );
+      };
+      const ok1 = inBounds(cand1A, cand1C);
+      const ok2 = inBounds(cand2A, cand2C);
+      const preferCand1 = Math.abs(perp) >= 3 ? perp >= 0 : fighter.strafeDir >= 0;
+      const useCand1 = preferCand1 ? ok1 || !ok2 : !ok2 && ok1;
+      return useCand1
+        ? { along: cand1A * 1.45, across: cand1C * 1.45 }
+        : { along: cand2A * 1.45, across: cand2C * 1.45 };
     }
   }
 
@@ -1524,31 +1879,32 @@ function computeActiveEvadeVector(
     const pSpeed = Math.max(1, Math.hypot(mostUrgent.proj.vx, mostUrgent.proj.vy));
     const ux = mostUrgent.proj.vx / pSpeed;
     const uy = mostUrgent.proj.vy / pSpeed;
+    // cand1 apunta en el sentido +perp; cand2 en el sentido -perp
     const cand1A = -uy;
     const cand1C = ux;
     const cand2A = uy;
     const cand2C = -ux;
 
-    // Puntuar ambas salidas perpendiculares: preferir la que nos aleja del borde y sigue el lado ya ganado
-    const scoreSide = (ca: number, cc: number) => {
-      const nextA = fighter.along + ca * 44;
-      const nextC = fighter.across + cc * 44;
-      const outPenalty =
-        nextA < ARENA_MARGIN_ALONG + 10 ||
-        nextA > BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG - 10 ||
-        nextC < ARENA_MARGIN_ACROSS + 10 ||
-        nextC > BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS - 10
-          ? -100
-          : 0;
-      const distCenter = Math.hypot(nextA - centerAlong, nextC - centerAcross);
-      return outPenalty - distCenter * 0.25;
+    const inBounds = (ca: number, cc: number) => {
+      const nextA = fighter.along + ca * 52;
+      const nextC = fighter.across + cc * 52;
+      return (
+        nextA >= ARENA_MARGIN_ALONG + 8 &&
+        nextA <= BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG - 8 &&
+        nextC >= ARENA_MARGIN_ACROSS + 8 &&
+        nextC <= BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS - 8
+      );
     };
 
-    const s1 = scoreSide(cand1A, cand1C);
-    const s2 = scoreSide(cand2A, cand2C);
-    return s1 >= s2
-      ? { along: cand1A * 1.45, across: cand1C * 1.45 }
-      : { along: cand2A * 1.45, across: cand2C * 1.45 };
+    const ok1 = inBounds(cand1A, cand1C);
+    const ok2 = inBounds(cand2A, cand2C);
+    // Seguir el lado ya ganado (`perp`) o el `strafeDir` estable (jamás oscilar por `distCenter`)
+    const preferCand1 =
+      Math.abs(mostUrgent.perp) >= 3 ? mostUrgent.perp >= 0 : fighter.strafeDir >= 0;
+    const useCand1 = preferCand1 ? ok1 || !ok2 : !ok2 && ok1;
+    return useCand1
+      ? { along: cand1A * 1.5, across: cand1C * 1.5 }
+      : { along: cand2A * 1.5, across: cand2C * 1.5 };
   }
 
   return null;
@@ -1626,10 +1982,26 @@ function updateFighterMovementAndActions(
     return;
   }
 
+  // 0b) Recarga obligatoria tras ataques pesados (Hiperrayo, Gigaimpacto, Anillo Ígneo...)
+  if (fighter.rechargeTimer > 0) {
+    fighter.rechargeTimer = Math.max(0, fighter.rechargeTimer - dt);
+    fighter.vx = 0;
+    fighter.vy = 0;
+    return;
+  }
+
   // 1) Embestida cuerpo a cuerpo en curso (`melee_dash`)
   if (fighter.dash) {
     const dash = fighter.dash;
+    const chargeDur = dash.chargeDuration ?? 0;
+    if (dash.elapsed < chargeDur) {
+      dash.elapsed += dt;
+      fighter.vx = 0;
+      fighter.vy = 0;
+      return;
+    }
     dash.elapsed += dt;
+    const activeElapsed = dash.elapsed - chargeDur;
     const dx = oppFighter.along - fighter.along;
     const dy = oppFighter.across - fighter.across;
     const dist = Math.max(1, Math.hypot(dx, dy));
@@ -1662,13 +2034,18 @@ function updateFighterMovementAndActions(
         toAcross: oppFighter.across,
         radius: 28,
         duration: 0.28,
+        meleeStyle: resolveMeleeVisualStyle(dash.move),
       });
       applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, dash.move, rng);
+      if (RECHARGE_MOVE_SLUGS.has(dash.move.slug) && !mon.fainted) {
+        fighter.rechargeTimer = BATTLE_RECHARGE_MOVE_SECONDS;
+        pushFloatingText(state, fighter.along, fighter.across - 24, '¡Recargando!', '#94a3b8');
+      }
       fighter.dash = null;
       return;
     }
 
-    if (dash.elapsed >= dash.duration) {
+    if (activeElapsed >= dash.duration) {
       if (!dash.hitApplied && newDist <= fighter.radius + oppFighter.radius + 26) {
         dash.hitApplied = true;
         pushEffect(state, {
@@ -1680,10 +2057,15 @@ function updateFighterMovementAndActions(
           toAcross: oppFighter.across,
           radius: 28,
           duration: 0.28,
+          meleeStyle: resolveMeleeVisualStyle(dash.move),
         });
         applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, dash.move, rng);
       } else if (!dash.hitApplied) {
         pushFloatingText(state, oppFighter.along, oppFighter.across - 18, '¡Esquivó!', '#cbd5e1');
+      }
+      if (RECHARGE_MOVE_SLUGS.has(dash.move.slug) && !mon.fainted) {
+        fighter.rechargeTimer = BATTLE_RECHARGE_MOVE_SECONDS;
+        pushFloatingText(state, fighter.along, fighter.across - 24, '¡Recargando!', '#94a3b8');
       }
       fighter.dash = null;
     }
@@ -1723,6 +2105,10 @@ function updateFighterMovementAndActions(
       } else {
         pushFloatingText(state, oppFighter.along, oppFighter.across - 18, '¡Esquivó!', '#cbd5e1');
       }
+      if (RECHARGE_MOVE_SLUGS.has(beam.move.slug) && !mon.fainted) {
+        fighter.rechargeTimer = BATTLE_RECHARGE_MOVE_SECONDS;
+        pushFloatingText(state, fighter.along, fighter.across - 24, '¡Recargando!', '#94a3b8');
+      }
       fighter.beamTelegraph = null;
     }
     return;
@@ -1752,6 +2138,21 @@ function updateFighterMovementAndActions(
         pushFloatingText(state, oppFighter.along, oppFighter.across - 18, '¡Esquivó!', '#cbd5e1');
       }
       fighter.pulseTelegraph = null;
+  fighter.buffCast = null;
+  fighter.rechargeTimer = 0;
+    }
+    return;
+  }
+
+  // 3b) Casteo inmóvil de potenciación (`buff_self`)
+  if (fighter.buffCast) {
+    const buff = fighter.buffCast;
+    buff.elapsed += dt;
+    fighter.vx = 0;
+    fighter.vy = 0;
+    if (buff.elapsed >= buff.duration) {
+      executeStatusMove(state, side, mon, fighter, oppMon, oppFighter, buff.move, rng);
+      fighter.buffCast = null;
     }
     return;
   }
@@ -1765,7 +2166,7 @@ function updateFighterMovementAndActions(
 
   fighter.strafeTimer -= dt;
   if (fighter.strafeTimer <= 0) {
-    fighter.strafeTimer = 1.2 + rng.next() * 1.4;
+    fighter.strafeTimer = 1.4 + rng.next() * 1.6;
     fighter.strafeDir = rng.next() < 0.5 ? -1 : 1;
   }
 
@@ -1773,59 +2174,102 @@ function updateFighterMovementAndActions(
   let desiredAcross = 0;
   let isEvading = false;
 
-  const evadeVec = computeActiveEvadeVector(state, side, fighter, oppFighter);
-  if (evadeVec) {
-    desiredAlong = evadeVec.along;
-    desiredAcross = evadeVec.across;
+  if (fighter.evadeTimer > 0) {
+    fighter.evadeTimer = Math.max(0, fighter.evadeTimer - dt);
+    desiredAlong = fighter.evadeAlong;
+    desiredAcross = fighter.evadeAcross;
     isEvading = true;
   } else {
-    const preferredRange = getPreferredRange(mon, oppMon);
-    if (dist > preferredRange + 26) {
-      desiredAlong += nx;
-      desiredAcross += ny;
-    } else if (dist < preferredRange - 30 && preferredRange > 140) {
-      desiredAlong -= nx * 0.65;
-      desiredAcross -= ny * 0.65;
-    }
+    const evadeVec = computeActiveEvadeVector(state, side, fighter, oppFighter);
+    if (evadeVec) {
+      // Comprometer la esquiva durante 0,35 s en una dirección fija para evitar vibraciones en el borde del proyectil
+      fighter.evadeTimer = 0.35;
+      fighter.evadeAlong = evadeVec.along;
+      fighter.evadeAcross = evadeVec.across;
+      desiredAlong = evadeVec.along;
+      desiredAcross = evadeVec.across;
+      isEvading = true;
+    } else {
+      const preferredRange = getPreferredRange(mon, oppMon);
+      if (dist > preferredRange + 28) {
+        desiredAlong += nx;
+        desiredAcross += ny;
+      } else if (dist < preferredRange - 34 && preferredRange > 140) {
+        desiredAlong -= nx * 0.6;
+        desiredAcross -= ny * 0.6;
+      }
 
-    // Strafe lateral pausado
-    desiredAlong += -ny * fighter.strafeDir * 0.42;
-    desiredAcross += nx * fighter.strafeDir * 0.42;
+      // Strafe lateral pausado
+      desiredAlong += -ny * fighter.strafeDir * 0.45;
+      desiredAcross += nx * fighter.strafeDir * 0.45;
+
+      // Seguridad anti-suicidio: tras esquivar un proyectil, no volver a cruzarse en su
+      // trayectoria hasta que haya pasado de largo por detrás
+      for (const proj of state.projectiles) {
+        if (proj.side === side) continue;
+        const pSpeed = Math.hypot(proj.vx, proj.vy);
+        if (pSpeed < 1) continue;
+        const ux = proj.vx / pSpeed;
+        const uy = proj.vy / pSpeed;
+        const rx = fighter.along - proj.along;
+        const ry = fighter.across - proj.across;
+        const alongProj = rx * ux + ry * uy;
+        if (alongProj <= -16 || alongProj / pSpeed > 1.35) continue;
+
+        const px = -uy;
+        const py = ux;
+        const perp = rx * px + ry * py;
+        const safeBand = fighter.radius + proj.radius + 58;
+        if (Math.abs(perp) >= safeBand) continue;
+
+        const desiredPerp = desiredAlong * px + desiredAcross * py;
+        const movingIntoProjectile =
+          (perp >= 0 && desiredPerp < 0) || (perp < 0 && desiredPerp > 0);
+        if (movingIntoProjectile) {
+          // Eliminar la componente que acerca al proyectil, manteniendo el movimiento paralelo seguro
+          desiredAlong -= desiredPerp * px;
+          desiredAcross -= desiredPerp * py;
+        }
+      }
+    }
   }
 
-  // Anti-atasco geométrico contra márgenes: si está cerca de un borde, anular la componente
-  // que empuja hacia esa pared y redirigir suavemente hacia el centro de la arena
-  const wallBuffer = 40;
-  const centerAlong = BATTLE_ARENA_ALONG / 2;
-  const centerAcross = BATTLE_ARENA_ACROSS / 2;
+  // Anti-atasco geométrico contra márgenes usando `strafeDir` estable (nunca oscila en el eje central)
+  const wallBuffer = 42;
 
   if (fighter.along <= ARENA_MARGIN_ALONG + wallBuffer && desiredAlong < 0) {
-    desiredAlong = 0.25;
-    desiredAcross += fighter.across < centerAcross ? 0.85 : -0.85;
+    desiredAlong = 0.35;
+    desiredAcross += fighter.strafeDir * 0.85;
   } else if (
     fighter.along >= BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG - wallBuffer &&
     desiredAlong > 0
   ) {
-    desiredAlong = -0.25;
-    desiredAcross += fighter.across < centerAcross ? 0.85 : -0.85;
+    desiredAlong = -0.35;
+    desiredAcross += fighter.strafeDir * 0.85;
   }
 
   if (fighter.across <= ARENA_MARGIN_ACROSS + wallBuffer && desiredAcross < 0) {
-    desiredAcross = 0.25;
-    desiredAlong += fighter.along < centerAlong ? 0.85 : -0.85;
+    desiredAcross = 0.35;
+    desiredAlong += fighter.strafeDir * 0.85;
   } else if (
     fighter.across >= BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS - wallBuffer &&
     desiredAcross > 0
   ) {
-    desiredAcross = -0.25;
-    desiredAlong += fighter.along < centerAlong ? 0.85 : -0.85;
+    desiredAcross = -0.35;
+    desiredAlong += fighter.strafeDir * 0.85;
   }
 
   const mag = Math.hypot(desiredAlong, desiredAcross);
-  const moveSpeed = getMoveSpeedPxPerSec(mon) * (isEvading ? 1.25 : 1);
-  if (mag > 0.05) {
-    fighter.vx = (desiredAlong / mag) * moveSpeed;
-    fighter.vy = (desiredAcross / mag) * moveSpeed;
+  const moveSpeed = getMoveSpeedPxPerSec(mon) * (isEvading ? 1.65 : 1);
+  const targetVx = mag > 0.05 ? (desiredAlong / mag) * moveSpeed : 0;
+  const targetVy = mag > 0.05 ? (desiredAcross / mag) * moveSpeed : 0;
+  // Suavizado de velocidad (steering) para eliminar cualquier vibración de cambio brusco de dirección
+  const steerBlend = Math.min(1, dt * (isEvading ? 16 : 9));
+  fighter.vx += (targetVx - fighter.vx) * steerBlend;
+  fighter.vy += (targetVy - fighter.vy) * steerBlend;
+
+  const actualSpeed = Math.hypot(fighter.vx, fighter.vy);
+  if (actualSpeed > 2) {
     fighter.along = clamp(
       fighter.along + fighter.vx * dt,
       ARENA_MARGIN_ALONG,
@@ -1836,7 +2280,7 @@ function updateFighterMovementAndActions(
       ARENA_MARGIN_ACROSS,
       BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS,
     );
-    fighter.stepPhase += dt * (moveSpeed / 15);
+    fighter.stepPhase += dt * (actualSpeed / 15);
   } else {
     fighter.vx = 0;
     fighter.vy = 0;
@@ -1846,11 +2290,24 @@ function updateFighterMovementAndActions(
   fighter.facingAcross = ny;
 
   // 5) Cooldown global + cooldown individual por movimiento
+  // Si está esquivando un proyectil/rayo inminente, posponer solo ataques que inmovilizan
+  // (beam, aoe_pulse, buff_self, heal) y permitir contraataques en movimiento
   fighter.globalCooldown -= dt;
   if (fighter.globalCooldown <= 0) {
     const picked = selectReadyMoveForFighter(mon, oppMon, dist, rng);
     if (picked) {
-      launchMove(state, side, fighter, mon, oppFighter, oppMon, picked.move, picked.moveIndex, rng);
+      const statusRole =
+        picked.move.category === 'status' ? resolveEffectiveStatusSpec(picked.move).role : null;
+      const immobilizesSelf =
+        picked.move.archetype2D === 'beam' ||
+        picked.move.archetype2D === 'aoe_pulse' ||
+        statusRole === 'buff_self' ||
+        statusRole === 'heal';
+      if (isEvading && immobilizesSelf) {
+        fighter.globalCooldown = 0.14;
+      } else {
+        launchMove(state, side, fighter, mon, oppFighter, oppMon, picked.move, picked.moveIndex, rng);
+      }
     } else {
       fighter.globalCooldown = 0.2;
     }
@@ -1888,16 +2345,29 @@ function updateProjectiles(state: BattleSimulationState, dt: number, rng: Rng): 
         proj.across - targetFighter.across,
       );
       if (dist <= proj.radius + targetFighter.radius) {
-        applyDamageHit(
-          state,
-          proj.side,
-          attackerMon,
-          attackerFighter,
-          targetMon,
-          targetFighter,
-          proj.move,
-          rng,
-        );
+        if (proj.isDebuff) {
+          executeStatusMove(
+            state,
+            proj.side,
+            attackerMon,
+            attackerFighter,
+            targetMon,
+            targetFighter,
+            proj.move,
+            rng,
+          );
+        } else {
+          applyDamageHit(
+            state,
+            proj.side,
+            attackerMon,
+            attackerFighter,
+            targetMon,
+            targetFighter,
+            proj.move,
+            rng,
+          );
+        }
         continue;
       }
     }

@@ -273,6 +273,12 @@ export interface PokemonInstance {
   moves?: number[];
   /** `true` si el jugador personalizó manualmente sus movimientos (evita sobrescritura automática al subir de nivel). */
   movesCustomized?: boolean;
+  /** PS actuales de combate a Nv. 50 (`undefined` = 100 % sano). */
+  battleCurrentHp?: number;
+  /** Acumulador fraccional (`0..<360` s) de recuperación pasiva (`10 %` cada `6 min`). */
+  battleRecoveryProgress?: number;
+  /** `true` si cayó KO (`0 PS`); queda bloqueado para combatir hasta completar el `100 %` (`60 min`). */
+  battleIsKo?: boolean;
 }
 
 export interface SpeciesBreedingConfig {
@@ -426,6 +432,8 @@ export interface SaveState {
   globalBreedingSettings?: BreedingZoneSettings;
   /** UIDs ordenados (1..6) de los Pokémon que forman el Equipo de Combate. */
   battleTeamUids?: string[];
+  /** Progreso persistente de la Liga Regional (Gimnasios, Rutas, Alto Mando y Revanchas). */
+  leagueProgress?: import('./battle').LeagueProgressState;
 }
 
 export type ImportSaveResult =
