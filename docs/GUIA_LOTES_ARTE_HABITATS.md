@@ -26,21 +26,17 @@ Todos los 18 hábitats siguen la misma escalera visual de **10 niveles** que `fu
 
 ---
 
-## 2. Estado de la Matriz `18 × 10` (al cierre de `v0.77.0`)
+## 2. Estado de la Matriz `18 × 10` (al cierre de `v0.80.2`)
 
-* **Completado al 100 %:** `fuego` (`10/10`), **ronda `Nv. 1` (`18/18`)**, mapas base `Nv. 7` (`18/18`) y Zonas de Cría `480×160` (`18/18`).
-* **Ronda `Nv. 2` (`8/18` integrados en `main`):**
-  * **Hechos (`8`):** `fuego`, `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`.
-  * **Pendientes (`10`):** `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`.
+* **Completado al 100 %:** `fuego` (`10/10`), **ronda `Nv. 1` (`18/18`)**, **ronda `Nv. 2` (`18/18`)**, mapas base `Nv. 7` (`18/18`) y Zonas de Cría `480×160` (`18/18`).
 * **Rondas siguientes (hacer el máximo de mapas posibles en cada sesión, siguiendo siempre el orden de nivel):**
-  1. Cerrar **`Nv. 2`** (`10` restantes: `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`).
-  2. **Ronda `Nv. 3`** (`17` pendientes — todos salvo `fuego`).
-  3. **Ronda `Nv. 4`** (`16` pendientes — todos salvo `fuego` y `planta`).
-  4. **Ronda `Nv. 5`** (`17` pendientes).
-  5. **Ronda `Nv. 6`** (`17` pendientes).
-  6. **Ronda `Nv. 8`** (`17` pendientes).
-  7. **Ronda `Nv. 9`** (`17` pendientes).
-  8. **Ronda `Nv. 10`** (`17` pendientes).
+  1. **Ronda `Nv. 3`** (`17` pendientes — todos salvo `fuego`: `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`).
+  2. **Ronda `Nv. 4`** (`16` pendientes — todos salvo `fuego` y `planta`).
+  3. **Ronda `Nv. 5`** (`17` pendientes).
+  4. **Ronda `Nv. 6`** (`17` pendientes).
+  5. **Ronda `Nv. 8`** (`17` pendientes).
+  6. **Ronda `Nv. 9`** (`17` pendientes).
+  7. **Ronda `Nv. 10`** (`17` pendientes).
 
 ---
 

@@ -190,32 +190,18 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     expect(getHabitatCanvasDimensions('planta', 4)).toEqual({ width: 512, height: 256 });
     expect(resolveHabitatVisualVariant('planta', 5)).toBeNull();
 
-    // 18/18 hábitats tienen Nv. 1 ilustrado (384×192)
-    const lv2CompletedIds = new Set<string>([
-      'fuego',
-      'bicho',
-      'planta',
-      'agua',
-      'normal',
-      'volador',
-      'veneno',
-      'tierra',
-    ]);
+    // 18/18 hábitats tienen Nv. 1 (384×192) y Nv. 2 (416×208) ilustrados
     for (const habitat of HABITATS) {
       expect(resolveHabitatVisualVariant(habitat.id, 1)?.fileSuffix, `${habitat.id} lv1`).toBe('lv1');
       expect(getHabitatCanvasDimensions(habitat.id, 1), `${habitat.id} lv1 dims`).toEqual({
         width: 384,
         height: 192,
       });
-      if (lv2CompletedIds.has(habitat.id)) {
-        expect(resolveHabitatVisualVariant(habitat.id, 2)?.fileSuffix, `${habitat.id} lv2`).toBe('lv2');
-        expect(getHabitatCanvasDimensions(habitat.id, 2), `${habitat.id} lv2 dims`).toEqual({
-          width: 416,
-          height: 208,
-        });
-      } else {
-        expect(resolveHabitatVisualVariant(habitat.id, 2), `${habitat.id} lv2 fallback`).toBeNull();
-      }
+      expect(resolveHabitatVisualVariant(habitat.id, 2)?.fileSuffix, `${habitat.id} lv2`).toBe('lv2');
+      expect(getHabitatCanvasDimensions(habitat.id, 2), `${habitat.id} lv2 dims`).toEqual({
+        width: 416,
+        height: 208,
+      });
     }
 
     const baseHashes = new Set<string>();
@@ -308,16 +294,10 @@ describe('Integridad de mapas SoulSilver (18/18) y máscaras de colisión 24×12
     for (const habitat of HABITATS) {
       if (habitat.id === 'fuego' || habitat.id === 'planta') continue;
       const mLv1 = getIllustratedCollisionMask(habitat.id, 'lv1')!;
+      const mLv2 = getIllustratedCollisionMask(habitat.id, 'lv2')!;
       const mBase = getIllustratedCollisionMask(habitat.id)!;
-      if (lv2CompletedIds.has(habitat.id)) {
-        const mLv2 = getIllustratedCollisionMask(habitat.id, 'lv2')!;
-        expect(mLv1.walkable.length, `${habitat.id}: lv1 < lv2`).toBeLessThan(mLv2.walkable.length);
-        expect(mLv2.walkable.length, `${habitat.id}: lv2 < base`).toBeLessThan(mBase.walkable.length);
-      } else {
-        expect(mLv1.walkable.length, `${habitat.id}: lv1 debe ser menor que base`).toBeLessThan(
-          mBase.walkable.length,
-        );
-      }
+      expect(mLv1.walkable.length, `${habitat.id}: lv1 < lv2`).toBeLessThan(mLv2.walkable.length);
+      expect(mLv2.walkable.length, `${habitat.id}: lv2 < base`).toBeLessThan(mBase.walkable.length);
     }
 
     const plantaLv1 = getIllustratedCollisionMask('planta', 'lv1')!;
@@ -442,14 +422,24 @@ describe('Recorte SoulSilver 1:1 y temas diegéticos de Zona de Cría (18/18)', 
     expect(getHabitatDisplayName('tierra', 1)).toBe('Hoyo Ocre');
     expect(getHabitatDisplayName('tierra', 2)).toBe('Cañón Ocre');
     expect(getHabitatDisplayName('roca', 1)).toBe('Pedregal Fósil');
+    expect(getHabitatDisplayName('roca', 2)).toBe('Cantera Pedregosa');
     expect(getHabitatDisplayName('electrico', 1)).toBe('Rincón Voltio');
+    expect(getHabitatDisplayName('electrico', 2)).toBe('Subestación Voltio');
     expect(getHabitatDisplayName('lucha', 1)).toBe('Patio del Dojo');
+    expect(getHabitatDisplayName('lucha', 2)).toBe('Tatami del Dojo');
     expect(getHabitatDisplayName('psiquico', 1)).toBe('Atrio Astral');
+    expect(getHabitatDisplayName('psiquico', 2)).toBe('Ruinas Astrales');
     expect(getHabitatDisplayName('hielo', 1)).toBe('Claro Glacial');
+    expect(getHabitatDisplayName('hielo', 2)).toBe('Senda Glacial');
     expect(getHabitatDisplayName('fantasma', 1)).toBe('Rincón Espectral');
+    expect(getHabitatDisplayName('fantasma', 2)).toBe('Senda Espectral');
     expect(getHabitatDisplayName('siniestro', 1)).toBe('Claro Sombrío');
+    expect(getHabitatDisplayName('siniestro', 2)).toBe('Senda Sombría');
     expect(getHabitatDisplayName('acero', 1)).toBe('Pozo Férreo');
+    expect(getHabitatDisplayName('acero', 2)).toBe('Galería Férrea');
     expect(getHabitatDisplayName('hada', 1)).toBe('Claro Encantado');
+    expect(getHabitatDisplayName('hada', 2)).toBe('Jardín Encantado');
     expect(getHabitatDisplayName('dragon', 1)).toBe('Atrio del Dragón');
+    expect(getHabitatDisplayName('dragon', 2)).toBe('Terraza del Dragón');
   });
 });
