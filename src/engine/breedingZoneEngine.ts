@@ -53,6 +53,7 @@ import {
   type ItemEvolutionRuleEntry,
 } from './constants';
 import { calculateVisitorCaptureReward } from './economyEngine';
+import { isPokemonProtectedFromHabitat } from './teamEngine';
 import {
   areBreedersCompatible,
   getCompatibleHabitatIds,
@@ -1333,7 +1334,8 @@ export function replaceBreederInBreedingZone(
   );
   if (!isReplacedDitto && updatedZone && effectiveUpdated && shouldSendToHabitat) {
     const isUntouchableShiny = replaced.isShiny && !effectiveUpdated.autoReleaseShinies;
-    if (!isUntouchableShiny) {
+    const isProtectedByTeamOrFavorite = isPokemonProtectedFromHabitat(assignedRes.state, replaced);
+    if (!isUntouchableShiny && !isProtectedByTeamOrFavorite) {
       const direct = trySendPokemonToHabitatDirectly(assignedRes.state, habitatId, replacedUid);
       if (direct.placed) {
         return { ok: true, state: direct.state };
@@ -1742,7 +1744,8 @@ export function enforceAutoReleaseForBreedingZone(
   const zoneTargets = getZoneBreedingTargets(zone, habitatId);
 
   const isUntouchable = (mon: PokemonInstance) =>
-    mon.isShiny && !effectiveSettings.autoReleaseShinies;
+    (mon.isShiny && !effectiveSettings.autoReleaseShinies) ||
+    isPokemonProtectedFromHabitat(state, mon);
 
   const scoreByUid = new Map<string, number>();
   const matchCountByUid = new Map<string, number>();

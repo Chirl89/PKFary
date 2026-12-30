@@ -442,3 +442,113 @@ export function EggNestIcon({ size = 16, className, style }: PixelIconProps) {
     </svg>
   );
 }
+
+/** Corazón pixel-art para marcar Pokémon Favoritos (rojo-rosa relleno o contorno) */
+export function FavoriteHeartIcon({
+  size = 15,
+  filled = true,
+  className,
+  style,
+}: PixelIconProps & { filled?: boolean }) {
+  const fillMain = filled ? '#f43f5e' : 'none';
+  const fillLight = filled ? '#fda4af' : 'none';
+  const stroke = filled ? '#101820' : '#94a3b8';
+
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="3" y="2" width="4" height="1" fill={stroke} />
+      <rect x="9" y="2" width="4" height="1" fill={stroke} />
+      <rect x="2" y="3" width="1" height="5" fill={stroke} />
+      <rect x="7" y="3" width="2" height="1" fill={stroke} />
+      <rect x="13" y="3" width="1" height="5" fill={stroke} />
+      <rect x="3" y="8" width="1" height="2" fill={stroke} />
+      <rect x="12" y="8" width="1" height="2" fill={stroke} />
+      <rect x="4" y="10" width="2" height="1" fill={stroke} />
+      <rect x="10" y="10" width="2" height="1" fill={stroke} />
+      <rect x="6" y="11" width="1" height="2" fill={stroke} />
+      <rect x="9" y="11" width="1" height="2" fill={stroke} />
+      <rect x="7" y="13" width="2" height="1" fill={stroke} />
+      {filled && (
+        <>
+          <rect x="3" y="3" width="4" height="5" fill={fillMain} />
+          <rect x="9" y="3" width="4" height="5" fill={fillMain} />
+          <rect x="7" y="4" width="2" height="9" fill={fillMain} />
+          <rect x="4" y="8" width="8" height="2" fill={fillMain} />
+          <rect x="6" y="10" width="4" height="1" fill={fillMain} />
+          <rect x="7" y="11" width="2" height="2" fill={fillMain} />
+          <rect x="4" y="4" width="2" height="2" fill={fillLight} />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** Icono pixel-art HGSS de Equipo de Combate (cinturón/estuche con 6 Poké Balls) */
+export function BattleTeamIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Contorno estuche */}
+      <rect x="1" y="3" width="14" height="10" fill="#101820" />
+      <rect x="2" y="4" width="12" height="8" fill="#2c3e5a" />
+      <rect x="2" y="4" width="12" height="1" fill="#46608a" />
+      {/* 6 mini Poké Balls (2 filas × 3 columnas) */}
+      <rect x="3" y="5" width="2" height="2" fill="#ef4444" />
+      <rect x="3" y="6" width="2" height="1" fill="#f8fafc" />
+      <rect x="7" y="5" width="2" height="2" fill="#ef4444" />
+      <rect x="7" y="6" width="2" height="1" fill="#f8fafc" />
+      <rect x="11" y="5" width="2" height="2" fill="#ef4444" />
+      <rect x="11" y="6" width="2" height="1" fill="#f8fafc" />
+
+      <rect x="3" y="9" width="2" height="2" fill="#ef4444" />
+      <rect x="3" y="10" width="2" height="1" fill="#f8fafc" />
+      <rect x="7" y="9" width="2" height="2" fill="#ef4444" />
+      <rect x="7" y="10" width="2" height="1" fill="#f8fafc" />
+      <rect x="11" y="9" width="2" height="2" fill="#ef4444" />
+      <rect x="11" y="10" width="2" height="1" fill="#f8fafc" />
+    </svg>
+  );
+}
+
+/** Espadas cruzadas pixel-art HGSS para la subpestaña Combatir */
+export function BattleSwordsIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Hoja izquierda-arriba a derecha-abajo */}
+      <rect x="2" y="2" width="2" height="2" fill="#e2e8f0" />
+      <rect x="4" y="4" width="2" height="2" fill="#cbd5e1" />
+      <rect x="6" y="6" width="2" height="2" fill="#94a3b8" />
+      <rect x="8" y="8" width="2" height="2" fill="#cbd5e1" />
+      {/* Hoja derecha-arriba a izquierda-abajo */}
+      <rect x="12" y="2" width="2" height="2" fill="#e2e8f0" />
+      <rect x="10" y="4" width="2" height="2" fill="#cbd5e1" />
+      <rect x="8" y="6" width="2" height="2" fill="#e2e8f0" />
+      <rect x="6" y="8" width="2" height="2" fill="#94a3b8" />
+      {/* Guardas doradas */}
+      <rect x="3" y="10" width="3" height="2" fill="#f59e0b" />
+      <rect x="10" y="10" width="3" height="2" fill="#f59e0b" />
+      {/* Empuñaduras */}
+      <rect x="2" y="12" width="2" height="2" fill="#92400e" />
+      <rect x="12" y="12" width="2" height="2" fill="#92400e" />
+    </svg>
+  );
+}
+
+/** Pesa pixel-art HGSS para la subpestaña Zona de Entrenamiento */
+export function TrainingDumbbellIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Discos izquierdos */}
+      <rect x="1" y="5" width="2" height="6" fill="#101820" />
+      <rect x="2" y="6" width="1" height="4" fill="#38bdf8" />
+      <rect x="3" y="4" width="2" height="8" fill="#101820" />
+      <rect x="4" y="5" width="1" height="6" fill="#7dd3fc" />
+      {/* Barra central */}
+      <rect x="5" y="7" width="6" height="2" fill="#cbd5e1" />
+      {/* Discos derechos */}
+      <rect x="11" y="4" width="2" height="8" fill="#101820" />
+      <rect x="11" y="5" width="1" height="6" fill="#7dd3fc" />
+      <rect x="13" y="5" width="2" height="6" fill="#101820" />
+      <rect x="13" y="6" width="1" height="4" fill="#38bdf8" />
+    </svg>
+  );
+}

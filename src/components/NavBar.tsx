@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import type { MainTab } from '../input';
 import { ActionPrompt } from './ActionPrompt';
 import {
+  BattleTeamIcon,
   CompassMapIcon,
-  PcBoxIcon,
   PokeMartIcon,
   SafariBallIcon,
 } from './PixelIcons';
@@ -12,6 +12,7 @@ interface NavBarProps {
   activeTab: MainTab;
   onSelectTab: (tab: MainTab) => void;
   hasActiveExpedition: boolean;
+  battleTeamCount: number;
 }
 
 interface NavItem {
@@ -26,6 +27,7 @@ export function NavBar({
   activeTab,
   onSelectTab,
   hasActiveExpedition,
+  battleTeamCount,
 }: NavBarProps) {
   const navItems: NavItem[] = [
     {
@@ -35,17 +37,17 @@ export function NavBar({
       renderIcon: (size) => <SafariBallIcon size={size} />,
     },
     {
-      id: 'expeditions',
-      label: 'Expediciones',
-      shortLabel: 'Explorar',
+      id: 'world',
+      label: 'Mundo',
+      shortLabel: 'Mundo',
       renderIcon: (size) => <CompassMapIcon size={size} />,
       activeDot: hasActiveExpedition,
     },
     {
-      id: 'pc',
-      label: 'PC',
-      shortLabel: 'PC',
-      renderIcon: (size) => <PcBoxIcon size={size} />,
+      id: 'team',
+      label: battleTeamCount > 0 ? `Equipo (${battleTeamCount}/6)` : 'Equipo',
+      shortLabel: 'Equipo',
+      renderIcon: (size) => <BattleTeamIcon size={size} />,
     },
     {
       id: 'shop',

@@ -3,6 +3,7 @@ import { getExpeditionZoneById } from './data/expeditions';
 import { getRegionDexProgress, isRegionUnlocked } from './data/regions';
 import {
   calculateSafariEconomySnapshot,
+  getBattleTeamUids,
   getRegionLockReason,
   getStarterExpeditionPasses,
   getTotalBreedingAttentionCount,
@@ -22,7 +23,13 @@ import { ExpeditionDetailModal } from './components/ExpeditionDetailModal';
 import { NavBar } from './components/NavBar';
 import { NewGameStarterModal } from './components/NewGameStarterModal';
 import { OfflineSummaryModal } from './components/OfflineSummaryModal';
-import { GamepadIcon, PcBoxIcon, PokeDexIcon } from './components/PixelIcons';
+import {
+  BattleSwordsIcon,
+  CompassMapIcon,
+  GamepadIcon,
+  PcBoxIcon,
+  PokeDexIcon,
+} from './components/PixelIcons';
 import { SafariHeader } from './components/SafariHeader';
 import { SettingsModal } from './components/SettingsModal';
 import { SpeciesDetailSheet } from './components/SpeciesDetailSheet';
@@ -33,6 +40,7 @@ import { HabitatsView } from './views/HabitatsView';
 import { PcHubView } from './views/PcHubView';
 import { SafariDexView } from './views/SafariDexView';
 import { ShopView } from './views/ShopView';
+import { TeamView } from './views/TeamView';
 
 export function App() {
   useGameLoop();
@@ -51,7 +59,8 @@ export function App() {
   const { mode, gamepadConnected } = useInputMode();
 
   const [activeTab, setActiveTab] = useState<MainTab>('habitats');
-  const [lastNonBreedingTab, setLastNonBreedingTab] = useState<MainTab>('habitats');
+  const [lastMainTab, setLastMainTab] = useState<MainTab>('habitats');
+  const [worldSubTab, setWorldSubTab] = useState<'explore' | 'battle'>('explore');
   const [pcSubTab, setPcSubTab] = useState<'storage' | 'dex'>('storage');
   const [selectedFamilyId, setSelectedFamilyId] = useState<number | null>(null);
   const [selectedExpeditionZoneId, setSelectedExpeditionZoneId] = useState<string | null>(null);
@@ -71,7 +80,8 @@ export function App() {
   const starterModalOpen = needsStarterSelection || newGameModalOpen;
   const offlineModalOpen = offlineSummary !== null;
   const expeditionModalOpen =
-    activeTab === 'expeditions' &&
+    activeTab === 'world' &&
+    worldSubTab === 'explore' &&
     activeExpedition === null &&
     selectedExpeditionZoneId !== null;
 
@@ -122,20 +132,34 @@ export function App() {
       }
       return tab;
     });
-    if (tab !== 'breeding') {
-      setLastNonBreedingTab(tab);
+    if (tab !== 'breeding' && tab !== 'pc') {
+      setLastMainTab(tab);
     }
   }, []);
 
   const handleToggleBreeding = useCallback(() => {
     setActiveTab((prev) => {
       if (prev === 'breeding') {
-        return lastNonBreedingTab;
+        return lastMainTab;
       }
-      setLastNonBreedingTab(prev);
+      if (prev !== 'pc') {
+        setLastMainTab(prev);
+      }
       return 'breeding';
     });
-  }, [lastNonBreedingTab]);
+  }, [lastMainTab]);
+
+  const handleTogglePc = useCallback(() => {
+    setActiveTab((prev) => {
+      if (prev === 'pc') {
+        return lastMainTab;
+      }
+      if (prev !== 'breeding') {
+        setLastMainTab(prev);
+      }
+      return 'pc';
+    });
+  }, [lastMainTab]);
 
   const handleTabPrev = useCallback(() => {
     if (hasAnyModalOpen()) {
@@ -143,15 +167,15 @@ export function App() {
     }
     setActiveTab((prev) => {
       const baseIdx =
-        prev === 'breeding'
-          ? Math.max(0, MAIN_TAB_ORDER.indexOf(lastNonBreedingTab))
+        prev === 'breeding' || prev === 'pc'
+          ? Math.max(0, MAIN_TAB_ORDER.indexOf(lastMainTab))
           : MAIN_TAB_ORDER.indexOf(prev);
       const next =
         MAIN_TAB_ORDER[(baseIdx - 1 + MAIN_TAB_ORDER.length) % MAIN_TAB_ORDER.length];
-      setLastNonBreedingTab(next);
+      setLastMainTab(next);
       return next;
     });
-  }, [hasAnyModalOpen, lastNonBreedingTab]);
+  }, [hasAnyModalOpen, lastMainTab]);
 
   const handleTabNext = useCallback(() => {
     if (hasAnyModalOpen()) {
@@ -159,14 +183,14 @@ export function App() {
     }
     setActiveTab((prev) => {
       const baseIdx =
-        prev === 'breeding'
-          ? Math.max(0, MAIN_TAB_ORDER.indexOf(lastNonBreedingTab))
+        prev === 'breeding' || prev === 'pc'
+          ? Math.max(0, MAIN_TAB_ORDER.indexOf(lastMainTab))
           : MAIN_TAB_ORDER.indexOf(prev);
       const next = MAIN_TAB_ORDER[(baseIdx + 1) % MAIN_TAB_ORDER.length];
-      setLastNonBreedingTab(next);
+      setLastMainTab(next);
       return next;
     });
-  }, [hasAnyModalOpen, lastNonBreedingTab]);
+  }, [hasAnyModalOpen, lastMainTab]);
 
   const handleCancel = useCallback(() => {
     if (starterModalOpen) {
@@ -208,18 +232,18 @@ export function App() {
       }
       return;
     }
-    if (activeTab === 'breeding') {
-      setActiveTab(lastNonBreedingTab);
+    if (activeTab === 'breeding' || activeTab === 'pc') {
+      setActiveTab(lastMainTab);
       return;
     }
-    if (activeTab === 'expeditions' && activeExpedition) {
+    if (activeTab === 'world' && activeExpedition) {
       store.exitExpedition();
     }
   }, [
     activeExpedition,
     activeTab,
     expeditionModalOpen,
-    lastNonBreedingTab,
+    lastMainTab,
     needsStarterSelection,
     offlineModalOpen,
     starterModalOpen,
@@ -277,7 +301,8 @@ export function App() {
       const ok = store.startExpedition(zoneId, options);
       if (ok) {
         setSelectedFamilyId(null);
-        selectMainTab('expeditions');
+        setWorldSubTab('explore');
+        selectMainTab('world');
       }
       return ok;
     },
@@ -286,7 +311,8 @@ export function App() {
 
   const handleGoToActiveExpedition = useCallback(() => {
     setSelectedFamilyId(null);
-    selectMainTab('expeditions');
+    setWorldSubTab('explore');
+    selectMainTab('world');
   }, [selectMainTab]);
 
   const handleNavigateToBreedingZone = useCallback(
@@ -294,8 +320,8 @@ export function App() {
       setSelectedFamilyId(null);
       setPendingBreedingTarget({ habitatId, zoneId });
       setActiveTab((prev) => {
-        if (prev !== 'breeding') {
-          setLastNonBreedingTab(prev);
+        if (prev !== 'breeding' && prev !== 'pc') {
+          setLastMainTab(prev);
         }
         return 'breeding';
       });
@@ -363,6 +389,8 @@ export function App() {
     [state.pokemon],
   );
 
+  const battleTeamCount = useMemo(() => getBattleTeamUids(state).length, [state]);
+
   return (
     <div className="hgss-shell min-h-dvh pb-24 text-slate-100 lg:pb-8">
       <SafariHeader
@@ -373,11 +401,13 @@ export function App() {
         pendingEvolutionsCount={pendingEvolutionsCount}
         breedingAttentionCount={habitatsAttentionCount}
         isBreedingOpen={activeTab === 'breeding'}
+        isPcOpen={activeTab === 'pc'}
         unreadVisitorReportsCount={unreadVisitorReportsCount}
         isOnline={isOnline}
         cloudSyncStatus={cloudSync.status}
         cloudSignedIn={cloudSync.user !== null}
         onToggleBreeding={handleToggleBreeding}
+        onTogglePc={handleTogglePc}
         onOpenVisitorReport={handleOpenVisitorReport}
         onOpenSettings={() => setSettingsOpen(true)}
         onGoToPendingEvolutions={() => {
@@ -390,6 +420,7 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={selectMainTab}
         hasActiveExpedition={activeExpedition !== null}
+        battleTeamCount={battleTeamCount}
       />
 
       {mode === 'gamepad' && gamepadConnected && (
@@ -476,14 +507,78 @@ export function App() {
             />
           )}
 
-          {activeTab === 'expeditions' && (
-            <ExpeditionView
-              state={state}
-              activeExpedition={activeExpedition}
-              onSelectZone={setSelectedExpeditionZoneId}
-              store={store}
-            />
+          {activeTab === 'world' && (
+            <div className="space-y-4">
+              {activeExpedition === null && (
+                <div
+                  role="tablist"
+                  aria-label="Secciones de Mundo"
+                  className="hgss-tab-strip w-full sm:w-auto"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={worldSubTab === 'explore'}
+                    onClick={() => setWorldSubTab('explore')}
+                    className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-2 px-4 text-xs font-bold sm:flex-none ${
+                      worldSubTab === 'explore'
+                        ? 'hgss-tab-active'
+                        : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+                    }`}
+                  >
+                    <CompassMapIcon size={16} />
+                    <span>Explorar</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={worldSubTab === 'battle'}
+                    onClick={() => setWorldSubTab('battle')}
+                    className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-2 px-4 text-xs font-bold sm:flex-none ${
+                      worldSubTab === 'battle'
+                        ? 'hgss-tab-active'
+                        : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+                    }`}
+                  >
+                    <BattleSwordsIcon size={16} />
+                    <span>Combatir</span>
+                  </button>
+                </div>
+              )}
+
+              {activeExpedition !== null || worldSubTab === 'explore' ? (
+                <ExpeditionView
+                  state={state}
+                  activeExpedition={activeExpedition}
+                  onSelectZone={setSelectedExpeditionZoneId}
+                  store={store}
+                />
+              ) : (
+                <div className="hgss-window space-y-3 p-5">
+                  <div className="flex items-center gap-2.5">
+                    <BattleSwordsIcon size={22} />
+                    <div>
+                      <h2 className="hgss-pixel-shadow text-sm font-extrabold text-white">
+                        Liga Regional · Gimnasios y Alto Mando
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Disponible en los Pasos 81–82
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-300">
+                    Desafía a los <strong className="text-amber-300">8 Líderes de Gimnasio</strong>{' '}
+                    y al <strong className="text-fuchsia-300">Alto Mando</strong> de cada región en
+                    combates automáticos 2D estilo arena HGSS usando tu{' '}
+                    <strong className="text-emerald-300">Equipo de Combate</strong>. Prepara tu
+                    equipo desde la pestaña <strong>Equipo</strong>.
+                  </p>
+                </div>
+              )}
+            </div>
           )}
+
+          {activeTab === 'team' && <TeamView state={state} store={store} />}
 
           {activeTab === 'pc' && (
             <div className="space-y-4">

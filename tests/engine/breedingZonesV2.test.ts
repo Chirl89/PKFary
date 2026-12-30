@@ -205,8 +205,8 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     if (!assigned.ok) return;
     state = assigned.state;
 
-    // Simulamos suficiente tiempo para subir varios niveles
-    const evoRes = processLevelingAndEvolutionTick(state, 5000, rng);
+    // Simulamos suficiente tiempo a 0,1× XP para subir varios niveles
+    const evoRes = processLevelingAndEvolutionTick(state, 50000, rng);
     const pcAfter = evoRes.state.pokemon.find((p) => p.uid === eeveePc.uid)!;
     const waterAfter = evoRes.state.pokemon.find((p) => p.uid === eeveeWater.uid)!;
 
@@ -279,8 +279,8 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     state = optRes.state;
     expect(state.pokemon.find((p) => p.uid === charmander.uid)!.location).toBe('evaluation');
 
-    // Al subir de nivel evoluciona a Charmeleon -> Charizard (Fuego/Volador) y pasa automáticamente al hábitat Volador
-    const evoRes = processLevelingAndEvolutionTick(state, 5000, rng);
+    // Al subir de nivel a 0,1× XP evoluciona a Charmeleon -> Charizard (Fuego/Volador) y pasa automáticamente al hábitat Volador
+    const evoRes = processLevelingAndEvolutionTick(state, 50000, rng);
     const evolved = evoRes.state.pokemon.find((p) => p.uid === charmander.uid)!;
     expect(evolved.speciesId).toBe(6);
     expect(evolved.location).toBe('habitat');

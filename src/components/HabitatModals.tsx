@@ -8,7 +8,10 @@ import {
   getHabitatUpgradeCost,
   getPokemonExposureWarning,
   getPokemonGroupId,
+  getPokemonHabitatProtectionReason,
   isPerfectPokemon,
+  isPokemonInBattleTeam,
+  isPokemonProtectedFromHabitat,
   MAX_BREEDING_ZONES_BY_LEVEL,
   MAX_HABITAT_LEVEL,
   type PokemonExposureWarning,
@@ -24,6 +27,7 @@ import type {
 } from '../types';
 import { formatMoney } from '../utils/formatters';
 import { getMaxVisibleHabitatPokemon } from '../utils/habitatShowcase';
+import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
 import { TypeIcon } from './TypeIcon';
@@ -434,6 +438,9 @@ export function HabitatOccupancyModal({
                   {filteredAvailable.map((mon) => {
                     const sp = getSpeciesById(mon.speciesId);
                     if (!sp) return null;
+                    const isProtected = isPokemonProtectedFromHabitat(state, mon);
+                    const protectionReason = getPokemonHabitatProtectionReason(state, mon);
+                    const inTeam = isPokemonInBattleTeam(state, mon.uid);
                     const warning = getPokemonExposureWarning(state, mon.uid, 'habitat');
                     const isConfirming =
                       confirmHouse !== null &&
@@ -465,6 +472,16 @@ export function HabitatOccupancyModal({
                                     {mon.gender === 'M' ? '♂' : '♀'}
                                   </span>
                                 )}
+                                {mon.isFavorite && (
+                                  <span title="Favorito (protegido)">
+                                    <FavoriteHeartIcon size={12} filled />
+                                  </span>
+                                )}
+                                {inTeam && (
+                                  <span title="En tu Equipo de Combate (protegido)">
+                                    <BattleTeamIcon size={12} />
+                                  </span>
+                                )}
                                 {isPerfectPokemon(mon) && <span title="Perfecto">⭐</span>}
                                 {mon.isShiny && (
                                   <span className="text-amber-300" title="Shiny">
@@ -493,8 +510,10 @@ export function HabitatOccupancyModal({
 
                           <button
                             type="button"
-                            disabled={isFull}
+                            disabled={isFull || isProtected}
+                            title={protectionReason ?? undefined}
                             onClick={() => {
+                              if (isProtected) return;
                               if (warning) {
                                 setConfirmHouse({
                                   uid: mon.uid,
@@ -506,12 +525,12 @@ export function HabitatOccupancyModal({
                               store.assignToHabitat(mon.uid, habitatConfig.id);
                             }}
                             className={`min-h-10 shrink-0 rounded-lg px-3 text-xs font-bold transition ${
-                              isFull
+                              isFull || isProtected
                                 ? 'cursor-not-allowed bg-slate-800 text-slate-500'
                                 : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
                             }`}
                           >
-                            {isFull ? 'Lleno' : 'Alojar'}
+                            {isProtected ? 'Protegido' : isFull ? 'Lleno' : 'Alojar'}
                           </button>
                         </div>
 

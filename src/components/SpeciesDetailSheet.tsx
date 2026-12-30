@@ -18,8 +18,11 @@ import {
   getGroupActiveBreedingZones,
   getPokemonExposureWarning,
   getPokemonGroupId,
+  getPokemonHabitatProtectionReason,
   getStarterExpeditionPasses,
   isPerfectPokemon,
+  isPokemonInBattleTeam,
+  isPokemonProtectedFromHabitat,
   type PokemonExposureWarning,
   type StartExpeditionOptions,
 } from '../engine';
@@ -27,6 +30,7 @@ import type { GameStore } from '../store/gameStore';
 import type { HabitatId, PokemonInstance, SaveState } from '../types';
 import { formatMoney, formatSpeciesNumber } from '../utils/formatters';
 import { ExpeditionZoneIcon } from './ExpeditionIcons';
+import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeIcon } from './TypeIcon';
 
@@ -160,6 +164,7 @@ export function SpeciesDetailSheet({
       ? getSpeciesById(mon.inheritedBranchId)
       : undefined;
     const habitatWarning = getPokemonExposureWarning(state, mon.uid, 'habitat');
+    const inTeam = isPokemonInBattleTeam(state, mon.uid);
 
     return (
       <article
@@ -177,6 +182,16 @@ export function SpeciesDetailSheet({
                     className={`shrink-0 ${mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'}`}
                   >
                     {mon.gender === 'M' ? '♂' : '♀'}
+                  </span>
+                )}
+                {mon.isFavorite && (
+                  <span className="shrink-0" title="Favorito (protegido)">
+                    <FavoriteHeartIcon size={12} filled />
+                  </span>
+                )}
+                {inTeam && (
+                  <span className="shrink-0" title="En tu Equipo de Combate">
+                    <BattleTeamIcon size={12} />
                   </span>
                 )}
                 {isPerfect && (
@@ -600,6 +615,9 @@ export function SpeciesDetailSheet({
       {actionMon && actionSp && (() => {
         const isInHabitat = actionMon.location === 'habitat';
         const isInBreedingZone = actionMon.location === 'breeding' || Boolean(actionMon.breedingZoneId);
+        const isInTeam = isPokemonInBattleTeam(state, actionMon.uid);
+        const isProtected = isPokemonProtectedFromHabitat(state, actionMon);
+        const protectionReason = getPokemonHabitatProtectionReason(state, actionMon);
         const habitatWarning = getPokemonExposureWarning(state, actionMon.uid, 'habitat');
         const releaseWarning = getPokemonExposureWarning(state, actionMon.uid, 'release');
         const breedingTargets =
@@ -661,6 +679,48 @@ export function SpeciesDetailSheet({
 
               {actionSubView === 'menu' && (
                 <div className="flex flex-col gap-1.5">
+                  {!isInHabitat && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        store.togglePokemonFavorite(actionMon.uid);
+                      }}
+                      className={`flex min-h-10 w-full items-center gap-2 rounded-xl border px-3 text-left text-xs font-semibold transition ${
+                        actionMon.isFavorite
+                          ? 'border-rose-400/50 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30'
+                          : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-rose-400/50'
+                      }`}
+                    >
+                      <FavoriteHeartIcon size={14} filled={Boolean(actionMon.isFavorite)} />
+                      <span>
+                        {actionMon.isFavorite ? 'Quitar de Favoritos' : 'Marcar como Favorito'}
+                      </span>
+                    </button>
+                  )}
+
+                  {!isInHabitat && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isInTeam) {
+                          store.removePokemonFromBattleTeam(actionMon.uid);
+                        } else {
+                          store.addPokemonToBattleTeam(actionMon.uid);
+                        }
+                      }}
+                      className={`flex min-h-10 w-full items-center gap-2 rounded-xl border px-3 text-left text-xs font-semibold transition ${
+                        isInTeam
+                          ? 'border-amber-400/50 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
+                          : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-amber-400/50'
+                      }`}
+                    >
+                      <BattleTeamIcon size={14} />
+                      <span>
+                        {isInTeam ? 'Quitar del Equipo de Combate' : 'Añadir al Equipo de Combate'}
+                      </span>
+                    </button>
+                  )}
+
                   {!isInHabitat && !actionSp.isLegendary && (
                     <button
                       type="button"
@@ -674,10 +734,12 @@ export function SpeciesDetailSheet({
                   {!isInHabitat && !actionSp.isDitto && (
                     <button
                       type="button"
+                      disabled={isProtected}
+                      title={protectionReason ?? undefined}
                       onClick={() => setActionSubView('habitat')}
-                      className="min-h-10 w-full rounded-xl border border-sky-500/35 bg-sky-500/15 px-3 text-left text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+                      className="min-h-10 w-full rounded-xl border border-sky-500/35 bg-sky-500/15 px-3 text-left text-xs font-semibold text-sky-200 hover:bg-sky-500/25 disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      🌿 Soltar en hábitat
+                      🌿 Soltar en hábitat{isProtected ? ' (protegido)' : ''}
                     </button>
                   )}
 
@@ -697,10 +759,12 @@ export function SpeciesDetailSheet({
                   {!actionSp.isDitto && (
                     <button
                       type="button"
+                      disabled={isProtected}
+                      title={protectionReason ?? undefined}
                       onClick={() => setActionSubView('confirm_release')}
-                      className="min-h-10 w-full rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-left text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+                      className="min-h-10 w-full rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-left text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      Liberar Pokémon
+                      Liberar Pokémon{isProtected ? ' (protegido)' : ''}
                     </button>
                   )}
                 </div>

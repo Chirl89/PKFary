@@ -35,6 +35,10 @@ import {
   comparePokemonQualityDesc,
   isPerfectPokemon,
 } from './pokemonFactory';
+import {
+  getPokemonHabitatProtectionReason,
+  isPokemonProtectedFromHabitat,
+} from './teamEngine';
 
 /**
  * Devuelve los hábitats desbloqueados en el orden de compra / personalizado del jugador.
@@ -773,6 +777,14 @@ export function assignPokemonToHabitat(
     };
   }
 
+  const protectionReason = getPokemonHabitatProtectionReason(state, pokemon);
+  if (protectionReason) {
+    return {
+      ok: false,
+      error: protectionReason,
+    };
+  }
+
   if (!isSpeciesCompatibleWithHabitat(pokemon.speciesId, habitatId)) {
     return {
       ok: false,
@@ -1127,6 +1139,14 @@ export function releasePokemon(
     return {
       ok: false,
       error: 'Tu Ditto único está protegido y no puede soltarse.',
+    };
+  }
+
+  const protectionReason = getPokemonHabitatProtectionReason(state, pokemon);
+  if (protectionReason) {
+    return {
+      ok: false,
+      error: protectionReason,
     };
   }
 
@@ -1516,13 +1536,20 @@ export function enforceAutoReleaseForGroup(
     // Sin reproductores todavía: conservamos el Top 5 para poder montar pareja
     // (salvo desplazamientos forzados explícitos, respetando intocables).
     const forced = pool.filter(
-      (p) => forceDisplaceSet.has(p.uid) && !isUntouchableInBacklog(p, config),
+      (p) =>
+        forceDisplaceSet.has(p.uid) &&
+        !isUntouchableInBacklog(p, config) &&
+        !isPokemonProtectedFromHabitat(state, p),
     );
     const remainingPool = pool.filter((p) => !forced.includes(p));
     let overflow: PokemonInstance[] = [];
     if (remainingPool.length > MAX_BACKLOG_PER_GROUP) {
       const rotatables = remainingPool
-        .filter((p) => !isUntouchableInBacklog(p, config))
+        .filter(
+          (p) =>
+            !isUntouchableInBacklog(p, config) &&
+            !isPokemonProtectedFromHabitat(state, p),
+        )
         .sort(compareWorstFirst);
       const excessCount = remainingPool.length - MAX_BACKLOG_PER_GROUP;
       overflow = rotatables.slice(0, Math.min(excessCount, rotatables.length));
@@ -1536,7 +1563,7 @@ export function enforceAutoReleaseForGroup(
     const nonUpgrades: PokemonInstance[] = [];
 
     for (const mon of pool) {
-      if (isUntouchableInBacklog(mon, config)) {
+      if (isUntouchableInBacklog(mon, config) || isPokemonProtectedFromHabitat(state, mon)) {
         untouchables.push(mon);
       } else if (forceDisplaceSet.has(mon.uid)) {
         forced.push(mon);
@@ -2586,7 +2613,13 @@ export function previewBulkSendPcToHabitats(
 
     for (const mon of sorted) {
       const sp = getSpeciesById(mon.speciesId);
-      if (!sp || sp.isDitto || sp.isLegendary || mon.pendingEvolution) {
+      if (
+        !sp ||
+        sp.isDitto ||
+        sp.isLegendary ||
+        mon.pendingEvolution ||
+        isPokemonProtectedFromHabitat(state, mon)
+      ) {
         protectedUids.add(mon.uid);
         continue;
       }

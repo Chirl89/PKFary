@@ -21,6 +21,7 @@ import {
   EggNestIcon,
   GearIcon,
   HappinessHeartIcon,
+  PcBoxIcon,
   PokeDollarIcon,
   SafariBallIcon,
   SparkleIcon,
@@ -36,11 +37,13 @@ interface SafariHeaderProps {
   pendingEvolutionsCount: number;
   breedingAttentionCount: number;
   isBreedingOpen: boolean;
+  isPcOpen: boolean;
   unreadVisitorReportsCount: number;
   isOnline: boolean;
   cloudSyncStatus: CloudSyncStatus;
   cloudSignedIn: boolean;
   onToggleBreeding: () => void;
+  onTogglePc: () => void;
   onOpenVisitorReport: () => void;
   onOpenSettings: () => void;
   onGoToPendingEvolutions: () => void;
@@ -54,11 +57,13 @@ export function SafariHeader({
   pendingEvolutionsCount,
   breedingAttentionCount,
   isBreedingOpen,
+  isPcOpen,
   unreadVisitorReportsCount,
   isOnline,
   cloudSyncStatus,
   cloudSignedIn,
   onToggleBreeding,
+  onTogglePc,
   onOpenVisitorReport,
   onOpenSettings,
   onGoToPendingEvolutions,
@@ -201,6 +206,19 @@ export function SafariHeader({
                   {breedingAttentionCount}
                 </span>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onTogglePc}
+              aria-label="Abrir PC y SafariDex"
+              aria-pressed={isPcOpen}
+              title="Almacén PC y SafariDex"
+              className={`hgss-btn relative flex min-h-10 min-w-10 items-center justify-center sm:min-h-11 sm:min-w-11 ${
+                isPcOpen ? 'hgss-btn-safari' : 'hgss-btn-steel'
+              }`}
+            >
+              <PcBoxIcon size={17} />
             </button>
 
             <button
