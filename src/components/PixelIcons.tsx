@@ -616,3 +616,52 @@ export function TrainerIcon({ size = 16, className, style }: PixelIconProps) {
     </svg>
   );
 }
+
+/** Símbolo de género pixel-art simétrico (inmune a desalineaciones Unicode ♂/♀ en iOS Safari) */
+export function GenderIcon({
+  gender,
+  size = 12,
+  className,
+  style,
+}: PixelIconProps & { gender: 'M' | 'F' }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 11 11"
+      fill="currentColor"
+      shapeRendering="crispEdges"
+      aria-label={gender === 'M' ? 'Macho' : 'Hembra'}
+      className={`inline-block shrink-0 align-middle ${className ?? ''}`.trim()}
+      style={style}
+    >
+      {gender === 'M' ? (
+        <>
+          {/* Aro 5x5 inferior izquierdo */}
+          <rect x="2" y="5" width="3" height="1" />
+          <rect x="1" y="6" width="1" height="3" />
+          <rect x="5" y="6" width="1" height="3" />
+          <rect x="2" y="9" width="3" height="1" />
+          {/* Flecha diagonal superior derecha */}
+          <rect x="5" y="5" width="1" height="1" />
+          <rect x="6" y="4" width="1" height="1" />
+          <rect x="7" y="3" width="1" height="1" />
+          <rect x="8" y="2" width="1" height="1" />
+          <rect x="6" y="1" width="4" height="1" />
+          <rect x="9" y="1" width="1" height="4" />
+        </>
+      ) : (
+        <>
+          {/* Aro 5x5 superior centrado */}
+          <rect x="4" y="1" width="3" height="1" />
+          <rect x="3" y="2" width="1" height="3" />
+          <rect x="7" y="2" width="1" height="3" />
+          <rect x="4" y="5" width="3" height="1" />
+          {/* Cruz inferior centrada */}
+          <rect x="5" y="6" width="1" height="4" />
+          <rect x="3" y="8" width="5" height="1" />
+        </>
+      )}
+    </svg>
+  );
+}

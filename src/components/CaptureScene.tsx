@@ -25,6 +25,7 @@ import { BattlePokemonSprite } from './BattlePokemonSprite';
 import {
   BaitIcon,
   CompassMapIcon,
+  GenderIcon,
   MudIcon,
   RunBootIcon,
   SparkleIcon,
@@ -56,6 +57,17 @@ interface ItemAnimState {
   encounterUid: string;
   kind: 'bait' | 'mud';
   seq: number;
+}
+
+interface PreThrowSnapshot {
+  encounterUid: string;
+  isAlreadyDiscovered: boolean;
+  hasOwnedMale: boolean;
+  hasOwnedFemale: boolean;
+  hasCompletePair: boolean;
+  wildCompletesPair: boolean;
+  ownedCount: number;
+  caughtCount: number;
 }
 
 const RARITY_LABELS: Readonly<
@@ -356,6 +368,8 @@ export function CaptureScene({
     encounterUid: string;
     prevTurns: number;
   } | null>(null);
+  const [preThrowSnapshot, setPreThrowSnapshot] =
+    useState<PreThrowSnapshot | null>(null);
   const [itemAnim, setItemAnim] = useState<ItemAnimState | null>(null);
 
   const activeBallAnim =
@@ -458,8 +472,40 @@ export function CaptureScene({
   const isAnimatingBall = activeBallAnim !== null || pendingThrow !== null;
   const isBusyAnimating = isAnimatingBall || activeItemAnim !== null;
 
+  // Congela los indicadores de posesión/Dex/capturas mientras la Safari Ball está animándose
+  // para evitar spoilers antes de terminar las sacudidas.
+  const frozenSnapshot =
+    isAnimatingBall &&
+    preThrowSnapshot &&
+    encounter &&
+    preThrowSnapshot.encounterUid === encounter.uid
+      ? preThrowSnapshot
+      : null;
+
+  const displayIsAlreadyDiscovered =
+    frozenSnapshot?.isAlreadyDiscovered ?? isAlreadyDiscovered;
+  const displayHasOwnedMale = frozenSnapshot?.hasOwnedMale ?? hasOwnedMale;
+  const displayHasOwnedFemale = frozenSnapshot?.hasOwnedFemale ?? hasOwnedFemale;
+  const displayHasCompletePair =
+    frozenSnapshot?.hasCompletePair ?? hasCompletePair;
+  const displayWildCompletesPair =
+    frozenSnapshot?.wildCompletesPair ?? wildCompletesPair;
+  const displayOwnedCount =
+    frozenSnapshot?.ownedCount ?? ownedFamilyPokemon.length;
+  const displayCaughtCount = frozenSnapshot?.caughtCount ?? session.caughtCount;
+
   const handleThrowBall = () => {
     if (!encounter || isBusyAnimating || effectiveBallStock <= 0) return;
+    setPreThrowSnapshot({
+      encounterUid: encounter.uid,
+      isAlreadyDiscovered,
+      hasOwnedMale,
+      hasOwnedFemale,
+      hasCompletePair,
+      wildCompletesPair,
+      ownedCount: ownedFamilyPokemon.length,
+      caughtCount: session.caughtCount,
+    });
     setPendingThrow({
       encounterUid: encounter.uid,
       prevTurns: encounter.turns,
@@ -467,6 +513,7 @@ export function CaptureScene({
     const ok = onAction('throw_ball', effectiveBallId);
     if (ok === false) {
       setPendingThrow(null);
+      setPreThrowSnapshot(null);
     }
   };
 
@@ -484,6 +531,7 @@ export function CaptureScene({
     if (!isAnimatingBall) return;
     setPendingThrow(null);
     setBallAnim(null);
+    setPreThrowSnapshot(null);
   };
 
   const effectiveVisualStatus = isAnimatingBall ? 'active' : encounter?.status;
@@ -527,7 +575,7 @@ export function CaptureScene({
             {session.totalEncounters}
           </span>
           <span className="hidden shrink-0 text-[11px] font-semibold text-emerald-300 sm:inline">
-            · Capt. {session.caughtCount}
+            · Capt. {displayCaughtCount}
           </span>
           {session.legendaryRadarActive && (
             <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-fuchsia-400/50 bg-fuchsia-950/70 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
@@ -539,10 +587,13 @@ export function CaptureScene({
               session.mateSearchBoost.groupSpeciesId ??
                 session.mateSearchBoost.targetSpeciesIds[0],
             );
-            const gSymbol = session.mateSearchBoost.targetGender === 'M' ? '♂' : '♀';
             return (
-              <span className="hidden shrink-0 rounded border border-pink-400/50 bg-pink-950/70 px-1.5 py-0.5 text-[10px] font-bold text-pink-200 sm:inline">
-                Cebo: {targetSp?.name ?? 'Pareja'} {gSymbol}
+              <span className="hidden shrink-0 items-center gap-1 rounded border border-pink-400/50 bg-pink-950/70 px-1.5 py-0.5 text-[10px] font-bold text-pink-200 sm:inline-flex">
+                <span>Cebo: {targetSp?.name ?? 'Pareja'}</span>
+                <GenderIcon
+                  gender={session.mateSearchBoost.targetGender}
+                  size={10}
+                />
               </span>
             );
           })()}
@@ -553,7 +604,7 @@ export function CaptureScene({
           onClick={onExit}
           className="hgss-btn hgss-btn-steel min-h-8 shrink-0 px-2.5 text-[11px] font-bold"
         >
-          {session.finished ? 'Mapa' : 'Abandonar'}
+          {!isAnimatingBall && session.finished ? 'Mapa' : 'Abandonar'}
         </button>
       </div>
 
@@ -626,7 +677,7 @@ export function CaptureScene({
               <div className="hgss-battle-plate px-2.5 py-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <div className="flex min-w-0 flex-wrap items-center gap-1">
-                    {isAlreadyDiscovered && (
+                    {displayIsAlreadyDiscovered && (
                       <MiniPokeballIcon
                         topColor="#ef4444"
                         active
@@ -637,13 +688,15 @@ export function CaptureScene({
                       {species.name}
                     </span>
                     {encounter.gender && (
-                      <span
-                        className={`text-xs font-black ${
-                          encounter.gender === 'M' ? 'text-sky-300' : 'text-pink-300'
-                        }`}
-                      >
-                        {encounter.gender === 'M' ? '♂' : '♀'}
-                      </span>
+                      <GenderIcon
+                        gender={encounter.gender}
+                        size={12}
+                        className={
+                          encounter.gender === 'M'
+                            ? 'text-sky-300'
+                            : 'text-pink-300'
+                        }
+                      />
                     )}
                     <span className="inline-flex items-center gap-0.5">
                       {species.types.map((type) => (
@@ -698,7 +751,7 @@ export function CaptureScene({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1">
-                    {!isAlreadyDiscovered && (
+                    {!displayIsAlreadyDiscovered && (
                       <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/60 bg-amber-500/20 px-1 py-0.2 text-[9px] font-bold text-amber-200">
                         <SparkleIcon size={9} /> Nuevo
                       </span>
@@ -747,21 +800,29 @@ export function CaptureScene({
                     )}
 
                     {species.hasGender ? (
-                      <span className="inline-flex items-center gap-1 text-slate-200">
-                        <span className={hasOwnedMale ? 'text-sky-300' : 'text-slate-600'}>
-                          ♂
-                        </span>
-                        <span className={hasOwnedFemale ? 'text-pink-300' : 'text-slate-600'}>
-                          ♀
-                        </span>
-                        {hasCompletePair ? (
+                      <span className="inline-flex items-center gap-1 leading-none text-slate-200">
+                        <GenderIcon
+                          gender="M"
+                          size={11}
+                          className={
+                            displayHasOwnedMale ? 'text-sky-300' : 'text-slate-600'
+                          }
+                        />
+                        <GenderIcon
+                          gender="F"
+                          size={11}
+                          className={
+                            displayHasOwnedFemale ? 'text-pink-300' : 'text-slate-600'
+                          }
+                        />
+                        {displayHasCompletePair ? (
                           <span className="text-emerald-300">✓</span>
-                        ) : wildCompletesPair ? (
+                        ) : displayWildCompletesPair ? (
                           <span className="text-amber-300">¡Pareja!</span>
                         ) : null}
                       </span>
-                    ) : ownedFamilyPokemon.length > 0 ? (
-                      <span className="text-slate-300">×{ownedFamilyPokemon.length}</span>
+                    ) : displayOwnedCount > 0 ? (
+                      <span className="text-slate-300">×{displayOwnedCount}</span>
                     ) : null}
                   </div>
                 </div>
@@ -1319,11 +1380,16 @@ export function CaptureScene({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1 truncate font-bold text-white">
                             <span className="truncate">{entry.speciesName}</span>
-                            {entry.gender === 'M' && (
-                              <span className="text-sky-400">♂</span>
-                            )}
-                            {entry.gender === 'F' && (
-                              <span className="text-pink-400">♀</span>
+                            {entry.gender && (
+                              <GenderIcon
+                                gender={entry.gender}
+                                size={11}
+                                className={
+                                  entry.gender === 'M'
+                                    ? 'text-sky-400'
+                                    : 'text-pink-400'
+                                }
+                              />
                             )}
                             <span className="text-[10px] font-semibold text-slate-400">
                               Nv.{entry.level}
