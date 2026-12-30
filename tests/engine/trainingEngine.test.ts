@@ -196,15 +196,24 @@ describe('Paso 80 — Zona de Entrenamiento (6+2), Exclusividad, Movimientos y P
     const blocked = assignPokemonToBreedingZone(state, 'fuego', zoneId, 'ch-1', 'breeder');
     expect(blocked.ok).toBe(false);
 
-    // Sí puede entrar en Entrenamiento estando en Equipo
+    // Al entrar en Entrenamiento estando en Equipo, sale automáticamente del Equipo (exclusividad Equipo ↔ Entrenamiento)
     const trained = assignPokemonToLevelTraining(state, 'ch-1');
     expect(trained.ok).toBe(true);
     if (trained.ok) state = trained.state;
 
-    const counts = getLineTrainingAndTeamCounts(state, 6);
-    expect(counts.teamCount).toBe(1);
-    expect(counts.trainingLevelCount).toBe(1);
-    expect(counts.totalUnique).toBe(1);
+    const countsTraining = getLineTrainingAndTeamCounts(state, 6);
+    expect(countsTraining.teamCount).toBe(0);
+    expect(countsTraining.trainingLevelCount).toBe(1);
+    expect(countsTraining.totalUnique).toBe(1);
+
+    // Y al volver a añadirlo al Equipo, sale automáticamente de Entrenamiento
+    const reTeamed = addPokemonToBattleTeam(state, 'ch-1');
+    expect(reTeamed.ok).toBe(true);
+    if (reTeamed.ok) state = reTeamed.state;
+    const countsTeam = getLineTrainingAndTeamCounts(state, 6);
+    expect(countsTeam.teamCount).toBe(1);
+    expect(countsTeam.trainingLevelCount).toBe(0);
+    expect(state.pokemon.find((p) => p.uid === 'ch-1')!.location).toBe('pc');
 
     // Migración segura para saves antiguos donde un miembro del equipo seguía en breeding
     const legacyState: SaveState = {

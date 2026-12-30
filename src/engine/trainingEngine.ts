@@ -149,6 +149,7 @@ export function assignPokemonToLevelTraining(
   }
 
   const detachedState = detachPokemonFromBreedingZonesInState(state, pokemonUid);
+  const nextBattleTeamUids = (detachedState.battleTeamUids ?? []).filter((id) => id !== pokemonUid);
   const nextPokemon = detachedState.pokemon.map((p) => {
     if (p.uid !== pokemonUid) return p;
     const next: PokemonInstance = {
@@ -167,6 +168,7 @@ export function assignPokemonToLevelTraining(
     ok: true,
     state: {
       ...detachedState,
+      battleTeamUids: nextBattleTeamUids,
       pokemon: nextPokemon,
     },
   };
@@ -204,6 +206,7 @@ export function assignPokemonToEvTraining(
   }
 
   const detachedState = detachPokemonFromBreedingZonesInState(state, pokemonUid);
+  const nextBattleTeamUids = (detachedState.battleTeamUids ?? []).filter((id) => id !== pokemonUid);
   const nextPokemon = detachedState.pokemon.map((p) => {
     if (p.uid !== pokemonUid) return p;
     const statChanged = p.trainingEvStat !== stat;
@@ -225,6 +228,7 @@ export function assignPokemonToEvTraining(
     ok: true,
     state: {
       ...detachedState,
+      battleTeamUids: nextBattleTeamUids,
       pokemon: nextPokemon,
     },
   };

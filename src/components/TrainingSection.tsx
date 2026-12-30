@@ -20,7 +20,6 @@ import {
 import type { GameStore } from '../store/gameStore';
 import type { Evs, SaveState } from '../types';
 import {
-  BattleTeamIcon,
   FavoriteHeartIcon,
   TrainingDumbbellIcon,
 } from './PixelIcons';
@@ -55,18 +54,21 @@ export function TrainingSection({
 }: TrainingSectionProps) {
   const [pickerTarget, setPickerTarget] = useState<PickerTarget>(null);
   const [pendingEvPokemonUid, setPendingEvPokemonUid] = useState<string | null>(null);
+  const [finishingEvUid, setFinishingEvUid] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'team' | 'favorites'>('all');
+  const [filterMode, setFilterMode] = useState<'all' | 'favorites'>('all');
 
   const levelTrainers = useMemo(() => getTrainingLevelPokemon(state), [state]);
   const evTrainers = useMemo(() => getTrainingEvPokemon(state), [state]);
   const teamUidSet = useMemo(() => new Set(getBattleTeamUids(state)), [state]);
 
   useEffect(() => {
-    if (!pickerTarget && !pendingEvPokemonUid) return;
+    if (!pickerTarget && !pendingEvPokemonUid && !finishingEvUid) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (pendingEvPokemonUid) {
+        if (finishingEvUid) {
+          setFinishingEvUid(null);
+        } else if (pendingEvPokemonUid) {
           setPendingEvPokemonUid(null);
         } else {
           setPickerTarget(null);
@@ -75,7 +77,15 @@ export function TrainingSection({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [pendingEvPokemonUid, pickerTarget]);
+  }, [finishingEvUid, pendingEvPokemonUid, pickerTarget]);
+
+  const finishingEvPokemon = useMemo(
+    () =>
+      finishingEvUid
+        ? (state.pokemon.find((p) => p.uid === finishingEvUid) ?? null)
+        : null,
+    [finishingEvUid, state.pokemon],
+  );
 
   const pendingEvPokemon = useMemo(
     () =>
@@ -97,7 +107,6 @@ export function TrainingSection({
         if (pickerTarget.mode === 'ev' && mon.location === 'training' && mon.trainingMode === 'ev') {
           return false;
         }
-        if (filterMode === 'team' && !teamUidSet.has(mon.uid)) return false;
         if (filterMode === 'favorites' && !mon.isFavorite) return false;
         if (!q) return true;
         const sp = getSpeciesById(mon.speciesId);
@@ -297,7 +306,7 @@ export function TrainingSection({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
           {evTrainers.map((mon) => {
             const sp = getSpeciesById(mon.speciesId);
             if (!sp) return null;
@@ -309,62 +318,66 @@ export function TrainingSection({
               EV_STAT_OPTIONS.find((s) => s.key === activeStat) ?? EV_STAT_OPTIONS[1];
             const isStatFull = activeVal >= EV_MAX_PER_STAT || evTotal >= EV_MAX_TOTAL;
             const statPct = Math.min(100, Math.round((activeVal / EV_MAX_PER_STAT) * 100));
-            const inTeam = teamUidSet.has(mon.uid);
 
             return (
               <article
                 key={mon.uid}
-                className={`hgss-plate flex flex-col justify-between gap-2.5 p-3 ${
+                className={`hgss-plate flex flex-col justify-between gap-2 p-2.5 sm:p-3 ${
                   isStatFull ? 'border-amber-400/75 ring-1 ring-amber-400/40' : ''
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onInspectPokemon(mon.uid)}
-                    className="flex min-w-0 items-center gap-2 text-left"
-                  >
-                    <PokemonSprite
-                      slug={sp.slug}
-                      name={sp.name}
-                      isShiny={mon.isShiny}
-                      size={44}
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1 text-sm font-bold text-white">
-                        <span className="truncate">{sp.name}</span>
-                        {mon.gender && (
-                          <span className={mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'}>
-                            {mon.gender === 'M' ? '♂' : '♀'}
-                          </span>
-                        )}
-                        {mon.isShiny && <span className="text-xs text-amber-300">✨</span>}
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="font-mono font-bold text-emerald-300">Nv.{mon.level}</span>
-                        <span className="font-mono text-sky-300">
-                          Total {evTotal}/{EV_MAX_TOTAL}
+                <button
+                  type="button"
+                  onClick={() => onInspectPokemon(mon.uid)}
+                  className="flex min-w-0 items-center gap-1.5 text-left sm:gap-2"
+                >
+                  <PokemonSprite
+                    slug={sp.slug}
+                    name={sp.name}
+                    isShiny={mon.isShiny}
+                    size={40}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1 text-xs font-bold text-white sm:text-sm">
+                      <span className="truncate">{sp.name}</span>
+                      {mon.gender && (
+                        <span className={mon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'}>
+                          {mon.gender === 'M' ? '♂' : '♀'}
                         </span>
-                        {inTeam && (
-                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
-                            Equipo
-                          </span>
-                        )}
-                      </div>
+                      )}
+                      {mon.isShiny && <span className="text-[11px] text-amber-300">✨</span>}
                     </div>
-                  </button>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px]">
+                      <span className="font-mono font-bold text-emerald-300">Nv.{mon.level}</span>
+                      <span className="font-mono text-sky-300">
+                        {evTotal}/{EV_MAX_TOTAL}
+                      </span>
+                    </div>
+                  </div>
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={() => store.removePokemonFromTraining(mon.uid)}
-                    className="shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:border-rose-400/60 hover:text-rose-200"
-                  >
-                    Retirar
-                  </button>
+                {/* Qué EV se está entrenando + barra de progreso */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px] sm:text-[11px]">
+                    <span className={isStatFull ? 'font-bold text-amber-300' : 'font-bold text-slate-200'}>
+                      {isStatFull
+                        ? `⚠️ ${activeMeta.short} máx.`
+                        : `Entrenando ${activeMeta.short}`}
+                    </span>
+                    <span className="font-mono font-bold text-sky-300">
+                      {activeVal}/{EV_MAX_PER_STAT}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-xs border border-[#0c121d] bg-slate-950">
+                    <div
+                      className={`h-full transition-all ${activeMeta.barColor}`}
+                      style={{ width: `${statPct}%` }}
+                    />
+                  </div>
                 </div>
 
-                {/* Selector de stat objetivo (6 botones compactos) */}
-                <div className="grid grid-cols-6 gap-1">
+                {/* Selector compacto de 6 stats (3×2 en móvil, 6 en PC) */}
+                <div className="grid grid-cols-3 gap-1 sm:grid-cols-6">
                   {EV_STAT_OPTIONS.map((opt) => {
                     const selected = activeStat === opt.key;
                     const val = evs[opt.key];
@@ -373,15 +386,15 @@ export function TrainingSection({
                         key={opt.key}
                         type="button"
                         onClick={() => store.setTrainingEvStat(mon.uid, opt.key)}
-                        className={`flex min-h-10 flex-col items-center justify-center rounded-lg border px-1 py-1 text-center transition ${
+                        className={`flex min-h-8 flex-col items-center justify-center rounded border px-0.5 py-0.5 text-center transition ${
                           selected
                             ? 'border-sky-400 bg-sky-500/20 text-white'
                             : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'
                         }`}
                       >
-                        <span className="text-[10px] font-extrabold">{opt.short}</span>
+                        <span className="text-[9px] font-extrabold leading-tight">{opt.short}</span>
                         <span
-                          className={`font-mono text-[10px] ${
+                          className={`font-mono text-[9px] leading-tight ${
                             val >= EV_MAX_PER_STAT
                               ? 'font-bold text-amber-300'
                               : val > 0
@@ -396,24 +409,31 @@ export function TrainingSection({
                   })}
                 </div>
 
-                {/* Barra de progreso de la stat activa */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className={isStatFull ? 'font-bold text-amber-300' : 'font-bold text-slate-200'}>
-                      {isStatFull
-                        ? `⚠️ ${activeMeta.short} al máximo`
-                        : `Entrenando ${activeMeta.short}`}
-                    </span>
-                    <span className="font-mono font-bold text-sky-300">
-                      {activeVal}/{EV_MAX_PER_STAT}
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-xs border border-[#0c121d] bg-slate-950">
-                    <div
-                      className={`h-full transition-all ${activeMeta.barColor}`}
-                      style={{ width: `${statPct}%` }}
-                    />
-                  </div>
+                <div className="flex items-center justify-between gap-1.5 border-t border-slate-800/80 pt-1.5">
+                  {isStatFull ? (
+                    <button
+                      type="button"
+                      onClick={() => setFinishingEvUid(mon.uid)}
+                      className="hgss-btn hgss-btn-safari min-h-8 flex-1 px-2 text-[11px] font-black uppercase"
+                    >
+                      Finalizar
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onInspectPokemon(mon.uid)}
+                      className="text-[10px] font-bold text-sky-300 hover:text-sky-200"
+                    >
+                      Ficha
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => store.removePokemonFromTraining(mon.uid)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/60 hover:text-rose-200"
+                  >
+                    Retirar
+                  </button>
                 </div>
               </article>
             );
@@ -424,7 +444,7 @@ export function TrainingSection({
               key={`empty-ev-${i}`}
               type="button"
               onClick={() => setPickerTarget({ mode: 'ev' })}
-              className="flex min-h-[156px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-sky-700/70 bg-slate-900/40 p-4 text-center transition hover:border-sky-400/70 hover:bg-slate-900/70"
+              className="flex min-h-[156px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-sky-700/70 bg-slate-900/40 p-3 text-center transition hover:border-sky-400/70 hover:bg-slate-900/70"
             >
               <span className="font-mono text-[11px] font-bold text-slate-500">
                 Plaza EV #{evTrainers.length + i + 1}
@@ -464,7 +484,7 @@ export function TrainingSection({
                       : `Entrenar EVs (${evTrainers.length}/${MAX_TRAINING_EV_SLOTS})`}
                   </h3>
                   <p className="text-[10px] text-slate-400">
-                    Si está en Cría o en el otro entrenamiento, saldrá de allí dejando su hueco libre.
+                    Si está en Equipo, Cría o el otro entrenamiento, saldrá de allí dejando su hueco libre.
                   </p>
                 </div>
               </div>
@@ -488,18 +508,6 @@ export function TrainingSection({
                 className="min-h-10 min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
               />
               <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setFilterMode((m) => (m === 'team' ? 'all' : 'team'))}
-                  className={`flex min-h-10 items-center gap-1 rounded-xl px-2.5 text-xs font-bold transition ${
-                    filterMode === 'team'
-                      ? 'bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/60'
-                      : 'bg-slate-800 text-slate-300 hover:text-white'
-                  }`}
-                >
-                  <BattleTeamIcon size={13} />
-                  <span>Equipo</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => setFilterMode((m) => (m === 'favorites' ? 'all' : 'favorites'))}
@@ -569,7 +577,7 @@ export function TrainingSection({
                               <span className="font-mono text-sky-300">EV {evTotal}</span>
                               {inTeam && (
                                 <span className="rounded bg-amber-500/20 px-1 font-bold text-amber-200">
-                                  Equipo
+                                  Sale del Equipo
                                 </span>
                               )}
                               {inBreeding && (
@@ -702,6 +710,106 @@ export function TrainingSection({
                   );
                 })}
               </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Popup al pulsar "Finalizar" cuando un EV llega al máximo */}
+      {finishingEvPokemon && (() => {
+        const sp = getSpeciesById(finishingEvPokemon.speciesId);
+        if (!sp) return null;
+        const evs = getPokemonEvs(finishingEvPokemon);
+        const evTotal = getPokemonEvTotal(finishingEvPokemon);
+        const isTotalFull = evTotal >= EV_MAX_TOTAL;
+        const availableStats = EV_STAT_OPTIONS.filter(
+          (opt) => evs[opt.key] < EV_MAX_PER_STAT && !isTotalFull,
+        );
+
+        return (
+          <div
+            className="fixed inset-0 z-[65] flex items-end justify-center bg-slate-950/85 p-2 backdrop-blur-sm sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            data-focus-scope="modal"
+            aria-label={`Finalizar entrenamiento de EVs de ${sp.name}`}
+            onClick={() => setFinishingEvUid(null)}
+          >
+            <div
+              className="hgss-window w-full max-w-sm space-y-3 p-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-slate-700/80 pb-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <PokemonSprite
+                    slug={sp.slug}
+                    name={sp.name}
+                    isShiny={finishingEvPokemon.isShiny}
+                    size={38}
+                  />
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-extrabold text-amber-300">
+                      Entrenamiento completado
+                    </h3>
+                    <p className="text-[11px] text-slate-300">
+                      {sp.name} · Total{' '}
+                      <strong className="font-mono text-sky-300">
+                        {evTotal}/{EV_MAX_TOTAL}
+                      </strong>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-modal-close
+                  aria-label="Cerrar"
+                  onClick={() => setFinishingEvUid(null)}
+                  className="hgss-btn hgss-btn-steel flex min-h-9 min-w-9 items-center justify-center text-xs font-extrabold"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {availableStats.length > 0 ? (
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-300">
+                    ¿Quieres entrenar otro EV con <strong className="text-white">{sp.name}</strong> o retirarlo al PC?
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {availableStats.map((opt) => (
+                      <button
+                        key={`next-ev-${opt.key}`}
+                        type="button"
+                        onClick={() => {
+                          store.setTrainingEvStat(finishingEvPokemon.uid, opt.key);
+                          setFinishingEvUid(null);
+                        }}
+                        className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-left text-white transition hover:border-sky-400 hover:bg-sky-500/15"
+                      >
+                        <span className="text-xs font-extrabold">Entrenar {opt.short}</span>
+                        <span className="font-mono text-[11px] text-sky-300">
+                          {evs[opt.key]}/{EV_MAX_PER_STAT}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+                  {sp.name} ya ha alcanzado el máximo de {EV_MAX_TOTAL}/{EV_MAX_TOTAL} EVs totales.
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  store.removePokemonFromTraining(finishingEvPokemon.uid);
+                  setFinishingEvUid(null);
+                }}
+                className="hgss-btn hgss-btn-steel min-h-11 w-full text-xs font-black text-rose-200 uppercase"
+              >
+                Retirar al PC
+              </button>
             </div>
           </div>
         );

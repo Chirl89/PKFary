@@ -2205,3 +2205,24 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 80 queda cerrado y fusionado en `main` en `v0.81.0` (`eslint` 0/0, `vitest` 24 suites / 180 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 81.0** (`pasos/paso_81.md`).
+
+
+---
+
+## [v0.82.0] - Paso 81.0: Motor Puro de Combate 2D, Arena VFX HGSS Adaptativa, Popup Expediciones y Exclusividad Equipo/Entrenamiento
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Motor puro y determinista de combate 2D (`src/engine/battleEngine.ts` + `tests/engine/battleEngine.test.ts`):**
+  - Simulador `1v1` (`6v6` con relevos automáticos) a paso fijo `FIXED_DT = 1/30 s` sobre arena lógica fija **`560×420`** (100 % invariante entre `1× / 2× / 4×`, resolución instantánea y rotación de pantalla), usando estadísticas Gen 3+ a `Nv. 50`, tabla `18×18`, STAB `1.5×`, críticos, estados alterados, `statStages`, Shedinja `1 PS` y los 7 arquetipos `MoveArchetype2D`.
+  - **Cooldown individual por movimiento** equilibrando cuerpo a cuerpo (`melee_dash` más ágil) frente a distancia (`projectile`/`beam` con cooldowns mayores), **esquiva activa perpendicular** según trayectoria y `Vel` (proyectiles lejanos mucho más esquivables, esquiva ante telegráfico de `beam` y `aoe_pulse`), **animación de cambio de Pokémon (`0,9 s`)** con retorno rojo + arco de Pokéball + destello, relevos tácticos anti-bucle (`12 s` cooldown, máx. `1` por rival), fallback *Combate (Struggle)*, tope de curaciones (`3`), anti-atasco geométrico contra márgenes y contrato `initialHpByUid` / `BattleOutcome.playerResults` listo para el Paso 82.
+- **Arena 2D HGSS a pantalla completa adaptativa y motor VFX (`src/components/BattleArenaScene.tsx`, `src/components/battleArenaVfx.ts`, `src/views/BattleView.tsx`):**
+  - Overlay a pantalla completa (`100dvh`) con proyección automática **horizontal (`560×420`, izquierda → derecha)** en PC/apaisado y **vertical (`420×560`, abajo → arriba)** en móvil vertical, estadio HGSS temático por tipo del rival, sistema de partículas vivas con composición aditiva `'lighter'`, proyectiles multi-capa orientados por tipo, rayos ondulados/zig-zag de 3 capas, estelas *afterimage*, *starburst*, *knockback* y *screen shake*, controles `1×/2×/4×` + `Saltar` + `Retirarse`, popup modal HGSS de resultado y vista secuencial en `Mundo → Combatir`.
+- **Mejoras UX en Expediciones, Equipo y Entrenamiento (`CaptureScene.tsx`, `TeamView.tsx`, `TrainingSection.tsx`, `teamEngine.ts`, `trainingEngine.ts`):**
+  - Resumen al finalizar expediciones movido a un **popup modal HGSS centrado (`z-[75]`)** tras concluir la animación de la última Safari Ball.
+  - Exclusividad estricta **Equipo ↔ Entrenamiento** (un Pokémon solo puede estar en una actividad a la vez) y distinción en el selector de Equipo entre `+ Añadir (x/6)` (secuencial) y ranura vacía `+ Añadir Pokémon` (único).
+  - Las 2 tarjetas de **Entrenamiento de EVs** en paralelo (`grid-cols-2`), sin reloj, mostrando el EV activo y botón **`Finalizar`** al llegar al máximo con popup para entrenar otro EV con el mismo Pokémon o retirarlo al PC.
+
+### 2. Resultado Operativo
+- El Paso 81 queda cerrado y fusionado en `main` en `v0.82.0` (`eslint` 0/0, `vitest` 25 suites / 184 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 82.0** (`pasos/paso_82.md`).

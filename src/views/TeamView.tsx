@@ -28,14 +28,15 @@ interface TeamViewProps {
 type TeamSubTab = 'party' | 'training';
 
 function getLocationLabel(mon: PokemonInstance): string {
-  if (mon.location === 'breeding') return 'En Cría (Pareja)';
-  if (mon.location === 'evaluation') return 'En Cría (Rancho)';
+  if (mon.location === 'breeding') return 'Sale de Cría (Pareja)';
+  if (mon.location === 'evaluation') return 'Sale de Cría (Rancho)';
+  if (mon.location === 'training') return 'Sale de Entrenamiento';
   return 'En PC';
 }
 
 export function TeamView({ state, store }: TeamViewProps) {
   const [subTab, setSubTab] = useState<TeamSubTab>('party');
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerMode, setPickerMode] = useState<'multi' | 'single' | null>(null);
   const [selectedDetailUid, setSelectedDetailUid] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -328,7 +329,7 @@ export function TeamView({ state, store }: TeamViewProps) {
             <button
               type="button"
               disabled={teamMembers.length >= MAX_BATTLE_TEAM_SIZE}
-              onClick={() => setPickerOpen(true)}
+              onClick={() => setPickerMode('multi')}
               className="hgss-btn hgss-btn-safari min-h-10 px-3.5 text-xs font-extrabold disabled:opacity-45"
             >
               + Añadir ({teamMembers.length}/{MAX_BATTLE_TEAM_SIZE})
@@ -452,7 +453,7 @@ export function TeamView({ state, store }: TeamViewProps) {
                 <button
                   key={`empty-${slotNum}`}
                   type="button"
-                  onClick={() => setPickerOpen(true)}
+                  onClick={() => setPickerMode('single')}
                   className="flex min-h-[126px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-700/90 bg-slate-900/40 p-3 text-center transition hover:border-emerald-400/60 hover:bg-slate-900/70 sm:min-h-[138px]"
                 >
                   <span className="font-mono text-[11px] font-bold text-slate-500">
@@ -565,22 +566,22 @@ export function TeamView({ state, store }: TeamViewProps) {
         showTeamReorder
         onAddedToTeam={(newTeamSize) => {
           setSelectedDetailUid(null);
-          if (newTeamSize >= MAX_BATTLE_TEAM_SIZE) {
-            setPickerOpen(false);
+          if (pickerMode === 'single' || newTeamSize >= MAX_BATTLE_TEAM_SIZE) {
+            setPickerMode(null);
           }
         }}
         onClose={() => setSelectedDetailUid(null)}
       />
 
       {/* Modal selector para añadir Pokémon al Equipo */}
-      {pickerOpen && (
+      {pickerMode !== null && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           data-focus-scope="modal"
           aria-label="Seleccionar Pokémon para el Equipo de Combate"
-          onClick={() => setPickerOpen(false)}
+          onClick={() => setPickerMode(null)}
         >
           <div
             className="flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-700 bg-slate-900 shadow-2xl sm:rounded-2xl"
@@ -596,7 +597,7 @@ export function TeamView({ state, store }: TeamViewProps) {
               <button
                 type="button"
                 data-modal-close
-                onClick={() => setPickerOpen(false)}
+                onClick={() => setPickerMode(null)}
                 aria-label="Cerrar selector de equipo"
                 className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700"
               >
