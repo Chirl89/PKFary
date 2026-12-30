@@ -7,6 +7,7 @@ import {
   getRegionLockReason,
   getStarterExpeditionPasses,
   getTotalBreedingAttentionCount,
+  getTrainingAttentionCount,
   type KantoStarterSpeciesId,
   type StartExpeditionOptions,
 } from './engine';
@@ -423,6 +424,7 @@ export function App() {
         onSelectTab={selectMainTab}
         hasActiveExpedition={activeExpedition !== null}
         battleTeamCount={battleTeamCount}
+        trainingAttentionCount={getTrainingAttentionCount(state)}
       />
 
       {mode === 'gamepad' && gamepadConnected && (
@@ -657,6 +659,7 @@ export function App() {
           {activeTab === 'bag' && (
             <BagView
               state={state}
+              store={store}
               onNavigateToBreedingZone={handleNavigateToBreedingZone}
               onOpenShop={() => {
                 setWorldSubTab('shop');

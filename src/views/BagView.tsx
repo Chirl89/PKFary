@@ -9,12 +9,20 @@ import {
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   evaluateBreedingZoneStatus,
+  getBattleTeamUids,
+  getFreeItemEvolutionTargets,
   getHabitatBreedingZones,
   getItemEquippedLocations,
   getOwnedItemCount,
   getTotalOwnedZoneItemsCount,
 } from '../engine';
-import type { BreedingZoneItemId, HabitatId, SaveState } from '../types';
+import type { GameStore } from '../store/gameStore';
+import type {
+  BreedingZoneItemId,
+  EvolutionShopItemId,
+  HabitatId,
+  SaveState,
+} from '../types';
 import { ItemIcon } from '../components/ItemIcon';
 import { BackpackIcon, PokeMartIcon, SparkleIcon } from '../components/PixelIcons';
 import { PokemonSprite } from '../components/PokemonSprite';
@@ -22,12 +30,14 @@ import { TypeIcon } from '../components/TypeIcon';
 
 interface BagViewProps {
   state: SaveState;
+  store: GameStore;
   onNavigateToBreedingZone: (habitatId: HabitatId, zoneId: string) => void;
   onOpenShop: () => void;
 }
 
 export function BagView({
   state,
+  store,
   onNavigateToBreedingZone,
   onOpenShop,
 }: BagViewProps) {
@@ -53,15 +63,19 @@ export function BagView({
     ownedEvolutionItems.length > 0 || ownedSpecialItems.length === 0 ? 'evolution' : 'special',
   );
   const [modalItemId, setModalItemId] = useState<BreedingZoneItemId | null>(null);
+  const [applyItemId, setApplyItemId] = useState<EvolutionShopItemId | null>(null);
 
   useEffect(() => {
-    if (!modalItemId) return;
+    if (!modalItemId && !applyItemId) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setModalItemId(null);
+      if (e.key === 'Escape') {
+        setModalItemId(null);
+        setApplyItemId(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modalItemId]);
+  }, [applyItemId, modalItemId]);
 
   const activeItems = category === 'evolution' ? ownedEvolutionItems : ownedSpecialItems;
 
@@ -70,6 +84,12 @@ export function BagView({
     () => (modalItemId ? getItemEquippedLocations(state, modalItemId) : []),
     [modalItemId, state],
   );
+  const applyItem = applyItemId ? getBreedingItemById(applyItemId) ?? null : null;
+  const applyCandidates = useMemo(
+    () => (applyItemId ? getFreeItemEvolutionTargets(state, applyItemId) : []),
+    [applyItemId, state],
+  );
+  const teamUidSet = useMemo(() => new Set(getBattleTeamUids(state)), [state]);
 
   const renderBagCard = (item: BreedingShopItem) => {
     const owned = getOwnedItemCount(state, item.id);
@@ -108,23 +128,37 @@ export function BagView({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-1.5 border-t border-slate-800/80 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-800/80 pt-2">
           <span className="text-[10px] text-slate-400">
             {available} libre{available === 1 ? '' : 's'}
           </span>
 
-          {equipped > 0 ? (
-            <button
-              type="button"
-              onClick={() => setModalItemId(item.id)}
-              className="flex min-h-8 items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2 text-[11px] font-bold text-amber-200 transition hover:border-amber-300 hover:bg-amber-500/25"
-            >
-              <span>En uso ({equipped})</span>
-              <span aria-hidden="true">›</span>
-            </button>
-          ) : (
-            <span className="text-[10px] font-semibold text-slate-500">Sin equipar</span>
-          )}
+          <div className="flex items-center gap-1">
+            {item.category === 'evolution' && available > 0 && (
+              <button
+                type="button"
+                onClick={() => setApplyItemId(item.id as EvolutionShopItemId)}
+                className="flex min-h-8 items-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2 text-[11px] font-bold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25"
+              >
+                <span>Aplicar</span>
+                <span aria-hidden="true">›</span>
+              </button>
+            )}
+            {equipped > 0 ? (
+              <button
+                type="button"
+                onClick={() => setModalItemId(item.id)}
+                className="flex min-h-8 items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2 text-[11px] font-bold text-amber-200 transition hover:border-amber-300 hover:bg-amber-500/25"
+              >
+                <span>En uso ({equipped})</span>
+                <span aria-hidden="true">›</span>
+              </button>
+            ) : (
+              item.category !== 'evolution' && (
+                <span className="text-[10px] font-semibold text-slate-500">Sin equipar</span>
+              )
+            )}
+          </div>
         </div>
       </article>
     );
@@ -302,6 +336,114 @@ export function BagView({
                         Ir →
                       </span>
                     </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal para aplicar un objeto evolutivo libre (sin consumirlo) a Pokémon en Equipo, Entrenamiento o PC */}
+      {applyItem && applyItemId && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0a0f18]/80 p-2 sm:items-center sm:p-4"
+          onClick={() => setApplyItemId(null)}
+        >
+          <div
+            data-focus-scope="modal"
+            className="hgss-window flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden p-3.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-700/80 pb-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <ItemIcon itemId={applyItem.id} size={28} />
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-extrabold text-white">
+                    Aplicar {applyItem.name}
+                  </h3>
+                  <p className="text-[11px] text-emerald-300">
+                    No se consume · Equipo, Entrenamiento y PC
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-modal-close
+                aria-label="Cerrar"
+                onClick={() => setApplyItemId(null)}
+                className="hgss-btn hgss-btn-steel flex min-h-9 min-w-9 items-center justify-center text-xs font-extrabold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-2.5 space-y-2 overflow-y-auto pr-0.5">
+              {applyCandidates.length === 0 ? (
+                <p className="py-5 text-center text-xs text-slate-400">
+                  No tienes ningún Pokémon en Equipo, Entrenamiento o PC que cumpla ahora los
+                  requisitos para evolucionar con {applyItem.name}.
+                </p>
+              ) : (
+                applyCandidates.map(({ pokemon, options }) => {
+                  const sp = getSpeciesById(pokemon.speciesId);
+                  if (!sp) return null;
+                  const locLabel = teamUidSet.has(pokemon.uid)
+                    ? 'Equipo'
+                    : pokemon.location === 'training'
+                      ? 'Entrenamiento'
+                      : 'PC';
+                  return (
+                    <div
+                      key={pokemon.uid}
+                      className="flex flex-col gap-2 rounded-xl border border-slate-800 bg-slate-950/80 p-2.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <PokemonSprite
+                          slug={sp.slug}
+                          name={sp.name}
+                          isShiny={pokemon.isShiny}
+                          size={36}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1 text-xs font-bold text-white">
+                            <span className="truncate">{sp.name}</span>
+                            {pokemon.gender && (
+                              <span
+                                className={
+                                  pokemon.gender === 'M' ? 'text-sky-300' : 'text-pink-300'
+                                }
+                              >
+                                {pokemon.gender === 'M' ? '♂' : '♀'}
+                              </span>
+                            )}
+                            {pokemon.isShiny && <span className="text-amber-300">✨</span>}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            Nv.{pokemon.level} · {locLabel}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {options.map((opt) => (
+                          <button
+                            key={opt.targetSpeciesId}
+                            type="button"
+                            onClick={() => {
+                              store.applyFreeEvolutionItem(
+                                applyItemId,
+                                pokemon.uid,
+                                opt.targetSpeciesId,
+                              );
+                            }}
+                            className="hgss-btn hgss-btn-safari min-h-8 flex-1 px-2.5 text-[11px] font-extrabold"
+                          >
+                            → {opt.targetName}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   );
                 })
               )}

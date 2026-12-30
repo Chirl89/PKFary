@@ -1,8 +1,10 @@
+import { pickDefaultMovesForSpecies } from '../data/battleCatalog';
 import { NATURE_MODIFIERS, type NatureStatCode } from '../data/natures';
 import { getSpeciesById } from '../data/speciesCatalog';
 import type {
   CalculatedBattleStats,
   Evs,
+  HabitatId,
   PokemonInstance,
   SaveState,
 } from '../types';
@@ -47,14 +49,17 @@ function getNatureMultiplier(nature: PokemonInstance['nature'], code: NatureStat
  * Calcula las estadísticas reales de combate (fórmula oficial Gen 3+):
  * - PS: floor(((2 * Base + IV + floor(EV / 4)) * Nivel) / 100) + Nivel + 10 (Shedinja = 1).
  * - Resto: floor((floor(((2 * Base + IV + floor(EV / 4)) * Nivel) / 100) + 5) * Naturaleza).
+ * Permite opcionalmente `levelOverride` (p. ej. `BATTLE_FLAT_LEVEL = 50`) para previsualizar combate.
  */
 export function calculatePokemonBattleStats(
   pokemon: PokemonInstance,
+  levelOverride?: number,
 ): CalculatedBattleStats | null {
   const species = getSpeciesById(pokemon.speciesId);
   if (!species) return null;
 
-  const level = Math.max(1, Math.min(100, Math.floor(pokemon.level)));
+  const rawLevel = typeof levelOverride === 'number' ? levelOverride : pokemon.level;
+  const level = Math.max(1, Math.min(100, Math.floor(rawLevel)));
   const evs = getPokemonEvs(pokemon);
   const { stats: base } = species;
   const { ivs } = pokemon;
@@ -131,18 +136,22 @@ export function isPokemonInBattleTeam(state: SaveState, pokemonUid: string): boo
 
 /**
  * Indica si el Pokémon está protegido contra envío/suelta en hábitats Safari
- * por estar marcado como Favorito o pertenecer al Equipo de Combate.
+ * por estar marcado como Favorito, pertenecer al Equipo de Combate o estar Entrenando.
  */
 export function isPokemonProtectedFromHabitat(
   state: SaveState,
   pokemon: PokemonInstance,
 ): boolean {
-  return Boolean(pokemon.isFavorite) || isPokemonInBattleTeam(state, pokemon.uid);
+  return (
+    Boolean(pokemon.isFavorite) ||
+    pokemon.location === 'training' ||
+    isPokemonInBattleTeam(state, pokemon.uid)
+  );
 }
 
 /**
  * Devuelve un mensaje legible explicando por qué el Pokémon no puede exponerse en hábitats
- * ni soltarse, o `null` si no tiene protección de Favorito/Equipo.
+ * ni soltarse, o `null` si no tiene protección de Favorito/Equipo/Entrenamiento.
  */
 export function getPokemonHabitatProtectionReason(
   state: SaveState,
@@ -150,6 +159,10 @@ export function getPokemonHabitatProtectionReason(
 ): string | null {
   const isFav = Boolean(pokemon.isFavorite);
   const inTeam = isPokemonInBattleTeam(state, pokemon.uid);
+  const isTraining = pokemon.location === 'training';
+  if (isTraining) {
+    return 'Este Pokémon está en la Zona de Entrenamiento. Retíralo primero de Entrenamiento antes de enviarlo a un hábitat o soltarlo.';
+  }
   if (isFav && inTeam) {
     return 'Este Pokémon es Favorito y forma parte de tu Equipo de Combate. Quítalo primero para poder enviarlo a un hábitat o soltarlo.';
   }
@@ -160,6 +173,114 @@ export function getPokemonHabitatProtectionReason(
     return 'Este Pokémon está marcado como Favorito. Desmarca Favorito antes de enviarlo a un hábitat o soltarlo.';
   }
   return null;
+}
+
+/**
+ * Retira limpiamente a un Pokémon de cualquier Zona de Cría (Pareja, Candidato de equipo o Rancho)
+ * dejando libre su hueco y reseteando la zona a `groupId: null` si queda vacía y sin huevos.
+ * Devuelve el Pokémon a `location: 'pc'` si estaba en `breeding` o `evaluation`.
+ */
+export function detachPokemonFromBreedingZonesInState(
+  state: SaveState,
+  pokemonUid: string,
+): SaveState {
+  const target = state.pokemon.find((p) => p.uid === pokemonUid);
+  if (!target) return state;
+
+  let zoneChanged = false;
+  const nextHabitats = { ...state.habitats };
+
+  for (const habitatId of Object.keys(state.habitats) as HabitatId[]) {
+    const hab = state.habitats[habitatId];
+    const zones = hab.breedingZones;
+    if (!zones || zones.length === 0) continue;
+
+    let habChanged = false;
+    const nextZones = zones.map((zone) => {
+      const inBreeders = zone.breederUids.includes(pokemonUid);
+      const inQueue = zone.queueUids.includes(pokemonUid);
+      const isTeamCandidate = zone.teamCandidateUid === pokemonUid;
+      if (!inBreeders && !inQueue && !isTeamCandidate) return zone;
+
+      habChanged = true;
+      zoneChanged = true;
+      const nextBreeders = inBreeders
+        ? zone.breederUids.filter((id) => id !== pokemonUid)
+        : zone.breederUids;
+      const nextQueue = inQueue
+        ? zone.queueUids.filter((id) => id !== pokemonUid)
+        : zone.queueUids;
+      const nextTeamCandidate = isTeamCandidate ? null : (zone.teamCandidateUid ?? null);
+
+      const zoneIsEmpty =
+        nextBreeders.length === 0 && nextQueue.length === 0 && nextTeamCandidate === null;
+      const hasZoneEggs = state.eggs.some(
+        (egg) => egg.source === 'breeding' && egg.breedingZoneId === zone.id,
+      );
+
+      return {
+        ...zone,
+        groupId: zoneIsEmpty && !hasZoneEggs ? null : zone.groupId,
+        breederUids: nextBreeders,
+        teamCandidateUid: nextTeamCandidate,
+        queueUids: nextQueue,
+        breedingProgress: inBreeders ? 0 : zone.breedingProgress,
+        affinityEstablished: inBreeders ? false : zone.affinityEstablished,
+        affinityPairKey: inBreeders ? undefined : zone.affinityPairKey,
+      };
+    });
+
+    if (habChanged) {
+      nextHabitats[habitatId] = {
+        ...hab,
+        breedingZones: nextZones,
+      };
+    }
+  }
+
+  const wasInBreeding =
+    target.location === 'breeding' ||
+    target.location === 'evaluation' ||
+    Boolean(target.breedingZoneId);
+
+  if (!zoneChanged && !wasInBreeding) return state;
+
+  const nextPokemon = wasInBreeding
+    ? state.pokemon.map((p) => {
+        if (p.uid !== pokemonUid) return p;
+        const copy: PokemonInstance = {
+          ...p,
+          location: 'pc',
+          habitatId: null,
+          breedingZoneId: null,
+        };
+        delete copy.pendingAutoRelease;
+        return copy;
+      })
+    : state.pokemon;
+
+  return {
+    ...state,
+    habitats: zoneChanged ? nextHabitats : state.habitats,
+    pokemon: nextPokemon,
+  };
+}
+
+/**
+ * Migración segura para partidas previas al Paso 80:
+ * saca de cualquier Zona de Cría a los miembros del Equipo de Combate (exclusividad Equipo ↔ Cría).
+ */
+export function detachBattleTeamFromBreedingZones(state: SaveState): SaveState {
+  const teamUids = getBattleTeamUids(state);
+  if (teamUids.length === 0) return state;
+  let current = state;
+  for (const uid of teamUids) {
+    const mon = current.pokemon.find((p) => p.uid === uid);
+    if (mon && (mon.location === 'breeding' || mon.location === 'evaluation' || mon.breedingZoneId)) {
+      current = detachPokemonFromBreedingZonesInState(current, uid);
+    }
+  }
+  return current;
 }
 
 export function togglePokemonFavorite(
@@ -230,19 +351,25 @@ export function addPokemonToBattleTeam(
     };
   }
 
-  const nextPokemon = pokemon.pendingAutoRelease
-    ? state.pokemon.map((p) => {
-        if (p.uid !== pokemonUid) return p;
-        const copy: PokemonInstance = { ...p };
-        delete copy.pendingAutoRelease;
-        return copy;
-      })
-    : state.pokemon;
+  // Exclusividad Equipo ↔ Cría: si estaba en una Zona de Cría, sale limpiamente dejando el hueco libre
+  const detachedState = detachPokemonFromBreedingZonesInState(state, pokemonUid);
+
+  const nextPokemon = detachedState.pokemon.map((p) => {
+    if (p.uid !== pokemonUid) return p;
+    const copy: PokemonInstance = { ...p };
+    if (copy.pendingAutoRelease) {
+      delete copy.pendingAutoRelease;
+    }
+    if (!copy.moves || copy.moves.length === 0) {
+      copy.moves = pickDefaultMovesForSpecies(copy.speciesId, copy.level);
+    }
+    return copy;
+  });
 
   return {
     ok: true,
     state: {
-      ...state,
+      ...detachedState,
       pokemon: nextPokemon,
       battleTeamUids: [...currentTeam, pokemonUid],
     },

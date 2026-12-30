@@ -50,26 +50,26 @@ describe('Paso 64.0 — Settings en cascada, Dex obtenibles (?) y flujos PC ↔ 
     // 2. Actualizar Global se propaga a la zona heredada
     state = updateGlobalBreedingSettings(state, {
       autoRelease: true,
-      autoReleaseFinalStageOnly: true,
+      reserveBestForTeam: true,
     });
     expect(
       resolveEffectiveZoneSettings(state, 'planta', getHabitatBreedingZones(state.habitats.planta)[0]),
     ).toMatchObject({
       source: 'global',
-      settings: { autoRelease: true, autoReleaseFinalStageOnly: true },
+      settings: { autoRelease: true, reserveBestForTeam: true },
     });
 
     // 3. Override por Hábitat anula Global para las zonas heredadas de ese hábitat
     state = updateHabitatBreedingSettingsOverride(state, 'planta', {
       autoRelease: true,
-      autoReleaseFinalStageOnly: false,
+      reserveBestForTeam: false,
       autoReplaceBreeders: true,
     });
     expect(
       resolveEffectiveZoneSettings(state, 'planta', getHabitatBreedingZones(state.habitats.planta)[0]),
     ).toMatchObject({
       source: 'habitat',
-      settings: { autoRelease: true, autoReleaseFinalStageOnly: false, autoReplaceBreeders: true },
+      settings: { autoRelease: true, reserveBestForTeam: false, autoReplaceBreeders: true },
     });
 
     // 4. Override por Zona anula Hábitat y puede restablecerse

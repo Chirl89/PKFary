@@ -1,6 +1,6 @@
 # Paso 80.0 — Zona de Entrenamiento (`N` Plazas Ampliables: Nivel `1×`, EVs `~10,5/h` y 4 Movimientos)
 
-* **Estado:** Pendiente (listo para `siguiente paso` / planificación detallada antes de `"procede"`)
+* **Estado:** Implementado y congelado en `main` (`v0.81.0`, `eslint` 0/0, `vitest` 24 suites / 180 tests, `tsc -b && vite build` PWA 78 entradas)
 * **Rama prevista:** `paso-80` (desde `main` `v0.80.0`)
 * **Nivel de Complejidad:** Media-Alta (nueva ubicación protegida `training`, simulación offline `dt` de nivel `1×` + EVs `~10,5/h`, gestión de 4 movimientos aprendibles por nivel y UI responsive iOS/PC/Gamepad dentro de `Equipo`)
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (desarrollo frontend React/Tailwind HGSS + integración de motor puro, store y tests Vitest)

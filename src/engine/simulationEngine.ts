@@ -16,6 +16,7 @@ import {
   processIncubationTick,
   type HatchedEggRecord,
 } from './incubationEngine';
+import { processTrainingEvTick } from './trainingEngine';
 import { defaultRng, type Rng } from './rng';
 
 export interface TickResult {
@@ -132,6 +133,10 @@ export function simulateTick(
     for (const uid of evo.pendingEvolutionUids) {
       pendingEvolutionSet.add(uid);
     }
+
+    // 6. Entrenamiento pasivo de EVs (`2` plazas, ~10,5 EVs/h sin XP)
+    const evTick = processTrainingEvTick(state, step);
+    state = evTick.state;
   }
 
   return {

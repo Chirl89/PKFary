@@ -13,6 +13,7 @@ interface NavBarProps {
   onSelectTab: (tab: MainTab) => void;
   hasActiveExpedition: boolean;
   battleTeamCount: number;
+  trainingAttentionCount?: number;
 }
 
 interface NavItem {
@@ -21,6 +22,7 @@ interface NavItem {
   shortLabel: string;
   renderIcon: (size: number) => ReactNode;
   activeDot?: boolean;
+  attention?: boolean;
 }
 
 export function NavBar({
@@ -28,6 +30,7 @@ export function NavBar({
   onSelectTab,
   hasActiveExpedition,
   battleTeamCount,
+  trainingAttentionCount = 0,
 }: NavBarProps) {
   const navItems: NavItem[] = [
     {
@@ -48,6 +51,7 @@ export function NavBar({
       label: battleTeamCount > 0 ? `Equipo (${battleTeamCount}/6)` : 'Equipo',
       shortLabel: 'Equipo',
       renderIcon: (size) => <BattleTeamIcon size={size} />,
+      attention: trainingAttentionCount > 0,
     },
     {
       id: 'bag',
@@ -86,6 +90,15 @@ export function NavBar({
                       aria-label="Expedición activa"
                     />
                   )}
+                  {item.attention && (
+                    <span
+                      className="text-xs leading-none text-amber-300"
+                      aria-label="Entrenamiento completado"
+                      title="Entrenamiento completado al máximo"
+                    >
+                      ⚠️
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -118,6 +131,14 @@ export function NavBar({
                     className="absolute top-1.5 right-2 h-2 w-2 rounded-xs border border-[#0c121d] bg-amber-400"
                     aria-label="Expedición activa"
                   />
+                )}
+                {item.attention && (
+                  <span
+                    className="absolute top-1 right-1.5 text-[10px] leading-none text-amber-300"
+                    aria-label="Entrenamiento completado"
+                  >
+                    ⚠️
+                  </span>
                 )}
               </button>
             );

@@ -116,7 +116,9 @@ export interface CalculatedBattleStats {
 
 export type PokemonGender = 'M' | 'F' | null;
 
-export type PokemonLocation = 'breeding' | 'evaluation' | 'habitat' | 'pc';
+export type PokemonLocation = 'breeding' | 'evaluation' | 'habitat' | 'pc' | 'training';
+
+export type TrainingMode = 'level' | 'ev';
 
 export type HabitatId =
   | 'bicho'
@@ -164,9 +166,14 @@ export interface HabitatCaptureRecord {
 export interface BreedingZoneSettings {
   autoRelease: boolean;
   autoReleaseShinies: boolean;
-  autoReleaseFinalStageOnly: boolean;
+  /** @deprecated Legacy de Pasos 19–79; sustituido por `reserveBestForTeam` en Paso 80. */
+  autoReleaseFinalStageOnly?: boolean;
   autoReleaseKeepUpgrades: boolean;
   autoReplaceBreeders: boolean;
+  /** Si es `true`, reserva 1 hueco dedicado entre Pareja y Rancho para el mejor candidato de equipo. */
+  reserveBestForTeam?: boolean;
+  /** Subopción de `reserveBestForTeam`: si es `true`, el mejor ejemplar absoluto va al slot de equipo antes que a los padres. */
+  prioritizeTeamOverBreeders?: boolean;
 }
 
 export interface BreedingZoneState {
@@ -175,7 +182,9 @@ export interface BreedingZoneState {
   groupId: number | null;
   /** Hasta 2 Pokémon en la zona de cría (pareja ♂/♀ o Ditto; admite pre-evoluciones en crecimiento). */
   breederUids: string[];
-  /** Hasta 5 Pokémon en la cola de evaluación/crecimiento de esta Zona de Cría (1× XP protegida). */
+  /** Slot dedicado (entre Pareja y Rancho) para el mejor candidato reservado para equipo cuando `reserveBestForTeam` está activo. */
+  teamCandidateUid?: string | null;
+  /** Hasta 4 Pokémon en la cola de evaluación/crecimiento de esta Zona de Cría. */
   queueUids: string[];
   /** Progreso acumulado (segundos) del ciclo actual (Afinidad 60 % + Cría 40 %). */
   breedingProgress: number;
@@ -188,11 +197,16 @@ export interface BreedingZoneState {
   /** Opciones de autosuelta locales de esta Zona de Cría (destino = propio hábitat + fallback). */
   autoRelease: boolean;
   autoReleaseShinies: boolean;
+  /** @deprecated Legacy de Pasos 19–79; sustituido por `reserveBestForTeam` en Paso 80. */
   autoReleaseFinalStageOnly: boolean;
   /** Si es `false`, la autosuelta no conserva en cola las crías mejores que los padres (default `true`). */
   autoReleaseKeepUpgrades?: boolean;
   /** Si es `true`, sustituye automáticamente a los padres por crías mejores en etapa final (reinicia afinidad). */
   autoReplaceBreeders?: boolean;
+  /** Si es `true`, reserva 1 hueco dedicado entre Pareja y Rancho para el mejor candidato de equipo. */
+  reserveBestForTeam?: boolean;
+  /** Subopción de `reserveBestForTeam`: si es `true`, el mejor ejemplar absoluto va al slot de equipo antes que a los padres. */
+  prioritizeTeamOverBreeders?: boolean;
   /** Naturaleza objetivo opcional en esta Zona de Cría (`null` / `undefined` = cualquiera). */
   targetNature?: NatureId | null;
   /** Habilidad objetivo opcional en esta Zona de Cría (`null` / `undefined` = cualquiera). */
@@ -249,8 +263,16 @@ export interface PokemonInstance {
   isFavorite?: boolean;
   /** Puntos de esfuerzo (EVs, 0..252 por stat, máx. 510 total; entrenables desde Paso 80). */
   evs?: Evs;
-  /** Hasta 4 movimientos de combate asignados (habilitado en Pasos 79–80). */
-  moves?: string[];
+  /** Modo de entrenamiento cuando `location === 'training'` (`'level'` = nivel puro 1×, `'ev'` = EVs sin XP). */
+  trainingMode?: TrainingMode | null;
+  /** Estadística entrenada cuando `location === 'training'` y `trainingMode === 'ev'`. */
+  trainingEvStat?: keyof Evs | null;
+  /** Acumulador fraccional (`0..<1`) de ganancia de EVs para invarianza a saltos offline `dt`. */
+  evProgress?: number;
+  /** Hasta 4 IDs de movimientos de combate asignados (`MoveDefinition.id`). */
+  moves?: number[];
+  /** `true` si el jugador personalizó manualmente sus movimientos (evita sobrescritura automática al subir de nivel). */
+  movesCustomized?: boolean;
 }
 
 export interface SpeciesBreedingConfig {

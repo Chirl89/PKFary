@@ -2,7 +2,6 @@ import {
   getMaxUnlockedRegionOrder,
   getRegionOrder,
   getSpeciesRegionId,
-  isEffectiveFinalStage,
 } from '../data/regions';
 import {
   areSpeciesCrossBreedable,
@@ -533,18 +532,10 @@ export function processBreedingTick(
       const untouchableCount = queueMons.filter(
         (m) => m.isShiny && !effectiveSettings.autoReleaseShinies,
       ).length;
-      const waitingEvoCount = queueMons.filter((m) => {
-        if (m.isShiny && !effectiveSettings.autoReleaseShinies) return false;
-        return !isEffectiveFinalStage(m.speciesId, state.discoveredSpeciesIds);
-      }).length;
 
       const isQueuePaused =
         (!effectiveSettings.autoRelease && queueMons.length >= MAX_BACKLOG_PER_GROUP) ||
-        (effectiveSettings.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP) ||
-        (effectiveSettings.autoRelease &&
-          effectiveSettings.autoReleaseFinalStageOnly &&
-          untouchableCount + waitingEvoCount >= MAX_BACKLOG_PER_GROUP &&
-          waitingEvoCount > 0);
+        (effectiveSettings.autoRelease && untouchableCount >= MAX_BACKLOG_PER_GROUP);
       const zoneEggsCount = nextEggs.filter(
         (egg) => egg.source === 'breeding' && egg.breedingZoneId === zone.id,
       ).length;

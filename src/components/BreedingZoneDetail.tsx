@@ -14,6 +14,7 @@ import {
   getBreedingTargetsForPokemon,
   getBreedingZoneEggs,
   getCompatibleHabitatIds,
+  getLineTrainingAndTeamCounts,
   getOwnedItemCount,
   getPokemonExposureWarning,
   getPokemonGroupId,
@@ -266,6 +267,13 @@ export function BreedingZoneDetail({
   onGoToActiveExpedition,
   onBack,
 }: BreedingZoneDetailProps) {
+  useEffect(() => {
+    store.reconcileBreedingZone(habitatId, zone.id);
+    return () => {
+      store.reconcileBreedingZone(habitatId, zone.id);
+    };
+  }, [habitatId, store, zone.id]);
+
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [abilitiesModalOpen, setAbilitiesModalOpen] = useState(false);
   const [configDrawerZoneId, setConfigDrawerZoneId] = useState<string | null>(null);
@@ -1100,7 +1108,97 @@ export function BreedingZoneDetail({
         </div>
       </div>
 
-      {/* 2. Rancho (hasta 4 Pokémon en cuadrícula 2×2 creciendo a 1× XP) */}
+      {/* 1b. Slot dedicado: Mejor candidato guardado para Equipo (oculto si no está activado) */}
+      {effectiveSettings.reserveBestForTeam && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-sky-300">
+              <BattleTeamIcon size={13} />
+              <span>Mejor guardado para Equipo</span>
+            </h4>
+            <span className="text-[10px] font-semibold text-slate-400">
+              {effectiveSettings.prioritizeTeamOverBreeders
+                ? 'Prioridad sobre padres'
+                : '3.º mejor tras padres'}
+            </span>
+          </div>
+
+          {status.teamCandidate ? (() => {
+            const cand = status.teamCandidate;
+            const candSp = getSpeciesById(cand.speciesId);
+            if (!candSp) return null;
+            return (
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setDetailTarget({ uid: cand.uid, role: 'queue' })}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    setDetailTarget({ uid: cand.uid, role: 'queue' });
+                  }
+                }}
+                className="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/50 bg-sky-950/25 p-2.5 transition hover:border-sky-300"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <PokemonSprite
+                    slug={candSp.slug}
+                    name={candSp.name}
+                    isShiny={cand.isShiny}
+                    size={40}
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1 text-xs font-bold text-white">
+                      <span className="truncate">{candSp.name}</span>
+                      {cand.gender && (
+                        <span className={cand.gender === 'M' ? 'text-sky-300' : 'text-pink-300'}>
+                          {cand.gender === 'M' ? '♂' : '♀'}
+                        </span>
+                      )}
+                      {isPerfectPokemon(cand) && <span className="text-[11px]">⭐</span>}
+                      {cand.isShiny && <span className="text-[11px] text-amber-300">✨</span>}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-300">
+                      <span className="font-mono font-bold text-emerald-300">Nv.{cand.level}</span>
+                      <span>· {getNatureShortLabel(cand.nature)}</span>
+                      <span>· {cand.ability}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      store.assignPokemonToLevelTraining(cand.uid);
+                    }}
+                    className="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/25"
+                  >
+                    Entrenar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      store.addPokemonToBattleTeam(cand.uid);
+                    }}
+                    className="rounded-lg border border-sky-400/50 bg-sky-500/20 px-2.5 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-sky-500/30"
+                  >
+                    + Equipo
+                  </button>
+                </div>
+              </div>
+            );
+          })() : (
+            <div className="rounded-2xl border border-dashed border-sky-500/35 bg-sky-950/10 px-3 py-2.5 text-center text-[11px] text-slate-400">
+              Esperando la mejor cría para reservarla aquí automáticamente…
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 2. Rancho (hasta 4 Pokémon en cuadrícula 2×2 creciendo a 0,1× XP) */}
       <div className="space-y-1.5">
         <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400">
           Rancho ({status.queue.length}/{MAX_BACKLOG_PER_GROUP})
@@ -1297,6 +1395,27 @@ export function BreedingZoneDetail({
             ),
           )}
         </div>
+
+        {/* Nota informativa si hay ejemplares de esta misma línea entrenando o en el Equipo */}
+        {zone.groupId !== null && (() => {
+          const lineCounts = getLineTrainingAndTeamCounts(state, zone.groupId);
+          if (lineCounts.totalUnique === 0) return null;
+          const parts: string[] = [];
+          if (lineCounts.trainingLevelCount > 0) {
+            parts.push(`${lineCounts.trainingLevelCount} entrenando Nivel`);
+          }
+          if (lineCounts.trainingEvCount > 0) {
+            parts.push(`${lineCounts.trainingEvCount} entrenando EVs`);
+          }
+          if (lineCounts.teamCount > 0) {
+            parts.push(`${lineCounts.teamCount} en Equipo`);
+          }
+          return (
+            <p className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-[11px] font-medium text-sky-200">
+              ℹ️ También tienes de esta línea: <strong>{parts.join(' · ')}</strong>.
+            </p>
+          );
+        })()}
       </div>
 
       {/* Popup de Habilidades y descripciones oficiales ES */}
@@ -1518,24 +1637,47 @@ export function BreedingZoneDetail({
               <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
                 <label className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="font-bold text-white">Esperar última etapa evolutiva</div>
+                    <div className="font-bold text-white">Guardar mejor para equipo</div>
                     <div className="text-[11px] text-slate-400">
-                      Retiene pre-evoluciones en la cola hasta evolucionar antes de soltarlas al
-                      hábitat.
+                      Muestra 1 hueco dedicado entre Pareja y Rancho que retiene automáticamente la
+                      mejor cría para combate.
                     </div>
                   </div>
                   <input
                     type="checkbox"
-                    checked={effectiveSettings.autoReleaseFinalStageOnly}
-                    disabled={!effectiveSettings.autoRelease}
+                    checked={Boolean(effectiveSettings.reserveBestForTeam)}
                     onChange={(e) =>
                       store.updateBreedingZoneOptions(habitatId, zone.id, {
-                        autoReleaseFinalStageOnly: e.target.checked,
+                        reserveBestForTeam: e.target.checked,
+                        ...(e.target.checked ? {} : { prioritizeTeamOverBreeders: false }),
                       })
                     }
-                    className="mt-1 h-5 w-5 shrink-0 accent-emerald-500 disabled:opacity-40"
+                    className="mt-1 h-5 w-5 shrink-0 accent-sky-400"
                   />
                 </label>
+
+                {effectiveSettings.reserveBestForTeam && (
+                  <label className="flex items-start justify-between gap-3 border-t border-slate-800 pt-2">
+                    <div>
+                      <div className="font-bold text-sky-200">Priorizar sobre padres</div>
+                      <div className="text-[11px] text-slate-400">
+                        Si nace un ejemplar mejor que los padres, se guarda primero en el hueco de
+                        equipo.
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(effectiveSettings.prioritizeTeamOverBreeders)}
+                      onChange={(e) =>
+                        store.updateBreedingZoneOptions(habitatId, zone.id, {
+                          prioritizeTeamOverBreeders: e.target.checked,
+                        })
+                      }
+                      className="mt-1 h-5 w-5 shrink-0 accent-sky-400"
+                    />
+                  </label>
+                )}
+
                 {missingEvoItemWarning && (
                   <p className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
                     ⚠️ {missingEvoItemWarning.message}

@@ -618,32 +618,31 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(state.pokemon.find((p) => p.uid === femaleBetter.uid)?.location).toBe('habitat');
   });
 
-  it('calcula los contadores de atención por hábitat y globales (incluyendo falta de objeto evolutivo)', () => {
+  it('calcula los contadores de atención por hábitat y globales (incluyendo pareja incompleta con candidato)', () => {
     const rng = createSeededRng(5003);
-    const growlithe = createPokemonInstance(
+    const growlitheM = createPokemonInstance(
       { speciesId: 58, level: 20, gender: 'M', location: 'pc', habitatId: null },
+      rng,
+    );
+    const growlitheF = createPokemonInstance(
+      { speciesId: 58, level: 20, gender: 'F', location: 'pc', habitatId: null },
       rng,
     );
 
     let state: SaveState = {
       ...createInitialSaveState('fuego'),
-      pokemon: [growlithe],
+      pokemon: [growlitheM],
     };
     const zoneId = getHabitatBreedingZones(state.habitats.fuego)[0].id;
-    state = (assignPokemonToBreedingZone(state, 'fuego', zoneId, growlithe.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    state = (assignPokemonToBreedingZone(state, 'fuego', zoneId, growlitheM.uid, 'breeder') as { ok: true; state: SaveState }).state;
 
-    // Sin alertas iniciales
+    // Sin alertas iniciales (no hay pareja disponible en PC/Rancho)
     expect(getHabitatBreedingAttentionCount(state, 'fuego')).toBe(0);
     expect(getTotalBreedingAttentionCount(state)).toBe(0);
 
-    // Al activar autoRelease + autoReleaseFinalStageOnly en Growlithe sin Piedra Fuego -> requiere atención
-    const resOpt = updateBreedingZoneOptions(state, 'fuego', zoneId, {
-      autoRelease: true,
-      autoReleaseFinalStageOnly: true,
-    });
-    expect(resOpt.ok).toBe(true);
-    if (!resOpt.ok) return;
-    state = resOpt.state;
+    // Al aparecer una hembra en el Rancho que completa pareja -> requiere atención
+    state = { ...state, pokemon: [...state.pokemon, growlitheF] };
+    state = (assignPokemonToBreedingZone(state, 'fuego', zoneId, growlitheF.uid, 'queue') as { ok: true; state: SaveState }).state;
 
     expect(getHabitatBreedingAttentionCount(state, 'fuego')).toBe(1);
     expect(getTotalBreedingAttentionCount(state)).toBe(1);
