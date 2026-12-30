@@ -1,7 +1,7 @@
 # Paso 83.0 — Hub Central de Hábitats, Mapa Limpio, Ficha de Entrenador y Visitas en `₽`
 
-* **Estado:** Pendiente (listo para `siguiente paso` / planificación detallada antes de `"procede"`)
-* **Rama prevista:** `paso-83` (desde `main` `v0.83.0`)
+* **Estado:** Implementado y fusionado en `main` (`v0.84.0`)
+* **Rama:** `paso-83` (fusionada y eliminada)
 * **Nivel de Complejidad:** Media (refactorización de navegación y vistas en `HabitatsView`, `HabitatScene`, `SafariHeader` y nuevo modal `TrainerCardModal`, sin romper `saveVersion: 2` ni la ergonomía táctil iOS)
 * **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (desarrollo frontend React + Tailwind HGSS, responsive iOS/PC y componentes modales).
 

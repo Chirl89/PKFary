@@ -2249,3 +2249,23 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 82 queda cerrado y fusionado en `main` en `v0.83.0` (`eslint` 0/0, `vitest` 26 suites / 193 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 83.0** (`pasos/paso_83.md`).
+
+
+---
+
+## [v0.84.0] - Paso 83.0: Hub Central de Hábitats, Mapa Limpio, Ficha de Entrenador y Visitas en `₽`
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Hub Central de Hábitats como pantalla inicial y raíz de `Hábitats` (`src/views/HabitatsView.tsx`, `src/App.tsx`):**
+  - Al iniciar la app o pulsar `Hábitats` en `NavBar`, se abre directamente la cuadrícula de los `18` hábitats (`3×6` en móvil, `6×3` en PC), sin mostrar `Nv.X`.
+  - Cada tarjeta desbloqueada muestra cabecera con `TypeIcon` + nombre + badge `⚠️` si hay alertas, barra fina de ocupación (`X/Y`) y una **fila fija (`h-6`) de mini-sprites de especies criando** (hasta `3` + `+N` en móvil y `5` + `+N` en PC, priorizando zonas con `⚠️` alerta y huevos incubando `🥚`).
+  - Al entrar a un hábitat se muestra una vista a ancho completo con barra superior limpia (`← Hábitats` + `◀ ▶`), y en `HabitatScene.tsx` se eliminó el cartel `"Ruta sin Pokémon exhibidos"`.
+- **Visitas en el saldo `₽` y Ficha de Entrenador (`src/components/SafariHeader.tsx`, `src/components/PixelIcons.tsx`, `src/components/TrainerCardModal.tsx`):**
+  - La pastilla de dinero (`₽`) en cabecera pasa a ser botón táctil que abre `VisitorReportModal` (conservando el puntito verde de novedades).
+  - La cabecera mantiene **4 botones amplios** en iOS (`[Entrenador] [Cría] [PC] [Ajustes]`), incorporando el nuevo icono pixel-art HGSS `TrainerIcon` que abre **`TrainerCardModal`** con resumen global del entrenador y el **Estuche de Medallas de Liga** por región.
+- **Documentación paralela de arte:** Creada `docs/GUIA_LOTES_ARTE_ARENAS.md` con el protocolo solo-artefactos para las `20` arenas temáticas del Paso 86.0.
+
+### 2. Resultado Operativo
+- El Paso 83 queda cerrado y fusionado en `main` en `v0.84.0` (`eslint` 0/0, `vitest` 26 suites / 193 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 84.0** (`pasos/paso_84.md`).
