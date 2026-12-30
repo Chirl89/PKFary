@@ -417,3 +417,5 @@ export interface SaveRepository {
   exportJson(state: SaveState): string;
   importJson(jsonText: string): ImportSaveResult;
 }
+
+export * from './battle';
