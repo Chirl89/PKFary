@@ -28,6 +28,7 @@ import type {
 import { formatMoney } from '../utils/formatters';
 import { getMaxVisibleHabitatPokemon } from '../utils/habitatShowcase';
 import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
+import { PokemonDetailModal } from './PokemonDetailModal';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
 import { TypeIcon } from './TypeIcon';
@@ -241,6 +242,7 @@ export function HabitatOccupancyModal({
 
   const [mode, setMode] = useState<'housed' | 'available'>('housed');
   const [search, setSearch] = useState('');
+  const [detailUid, setDetailUid] = useState<string | null>(null);
   const [confirmHouse, setConfirmHouse] = useState<{
     uid: string;
     habitatId: HabitatId;
@@ -354,10 +356,7 @@ export function HabitatOccupancyModal({
                       >
                         <button
                           type="button"
-                          onClick={() => {
-                            onClose();
-                            onInspectFamily(getPokemonGroupId(mon));
-                          }}
+                          onClick={() => setDetailUid(mon.uid)}
                           className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                         >
                           <PokemonSprite
@@ -453,7 +452,11 @@ export function HabitatOccupancyModal({
                         className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/75 p-2"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setDetailUid(mon.uid)}
+                            className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                          >
                             <PokemonSprite
                               slug={sp.slug}
                               name={sp.name}
@@ -506,7 +509,7 @@ export function HabitatOccupancyModal({
                                 </span>
                               </div>
                             </div>
-                          </div>
+                          </button>
 
                           <button
                             type="button"
@@ -569,6 +572,22 @@ export function HabitatOccupancyModal({
           )}
         </div>
       </div>
+
+      <PokemonDetailModal
+        pokemonUid={detailUid}
+        state={state}
+        store={store}
+        onClose={() => setDetailUid(null)}
+        contextActionsLabel="Ver en PC"
+        onOpenContextActions={() => {
+          const mon = detailUid ? state.pokemon.find((p) => p.uid === detailUid) : null;
+          setDetailUid(null);
+          if (mon) {
+            onClose();
+            onInspectFamily(getPokemonGroupId(mon));
+          }
+        }}
+      />
     </div>
   );
 }
@@ -701,6 +720,8 @@ export function HabitatVarietyModal({
 /* -------------------------------------------------------------------------- */
 
 interface HabitatSpecialsModalProps {
+  state: SaveState;
+  store: GameStore;
   habitatConfig: HabitatConfig;
   habitatState: HabitatState;
   housedPokemon: PokemonInstance[];
@@ -709,6 +730,8 @@ interface HabitatSpecialsModalProps {
 }
 
 export function HabitatSpecialsModal({
+  state,
+  store,
   habitatConfig,
   habitatState,
   housedPokemon,
@@ -716,6 +739,8 @@ export function HabitatSpecialsModal({
   onClose,
 }: HabitatSpecialsModalProps) {
   useEscapeToClose(onClose);
+
+  const [detailUid, setDetailUid] = useState<string | null>(null);
 
   const habitatName = getHabitatDisplayName(habitatConfig.id, habitatState.level);
 
@@ -803,10 +828,7 @@ export function HabitatSpecialsModal({
                   <button
                     key={mon.uid}
                     type="button"
-                    onClick={() => {
-                      onClose();
-                      onInspectFamily(getPokemonGroupId(mon));
-                    }}
+                    onClick={() => setDetailUid(mon.uid)}
                     className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/75 p-2 text-left transition hover:border-fuchsia-400/50"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -859,6 +881,22 @@ export function HabitatSpecialsModal({
           )}
         </div>
       </div>
+
+      <PokemonDetailModal
+        pokemonUid={detailUid}
+        state={state}
+        store={store}
+        onClose={() => setDetailUid(null)}
+        contextActionsLabel="Ver en PC"
+        onOpenContextActions={() => {
+          const mon = detailUid ? state.pokemon.find((p) => p.uid === detailUid) : null;
+          setDetailUid(null);
+          if (mon) {
+            onClose();
+            onInspectFamily(getPokemonGroupId(mon));
+          }
+        }}
+      />
     </div>
   );
 }

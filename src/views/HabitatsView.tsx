@@ -857,6 +857,8 @@ export function HabitatsView({
 
           {activeModal === 'specials' && (
             <HabitatSpecialsModal
+              state={state}
+              store={store}
               habitatConfig={selectedConfig}
               habitatState={selectedState}
               housedPokemon={housedPokemon}

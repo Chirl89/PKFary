@@ -50,6 +50,7 @@ import { formatMoney } from '../utils/formatters';
 import { BreedingZoneScene } from './BreedingZoneScene';
 import { ItemIcon } from './ItemIcon';
 import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
+import { PokemonDetailModal } from './PokemonDetailModal';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeIcon } from './TypeIcon';
 
@@ -270,6 +271,12 @@ export function BreedingZoneDetail({
   const [configDrawerZoneId, setConfigDrawerZoneId] = useState<string | null>(null);
   const [slotPickerTarget, setSlotPickerTarget] = useState<'M' | 'F' | 'any' | 'queue' | null>(null);
   const [actionMenuTarget, setActionMenuTarget] = useState<{
+    uid: string;
+    role: 'breeder' | 'queue';
+    isDittoSlot?: boolean;
+    showMateSearch?: boolean;
+  } | null>(null);
+  const [detailTarget, setDetailTarget] = useState<{
     uid: string;
     role: 'breeder' | 'queue';
     isDittoSlot?: boolean;
@@ -624,7 +631,28 @@ export function BreedingZoneDetail({
 
     return (
       <div
-        className={`flex min-w-0 flex-col justify-between gap-1.5 rounded-2xl border p-2 sm:p-2.5 ${
+        role="button"
+        tabIndex={0}
+        onClick={() =>
+          setDetailTarget({
+            uid: mon.uid,
+            role: 'breeder',
+            isDittoSlot,
+            showMateSearch: showMateSearchHere,
+          })
+        }
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            setDetailTarget({
+              uid: mon.uid,
+              role: 'breeder',
+              isDittoSlot,
+              showMateSearch: showMateSearchHere,
+            });
+          }
+        }}
+        className={`flex min-w-0 cursor-pointer flex-col justify-between gap-1.5 rounded-2xl border p-2 transition hover:border-emerald-400/50 sm:p-2.5 ${
           isDittoSlot
             ? 'border-fuchsia-500/40 bg-fuchsia-950/20'
             : 'border-slate-800 bg-slate-950/80'
@@ -670,14 +698,15 @@ export function BreedingZoneDetail({
             type="button"
             aria-label={`Acciones para ${sp.name}`}
             title="Mover / acciones"
-            onClick={() =>
+            onClick={(e) => {
+              e.stopPropagation();
               setActionMenuTarget({
                 uid: mon.uid,
                 role: 'breeder',
                 isDittoSlot,
                 showMateSearch: showMateSearchHere,
-              })
-            }
+              });
+            }}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900 text-sm font-bold text-slate-300 transition hover:border-emerald-400/60 hover:text-white"
           >
             ⋯
@@ -1095,7 +1124,16 @@ export function BreedingZoneDetail({
             return (
               <div
                 key={mon.uid}
-                className={`flex min-w-0 flex-col justify-between gap-1.5 rounded-2xl border p-2 sm:p-2.5 ${
+                role="button"
+                tabIndex={0}
+                onClick={() => setDetailTarget({ uid: mon.uid, role: 'queue' })}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    setDetailTarget({ uid: mon.uid, role: 'queue' });
+                  }
+                }}
+                className={`flex min-w-0 cursor-pointer flex-col justify-between gap-1.5 rounded-2xl border p-2 transition hover:border-emerald-400/50 sm:p-2.5 ${
                   upgrade
                     ? 'border-amber-400/50 bg-slate-950/90'
                     : 'border-slate-800 bg-slate-950/80'
@@ -1141,7 +1179,10 @@ export function BreedingZoneDetail({
                     type="button"
                     aria-label={`Acciones para ${sp.name}`}
                     title="Mover / acciones"
-                    onClick={() => setActionMenuTarget({ uid: mon.uid, role: 'queue' })}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActionMenuTarget({ uid: mon.uid, role: 'queue' });
+                    }}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900 text-sm font-bold text-slate-300 transition hover:border-emerald-400/60 hover:text-white"
                   >
                     ⋯
@@ -1211,14 +1252,15 @@ export function BreedingZoneDetail({
                 {upgrade?.replacesUid ? (
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={(e) => {
+                      e.stopPropagation();
                       store.replaceBreederInBreedingZone(
                         habitatId,
                         zone.id,
                         mon.uid,
                         upgrade.replacesUid!,
-                      )
-                    }
+                      );
+                    }}
                     className="min-h-8 w-full truncate rounded-lg bg-amber-400 px-2 text-[10px] font-bold text-slate-950 hover:bg-amber-300"
                     title={upgrade.label}
                   >
@@ -1227,9 +1269,10 @@ export function BreedingZoneDetail({
                 ) : status.breeders.length < 2 ? (
                   <button
                     type="button"
-                    onClick={() =>
-                      store.assignPokemonToBreedingZone(habitatId, zone.id, mon.uid, 'breeder')
-                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      store.assignPokemonToBreedingZone(habitatId, zone.id, mon.uid, 'breeder');
+                    }}
                     className="min-h-8 w-full rounded-lg bg-emerald-500/20 px-2 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/30"
                   >
                     ↑ A pareja
@@ -2115,6 +2158,18 @@ export function BreedingZoneDetail({
           </div>
         </div>
       )}
+      <PokemonDetailModal
+        pokemonUid={detailTarget?.uid ?? null}
+        state={state}
+        store={store}
+        onClose={() => setDetailTarget(null)}
+        onOpenContextActions={() => {
+          if (!detailTarget) return;
+          const target = detailTarget;
+          setDetailTarget(null);
+          setActionMenuTarget(target);
+        }}
+      />
     </div>
   );
 }

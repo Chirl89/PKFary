@@ -31,6 +31,7 @@ import type { HabitatId, PokemonInstance, SaveState } from '../types';
 import { formatMoney, formatSpeciesNumber } from '../utils/formatters';
 import { ExpeditionZoneIcon } from './ExpeditionIcons';
 import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
+import { PokemonDetailModal } from './PokemonDetailModal';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeIcon } from './TypeIcon';
 
@@ -65,6 +66,7 @@ export function SpeciesDetailSheet({
   onClose,
 }: SpeciesDetailSheetProps) {
   const [actionMenuUid, setActionMenuUid] = useState<string | null>(null);
+  const [detailUid, setDetailUid] = useState<string | null>(null);
   const [actionSubView, setActionSubView] = useState<ActionSubView>('menu');
   const [confirmHabitatMove, setConfirmHabitatMove] = useState<{
     uid: string;
@@ -169,7 +171,16 @@ export function SpeciesDetailSheet({
     return (
       <article
         key={mon.uid}
-        className="flex min-w-0 flex-col justify-between gap-1.5 rounded-2xl border border-slate-800 bg-slate-950/80 p-2 sm:p-2.5"
+        role="button"
+        tabIndex={0}
+        onClick={() => setDetailUid(mon.uid)}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            setDetailUid(mon.uid);
+          }
+        }}
+        className="flex min-w-0 cursor-pointer flex-col justify-between gap-1.5 rounded-2xl border border-slate-800 bg-slate-950/80 p-2 transition hover:border-emerald-400/50 sm:p-2.5"
       >
         <div className="flex items-start justify-between gap-1">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -223,7 +234,10 @@ export function SpeciesDetailSheet({
             type="button"
             aria-label={`Acciones para ${sp.name}`}
             title="Acciones"
-            onClick={() => openActionModal(mon.uid)}
+            onClick={(e) => {
+              e.stopPropagation();
+              openActionModal(mon.uid);
+            }}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900 text-sm font-bold text-slate-300 transition hover:border-emerald-400/60 hover:text-white"
           >
             ⋯
@@ -1020,6 +1034,18 @@ export function SpeciesDetailSheet({
           </div>
         );
       })()}
+      <PokemonDetailModal
+        pokemonUid={detailUid}
+        state={state}
+        store={store}
+        onClose={() => setDetailUid(null)}
+        onOpenContextActions={() => {
+          if (!detailUid) return;
+          const uid = detailUid;
+          setDetailUid(null);
+          openActionModal(uid);
+        }}
+      />
     </div>
   );
 }

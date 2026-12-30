@@ -2166,3 +2166,20 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 79 queda cerrado y fusionado en `main` en `v0.80.0` (`eslint` 0/0, `vitest` 23 suites / 175 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 80.0** (`pasos/paso_80.md`).
+
+
+---
+
+## [v0.80.1] - Ajuste Post-Paso 79: Ficha Única de Pokémon (`PokemonDetailModal`) en Toda la App
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado (parche sobre `v0.80.0`)
+
+### 1. Qué se ha hecho
+- Extraído el modal de detalle de combate de `TeamView.tsx` al componente único **`src/components/PokemonDetailModal.tsx`** (`z-[70]`), reutilizado ahora al pulsar cualquier tarjeta individual de Pokémon en:
+  - **Equipo** (`TeamView.tsx`: tarjetas `2×3` del equipo y selector *Añadir al Equipo*).
+  - **PC** (`SpeciesDetailSheet.tsx`: PC, Cría y acordeón *En hábitats*, con botón `Acciones…` en el pie).
+  - **Zonas de Cría** (`BreedingZoneDetail.tsx`: tarjetas de Pareja `♂`/`♀` y Rancho `x/4`, manteniendo `⋯`, `🔄 Sustituir` y `↑ A pareja` con `stopPropagation`).
+  - **Hábitats** (`HabitatModals.tsx` + `HabitatsView.tsx`: popups de *Ocupación*, *Compatibles* y *Especiales*, con `Mover a PC` y `Ver en PC`).
+
+### 2. Resultado Operativo
+- Integrado en `main` en `v0.80.1` (`eslint` 0/0, `vitest` 23 suites / 175 tests y `tsc -b && vite build` PWA 77 entradas en verde). Listo para iniciar el **Paso 80.0** (`pasos/paso_80.md`).
