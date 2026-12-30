@@ -164,9 +164,9 @@ describe('GameStore (Paso 3)', () => {
     expect(store.getSnapshot().state.habitats.bicho.level).toBe(2);
     expect(store.getSnapshot().state.habitats.bicho.capacity).toBe(12);
 
-    // Iniciar expedición en Kanto · Bosque Verde usando pase gratuito (2 -> 1)
+    // Iniciar expedición en Kanto · Bosque Verde usando pase gratuito (6 -> 5)
     expect(store.startExpedition('kanto-bosque-verde')).toBe(true);
-    expect(store.getSnapshot().state.starterExpeditionPasses).toBe(1);
+    expect(store.getSnapshot().state.starterExpeditionPasses).toBe(5);
     expect(store.getSnapshot().activeExpedition).not.toBeNull();
     expect(store.getSnapshot().activeExpedition?.currentEncounter?.status).toBe(
       'active',

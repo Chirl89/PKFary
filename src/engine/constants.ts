@@ -467,7 +467,7 @@ export const MAX_HABITAT_CAPTURE_HISTORY = 10;
 /** Pases gratuitos válidos para cualquier zona desbloqueada (1 cada 4 h, máx. 6). */
 export const STARTER_EXPEDITION_PASS_RECHARGE_SECONDS = 14_400; // 4 horas
 export const STARTER_EXPEDITION_MAX_PASSES = 6;
-export const STARTER_EXPEDITION_INITIAL_PASSES = 2;
+export const STARTER_EXPEDITION_INITIAL_PASSES = 6;
 
 /** Impulso opcional de Radar Legendario en expediciones (coste en PE y multiplicador de peso). */
 export const LEGENDARY_RADAR_PE_COST = 10;

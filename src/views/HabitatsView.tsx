@@ -51,8 +51,6 @@ interface HabitatsViewProps {
 interface HabitatBreedingHubSummary {
   totalZones: number;
   activeZones: GlobalBreedingZoneEntry[];
-  eggsByZoneId: Map<string, number>;
-  incubatingCount: number;
 }
 
 export function HabitatsView({
@@ -147,22 +145,13 @@ export function HabitatsView({
     return map;
   }, [state]);
 
-  // Resumen visual de zonas de cría por hábitat (priorizando alertas ⚠️ y huevos incubando)
+  // Resumen visual de zonas de cría por hábitat (priorizando alertas ⚠️)
   const breedingSummaryByHabitat = useMemo(() => {
-    const eggsByZoneId = new Map<string, number>();
-    for (const egg of state.eggs) {
-      if (egg.source === 'breeding' && egg.breedingZoneId) {
-        eggsByZoneId.set(egg.breedingZoneId, (eggsByZoneId.get(egg.breedingZoneId) ?? 0) + 1);
-      }
-    }
-
     const map = {} as Record<HabitatId, HabitatBreedingHubSummary>;
     for (const h of HABITATS) {
       map[h.id] = {
         totalZones: getHabitatBreedingZones(state.habitats[h.id]).length,
         activeZones: [],
-        eggsByZoneId,
-        incubatingCount: 0,
       };
     }
 
@@ -172,24 +161,12 @@ export function HabitatsView({
       const bucket = map[entry.habitatId];
       if (!bucket) continue;
       bucket.activeZones.push(entry);
-      const zoneEggs = eggsByZoneId.get(entry.zone.id) ?? 0;
-      if (zoneEggs > 0) {
-        bucket.incubatingCount += zoneEggs;
-      }
     }
 
     for (const h of HABITATS) {
       map[h.id].activeZones.sort((a, b) => {
-        const aEggs = eggsByZoneId.get(a.zone.id) ?? 0;
-        const bEggs = eggsByZoneId.get(b.zone.id) ?? 0;
-        const aScore =
-          (a.bucket === 'attention' ? 4 : 0) +
-          (aEggs > 0 ? 2 : 0) +
-          (a.bucket === 'active' ? 1 : 0);
-        const bScore =
-          (b.bucket === 'attention' ? 4 : 0) +
-          (bEggs > 0 ? 2 : 0) +
-          (b.bucket === 'active' ? 1 : 0);
+        const aScore = (a.bucket === 'attention' ? 2 : 0) + (a.bucket === 'active' ? 1 : 0);
+        const bScore = (b.bucket === 'attention' ? 2 : 0) + (b.bucket === 'active' ? 1 : 0);
         return bScore - aScore;
       });
     }
@@ -454,16 +431,13 @@ export function HabitatsView({
                                 {mobileSprites.map((entry) => {
                                   const sp = entry.status.displaySpecies;
                                   if (!sp) return null;
-                                  const hasEgg = (breedingSummary?.eggsByZoneId.get(entry.zone.id) ?? 0) > 0;
                                   return (
                                     <span
                                       key={entry.zone.id}
                                       className={`relative flex h-6 w-6 items-center justify-center rounded-full border bg-slate-950/90 ${
                                         entry.bucket === 'attention'
                                           ? 'border-amber-400'
-                                          : hasEgg
-                                            ? 'border-sky-400/80'
-                                            : 'border-slate-700'
+                                          : 'border-slate-700'
                                       }`}
                                       title={sp.name}
                                     >
@@ -485,16 +459,13 @@ export function HabitatsView({
                                 {desktopSprites.map((entry) => {
                                   const sp = entry.status.displaySpecies;
                                   if (!sp) return null;
-                                  const hasEgg = (breedingSummary?.eggsByZoneId.get(entry.zone.id) ?? 0) > 0;
                                   return (
                                     <span
                                       key={entry.zone.id}
                                       className={`relative flex h-6 w-6 items-center justify-center rounded-full border bg-slate-950/90 ${
                                         entry.bucket === 'attention'
                                           ? 'border-amber-400'
-                                          : hasEgg
-                                            ? 'border-sky-400/80'
-                                            : 'border-slate-700'
+                                          : 'border-slate-700'
                                       }`}
                                       title={sp.name}
                                     >
@@ -513,15 +484,6 @@ export function HabitatsView({
                         ) : (
                           <span className="truncate font-mono text-[10px] text-slate-500">
                             0/{breedingSummary?.totalZones ?? 1} cría
-                          </span>
-                        )}
-
-                        {breedingSummary && breedingSummary.incubatingCount > 0 && (
-                          <span
-                            className="shrink-0 text-[10px] leading-none"
-                            title={`${breedingSummary.incubatingCount} huevo(s) incubando`}
-                          >
-                            🥚
                           </span>
                         )}
                       </div>

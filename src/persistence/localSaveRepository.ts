@@ -5,6 +5,7 @@ import {
   INITIAL_BREEDING_ZONES_PER_HABITAT,
   INITIAL_INCUBATORS_PER_HABITAT,
   INITIAL_MONEY,
+  STARTER_EXPEDITION_INITIAL_PASSES,
 } from '../engine/constants';
 import type {
   BreedingZoneState,
@@ -70,7 +71,7 @@ export function createInitialSaveState(starterHabitatId?: HabitatId): SaveState 
     money: INITIAL_MONEY,
     specialPoints: 0,
     satisfaction: 50,
-    starterExpeditionPasses: 2,
+    starterExpeditionPasses: STARTER_EXPEDITION_INITIAL_PASSES,
     starterExpeditionPassProgress: 0,
     habitats,
     habitatOrder: [initialUnlockedId],
