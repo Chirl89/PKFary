@@ -1,46 +1,58 @@
-# Paso 85.0 — Combate 2D Espectacular (Arquetipos Poke2D Arena, IA Táctica y VFX)
+# Paso 85.0 — Expediciones Vivas: Probabilidades Reales, Eventos de Ruta y Escena/Botones HGSS
 
-* **Estado:** Pendiente (listo para `siguiente paso` / planificación detallada antes de `"procede"`)
-* **Rama prevista:** `paso-85` (desde `main` `v0.85.0`)
-* **Nivel de Complejidad:** Alta (ampliación algorítmica del motor físico determinista `src/engine/battleEngine.ts` + VFX Canvas multi-capa en `src/components/battleArenaVfx.ts` y `src/components/BattleArenaScene.tsx`, sin romper `1×/2×/4×`, `Saltar`, rotación horizontal/vertical ni `saveVersion: 2`)
-* **Modelo de IA Sugerido:** **Claude Opus 5.5** (lógica algorítmica compleja, determinismo a paso fijo `FIXED_DT = 1/30 s`, IA táctica y equilibrio de combate sin regresiones).
+* **Estado:** Implementado y congelado en `v0.86.0` (fusionado en `main`)
+* **Rama prevista:** `paso-85` (desde `main` `v0.85.1`)
+* **Nivel de Complejidad:** Media-Alta (script ETL `captureRate` PokéAPI para 1.052 especies, rebalanceo de fórmulas de captura/huida/aparición en `src/engine/expeditionEngine.ts` sin afectar a los visitantes del Safari, sistema de 5 eventos de encuentro en ruta, corrección visual del cuadrado/re-entrada y rediseño fiel de la pantalla táctil de botones HGSS en `src/components/CaptureScene.tsx` + `src/index.css`)
+* **Modelo de IA Sugerido:** **Claude Sonnet 5.5** (UI/CSS/animaciones HGSS, componentes táctiles y coordinación con el motor puro `expeditionEngine.ts`).
 
 ---
 
 ## Prompt Autocontenido para el Siguiente Agente
 
 ### Contexto
-PKFary está en `v0.85.0` (`main`, `eslint` 0/0, `vitest` 26 suites / 193 tests, `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2`).
-* El combate 2D actual vive en:
-  - Motor puro y determinista (`560×420`, `FIXED_DT = 1/30 s`, RNG inyectable): `src/engine/battleEngine.ts` (+ `tests/engine/battleEngine.test.ts`).
-  - Motor VFX efímero (partículas acotadas sin `shadowBlur`, composición aditiva `'lighter'`): `src/components/battleArenaVfx.ts`.
-  - Escena adaptativa horizontal/vertical HGSS: `src/components/BattleArenaScene.tsx`.
-  - Datos de movimientos (`691` movimientos ES con `archetype2D`): `src/data/moves.json`.
-* El Paso 81.0 construyó la base determinista y el Paso 82.0 pulió debuffs como proyectil, buffs con casteo inmóvil, carga/recarga, esquiva anti-oscilación y 4 estilos físicos.
-* Ahora el objetivo es elevar el combate 2D a un nivel **espectacular estilo Poke2D Arena**, manteniendo **100 % de determinismo** (mismo resultado exacto a `1×`, `2×`, `4×` y `Saltar`, y en orientación horizontal PC y vertical móvil).
+PKFary está en `v0.85.1` (`main`, `eslint` 0/0, `vitest` 26 suites / 193 tests, `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2`).
+* El sistema actual de expediciones y captura vive en:
+  - Catálogo de 72 zonas (14 arquetipos `ExpeditionZoneIconId`): `src/data/expeditions.ts`.
+  - Motor puro de expediciones: `src/engine/expeditionEngine.ts` (+ `tests/engine/expeditionEngine.test.ts`).
+  - Constantes compartidas: `src/engine/constants.ts` (ojo: `economyEngine.ts` usa `BASE_CATCH_BY_TIER` y `BASE_FLEE_BY_RARITY` para visitantes del Safari; NO romper el equilibrio de visitantes).
+  - Modal de detalle de zona: `src/components/ExpeditionDetailModal.tsx`.
+  - Escena de captura: `src/components/CaptureScene.tsx`, `src/components/BattlePokemonSprite.tsx` y animaciones `.hgss-*` en `src/index.css`.
+* Problemas diagnosticados que este paso debe resolver por completo:
+  1. `calculateCaptureChance()` usa `BASE_CATCH_BY_TIER[species.growthTier]` (etapa base, no línea ni ratio real), haciendo que casi todos los Pokémon de una zona muestren el mismo `56 %` o `44 %` clonado; la huida solo tiene 4 números fijos sin distinguir velocidad/personalidad; y los pesos de aparición (`48/28/15/9`) hacen poco perceptible la rareza real.
+  2. Los 6 encuentros de cada expedición se sienten idénticos y repetitivos.
+  3. En `CaptureScene.tsx`, el sprite `BattlePokemonSprite` (`160×160`) entra como un bloque rectangular deslizante (`hgss-wild-enter`) sobre un óvalo CSS plano sin sombra de contacto, y el `key` del contenedor re-dispara `hgss-wild-enter` al volver de `breakout` a `rest`.
+  4. Los 4 botones inferiores (`grid-cols-2`) se ven genéricos y planos y no replican la jerarquía ni la estética real de la pantalla táctil Safari de Pokémon HeartGold/SoulSilver (NDS).
+  5. *(Nota: los 14 fondos pixel-art SoulSilver de expediciones van en el **Paso 87.0**, tras el Paso 86.0 de Combate 2D, para agrupar los 3 lotes de Image Generator seguidos).*
 
 ### Objetivos del Paso 85.0
-1. **Nuevos patrones de ataque 2D deterministas (`src/engine/battleEngine.ts`):**
-   - **Ráfagas y abanicos multi-proyectil** (ej. *Doble Rayo*, *Bala Semilla*, *Pedrada*, *Pin Misil*, *Estrella Fugaz*, *Viento Hielo*…).
-   - **Zonas persistentes / hazards en el suelo** con duración acotada y daño periódico o efecto (ej. *Giro Fuego*, *Torbellino*, *Bucle Arena*, *Trampa Rocas*, *Púas*…).
-   - **Proyectiles teledirigidos suaves y boomerang** (ej. *Esfera Aural*, *Rapidez*, *Hoja Mágica*, *Huesomerang*…).
-   - **Saltos / inmersiones / blink** con breve invulnerabilidad y reaparición agresiva (ej. *Excavar*, *Buceo*, *Vuelo*, *Golpe Fantasma*, *Teletransporte* / *Ataque Rápido* blink).
-   - **Conos / alientos continuos** (ej. *Lanzallamas*, *Dragoaliento*, *Rayo Hielo* / *Ventisca* en cono).
-   - **Golpe básico rápido entre cooldowns** (pequeño ataque neutro/de contacto de bajo daño si todos los movimientos principales están en cooldown) para que nunca haya segundos muertos donde los Pokémon solo den vueltas sin hacer nada.
-2. **IA Táctica por Rol y Dificultad Progresiva (`src/engine/battleEngine.ts`):**
-   - Clasificación dinámica de rol por especie/movepool (*melee*, *kiter*, *tanque*, *equilibrado*) que dicta distancia preferida y cadencia de presión.
-   - **Predicción de trayectoria (*lead aiming*)** en proyectiles rápidos según la velocidad del objetivo.
-   - **Dash evasivo con cooldown y *afterimage*** ante ataques de alto peligro (rayos cargados, abanicos, embestidas).
-   - **Dificultad progresiva** acoplada al nivel del entrenador/liga (intro → gimnasios 1–8 → Alto Mando → Campeón/Revancha) sin hacer injusto ni tramposo el RNG.
-3. **VFX y Game Feel HGSS (`src/components/battleArenaVfx.ts` y `src/components/BattleArenaScene.tsx`):**
-   - ***Hitstop* breve** (`2–4` frames visuales en impactos fuertes/críticos/súper eficaces, puramente visual o determinista sin romper la paridad `1×/2×/4×` ni `Saltar`).
-   - **Números flotantes de daño** coloreados por eficacia (dorado/naranja súper eficaz + `¡CRÍTICO!`, gris poco eficaz, blanco neutro, verde curación).
-   - **Ondas de choque**, anillos de impacto, trazos de abanico, áreas persistentes animadas en el suelo y *afterimage* en dash evasivo, manteniendo **0 uso de `shadowBlur`** y tope de partículas para 60 fps fluidos en iOS Safari.
-4. **Cobertura Vitest (`tests/engine/battleEngine.test.ts`):**
-   - Ampliar tests verificando determinismo estricto con todos los nuevos patrones (ráfagas, hazards, teledirigidos, blink/inmersión, conos, golpe básico y dash evasivo) y paridad total entre simulación paso a paso y resolución instantánea (`Saltar`).
+1. **Probabilidades Reales y Diferenciadas por Especie (`scripts/`, `src/data/species.json`, `src/engine/expeditionEngine.ts`):**
+   - Añadir el campo `captureRate` (`3..255`, oficial de PokéAPI) a las `1.052` especies en `src/data/species.json` mediante script ETL reproducible (y tiparlo en `Species` en `src/types/index.ts`).
+   - Implementar en `expeditionEngine.ts` una curva de captura propia de expediciones basada en `species.captureRate` (ej. Caterpie `255` → ~`78 %`, Pikachu `190` → ~`56 %`, iniciales `45` → ~`26 %`, pseudo/raros `45` → ~`20–24 %`, Legendarios `3` → ~`7–10 %`), **sin alterar `BASE_CATCH_BY_TIER` / `BASE_FLEE_BY_RARITY` que usa `economyEngine.ts` para los visitantes**.
+   - Diferenciar `calculateFleeChance()` combinando **Velocidad base (`species.stats.spe`)** + rareza (especies rápidas/huidizas como Abra, Ralts o Eevee escapan notablemente más que Geodude, Metapod o Slowpoke).
+   - Afinar los pesos de aparición en `src/data/expeditions.ts` (`Común / Poco común / Raro / Especial / Legendario`) para que los encuentros raros se perciban de verdad, y mostrar la probabilidad aproximada de aparición por cubeta en `ExpeditionDetailModal.tsx`.
+2. **Eventos de Encuentro en Ruta (`src/engine/expeditionEngine.ts` + `CaptureScene.tsx`):**
+   - Añadir un campo opcional `routeEvent?: EncounterRouteEvent` en `WildEncounter` (efímero en RAM, `0` impacto en `saveVersion: 2`) sorteado con `rng` inyectable (~60 % encuentro normal, ~40 % evento de ruta) con badge diegético, mensaje narrativo propio y efecto mecánico real:
+     - `shining_grass` (**Hierba brillante**): `1–2` IVs garantizados en `31` y suelo de IVs alto + destello dorado al entrar.
+     - `distracted` (**Distraído**): arranca con `catchStage: +1` y `fleeStage: -1`.
+     - `rare_track` (**Rastro raro**): empuja el sorteo hacia una cubeta de mayor rareza disponible en la zona.
+     - `agitated` (**Agitado / Fuerte**): nivel `+2..+4` sobre el rango y mejores IVs medios, a cambio de `fleeStage: +1`.
+     - `swarm_glint` (**Brisa de manada**, poco frecuente): bono `×2` de probabilidad Shiny en ese encuentro.
+3. **Corrección del Cuadrado Falso y Escena Viva (`CaptureScene.tsx`, `BattlePokemonSprite.tsx`, `src/index.css`):**
+   - Corregir el `key` del Pokémon para que **nunca** re-dispare la animación de entrada tras romper la Safari Ball (`breakout` → `rest`).
+   - Eliminar el aspecto de recorte cuadrado al entrar: sustituir la entrada deslizante artificial por aparición HGSS limpia con sombra elíptica de contacto bajo los pies del Pokémon, efecto breve de hierba/polvo/destello acorde al bioma y verificación de transparencia limpia en los sprites.
+   - Añadir partículas ambientales ligeras por arquetipo de bioma (hojas, brasas, nieve, burbujas, esporas, chispas, arena, polvo estelar) con **0 uso de `shadowBlur`** para mantener 60 fps en iOS.
+   - Añadir anillo de estrellas Shiny al aparecer un Pokémon variocolor y reacciones expresivas claras al lanzar Cebo (corazones/notas) y Lodo (salpicadura + icono de enfado).
+   - Mostrar presencia coherente de las Safari Balls y arco de lanzamiento también en móvil (`< sm`).
+4. **Rediseño Fiel de los Botones Táctiles estilo Pokémon HeartGold / SoulSilver (`CaptureScene.tsx`, `src/index.css`):**
+   - Reemplazar la cuadrícula `2×2` genérica por la jerarquía fiel de pantalla inferior táctil NDS HGSS:
+     - Bandeja táctil oscura con textura de rejilla sutil estilo Nintendo DS.
+     - **Botón protagonista grande superior a ancho completo:** **`LANZAR SAFARI BALL`** con marco biselado grueso HGSS (borde negro `#12161c`, filete superior brillante, sombra inferior dura, marca de agua de Pokéball estilizada de fondo), mostrando `%` de captura y Balls restantes.
+     - **Fila inferior de 3 botones táctiles HGSS (`CEBO`, `LODO`, `HUIR`)** con esquinas biseladas, paletas fieles HGSS (ámbar/dorado, terracota y azul acero), iconos pixel-art nítidos y hundimiento táctil real (`active:translate-y-[2px]`), con áreas táctiles `≥ 44×44px` en iOS y navegación completa con Gamepad ROG Ally X.
+5. **Cobertura Vitest (`tests/engine/expeditionEngine.test.ts`):**
+   - Validar diferenciación real de captura por `captureRate` (Caterpie > Pikachu > Bulbasaur > Legendario), diferenciación de huida por velocidad, determinismo de los 5 eventos de ruta y que los tests de `economyEngine.test.ts` (visitantes) sigan pasando sin alteraciones.
 
 ### Verificación Obligatoria al Implementar (tras `"procede"`)
 - `npm.cmd run lint` (0 errores / 0 warnings).
 - `npx.cmd vitest run --no-file-parallelism` (todos los tests en verde).
 - `npm.cmd run build` (`tsc -b && vite build` PWA sin errores).
-- Comprobar visualmente en PC (horizontal) y móvil `390×844` (vertical) a `1×`, `2×`, `4×` y `Saltar`.
+- Comprobar visualmente en PC y móvil `390×844` una expedición completa (entrada del Pokémon, ruptura de Ball sin re-entrada, eventos de ruta, partículas y botones HGSS).

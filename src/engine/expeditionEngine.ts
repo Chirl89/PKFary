@@ -26,8 +26,6 @@ import type {
   Species,
 } from '../types';
 import {
-  BASE_CATCH_BY_TIER,
-  BASE_FLEE_BY_RARITY,
   BASE_SHINY_CHANCE,
   LEGENDARY_RADAR_PE_COST,
   LEGENDARY_RADAR_WEIGHT_MULTIPLIER,
@@ -73,6 +71,62 @@ export const POKEBALL_SPECS: Readonly<Record<PokeballId, PokeballSpec>> = {
 export type EncounterRarity = 'common' | 'uncommon' | 'rare' | 'special';
 export type SafariAction = 'throw_ball' | 'throw_bait' | 'throw_mud' | 'flee';
 
+export type EncounterRouteEventId =
+  | 'shining_grass'
+  | 'distracted'
+  | 'rare_track'
+  | 'agitated'
+  | 'swarm_glint';
+
+export interface EncounterRouteEvent {
+  id: EncounterRouteEventId;
+  label: string;
+  shortHint: string;
+}
+
+export const ROUTE_EVENT_SPECS: Readonly<
+  Record<EncounterRouteEventId, EncounterRouteEvent & { weight: number }>
+> = {
+  shining_grass: {
+    id: 'shining_grass',
+    label: 'Hierba brillante',
+    shortHint: 'IVs altos garantizados',
+    weight: 28,
+  },
+  distracted: {
+    id: 'distracted',
+    label: 'Distraído',
+    shortHint: '+Captura · -Huida inicial',
+    weight: 28,
+  },
+  rare_track: {
+    id: 'rare_track',
+    label: 'Rastro raro',
+    shortHint: 'Especie menos frecuente',
+    weight: 20,
+  },
+  agitated: {
+    id: 'agitated',
+    label: 'Ejemplar fuerte',
+    shortHint: 'Más nivel e IVs · +Huida',
+    weight: 16,
+  },
+  swarm_glint: {
+    id: 'swarm_glint',
+    label: 'Brisa de manada',
+    shortHint: '×2 prob. Shiny',
+    weight: 8,
+  },
+};
+
+export interface ZoneBucketProbabilities {
+  common: number;
+  uncommon: number;
+  rare: number;
+  special: number;
+  legendaries: number;
+}
+
 export interface ZoneEncounterPool {
   common: Species[];
   uncommon: Species[];
@@ -92,6 +146,8 @@ export interface WildEncounter {
   ability: string;
   isShiny: boolean;
   rarity: EncounterRarity;
+  /** Evento especial de ruta (opcional, ~38 % de los encuentros) para variar la expedición. */
+  routeEvent?: EncounterRouteEvent;
   /** Modificador acumulado de captura (-3..+4). Lodo sube, Cebo baja. */
   catchStage: number;
   /** Modificador acumulado de huida (-3..+4). Cebo baja, Lodo sube. */
@@ -509,75 +565,125 @@ export function canStartExpedition(
   return { ok: true, zone, usesFreePass, useLegendaryRadar, peCost };
 }
 
-function pickEncounterRarityAndSpecies(
+function buildWeightedZoneBuckets(
   zone: ExpeditionZone,
-  rng: Rng,
   discoveredSpeciesIds?: readonly number[],
   legendaryRadarActive = false,
-): { rarity: EncounterRarity; species: Species } {
+  excludeCommon = false,
+): {
+  bucketKey: keyof ZoneBucketProbabilities;
+  rarity: EncounterRarity;
+  weight: number;
+  list: Species[];
+}[] {
   const pool = getZoneEncounterPool(zone, discoveredSpeciesIds);
   const nonLegendarySpecial = pool.special;
   const availableLegendaries = pool.legendaries;
 
-  // Ponderación por especie (peso de rareza × número de especies en la cubeta):
-  // evita que un único raro en la zona (ej. Bulbasaur en Bosque Verde) acapare todo
-  // el peso de la cubeta rara y salga casi igual que cada especie común (ej. Weedle).
-  const rawBuckets: { rarity: EncounterRarity; weight: number; list: Species[] }[] = [
+  const rawBuckets: {
+    bucketKey: keyof ZoneBucketProbabilities;
+    rarity: EncounterRarity;
+    weight: number;
+    list: Species[];
+  }[] = [
     {
+      bucketKey: 'common',
       rarity: 'common',
-      weight: zone.rarityWeights.common * pool.common.length,
+      weight: excludeCommon ? 0 : zone.rarityWeights.common * pool.common.length,
       list: pool.common,
     },
     {
+      bucketKey: 'uncommon',
       rarity: 'uncommon',
       weight: zone.rarityWeights.uncommon * pool.uncommon.length,
       list: pool.uncommon,
     },
     {
+      bucketKey: 'rare',
       rarity: 'rare',
       weight: zone.rarityWeights.rare * pool.rare.length,
       list: pool.rare,
     },
   ];
 
-  if (nonLegendarySpecial.length > 0 && availableLegendaries.length > 0) {
-    const baseSpecialWeight = zone.rarityWeights.special;
-    const legendaryWeight =
-      (legendaryRadarActive
-        ? baseSpecialWeight * LEGENDARY_RADAR_WEIGHT_MULTIPLIER
-        : baseSpecialWeight) * availableLegendaries.length;
-    const otherSpecialWeight = baseSpecialWeight * nonLegendarySpecial.length;
+  if (nonLegendarySpecial.length > 0) {
     rawBuckets.push({
-      rarity: 'special',
-      weight: otherSpecialWeight,
-      list: nonLegendarySpecial,
-    });
-    rawBuckets.push({
-      rarity: 'special',
-      weight: legendaryWeight,
-      list: availableLegendaries,
-    });
-  } else if (availableLegendaries.length > 0) {
-    const legendaryWeight =
-      (legendaryRadarActive
-        ? zone.rarityWeights.special * LEGENDARY_RADAR_WEIGHT_MULTIPLIER
-        : zone.rarityWeights.special) * availableLegendaries.length;
-    rawBuckets.push({
-      rarity: 'special',
-      weight: legendaryWeight,
-      list: availableLegendaries,
-    });
-  } else if (nonLegendarySpecial.length > 0) {
-    rawBuckets.push({
+      bucketKey: 'special',
       rarity: 'special',
       weight: zone.rarityWeights.special * nonLegendarySpecial.length,
       list: nonLegendarySpecial,
     });
   }
 
-  const buckets = rawBuckets.filter(
-    (entry) => entry.weight > 0 && entry.list.length > 0,
+  if (availableLegendaries.length > 0) {
+    const legendaryWeight =
+      (legendaryRadarActive
+        ? zone.rarityWeights.special * LEGENDARY_RADAR_WEIGHT_MULTIPLIER
+        : zone.rarityWeights.special) * availableLegendaries.length;
+    rawBuckets.push({
+      bucketKey: 'legendaries',
+      rarity: 'special',
+      weight: legendaryWeight,
+      list: availableLegendaries,
+    });
+  }
+
+  return rawBuckets.filter((entry) => entry.weight > 0 && entry.list.length > 0);
+}
+
+/**
+ * Devuelve la probabilidad porcentual real (0..100) de cada cubeta de rareza en una zona,
+ * considerando las especies disponibles y si el Radar Legendario está activo.
+ */
+export function getZoneBucketProbabilities(
+  zone: ExpeditionZone,
+  discoveredSpeciesIds?: readonly number[],
+  legendaryRadarActive = false,
+): ZoneBucketProbabilities {
+  const buckets = buildWeightedZoneBuckets(
+    zone,
+    discoveredSpeciesIds,
+    legendaryRadarActive,
+    false,
   );
+  const totalWeight = buckets.reduce((acc, b) => acc + b.weight, 0);
+  const result: ZoneBucketProbabilities = {
+    common: 0,
+    uncommon: 0,
+    rare: 0,
+    special: 0,
+    legendaries: 0,
+  };
+  if (totalWeight <= 0) return result;
+
+  for (const bucket of buckets) {
+    result[bucket.bucketKey] = (bucket.weight / totalWeight) * 100;
+  }
+  return result;
+}
+
+function pickEncounterRarityAndSpecies(
+  zone: ExpeditionZone,
+  rng: Rng,
+  discoveredSpeciesIds?: readonly number[],
+  legendaryRadarActive = false,
+  excludeCommon = false,
+): { rarity: EncounterRarity; species: Species } {
+  const pool = getZoneEncounterPool(zone, discoveredSpeciesIds);
+  let buckets = buildWeightedZoneBuckets(
+    zone,
+    discoveredSpeciesIds,
+    legendaryRadarActive,
+    excludeCommon,
+  );
+  if (buckets.length === 0 && excludeCommon) {
+    buckets = buildWeightedZoneBuckets(
+      zone,
+      discoveredSpeciesIds,
+      legendaryRadarActive,
+      false,
+    );
+  }
 
   if (buckets.length === 0) {
     const fallback = pickRandom(rng, pool.all);
@@ -697,6 +803,74 @@ export function findMateSearchInfoForGroup(
   };
 }
 
+const ROUTE_EVENT_TRIGGER_CHANCE = 0.38;
+const IV_KEYS: readonly (keyof Ivs)[] = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+
+function rollEncounterRouteEvent(
+  rng: Rng,
+  canUseRareTrack: boolean,
+): EncounterRouteEvent | undefined {
+  if (rng.next() >= ROUTE_EVENT_TRIGGER_CHANCE) {
+    return undefined;
+  }
+  const candidates = Object.values(ROUTE_EVENT_SPECS).filter(
+    (spec) => canUseRareTrack || spec.id !== 'rare_track',
+  );
+  const totalWeight = candidates.reduce((acc, item) => acc + item.weight, 0);
+  let roll = rng.next() * totalWeight;
+  let chosen = candidates[candidates.length - 1];
+  for (const candidate of candidates) {
+    roll -= candidate.weight;
+    if (roll <= 0) {
+      chosen = candidate;
+      break;
+    }
+  }
+  return {
+    id: chosen.id,
+    label: chosen.label,
+    shortHint: chosen.shortHint,
+  };
+}
+
+function applyRouteEventToIvs(
+  baseIvs: Ivs,
+  eventId: EncounterRouteEventId | undefined,
+  rng: Rng,
+): Ivs {
+  if (eventId === 'shining_grass') {
+    const boosted: Ivs = {
+      hp: Math.max(14, baseIvs.hp),
+      atk: Math.max(14, baseIvs.atk),
+      def: Math.max(14, baseIvs.def),
+      spa: Math.max(14, baseIvs.spa),
+      spd: Math.max(14, baseIvs.spd),
+      spe: Math.max(14, baseIvs.spe),
+    };
+    const perfectCount = rng.next() < 0.4 ? 2 : 1;
+    const pool = [...IV_KEYS];
+    for (let i = 0; i < perfectCount && pool.length > 0; i += 1) {
+      const idx = randomInt(rng, 0, pool.length - 1);
+      const key = pool.splice(idx, 1)[0];
+      boosted[key] = 31;
+    }
+    return boosted;
+  }
+
+  if (eventId === 'agitated') {
+    return {
+      hp: Math.max(12, baseIvs.hp),
+      atk: Math.max(12, baseIvs.atk),
+      def: Math.max(12, baseIvs.def),
+      spa: Math.max(12, baseIvs.spa),
+      spd: Math.max(12, baseIvs.spd),
+      spe: Math.max(12, baseIvs.spe),
+    };
+  }
+
+  return baseIvs;
+}
+
 export function generateWildEncounter(
   zone: ExpeditionZone,
   rng: Rng = defaultRng,
@@ -704,6 +878,8 @@ export function generateWildEncounter(
     discoveredSpeciesIds?: readonly number[];
     legendaryRadarActive?: boolean;
     mateSearchBoost?: MateSearchBoost;
+    /** Permite forzar un evento concreto (útil en tests deterministas). */
+    forcedRouteEventId?: EncounterRouteEventId | null;
   } = {},
 ): WildEncounter {
   const pool = getZoneEncounterPool(zone, options.discoveredSpeciesIds);
@@ -711,6 +887,23 @@ export function generateWildEncounter(
   const boostedTargets = mateBoost
     ? pool.all.filter((sp) => mateBoost.targetSpeciesIds.includes(sp.id))
     : [];
+
+  const hasNonCommon =
+    pool.uncommon.length > 0 ||
+    pool.rare.length > 0 ||
+    pool.special.length > 0 ||
+    pool.legendaries.length > 0;
+
+  const routeEvent: EncounterRouteEvent | undefined =
+    options.forcedRouteEventId === null
+      ? undefined
+      : options.forcedRouteEventId !== undefined
+        ? {
+            id: ROUTE_EVENT_SPECS[options.forcedRouteEventId].id,
+            label: ROUTE_EVENT_SPECS[options.forcedRouteEventId].label,
+            shortHint: ROUTE_EVENT_SPECS[options.forcedRouteEventId].shortHint,
+          }
+        : rollEncounterRouteEvent(rng, hasNonCommon && boostedTargets.length === 0);
 
   let rarity: EncounterRarity;
   let species: Species;
@@ -724,13 +917,23 @@ export function generateWildEncounter(
       rng,
       options.discoveredSpeciesIds,
       options.legendaryRadarActive ?? false,
+      routeEvent?.id === 'rare_track',
     );
     rarity = picked.rarity;
     species = picked.species;
   }
 
-  const level = randomInt(rng, zone.levelRange[0], zone.levelRange[1]);
-  const shinyChance = Math.min(0.25, BASE_SHINY_CHANCE * zone.shinyRateMultiplier);
+  const baseLevel = randomInt(rng, zone.levelRange[0], zone.levelRange[1]);
+  const level =
+    routeEvent?.id === 'agitated'
+      ? Math.min(100, baseLevel + randomInt(rng, 2, 4))
+      : baseLevel;
+
+  const eventShinyMult = routeEvent?.id === 'swarm_glint' ? 2 : 1;
+  const shinyChance = Math.min(
+    0.25,
+    BASE_SHINY_CHANCE * zone.shinyRateMultiplier * eventShinyMult,
+  );
   const isShiny = rng.next() < shinyChance;
 
   let forcedGender: PokemonGender | undefined;
@@ -755,39 +958,79 @@ export function generateWildEncounter(
     },
     rng,
   );
+  const finalIvs = applyRouteEventToIvs(instance.ivs, routeEvent?.id, rng);
 
-  const prefix = isShiny ? '¡Un ' : '¡Ha aparecido un ';
-  const shinyTag = isShiny
-    ? ' variocolor (✨) salvaje ha aparecido!'
-    : species.isLegendary
-      ? ' Legendario salvaje!'
-      : ' salvaje!';
+  const initialCatchStage = routeEvent?.id === 'distracted' ? 1 : 0;
+  const initialFleeStage =
+    routeEvent?.id === 'distracted'
+      ? -1
+      : routeEvent?.id === 'agitated'
+        ? 1
+        : 0;
+
+  let lastMessage: string;
+  if (isShiny) {
+    lastMessage = `¡Un ${species.name} variocolor (✨) salvaje ha aparecido!`;
+  } else if (species.isLegendary) {
+    lastMessage = `¡Un ${species.name} Legendario salvaje ha aparecido!`;
+  } else if (routeEvent?.id === 'shining_grass') {
+    lastMessage = `¡La hierba brilla intensamente! ¡Un ${species.name} con aura dorada ha aparecido!`;
+  } else if (routeEvent?.id === 'distracted') {
+    lastMessage = `¡${species.name} está distraído! Aprovecha para atraparlo con mayor facilidad.`;
+  } else if (routeEvent?.id === 'rare_track') {
+    lastMessage = `¡Seguiste un rastro inusual y encontraste un ${species.name} salvaje!`;
+  } else if (routeEvent?.id === 'agitated') {
+    lastMessage = `¡Un ${species.name} especialmente fuerte y alerta salta a tu paso!`;
+  } else if (routeEvent?.id === 'swarm_glint') {
+    lastMessage = `¡Una brisa brillante recorre la ruta! ¡Un ${species.name} salvaje aparece!`;
+  } else {
+    lastMessage = `¡Ha aparecido un ${species.name} salvaje!`;
+  }
 
   return {
     uid: instance.uid,
     speciesId: species.id,
     level: instance.level,
     gender: instance.gender,
-    ivs: instance.ivs,
+    ivs: finalIvs,
     nature: instance.nature,
     ability: instance.ability,
     isShiny: instance.isShiny,
     rarity,
-    catchStage: 0,
-    fleeStage: 0,
+    ...(routeEvent ? { routeEvent } : {}),
+    catchStage: initialCatchStage,
+    fleeStage: initialFleeStage,
     turns: 0,
     ballsThrown: 0,
     status: 'active',
-    lastMessage: `${prefix}${species.name}${shinyTag}`,
+    lastMessage,
   };
 }
 
+const EXPEDITION_BASE_FLEE_BY_RARITY: Readonly<Record<EncounterRarity, number>> = {
+  common: 0.07,
+  uncommon: 0.1,
+  rare: 0.14,
+  special: 0.18,
+};
+
+/**
+ * Probabilidad real de captura en expediciones basada en el `captureRate` oficial
+ * de PokéAPI (`3..255`), desacoplada de las tasas de visitantes del Safari.
+ */
 export function calculateCaptureChance(
   encounter: WildEncounter,
   ballId: PokeballId = 'safari_ball',
 ): number {
   const species = getSpeciesById(encounter.speciesId);
-  const base = species ? BASE_CATCH_BY_TIER[species.growthTier] : 0.35;
+  const rawRate = species?.captureRate ?? (species?.isLegendary ? 3 : 90);
+  const clampedRate = Math.max(3, Math.min(255, rawRate));
+  const normalized = (clampedRate - 3) / (255 - 3);
+  let base = 0.09 + 0.65 * Math.pow(normalized, 0.72);
+  if (species?.isLegendary && clampedRate > 15) {
+    base *= 0.72;
+  }
+
   const stageFactor =
     encounter.catchStage >= 0
       ? 1 + encounter.catchStage * 0.22
@@ -797,11 +1040,19 @@ export function calculateCaptureChance(
   return Math.max(0.04, Math.min(0.95, base * stageFactor * ballMultiplier));
 }
 
+/**
+ * Probabilidad real de huida en expediciones combinando rareza + Velocidad base (`stats.spe`).
+ */
 export function calculateFleeChance(
   encounter: WildEncounter,
   ballId?: PokeballId,
 ): number {
-  const base = BASE_FLEE_BY_RARITY[encounter.rarity];
+  const species = getSpeciesById(encounter.speciesId);
+  const rarityBase = EXPEDITION_BASE_FLEE_BY_RARITY[encounter.rarity];
+  const baseSpeed = species?.stats.spe ?? 55;
+  const speedNorm = Math.max(0, Math.min(1, (baseSpeed - 20) / 110));
+  const base = rarityBase + speedNorm * 0.2;
+
   const stageFactor =
     encounter.fleeStage >= 0
       ? 1 + encounter.fleeStage * 0.28
@@ -810,7 +1061,7 @@ export function calculateFleeChance(
     ? (POKEBALL_SPECS[ballId]?.fleeMultiplierOnMiss ?? 1.0)
     : 1.0;
 
-  return Math.max(0.03, Math.min(0.75, base * stageFactor * ballFleeMod));
+  return Math.max(0.03, Math.min(0.78, base * stageFactor * ballFleeMod));
 }
 
 function clampStage(value: number): number {

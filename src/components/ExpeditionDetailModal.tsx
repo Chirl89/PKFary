@@ -3,6 +3,7 @@ import type { ExpeditionZone } from '../data/expeditions';
 import {
   canStartExpedition,
   getSeenSpeciesSet,
+  getZoneBucketProbabilities,
   getZoneEncounterPool,
   LEGENDARY_RADAR_PE_COST,
   STARTER_EXPEDITION_MAX_PASSES,
@@ -36,6 +37,7 @@ interface RarityBucketView {
   key: 'common' | 'uncommon' | 'rare' | 'special' | 'legendaries';
   label: string;
   badgeClass: string;
+  probabilityPct: number;
   species: Species[];
 }
 
@@ -61,6 +63,16 @@ export function ExpeditionDetailModal({
     if (!zone) return null;
     const fullPool = getZoneEncounterPool(zone);
     const activePool = getZoneEncounterPool(zone, state.discoveredSpeciesIds);
+    const effectiveRadarForOdds =
+      regionUnlocked &&
+      legendariesUnlocked &&
+      radarEnabled &&
+      activePool.legendaries.length > 0;
+    const bucketOdds = getZoneBucketProbabilities(
+      zone,
+      state.discoveredSpeciesIds,
+      effectiveRadarForOdds,
+    );
     const visibleSpecies = legendariesUnlocked
       ? fullPool.all
       : fullPool.all.filter((sp) => !sp.isLegendary);
@@ -78,24 +90,28 @@ export function ExpeditionDetailModal({
         key: 'common',
         label: 'Común',
         badgeClass: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300',
+        probabilityPct: bucketOdds.common,
         species: sortBucket(fullPool.common),
       },
       {
         key: 'uncommon',
         label: 'Poco común',
         badgeClass: 'border-sky-500/35 bg-sky-500/15 text-sky-300',
+        probabilityPct: bucketOdds.uncommon,
         species: sortBucket(fullPool.uncommon),
       },
       {
         key: 'rare',
         label: 'Raro',
         badgeClass: 'border-amber-500/35 bg-amber-500/15 text-amber-300',
+        probabilityPct: bucketOdds.rare,
         species: sortBucket(fullPool.rare),
       },
       {
         key: 'special',
         label: 'Especial',
         badgeClass: 'border-violet-500/35 bg-violet-500/15 text-violet-300',
+        probabilityPct: bucketOdds.special,
         species: sortBucket(fullPool.special),
       },
     ];
@@ -104,6 +120,7 @@ export function ExpeditionDetailModal({
         key: 'legendaries',
         label: 'Legendario',
         badgeClass: 'border-fuchsia-500/40 bg-fuchsia-500/20 text-fuchsia-200',
+        probabilityPct: bucketOdds.legendaries,
         species: sortBucket(fullPool.legendaries),
       });
     }
@@ -122,7 +139,15 @@ export function ExpeditionDetailModal({
       pendingLegendariesCount: legendariesUnlocked ? activePool.legendaries.length : 0,
       totalLegendariesCount: legendariesUnlocked ? fullPool.legendaries.length : 0,
     };
-  }, [zone, state.discoveredSpeciesIds, legendariesUnlocked, caughtSet, seenSet]);
+  }, [
+    zone,
+    state.discoveredSpeciesIds,
+    regionUnlocked,
+    legendariesUnlocked,
+    radarEnabled,
+    caughtSet,
+    seenSet,
+  ]);
 
   if (!zone || !poolData) return null;
 
@@ -256,11 +281,18 @@ export function ExpeditionDetailModal({
                   className="space-y-2 rounded-2xl border border-slate-800/90 bg-slate-950/55 p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`rounded-lg border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${bucket.badgeClass}`}
-                    >
-                      {bucket.label}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-lg border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${bucket.badgeClass}`}
+                      >
+                        {bucket.label}
+                      </span>
+                      {bucket.probabilityPct > 0 && (
+                        <span className="font-mono text-[10px] font-bold text-slate-300">
+                          ~{bucket.probabilityPct < 1 ? '<1' : Math.round(bucket.probabilityPct)}%
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[11px] font-semibold text-slate-400">
                       {bucketCaught}/{bucket.species.length} capturados
                     </span>

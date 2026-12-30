@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
-import { getExpeditionZoneById } from '../data/expeditions';
+import { useEffect, useState, type CSSProperties } from 'react';
+import {
+  getExpeditionZoneById,
+  type ExpeditionZoneIconId,
+} from '../data/expeditions';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById, getSpeciesGroupId } from '../data/speciesCatalog';
 import {
@@ -10,6 +13,7 @@ import {
   getStarterExpeditionPasses,
   POKEBALL_SPECS,
   type EncounterRarity,
+  type EncounterRouteEventId,
   type ExpeditionSession,
   type PokeballId,
   type SafariAction,
@@ -77,6 +81,110 @@ const RARITY_LABELS: Readonly<
   },
 };
 
+const ROUTE_EVENT_STYLES: Readonly<
+  Record<EncounterRouteEventId, { badgeClass: string; glyph: string }>
+> = {
+  shining_grass: {
+    badgeClass: 'border-amber-400/70 bg-amber-500/20 text-amber-200',
+    glyph: '✦',
+  },
+  distracted: {
+    badgeClass: 'border-emerald-400/65 bg-emerald-500/20 text-emerald-200',
+    glyph: '♪',
+  },
+  rare_track: {
+    badgeClass: 'border-violet-400/65 bg-violet-500/20 text-violet-200',
+    glyph: '◈',
+  },
+  agitated: {
+    badgeClass: 'border-orange-400/70 bg-orange-500/20 text-orange-200',
+    glyph: '⚡',
+  },
+  swarm_glint: {
+    badgeClass: 'border-cyan-400/65 bg-cyan-500/20 text-cyan-200',
+    glyph: '✧',
+  },
+};
+
+interface BiomeParticleSpec {
+  color: string;
+  mode: 'fall' | 'rise';
+  size: number;
+}
+
+const BIOME_AMBIENT_SPECS: Readonly<Record<ExpeditionZoneIconId, BiomeParticleSpec>> = {
+  forest: { color: '#6ee7b7', mode: 'fall', size: 5 },
+  meadow: { color: '#bef264', mode: 'fall', size: 4 },
+  flower: { color: '#f9a8d4', mode: 'fall', size: 5 },
+  cave: { color: '#cbd5e1', mode: 'fall', size: 3 },
+  mountain: { color: '#e2e8f0', mode: 'fall', size: 3 },
+  volcano: { color: '#fb923c', mode: 'rise', size: 4 },
+  water: { color: '#7dd3fc', mode: 'rise', size: 5 },
+  ice: { color: '#e0f2fe', mode: 'fall', size: 4 },
+  desert: { color: '#fcd34d', mode: 'fall', size: 3 },
+  ruins: { color: '#fde68a', mode: 'rise', size: 4 },
+  tower: { color: '#c4b5fd', mode: 'rise', size: 4 },
+  power: { color: '#fde047', mode: 'rise', size: 4 },
+  dragon: { color: '#a5b4fc', mode: 'rise', size: 5 },
+  mystic: { color: '#f0abfc', mode: 'rise', size: 4 },
+};
+
+const AMBIENT_SLOTS: readonly { left: string; delay: string; dur: string; drift: string }[] = [
+  { left: '10%', delay: '0s', dur: '4.8s', drift: '18px' },
+  { left: '26%', delay: '1.1s', dur: '5.3s', drift: '-14px' },
+  { left: '44%', delay: '2.2s', dur: '4.4s', drift: '20px' },
+  { left: '62%', delay: '0.6s', dur: '5.0s', drift: '-16px' },
+  { left: '78%', delay: '1.7s', dur: '4.6s', drift: '14px' },
+  { left: '90%', delay: '2.8s', dur: '5.5s', drift: '-12px' },
+];
+
+/** Marca de agua de Pokéball estilizada estilo botón táctil principal NDS HGSS */
+function HgssPokeballWatermark() {
+  return (
+    <svg
+      width="82"
+      height="82"
+      viewBox="0 0 64 64"
+      aria-hidden="true"
+      className="pointer-events-none absolute -right-3 -bottom-5 opacity-20"
+    >
+      <circle cx="32" cy="32" r="28" fill="none" stroke="#ffffff" strokeWidth="6" />
+      <line x1="4" y1="32" x2="60" y2="32" stroke="#ffffff" strokeWidth="6" />
+      <circle cx="32" cy="32" r="10" fill="#1f6d3c" stroke="#ffffff" strokeWidth="5" />
+    </svg>
+  );
+}
+
+/** Emote pixel-art de corazón (Cebo) o enfado (Lodo) */
+function ReactionEmote({ kind }: { kind: 'bait' | 'mud' }) {
+  if (kind === 'bait') {
+    return (
+      <svg width="24" height="24" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+        <rect x="3" y="3" width="4" height="2" fill="#f43f5e" />
+        <rect x="9" y="3" width="4" height="2" fill="#f43f5e" />
+        <rect x="2" y="5" width="12" height="3" fill="#fb7185" />
+        <rect x="3" y="8" width="10" height="2" fill="#f43f5e" />
+        <rect x="5" y="10" width="6" height="2" fill="#e11d48" />
+        <rect x="7" y="12" width="2" height="2" fill="#be123c" />
+        <rect x="4" y="5" width="2" height="2" fill="#ffe4e6" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="24" height="24" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+      <rect x="2" y="3" width="4" height="2" fill="#ef4444" />
+      <rect x="5" y="2" width="2" height="4" fill="#ef4444" />
+      <rect x="10" y="3" width="4" height="2" fill="#ef4444" />
+      <rect x="9" y="2" width="2" height="4" fill="#ef4444" />
+      <rect x="2" y="11" width="4" height="2" fill="#ef4444" />
+      <rect x="5" y="10" width="2" height="4" fill="#ef4444" />
+      <rect x="10" y="11" width="4" height="2" fill="#ef4444" />
+      <rect x="9" y="10" width="2" height="4" fill="#ef4444" />
+      <rect x="6" y="6" width="4" height="4" fill="#fca5a5" />
+    </svg>
+  );
+}
+
 function MiniPokeballIcon({
   topColor,
   active,
@@ -112,52 +220,84 @@ function MiniPokeballIcon({
   );
 }
 
-/** Safari Ball pixel-art abierta en 2 mitades (tapa camuflaje girada + interior luminoso + base blanca) */
+/** Safari Ball pixel-art abierta en 2 mitades (silueta esférica HGSS + interior cóncavo + destello radial, sin cajas cuadradas) */
 function OpenSafariBall({ mode }: { mode: 'absorb' | 'breakout' }) {
   return (
-    <svg
-      width="52"
-      height="52"
-      viewBox="0 0 24 24"
-      shapeRendering="crispEdges"
-      className="pixel-sprite overflow-visible drop-shadow-[0_3px_2px_rgba(0,0,0,0.8)]"
-      aria-hidden="true"
-    >
-      {/* Núcleo de energía rojo/blanco saliendo del interior abierto */}
-      <rect x="6" y="8" width="12" height="7" fill="#ff5a5f" />
-      <rect x="7" y="9" width="10" height="5" fill="#ffd6d6" />
-      <rect x="9" y="10" width="6" height="3" fill="#ffffff" />
+    <div className="relative flex h-[52px] w-[52px] items-center justify-center">
+      {/* Resplandor radial suave saliendo de la apertura (sin rectángulos) */}
+      <div
+        className="pointer-events-none absolute top-[14px] h-8 w-8 rounded-full"
+        style={{
+          background:
+            mode === 'absorb'
+              ? 'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,120,125,0.78) 48%, rgba(255,75,85,0) 76%)'
+              : 'radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(253,224,130,0.72) 48%, rgba(255,255,255,0) 76%)',
+        }}
+        aria-hidden="true"
+      />
 
-      {/* Mitad inferior blanca (fija) */}
-      <rect x="5" y="13" width="14" height="5" fill="#12161c" />
-      <rect x="6" y="17" width="12" height="2" fill="#12161c" />
-      <rect x="8" y="19" width="8" height="1" fill="#12161c" />
-      <rect x="6" y="14" width="12" height="3" fill="#f1f5f9" />
-      <rect x="7" y="17" width="10" height="1" fill="#cbd5e1" />
-      <rect x="8" y="18" width="8" height="1" fill="#94a3b8" />
-      {/* Botón inferior */}
-      <rect x="10" y="12" width="4" height="3" fill="#12161c" />
-      <rect x="11" y="13" width="2" height="1" fill="#ffffff" />
-
-      {/* Mitad superior camuflaje Safari (se abre con bisagra hacia atrás) */}
-      <g
-        className={
-          mode === 'absorb' ? 'hgss-ball-open-top' : 'hgss-ball-open-breakout-top'
-        }
+      <svg
+        width="52"
+        height="52"
+        viewBox="0 0 24 24"
+        shapeRendering="crispEdges"
+        className="pixel-sprite relative z-10 overflow-visible drop-shadow-[0_3px_2px_rgba(0,0,0,0.75)]"
+        aria-hidden="true"
       >
-        <rect x="8" y="4" width="8" height="1" fill="#12161c" />
-        <rect x="6" y="5" width="12" height="2" fill="#12161c" />
-        <rect x="5" y="7" width="14" height="6" fill="#12161c" />
-        {/* Camuflaje verde/arena Safari */}
-        <rect x="8" y="5" width="8" height="2" fill="#5da649" />
-        <rect x="6" y="7" width="12" height="4" fill="#4f9440" />
-        <rect x="7" y="6" width="3" height="3" fill="#c7b76b" />
-        <rect x="13" y="7" width="4" height="3" fill="#b3a154" />
-        <rect x="10" y="9" width="3" height="2" fill="#32692b" />
-        {/* Borde interior oscuro */}
-        <rect x="6" y="11" width="12" height="1" fill="#1e293b" />
-      </g>
-    </svg>
+        {/* Hueco cóncavo interior oscuro de la mitad inferior */}
+        <ellipse cx="12" cy="13.2" rx="6.2" ry="2.2" fill="#18202c" />
+        <ellipse
+          cx="12"
+          cy="13.1"
+          rx="4.6"
+          ry="1.4"
+          fill={mode === 'absorb' ? '#ff7b82' : '#fff4c2'}
+          opacity="0.88"
+        />
+        <ellipse cx="12" cy="13.0" rx="2.4" ry="0.8" fill="#ffffff" />
+
+        {/* Mitad inferior blanca esférica pixel-art */}
+        <path
+          d="M5 13 H19 V15 H18 V17 H17 V18 H15 V19 H9 V18 H7 V17 H6 V15 H5 Z"
+          fill="#12161c"
+        />
+        <path
+          d="M6 13 H18 V15 H17 V17 H15 V18 H9 V17 H7 V15 H6 Z"
+          fill="#f1f5f9"
+        />
+        <path
+          d="M7 16 H17 V17 H15 V18 H9 V17 H7 Z"
+          fill="#cbd5e1"
+        />
+        <rect x="9" y="17" width="6" height="1" fill="#94a3b8" />
+        {/* Botón central */}
+        <rect x="10" y="12" width="4" height="3" fill="#12161c" />
+        <rect x="11" y="13" width="2" height="1" fill="#ffffff" />
+
+        {/* Mitad superior camuflaje Safari esférica (bisagra trasera) */}
+        <g
+          className={
+            mode === 'absorb' ? 'hgss-ball-open-top' : 'hgss-ball-open-breakout-top'
+          }
+        >
+          <path
+            d="M9 4 H15 V5 H17 V6 H18 V8 H19 V12 H5 V8 H6 V6 H7 V5 H9 Z"
+            fill="#12161c"
+          />
+          <path
+            d="M9 5 H15 V6 H17 V8 H18 V11 H6 V8 H7 V6 H9 Z"
+            fill="#4f9440"
+          />
+          {/* Brillo superior y manchas de camuflaje Safari */}
+          <rect x="9" y="5" width="6" height="1" fill="#76bf5e" />
+          <rect x="7" y="6" width="3" height="3" fill="#c7b76b" />
+          <rect x="14" y="7" width="3" height="3" fill="#b8a556" />
+          <rect x="10" y="8" width="3" height="2" fill="#32692b" />
+          {/* Labio interior oscuro de la tapa */}
+          <rect x="6" y="11" width="12" height="1" fill="#1e293b" />
+        </g>
+      </svg>
+    </div>
   );
 }
 
@@ -210,7 +350,11 @@ export function CaptureScene({
     : 0;
 
   const accentColor = zone?.accentColor ?? '#3ba363';
+  const biomeParticle = BIOME_AMBIENT_SPECS[zone?.icon ?? 'meadow'];
   const rarityInfo = encounter ? RARITY_LABELS[encounter.rarity] : null;
+  const routeEventStyle = encounter?.routeEvent
+    ? ROUTE_EVENT_STYLES[encounter.routeEvent.id]
+    : null;
   const safariBallUrl = getSafariBallSpriteUrl();
 
   const [ballAnim, setBallAnim] = useState<BallAnimState | null>(null);
@@ -462,6 +606,31 @@ export function CaptureScene({
               background: `linear-gradient(180deg, #1a2433 0%, #243447 44%, color-mix(in srgb, ${accentColor} 28%, #1e2d24) 44.5%, color-mix(in srgb, ${accentColor} 18%, #18231c) 100%)`,
             }}
           >
+            {/* Partículas ambientales sutiles del bioma (0 shadowBlur, 60 fps iOS) */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+              {AMBIENT_SLOTS.map((slot, idx) => (
+                <span
+                  key={idx}
+                  className={
+                    biomeParticle.mode === 'fall'
+                      ? 'hgss-ambient-fall absolute top-0 rounded-xs'
+                      : 'hgss-ambient-rise absolute top-0 rounded-xs'
+                  }
+                  style={
+                    {
+                      left: slot.left,
+                      width: biomeParticle.size,
+                      height: biomeParticle.size,
+                      backgroundColor: biomeParticle.color,
+                      '--amb-delay': slot.delay,
+                      '--amb-dur': slot.dur,
+                      '--drift-x': slot.drift,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </div>
+
             {/* Horizonte pixel-art estilo ruta HGSS */}
             <div
               className="pointer-events-none absolute inset-x-0 top-[42%] h-3 opacity-80"
@@ -536,6 +705,15 @@ export function CaptureScene({
                   {species.isRegionalForm && (
                     <span className="rounded border border-cyan-400/40 bg-cyan-950/70 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
                       Regional
+                    </span>
+                  )}
+                  {encounter.routeEvent && routeEventStyle && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[10px] font-bold ${routeEventStyle.badgeClass}`}
+                      title={encounter.routeEvent.shortHint}
+                    >
+                      <span>{routeEventStyle.glyph}</span>
+                      <span>{encounter.routeEvent.label}</span>
                     </span>
                   )}
                   {encounter.fleeStage < 0 && (
@@ -678,13 +856,26 @@ export function CaptureScene({
 
             {/* Escenario inferior: Plataforma jugador (izq.) + Plataforma Pokémon salvaje (der.) */}
             <div className="relative z-10 flex min-h-[178px] items-end justify-between px-4 pb-5 sm:min-h-[192px] sm:px-8">
-              {/* Plataforma del jugador (abajo-izquierda: origen visual del lanzamiento) */}
+              {/* Indicador compacto del jugador en móvil (origen del arco) */}
+              <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1 rounded border border-[#12161c]/80 bg-[#141920]/70 px-2 py-1 sm:hidden">
+                <img
+                  src={safariBallUrl}
+                  alt=""
+                  width={14}
+                  height={14}
+                  className="pixel-sprite h-3.5 w-3.5"
+                />
+                <span className="font-mono text-[10px] font-black text-emerald-300">
+                  ×{session.ballsRemaining}
+                </span>
+              </div>
+
+              {/* Plataforma del jugador (abajo-izquierda en PC/tablet: origen visual del lanzamiento) */}
               <div className="relative hidden flex-col items-start sm:flex">
                 <div
-                  className="relative flex h-12 w-44 items-center justify-center rounded-[50%] border-2 border-[#12161c]/80"
+                  className="relative flex h-11 w-44 items-center justify-center rounded-[50%]"
                   style={{
-                    background: `radial-gradient(ellipse at center, color-mix(in srgb, ${accentColor} 42%, #3a523c) 0%, color-mix(in srgb, ${accentColor} 24%, #223225) 75%)`,
-                    boxShadow: 'inset 0 3px 0 rgba(255,255,255,0.16), 0 4px 0 rgba(10,12,16,0.45)',
+                    background: `radial-gradient(ellipse at center, color-mix(in srgb, ${accentColor} 38%, #344c37) 0%, color-mix(in srgb, ${accentColor} 18%, #1d2b20) 68%, transparent 100%)`,
                   }}
                 >
                   <div className="flex items-center gap-0.5">
@@ -707,19 +898,109 @@ export function CaptureScene({
 
               {/* Zona del Pokémon salvaje (arriba-derecha en escritorio, centrado en móvil) */}
               <div className="relative mx-auto flex flex-col items-center justify-end sm:mx-0 sm:mr-6">
-                {/* Base ovalada de combate HGSS */}
+                {/* Terreno suave integrado (sin borde duro artificial) */}
                 <div
-                  className="pointer-events-none absolute -bottom-1 h-12 w-48 rounded-[50%] border-2 border-[#12161c]/85"
+                  className="pointer-events-none absolute -bottom-2 h-14 w-52 rounded-[50%]"
                   style={{
-                    background: `radial-gradient(ellipse at center, color-mix(in srgb, ${accentColor} 50%, #4b684c) 0%, color-mix(in srgb, ${accentColor} 28%, #263829) 75%)`,
-                    boxShadow:
-                      'inset 0 3px 0 rgba(255,255,255,0.2), 0 4px 0 rgba(10,12,16,0.5)',
+                    background: `radial-gradient(ellipse at center, color-mix(in srgb, ${accentColor} 44%, #3c593e) 0%, color-mix(in srgb, ${accentColor} 22%, #203123) 58%, transparent 100%)`,
                   }}
                   aria-hidden="true"
                 />
 
-                {/* Contenedor 160×160 del Pokémon + Ball + Destellos */}
+                {/* Aura dorada en el suelo para Hierba brillante */}
+                {encounter.routeEvent?.id === 'shining_grass' &&
+                  effectiveVisualStatus === 'active' && (
+                    <div
+                      className="pointer-events-none absolute -bottom-1 h-10 w-40 rounded-[50%] opacity-70"
+                      style={{
+                        background:
+                          'radial-gradient(ellipse at center, rgba(251, 191, 36, 0.5) 0%, rgba(251, 191, 36, 0) 72%)',
+                      }}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                {/* Contenedor 160×160 del Pokémon + Sombra de contacto + Ball + Destellos */}
                 <div className="relative flex h-[160px] w-[160px] items-center justify-center">
+                  {/* Sombra de contacto elíptica pegada a los pies del Pokémon (o bajo la Ball) */}
+                  {(() => {
+                    const phase = activeBallAnim?.phase;
+                    const ballOnGround =
+                      phase === 'bounce' ||
+                      phase === 'shake' ||
+                      phase === 'click' ||
+                      (!isAnimatingBall && encounter.status === 'caught');
+                    const monGone =
+                      !isAnimatingBall &&
+                      (encounter.status === 'fled' || encounter.status === 'escaped');
+
+                    if (monGone) return null;
+
+                    return (
+                      <div
+                        className="pointer-events-none absolute bottom-[12px] z-0 rounded-[50%] transition-all duration-200"
+                        style={{
+                          width: ballOnGround ? 44 : 96,
+                          height: ballOnGround ? 12 : 20,
+                          background:
+                            'radial-gradient(ellipse at center, rgba(8, 12, 16, 0.68) 0%, rgba(8, 12, 16, 0.25) 60%, transparent 100%)',
+                        }}
+                        aria-hidden="true"
+                      />
+                    );
+                  })()}
+
+                  {/* Motas de hierba/polvo al aparecer el Pokémon (solo turno 0) */}
+                  {encounter.turns === 0 && !isAnimatingBall && (
+                    <div
+                      key={`rustle-${encounter.uid}`}
+                      className="pointer-events-none absolute bottom-[22px] z-20 flex items-center justify-center"
+                      aria-hidden="true"
+                    >
+                      <span
+                        className="hgss-rustle-pop absolute h-2 w-2 rounded-xs"
+                        style={
+                          {
+                            backgroundColor: biomeParticle.color,
+                            '--rx': '-28px',
+                          } as CSSProperties
+                        }
+                      />
+                      <span
+                        className="hgss-rustle-pop absolute h-2.5 w-2.5 rounded-xs"
+                        style={
+                          {
+                            backgroundColor: biomeParticle.color,
+                            '--rx': '26px',
+                          } as CSSProperties
+                        }
+                      />
+                      <span
+                        className="hgss-rustle-pop absolute h-1.5 w-1.5 rounded-xs"
+                        style={
+                          {
+                            backgroundColor: '#f8fafc',
+                            '--rx': '0px',
+                          } as CSSProperties
+                        }
+                      />
+                    </div>
+                  )}
+
+                  {/* Anillo de estrellas Shiny al aparecer un variocolor */}
+                  {encounter.isShiny && encounter.turns === 0 && !isAnimatingBall && (
+                    <div
+                      key={`shiny-ring-${encounter.uid}`}
+                      className="hgss-shiny-ring pointer-events-none absolute z-30 flex h-28 w-28 items-center justify-center"
+                      aria-hidden="true"
+                    >
+                      <SparkleIcon size={18} className="absolute -top-1 text-amber-300" />
+                      <SparkleIcon size={16} className="absolute -bottom-1 text-amber-200" />
+                      <SparkleIcon size={16} className="absolute -left-1 text-yellow-200" />
+                      <SparkleIcon size={18} className="absolute -right-1 text-amber-300" />
+                    </div>
+                  )}
+
                   {/* Sprite de combate frontal 2× (160×160) de ChirlGold */}
                   {(() => {
                     const phase = activeBallAnim?.phase;
@@ -730,6 +1011,12 @@ export function CaptureScene({
                       (!isAnimatingBall && encounter.status === 'caught');
 
                     if (hidePokemon) return null;
+
+                    const isFreshEntry =
+                      encounter.turns === 0 &&
+                      !phase &&
+                      !activeItemAnim &&
+                      encounter.status === 'active';
 
                     const monAnimClass =
                       phase === 'absorb'
@@ -744,11 +1031,20 @@ export function CaptureScene({
                                   (encounter.status === 'fled' ||
                                     encounter.status === 'escaped')
                                 ? 'hgss-mon-flee'
-                                : 'hgss-wild-enter';
+                                : isFreshEntry
+                                  ? 'hgss-wild-enter'
+                                  : '';
+
+                    // Key estable en reposo para NO re-disparar hgss-wild-enter al terminar breakout o item
+                    const spriteContainerKey = activeItemAnim
+                      ? `${encounter.uid}-item-${activeItemAnim.seq}`
+                      : phase === 'absorb' || phase === 'breakout'
+                        ? `${encounter.uid}-phase-${phase}`
+                        : encounter.uid;
 
                     return (
                       <div
-                        key={`${encounter.uid}-${activeItemAnim?.seq ?? 'idle'}-${phase ?? 'rest'}`}
+                        key={spriteContainerKey}
                         className={`relative z-10 ${monAnimClass}`}
                       >
                         <BattlePokemonSprite
@@ -764,6 +1060,17 @@ export function CaptureScene({
                       </div>
                     );
                   })()}
+
+                  {/* Emote expresivo sobre el Pokémon al usar Cebo (♥) o Lodo (💢) */}
+                  {activeItemAnim && (
+                    <div
+                      key={`emote-${activeItemAnim.seq}`}
+                      className="hgss-emote-pop pointer-events-none absolute top-2 right-3 z-30"
+                      aria-hidden="true"
+                    >
+                      <ReactionEmote kind={activeItemAnim.kind} />
+                    </div>
+                  )}
 
                   {/* Proyectil de Cebo o Lodo */}
                   {activeItemAnim && (
@@ -783,11 +1090,10 @@ export function CaptureScene({
                   {/* Haz de energía rojo-blanco conectando la Safari Ball abierta con el Pokémon */}
                   {activeBallAnim?.phase === 'absorb' && (
                     <div
-                      className="hgss-capture-beam pointer-events-none absolute top-[26px] z-20 h-[108px] w-[86px]"
+                      className="hgss-capture-beam pointer-events-none absolute top-[28px] z-20 h-[106px] w-[92px] rounded-b-full blur-[2px]"
                       style={{
-                        clipPath: 'polygon(40% 0%, 60% 0%, 100% 100%, 0% 100%)',
                         background:
-                          'linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(255,105,105,0.75) 55%, rgba(255,75,75,0.12) 100%)',
+                          'radial-gradient(ellipse at 50% 8%, rgba(255,255,255,0.92) 0%, rgba(255,112,118,0.68) 38%, rgba(255,75,85,0.18) 68%, rgba(255,75,85,0) 88%)',
                       }}
                       aria-hidden="true"
                     />
@@ -932,72 +1238,92 @@ export function CaptureScene({
           {/* === PANTALLA INFERIOR TÁCTIL: MENÚ SAFARI NINTENDO DS HGSS === */}
           <div className="hgss-touch-tray border-t-2 border-[#12161c] p-3">
             {effectiveVisualStatus === 'active' ? (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-2.5">
+                {/* Botón protagonista superior estilo pantalla táctil HGSS */}
                 <button
                   type="button"
                   disabled={effectiveBallStock <= 0 || isBusyAnimating}
                   onClick={handleThrowBall}
-                  className="hgss-touch-btn hgss-touch-safari flex min-h-16 flex-col items-center justify-center px-3 py-2 text-center"
+                  className="hgss-touch-btn hgss-touch-hero hgss-touch-safari flex min-h-[66px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left"
                 >
-                  <span className="hgss-pixel-shadow inline-flex items-center gap-2 text-sm font-black tracking-wide uppercase">
-                    <img
-                      src={safariBallUrl}
-                      alt=""
-                      width={22}
-                      height={22}
-                      className="pixel-sprite h-[22px] w-[22px] drop-shadow-[0_1px_0_rgba(0,0,0,0.75)]"
-                    />
-                    {effectiveBallSpec.name}
+                  <HgssPokeballWatermark />
+                  <span className="relative z-10 flex items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border-2 border-[#10141a] bg-[#142a1b]/70">
+                      <img
+                        src={safariBallUrl}
+                        alt=""
+                        width={26}
+                        height={26}
+                        className="pixel-sprite h-[26px] w-[26px] drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]"
+                      />
+                    </span>
+                    <span className="flex flex-col">
+                      <span className="hgss-pixel-shadow text-base font-black tracking-wider text-white uppercase">
+                        Lanzar {effectiveBallSpec.name}
+                      </span>
+                      <span className="text-[11px] font-bold text-emerald-100/95">
+                        Prob. captura {catchPct}% · Quedan {effectiveBallStock}
+                      </span>
+                    </span>
                   </span>
-                  <span className="mt-0.5 text-[11px] font-bold text-emerald-100/95">
-                    Captura {catchPct}% · {effectiveBallStock} rest.
+
+                  <span className="relative z-10 flex shrink-0 flex-col items-end gap-0.5">
+                    <span className="rounded border-2 border-[#10141a] bg-[#112418]/85 px-2.5 py-0.5 font-mono text-sm font-black text-emerald-200">
+                      {catchPct}%
+                    </span>
+                    <span className="font-mono text-[10px] font-bold text-emerald-100/90">
+                      ×{effectiveBallStock}
+                    </span>
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={isBusyAnimating}
-                  onClick={() => handleThrowItem('bait')}
-                  className="hgss-touch-btn hgss-touch-bait flex min-h-16 flex-col items-center justify-center px-3 py-2 text-center"
-                >
-                  <span className="hgss-pixel-shadow inline-flex items-center gap-2 text-sm font-black tracking-wide uppercase">
-                    <BaitIcon size={20} />
-                    Cebo
-                  </span>
-                  <span className="mt-0.5 text-[11px] font-bold text-amber-100/95">
-                    -Huida · -Captura
-                  </span>
-                </button>
+                {/* Fila inferior de 3 botones táctiles HGSS (Cebo · Lodo · Huir) */}
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled={isBusyAnimating}
+                    onClick={() => handleThrowItem('bait')}
+                    className="hgss-touch-btn hgss-touch-bait flex min-h-[58px] flex-col items-center justify-center px-2 py-2 text-center"
+                  >
+                    <span className="hgss-pixel-shadow inline-flex items-center gap-1.5 text-xs font-black tracking-wide uppercase sm:text-sm">
+                      <BaitIcon size={18} />
+                      <span>Cebo</span>
+                    </span>
+                    <span className="mt-0.5 text-[10px] font-bold text-amber-100/95">
+                      -Huida · -Cap
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={isBusyAnimating}
-                  onClick={() => handleThrowItem('mud')}
-                  className="hgss-touch-btn hgss-touch-mud flex min-h-16 flex-col items-center justify-center px-3 py-2 text-center"
-                >
-                  <span className="hgss-pixel-shadow inline-flex items-center gap-2 text-sm font-black tracking-wide uppercase">
-                    <MudIcon size={20} />
-                    Lodo
-                  </span>
-                  <span className="mt-0.5 text-[11px] font-bold text-orange-100/95">
-                    +Captura · +Huida
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={isBusyAnimating}
+                    onClick={() => handleThrowItem('mud')}
+                    className="hgss-touch-btn hgss-touch-mud flex min-h-[58px] flex-col items-center justify-center px-2 py-2 text-center"
+                  >
+                    <span className="hgss-pixel-shadow inline-flex items-center gap-1.5 text-xs font-black tracking-wide uppercase sm:text-sm">
+                      <MudIcon size={18} />
+                      <span>Lodo</span>
+                    </span>
+                    <span className="mt-0.5 text-[10px] font-bold text-orange-100/95">
+                      +Cap · +Huida
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={isBusyAnimating}
-                  onClick={() => onAction('flee')}
-                  className="hgss-touch-btn hgss-touch-flee flex min-h-16 flex-col items-center justify-center px-3 py-2 text-center"
-                >
-                  <span className="hgss-pixel-shadow inline-flex items-center gap-2 text-sm font-black tracking-wide uppercase">
-                    <RunBootIcon size={20} />
-                    Huir
-                  </span>
-                  <span className="mt-0.5 text-[11px] font-bold text-sky-100/95">
-                    Pasar al siguiente
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={isBusyAnimating}
+                    onClick={() => onAction('flee')}
+                    className="hgss-touch-btn hgss-touch-flee flex min-h-[58px] flex-col items-center justify-center px-2 py-2 text-center"
+                  >
+                    <span className="hgss-pixel-shadow inline-flex items-center gap-1.5 text-xs font-black tracking-wide uppercase sm:text-sm">
+                      <RunBootIcon size={18} />
+                      <span>Huir</span>
+                    </span>
+                    <span className="mt-0.5 text-[10px] font-bold text-sky-100/95">
+                      Siguiente
+                    </span>
+                  </button>
+                </div>
               </div>
             ) : !session.finished ? (
               <div className="flex flex-col gap-2 sm:flex-row">

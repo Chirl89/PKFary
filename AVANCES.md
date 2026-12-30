@@ -2291,3 +2291,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 84 queda cerrado y fusionado en `main` en `v0.85.0` (`eslint` 0/0, `vitest` 26 suites / 193 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 85.0** (`pasos/paso_85.md`).
+
+
+---
+
+## [v0.86.0] - Paso 85.0: Expediciones Vivas (Probabilidades Reales, Eventos de Ruta y Escena/Botones HGSS)
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Probabilidades Reales y Diferenciadas (`scripts/sync-pokeapi-capture-rates.mjs`, `src/data/species.json`, `src/engine/expeditionEngine.ts`, `src/data/expeditions.ts`):**
+  - Sincronizado el `captureRate` oficial (`3..255`) de PokéAPI para las `1.052/1.052` especies.
+  - Sustituido el uso de `BASE_CATCH_BY_TIER[species.growthTier]` en expediciones por una curva real basada en `captureRate` (ej. Caterpie ~`74 %`, Pikachu ~`61 %`, Bulbasaur ~`27 %`, Mewtwo ~`9 %`) y huida diferenciada combinando **Velocidad base (`stats.spe`)** + rareza, desacoplado de las constantes compartidas con `economyEngine.ts` para no alterar la economía de visitantes.
+  - Reajustados los pesos de aparición (`62/24/9/4`, `68/22/7/3` inicial, `52/28/13/6` endgame) y añadido `getZoneBucketProbabilities()` visible en `ExpeditionDetailModal.tsx` (`~X%` por cubeta, reactivo al Radar Legendario).
+- **5 Eventos de Encuentro en Ruta (`src/engine/expeditionEngine.ts`, `src/components/CaptureScene.tsx`):**
+  - `EncounterRouteEvent` efímero en RAM (~`38 %` de encuentros, `0` impacto en `saveVersion: 2`) con badge diegético, frase propia y efecto real: *Hierba brillante* (`1–2` IVs en `31` + suelo `≥ 14` + aura dorada), *Distraído* (`+1` captura / `-1` huida), *Rastro raro* (empuja fuera de `Común`), *Ejemplar fuerte* (`+2..+4` niveles + IVs `≥ 12` + `+1` huida) y *Brisa de manada* (`×2` probabilidad Shiny).
+- **Escena Viva, Fix de Safari Ball Abierta y Botones Fieles NDS HGSS (`src/components/CaptureScene.tsx`, `src/index.css`):**
+  - Corregido el `key` que re-disparaba `hgss-wild-enter` al romper la Safari Ball; nueva entrada suave con sombra de contacto elíptica pegada a los pies y motas del bioma.
+  - Reemplazado el bloque rojo/blanco cuadrado dentro de `OpenSafariBall` y el `clipPath` trapezoidal por una Safari Ball abierta esférica pixel-art con interior cóncavo y resplandor/haz radial suave.
+  - Añadidas partículas ambientales ligeras por arquetipo de bioma (`0` `shadowBlur`), anillo de estrellas Shiny, emotes pixel-art de Cebo (`♥`) y Lodo (`💢`), indicador móvil de Safari Balls y rediseño completo de la bandeja táctil inferior al estilo **Nintendo DS Pokémon HeartGold/SoulSilver** (botón protagonista **`LANZAR SAFARI BALL`** arriba con marca de agua de Pokéball + fila de 3 botones biselados **`CEBO`**, **`LODO`** y **`HUIR`**).
+
+### 2. Resultado Operativo
+- El Paso 85 queda cerrado y fusionado en `main` en `v0.86.0` (`eslint` 0/0, `vitest` 26 suites / 194 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 86.0** (`pasos/paso_86.md` — *Combate 2D Espectacular*), seguido de los 3 lotes consecutivos de arte con Image Generator (`87.0`, `88.0`, `89.0`).

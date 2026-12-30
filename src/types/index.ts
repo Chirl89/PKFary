@@ -91,6 +91,8 @@ export interface Species {
   bestNatures: NatureId[];
   bestAbilities: string[];
   growthTier: GrowthTier;
+  /** Ratio oficial de captura de PokéAPI (3..255). */
+  captureRate?: number;
 }
 
 export interface Ivs {

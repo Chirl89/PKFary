@@ -25,6 +25,7 @@ import {
   getLockedHabitatCompatibleStats,
   getPokemonGroupId,
   getSeenSpeciesSet,
+  getZoneBucketProbabilities,
   getZoneEncounterPool,
   isWildEligibleInOwnRegion,
   LEGENDARY_RADAR_PE_COST,
@@ -702,5 +703,91 @@ describe('ExpeditionEngine por Región y Zonas Icónicas, Legendarios Únicos y 
     expect(caughtEntry.wasNewDex).toBe(true);
     expect(caughtEntry.ballsThrown).toBe(1);
     expect(caughtEntry.caughtOutcome).toBeDefined();
+  });
+
+  it('diferencia captura por captureRate oficial, huida por velocidad y aplica eventos de ruta deterministas (Paso 85)', () => {
+    // 1. Todas las 1.052 especies tienen captureRate válido en 3..255
+    for (const sp of SPECIES_LIST) {
+      expect(sp.captureRate, `Sin captureRate: ${sp.id}:${sp.name}`).toBeGreaterThanOrEqual(3);
+      expect(sp.captureRate).toBeLessThanOrEqual(255);
+    }
+
+    const baseEncounter = (speciesId: number, rarity: 'common' | 'uncommon' | 'rare' | 'special') => ({
+      uid: `test_${speciesId}`,
+      speciesId,
+      level: 10,
+      gender: 'M' as const,
+      ivs: { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 },
+      nature: 'Seria' as const,
+      ability: '',
+      isShiny: false,
+      rarity,
+      catchStage: 0,
+      fleeStage: 0,
+      turns: 0,
+      status: 'active' as const,
+      lastMessage: '',
+    });
+
+    // 2. Captura diferenciada por captureRate real: Caterpie (255) > Pikachu (190) > Bulbasaur (45) > Mewtwo (3)
+    const caterpieCatch = calculateCaptureChance(baseEncounter(10, 'common'));
+    const pikachuCatch = calculateCaptureChance(baseEncounter(25, 'uncommon'));
+    const bulbaCatch = calculateCaptureChance(baseEncounter(1, 'rare'));
+    const mewtwoCatch = calculateCaptureChance(baseEncounter(150, 'special'));
+    expect(caterpieCatch).toBeGreaterThan(pikachuCatch);
+    expect(pikachuCatch).toBeGreaterThan(bulbaCatch);
+    expect(bulbaCatch).toBeGreaterThan(mewtwoCatch);
+
+    // 3. Huida diferenciada por Velocidad base a igualdad de rareza: Abra (Vel 90) > Geodude (Vel 20)
+    const abraFlee = calculateFleeChance(baseEncounter(63, 'common'));
+    const geodudeFlee = calculateFleeChance(baseEncounter(74, 'common'));
+    expect(abraFlee).toBeGreaterThan(geodudeFlee + 0.08);
+
+    // 4. getZoneBucketProbabilities suma ~100 % y el Radar Legendario multiplica la cuota Legendaria
+    const bosqueVerde = EXPEDITION_ZONES.find((z) => z.id === 'kanto-bosque-verde')!;
+    const odds = getZoneBucketProbabilities(bosqueVerde);
+    const totalOdds = odds.common + odds.uncommon + odds.rare + odds.special + odds.legendaries;
+    expect(totalOdds).toBeCloseTo(100, 3);
+    expect(odds.common).toBeGreaterThan(odds.uncommon);
+    expect(odds.uncommon).toBeGreaterThan(odds.rare);
+
+    const kantoNonLegIds = getRegionSpecies('kanto')
+      .filter((s) => !s.isLegendary)
+      .map((s) => s.id);
+    const cuevaCeleste = EXPEDITION_ZONES.find((z) => z.id === 'kanto-cueva-celeste')!;
+    const oddsNoRadar = getZoneBucketProbabilities(cuevaCeleste, kantoNonLegIds, false);
+    const oddsRadar = getZoneBucketProbabilities(cuevaCeleste, kantoNonLegIds, true);
+    expect(oddsRadar.legendaries).toBeGreaterThan(oddsNoRadar.legendaries * 3);
+
+    // 5. Eventos de ruta deterministas
+    const rng = createSeededRng(8501);
+    const shining = generateWildEncounter(bosqueVerde, rng, {
+      forcedRouteEventId: 'shining_grass',
+    });
+    expect(shining.routeEvent?.id).toBe('shining_grass');
+    const ivVals = Object.values(shining.ivs);
+    expect(ivVals.some((v) => v === 31)).toBe(true);
+    expect(ivVals.every((v) => v >= 14)).toBe(true);
+
+    const distracted = generateWildEncounter(bosqueVerde, rng, {
+      forcedRouteEventId: 'distracted',
+    });
+    expect(distracted.routeEvent?.id).toBe('distracted');
+    expect(distracted.catchStage).toBe(1);
+    expect(distracted.fleeStage).toBe(-1);
+
+    const rareTrack = generateWildEncounter(bosqueVerde, rng, {
+      forcedRouteEventId: 'rare_track',
+    });
+    expect(rareTrack.routeEvent?.id).toBe('rare_track');
+    expect(rareTrack.rarity).not.toBe('common');
+
+    const agitated = generateWildEncounter(bosqueVerde, rng, {
+      forcedRouteEventId: 'agitated',
+    });
+    expect(agitated.routeEvent?.id).toBe('agitated');
+    expect(agitated.level).toBeGreaterThanOrEqual(bosqueVerde.levelRange[0] + 2);
+    expect(agitated.fleeStage).toBe(1);
+    expect(Object.values(agitated.ivs).every((v) => v >= 12)).toBe(true);
   });
 });

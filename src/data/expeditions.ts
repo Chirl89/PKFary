@@ -62,24 +62,24 @@ interface RawZoneDef {
 }
 
 const DEFAULT_WEIGHTS: ExpeditionRarityWeights = {
-  common: 48,
-  uncommon: 28,
-  rare: 15,
-  special: 9,
+  common: 62,
+  uncommon: 24,
+  rare: 9,
+  special: 4,
 };
 
 const STARTER_WEIGHTS: ExpeditionRarityWeights = {
-  common: 54,
-  uncommon: 28,
-  rare: 12,
-  special: 6,
+  common: 68,
+  uncommon: 22,
+  rare: 7,
+  special: 3,
 };
 
 const ENDGAME_WEIGHTS: ExpeditionRarityWeights = {
-  common: 38,
-  uncommon: 30,
-  rare: 20,
-  special: 12,
+  common: 52,
+  uncommon: 28,
+  rare: 13,
+  special: 6,
 };
 
 /**
