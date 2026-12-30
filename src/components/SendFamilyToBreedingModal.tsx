@@ -11,6 +11,7 @@ import {
   getPokemonGroupId,
   getZoneVacateSummary,
   isPerfectPokemon,
+  isPokemonInBattleTeam,
   isSpeciesCompatibleWithHabitatBreeding,
   MAX_BACKLOG_PER_GROUP,
   type AssignFamilyOverflowAction,
@@ -50,9 +51,14 @@ export function SendFamilyToBreedingModal({
   const pcMembers = useMemo(
     () =>
       state.pokemon
-        .filter((p) => p.location === 'pc' && getPokemonGroupId(p) === groupId)
+        .filter(
+          (p) =>
+            p.location === 'pc' &&
+            !isPokemonInBattleTeam(state, p.uid) &&
+            getPokemonGroupId(p) === groupId,
+        )
         .sort(comparePokemonQualityDesc),
-    [state.pokemon, groupId],
+    [state, groupId],
   );
 
   const compatibleZones = useMemo(() => {
@@ -110,9 +116,12 @@ export function SendFamilyToBreedingModal({
   const hasFreeDittoInPc = useMemo(
     () =>
       state.pokemon.some(
-        (p) => p.location === 'pc' && Boolean(getSpeciesById(p.speciesId)?.isDitto),
+        (p) =>
+          p.location === 'pc' &&
+          !isPokemonInBattleTeam(state, p.uid) &&
+          Boolean(getSpeciesById(p.speciesId)?.isDitto),
       ),
-    [state.pokemon],
+    [state],
   );
 
   const configPlan = useMemo(() => {

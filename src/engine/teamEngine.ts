@@ -227,6 +227,13 @@ export function detachPokemonFromBreedingZonesInState(
         breedingProgress: inBreeders ? 0 : zone.breedingProgress,
         affinityEstablished: inBreeders ? false : zone.affinityEstablished,
         affinityPairKey: inBreeders ? undefined : zone.affinityPairKey,
+        ...(zoneIsEmpty && !hasZoneEggs
+          ? {
+              equippedEvolutionItemId: null,
+              equippedSpecialItemId: null,
+              equippedItemId: null,
+            }
+          : {}),
       };
     });
 
@@ -412,6 +419,107 @@ export function removePokemonFromBattleTeam(
       battleTeamUids: currentTeam.filter((uid) => uid !== pokemonUid),
     },
   };
+}
+
+/**
+ * Retira a un miembro del Equipo de Combate y opcionalmente lo sustituye en su misma plaza
+ * por otro Pokémon libre del PC (sin tocar Pokémon de Hábitats, Cría ni Entrenamiento).
+ */
+export function replaceOrDetachBattleTeamMember(
+  state: SaveState,
+  removedUid: string,
+  replacementUid?: string | null,
+): ActionResult<SaveState> {
+  if (state.leagueProgress?.activeGauntlet) {
+    return {
+      ok: false,
+      error: 'No puedes cambiar los miembros del equipo mientras tienes un reto de Liga en curso.',
+    };
+  }
+
+  const currentTeam = getBattleTeamUids(state);
+  const idx = currentTeam.indexOf(removedUid);
+  if (idx === -1) {
+    return { ok: false, error: 'Ese Pokémon no está en tu Equipo de Combate.' };
+  }
+
+  if (!replacementUid) {
+    return {
+      ok: true,
+      state: {
+        ...state,
+        battleTeamUids: currentTeam.filter((uid) => uid !== removedUid),
+      },
+    };
+  }
+
+  if (replacementUid === removedUid) {
+    return { ok: false, error: 'El sustituto debe ser un Pokémon distinto.' };
+  }
+
+  if (currentTeam.includes(replacementUid)) {
+    return { ok: false, error: 'El sustituto elegido ya forma parte de tu Equipo de Combate.' };
+  }
+
+  const replacement = state.pokemon.find((p) => p.uid === replacementUid);
+  if (!replacement) {
+    return { ok: false, error: `Pokémon sustituto no encontrado: ${replacementUid}.` };
+  }
+
+  if (replacement.location !== 'pc') {
+    return {
+      ok: false,
+      error: 'El sustituto para el Equipo de Combate debe estar disponible en el PC.',
+    };
+  }
+
+  const nextTeam = [...currentTeam];
+  nextTeam[idx] = replacementUid;
+
+  const needsDefaultMoves = !replacement.moves || replacement.moves.length === 0;
+  const nextPokemon = needsDefaultMoves
+    ? state.pokemon.map((p) =>
+        p.uid === replacementUid
+          ? { ...p, moves: pickDefaultMovesForSpecies(p.speciesId, p.level) }
+          : p,
+      )
+    : state.pokemon;
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      pokemon: nextPokemon,
+      battleTeamUids: nextTeam,
+    },
+  };
+}
+
+/**
+ * Devuelve los candidatos disponibles en PC para sustituir a un miembro del Equipo de Combate
+ * (ordenados por Favorito, Nivel, suma de IVs y especie).
+ */
+export function getBattleTeamReplacementCandidates(
+  state: SaveState,
+  excludeUid?: string,
+): PokemonInstance[] {
+  const teamSet = new Set(getBattleTeamUids(state));
+  return state.pokemon
+    .filter((p) => {
+      if (p.location !== 'pc') return false;
+      if (excludeUid && p.uid === excludeUid) return false;
+      if (teamSet.has(p.uid)) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const favDiff = Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite));
+      if (favDiff !== 0) return favDiff;
+      if (b.level !== a.level) return b.level - a.level;
+      const ivA = a.ivs.hp + a.ivs.atk + a.ivs.def + a.ivs.spa + a.ivs.spd + a.ivs.spe;
+      const ivB = b.ivs.hp + b.ivs.atk + b.ivs.def + b.ivs.spa + b.ivs.spd + b.ivs.spe;
+      if (ivB !== ivA) return ivB - ivA;
+      return a.speciesId - b.speciesId;
+    });
 }
 
 export function moveBattleTeamMember(

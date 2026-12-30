@@ -11,6 +11,7 @@ import {
   evaluateBreedingZoneStatus,
   findMateSearchInfoForGroup,
   getAvailableItemCount,
+  getBreederReplacementInfo,
   getBreedingTargetsForPokemon,
   getBreedingZoneEggs,
   getCompatibleHabitatIds,
@@ -49,6 +50,8 @@ import {
 } from '../types';
 import { formatMoney } from '../utils/formatters';
 import { BreedingZoneScene } from './BreedingZoneScene';
+import { ConfirmBreederToTeamModal } from './ConfirmBreederToTeamModal';
+import { ConfirmTeamToBreedingModal } from './ConfirmTeamToBreedingModal';
 import { ItemIcon } from './ItemIcon';
 import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonDetailModal } from './PokemonDetailModal';
@@ -278,6 +281,12 @@ export function BreedingZoneDetail({
   const [abilitiesModalOpen, setAbilitiesModalOpen] = useState(false);
   const [configDrawerZoneId, setConfigDrawerZoneId] = useState<string | null>(null);
   const [slotPickerTarget, setSlotPickerTarget] = useState<'M' | 'F' | 'any' | 'queue' | null>(null);
+  const [pendingBreederToTeamUid, setPendingBreederToTeamUid] = useState<string | null>(null);
+  const [pendingTeamToBreeding, setPendingTeamToBreeding] = useState<{
+    pokemonUid: string;
+    role: 'breeder' | 'queue';
+    destinationLabel: string;
+  } | null>(null);
   const [actionMenuTarget, setActionMenuTarget] = useState<{
     uid: string;
     role: 'breeder' | 'queue';
@@ -1757,7 +1766,7 @@ export function BreedingZoneDetail({
             <div className="mb-3 flex shrink-0 items-center justify-between">
               <h3 className="text-sm font-bold text-white">
                 {slotPickerTarget === 'queue'
-                  ? 'Traer del PC al Rancho (1× XP)'
+                  ? 'Traer del PC al Rancho (0,1× XP)'
                   : `Seleccionar reproductor (${slotPickerTarget === 'M' ? '♂ / Ditto' : '♀ / Ditto'})`}
               </h3>
               <button
@@ -1779,26 +1788,43 @@ export function BreedingZoneDetail({
                   const sp = getSpeciesById(mon.speciesId);
                   if (!sp) return null;
                   const candMatch = evaluateBreedingTargetMatch(mon, zoneTargets);
+                  const inTeam = isPokemonInBattleTeam(state, mon.uid);
                   return (
                     <button
                       key={mon.uid}
                       type="button"
                       onClick={() => {
+                        const targetRole = slotPickerTarget === 'queue' ? 'queue' : 'breeder';
+                        if (inTeam) {
+                          setPendingTeamToBreeding({
+                            pokemonUid: mon.uid,
+                            role: targetRole,
+                            destinationLabel:
+                              targetRole === 'queue'
+                                ? `${getHabitatDisplayName(habitatId)} · Rancho`
+                                : `${getHabitatDisplayName(habitatId)} · Pareja de cría`,
+                          });
+                          return;
+                        }
                         store.assignPokemonToBreedingZone(
                           habitatId,
                           zone.id,
                           mon.uid,
-                          slotPickerTarget === 'queue' ? 'queue' : 'breeder',
+                          targetRole,
                         );
                         setSlotPickerTarget(null);
                       }}
-                      className="flex min-h-12 w-full flex-col gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-2 text-left hover:border-emerald-400/60"
+                      className={`flex min-h-12 w-full flex-col gap-1 rounded-xl border p-2 text-left transition ${
+                        inTeam
+                          ? 'border-amber-500/45 bg-amber-950/15 hover:border-amber-400/80'
+                          : 'border-slate-800 bg-slate-950/80 hover:border-emerald-400/60'
+                      }`}
                     >
                       <div className="flex w-full items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <PokemonSprite slug={sp.slug} name={sp.name} isShiny={mon.isShiny} size={38} />
                           <div>
-                            <div className="flex items-center gap-1 text-xs font-bold text-white">
+                            <div className="flex flex-wrap items-center gap-1 text-xs font-bold text-white">
                               <span>{sp.name}</span>
                               {sp.isDitto && (
                                 <span className="rounded bg-fuchsia-500/20 px-1 text-[9px] text-fuchsia-200">
@@ -1810,11 +1836,16 @@ export function BreedingZoneDetail({
                                   {mon.gender === 'M' ? '♂' : '♀'}
                                 </span>
                               )}
+                              {inTeam && (
+                                <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-200">
+                                  ⚔️ Equipo
+                                </span>
+                              )}
                               {isPerfectPokemon(mon) && <span>⭐</span>}
                               {mon.isShiny && <span>✨</span>}
                             </div>
                             <div className="text-[10px] text-slate-400">
-                              Nv.{mon.level} · {mon.location === 'pc' ? 'PC' : 'Rancho'}
+                              Nv.{mon.level} · {inTeam ? 'En Equipo (PC)' : mon.location === 'pc' ? 'PC' : 'Rancho'}
                             </div>
                             <div className="text-[10px] text-slate-400">
                               <span
@@ -2113,6 +2144,8 @@ export function BreedingZoneDetail({
                   onClick={() => {
                     if (isInTeam) {
                       store.removePokemonFromBattleTeam(mon.uid);
+                    } else if (getBreederReplacementInfo(state, mon.uid)) {
+                      setPendingBreederToTeamUid(mon.uid);
                     } else {
                       store.addPokemonToBattleTeam(mon.uid);
                     }
@@ -2320,6 +2353,40 @@ export function BreedingZoneDetail({
           const target = detailTarget;
           setDetailTarget(null);
           setActionMenuTarget(target);
+        }}
+      />
+      <ConfirmBreederToTeamModal
+        pokemonUid={pendingBreederToTeamUid}
+        state={state}
+        onCancel={() => setPendingBreederToTeamUid(null)}
+        onConfirm={(replacementBreederUid) => {
+          if (!pendingBreederToTeamUid) return;
+          const ok = store.addPokemonToBattleTeam(pendingBreederToTeamUid, {
+            replacementBreederUid,
+          });
+          setPendingBreederToTeamUid(null);
+          if (ok) setActionMenuTarget(null);
+        }}
+      />
+      <ConfirmTeamToBreedingModal
+        pokemonUid={pendingTeamToBreeding?.pokemonUid ?? null}
+        destinationLabel={pendingTeamToBreeding?.destinationLabel ?? 'Zona de Cría'}
+        state={state}
+        onCancel={() => setPendingTeamToBreeding(null)}
+        onConfirm={(teamReplacementUid) => {
+          if (!pendingTeamToBreeding) return;
+          const ok = store.assignPokemonToBreedingZone(
+            habitatId,
+            zone.id,
+            pendingTeamToBreeding.pokemonUid,
+            pendingTeamToBreeding.role,
+            {
+              detachFromBattleTeam: true,
+              teamReplacementUid,
+            },
+          );
+          setPendingTeamToBreeding(null);
+          if (ok) setSlotPickerTarget(null);
         }}
       />
     </div>

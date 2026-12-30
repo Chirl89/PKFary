@@ -13,6 +13,7 @@ import {
   EV_RESET_ALL_COST,
   EV_RESET_STAT_COST,
   getBattleTeamPokemon,
+  getBreederReplacementInfo,
   getEffectivePokemonMoves,
   getPokemonBattleCurrentHp,
   getPokemonBattleMaxHp,
@@ -29,6 +30,7 @@ import {
 import type { GameStore } from '../store/gameStore';
 import { BATTLE_FLAT_LEVEL, type Evs, type Ivs, type MoveArchetype2D, type PokemonInstance, type SaveState } from '../types';
 import { formatDuration, formatSpeciesNumber } from '../utils/formatters';
+import { ConfirmBreederToTeamModal } from './ConfirmBreederToTeamModal';
 import { BattleSwordsIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
@@ -113,11 +115,13 @@ export function PokemonDetailModal({
   const [editingMoves, setEditingMoves] = useState(false);
   const [draftMoves, setDraftMoves] = useState<number[]>([]);
   const [confirmEvReset, setConfirmEvReset] = useState<'all' | keyof Evs | null>(null);
+  const [confirmBreederToTeam, setConfirmBreederToTeam] = useState(false);
 
   useEffect(() => {
     setStatsMode('actual');
     setEditingMoves(false);
     setConfirmEvReset(null);
+    setConfirmBreederToTeam(false);
   }, [pokemonUid]);
 
   useEffect(() => {
@@ -125,7 +129,9 @@ export function PokemonDetailModal({
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        if (editingMoves) {
+        if (confirmBreederToTeam) {
+          setConfirmBreederToTeam(false);
+        } else if (editingMoves) {
           setEditingMoves(false);
         } else {
           onClose();
@@ -134,7 +140,7 @@ export function PokemonDetailModal({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [editingMoves, pokemonUid, onClose]);
+  }, [confirmBreederToTeam, editingMoves, pokemonUid, onClose]);
 
   if (!pokemonUid) return null;
 
@@ -601,6 +607,10 @@ export function PokemonDetailModal({
                 type="button"
                 disabled={teamMembers.length >= MAX_BATTLE_TEAM_SIZE}
                 onClick={() => {
+                  if (getBreederReplacementInfo(state, mon.uid)) {
+                    setConfirmBreederToTeam(true);
+                    return;
+                  }
                   const ok = store.addPokemonToBattleTeam(mon.uid);
                   if (ok && onAddedToTeam) {
                     onAddedToTeam(teamMembers.length + 1);
@@ -748,6 +758,18 @@ export function PokemonDetailModal({
           </div>
         </div>
       )}
+      <ConfirmBreederToTeamModal
+        pokemonUid={confirmBreederToTeam ? mon.uid : null}
+        state={state}
+        onCancel={() => setConfirmBreederToTeam(false)}
+        onConfirm={(replacementBreederUid) => {
+          const ok = store.addPokemonToBattleTeam(mon.uid, { replacementBreederUid });
+          setConfirmBreederToTeam(false);
+          if (ok && onAddedToTeam) {
+            onAddedToTeam(teamMembers.length + 1);
+          }
+        }}
+      />
     </div>
   );
 }

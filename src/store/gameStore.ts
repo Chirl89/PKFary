@@ -5,7 +5,7 @@ import type { RegionId } from '../data/regions';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   abandonActiveLeagueGauntlet,
-  addPokemonToBattleTeam,
+  addBreederToBattleTeam,
   advanceExpeditionEncounter,
   applyFreeEvolutionItemToPokemon,
   assignFamilyToBreedingZone,
@@ -893,12 +893,30 @@ export class GameStore {
     zoneId: string,
     pokemonUid: string,
     role: 'breeder' | 'queue',
+    options?: {
+      detachFromBattleTeam?: boolean;
+      teamReplacementUid?: string | null;
+    },
   ): boolean => {
-    return this.applyEngineResult(
-      assignPokemonToBreedingZone(this.snapshot.state, habitatId, zoneId, pokemonUid, role),
+    const baseMsg =
       role === 'breeder'
         ? 'Asignado a la pareja de cría.'
-        : 'Añadido a la cola de evaluación de la Zona de Cría.',
+        : 'Añadido a la cola de evaluación de la Zona de Cría.';
+    const msg = options?.detachFromBattleTeam
+      ? options.teamReplacementUid
+        ? `${baseMsg} Sustituto añadido al Equipo.`
+        : `${baseMsg} Retirado del Equipo de Combate.`
+      : baseMsg;
+    return this.applyEngineResult(
+      assignPokemonToBreedingZone(
+        this.snapshot.state,
+        habitatId,
+        zoneId,
+        pokemonUid,
+        role,
+        options,
+      ),
+      msg,
     );
   };
 
@@ -1449,10 +1467,15 @@ export class GameStore {
     );
   };
 
-  addPokemonToBattleTeam = (pokemonUid: string): boolean => {
+  addPokemonToBattleTeam = (
+    pokemonUid: string,
+    options?: { replacementBreederUid?: string | null },
+  ): boolean => {
     return this.applyEngineResult(
-      addPokemonToBattleTeam(this.snapshot.state, pokemonUid),
-      'Pokémon añadido al Equipo de Combate.',
+      addBreederToBattleTeam(this.snapshot.state, pokemonUid, options),
+      options?.replacementBreederUid
+        ? 'Pokémon añadido al Equipo y pareja de cría reemplazada.'
+        : 'Pokémon añadido al Equipo de Combate.',
     );
   };
 

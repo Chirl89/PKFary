@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addBreederToBattleTeam,
   addPokemonToBattleTeam,
   applyAutoReplaceBreedersForZone,
   assignPokemonToBreedingZone,
@@ -9,7 +10,9 @@ import {
   createPokemonInstance,
   enforceAutoReleaseForBreedingZone,
   executeBulkSendPcToHabitats,
+  getBattleTeamReplacementCandidates,
   getBattleTeamUids,
+  getBreederReplacementInfo,
   HABITAT_XP_RATE_FACTOR,
   isPokemonProtectedFromHabitat,
   MAX_BATTLE_TEAM_SIZE,
@@ -274,5 +277,154 @@ describe('Favoritos, Equipo de Combate y XP 0,1x (Paso 78)', () => {
     // Shedinja (#292) siempre tiene 1 PS
     const shedinja = makeMon(292, { level: 50 });
     expect(calculatePokemonBattleStats(shedinja)?.hp).toBe(1);
+  });
+
+  it('ofrece sustitutos compatibles y permite reemplazar atómicamente un reproductor al añadirlo al Equipo', () => {
+    const maleParent = makeMon(12, { gender: 'M', level: 20 });
+    const femaleParent = makeMon(12, { gender: 'F', level: 20 });
+    const queueMale = makeMon(12, {
+      gender: 'M',
+      level: 15,
+      ivs: { hp: 25, atk: 25, def: 25, spa: 25, spd: 25, spe: 25 },
+    });
+    const pcMale = makeMon(12, {
+      gender: 'M',
+      level: 18,
+      ivs: { hp: 30, atk: 30, def: 30, spa: 30, spd: 30, spe: 30 },
+    });
+    const pcFemaleIncompat = makeMon(12, { gender: 'F', level: 25 });
+    const pcDitto = makeMon(132, { gender: null, level: 10 });
+    const teamMale = makeMon(12, { gender: 'M', level: 30 });
+
+    let state: SaveState = {
+      ...createInitialSaveState('bicho'),
+      pokemon: [
+        maleParent,
+        femaleParent,
+        queueMale,
+        pcMale,
+        pcFemaleIncompat,
+        pcDitto,
+        teamMale,
+      ],
+      discoveredSpeciesIds: [12, 132],
+      battleTeamUids: [teamMale.uid],
+    };
+
+    const zoneId = state.habitats.bicho.breedingZones![0].id;
+    const r1 = assignPokemonToBreedingZone(state, 'bicho', zoneId, maleParent.uid, 'breeder');
+    expect(r1.ok).toBe(true);
+    if (r1.ok) state = r1.state;
+    const r2 = assignPokemonToBreedingZone(state, 'bicho', zoneId, femaleParent.uid, 'breeder');
+    expect(r2.ok).toBe(true);
+    if (r2.ok) state = r2.state;
+    const r3 = assignPokemonToBreedingZone(state, 'bicho', zoneId, queueMale.uid, 'queue');
+    expect(r3.ok).toBe(true);
+    if (r3.ok) state = r3.state;
+    // Activamos autoRelease para comprobar que el reproductor saliente NO se manda al hábitat al ir al Equipo
+    const rOpt = updateBreedingZoneOptions(state, 'bicho', zoneId, { autoRelease: true });
+    expect(rOpt.ok).toBe(true);
+    if (rOpt.ok) state = rOpt.state;
+
+    // El Pokémon del Rancho no requiere modal de reemplazo de pareja
+    expect(getBreederReplacementInfo(state, queueMale.uid)).toBeNull();
+
+    const info = getBreederReplacementInfo(state, maleParent.uid);
+    expect(info).not.toBeNull();
+    expect(info!.partner?.uid).toBe(femaleParent.uid);
+    const candUids = info!.candidates.map((c) => c.pokemon.uid);
+    // Orden: Rancho primero, luego PC no-Ditto, luego Ditto; excluye hembra incompatible y miembro del Equipo
+    expect(candUids).toEqual([queueMale.uid, pcMale.uid, pcDitto.uid]);
+    expect(candUids).not.toContain(pcFemaleIncompat.uid);
+    expect(candUids).not.toContain(teamMale.uid);
+
+    // Reemplazo atómico: maleParent entra al Equipo y queueMale pasa a ser el nuevo padre
+    const swapRes = addBreederToBattleTeam(state, maleParent.uid, {
+      replacementBreederUid: queueMale.uid,
+    });
+    expect(swapRes.ok).toBe(true);
+    if (!swapRes.ok) return;
+
+    const nextZone = swapRes.state.habitats.bicho.breedingZones![0];
+    expect(getBattleTeamUids(swapRes.state)).toEqual([teamMale.uid, maleParent.uid]);
+    expect(nextZone.breederUids).toContain(femaleParent.uid);
+    expect(nextZone.breederUids).toContain(queueMale.uid);
+    expect(nextZone.breederUids).not.toContain(maleParent.uid);
+    expect(nextZone.queueUids).not.toContain(queueMale.uid);
+    // maleParent queda seguro en PC (no en hábitat)
+    expect(swapRes.state.pokemon.find((p) => p.uid === maleParent.uid)?.location).toBe('pc');
+    expect(swapRes.state.habitats.bicho.pokemonUids).not.toContain(maleParent.uid);
+  });
+
+  it('permite sacar un miembro del Equipo al enviarlo a Zona de Cría (con o sin sustituto en su misma plaza)', () => {
+    const slot1 = makeMon(12, { gender: 'M', level: 40 });
+    const slot2 = makeMon(12, { gender: 'F', level: 35 });
+    const pcReplacement = makeMon(10, { gender: 'M', level: 28 });
+
+    const base: SaveState = {
+      ...createInitialSaveState('bicho'),
+      pokemon: [slot1, slot2, pcReplacement],
+      discoveredSpeciesIds: [10, 12],
+      battleTeamUids: [slot1.uid, slot2.uid],
+    };
+
+    const zoneId = base.habitats.bicho.breedingZones![0].id;
+
+    // Sin confirmar detachFromBattleTeam sigue bloqueado
+    expect(assignPokemonToBreedingZone(base, 'bicho', zoneId, slot1.uid, 'breeder').ok).toBe(false);
+
+    // Candidatos de reemplazo del equipo solo incluyen libres del PC
+    const teamCands = getBattleTeamReplacementCandidates(base, slot1.uid);
+    expect(teamCands.map((p) => p.uid)).toEqual([pcReplacement.uid]);
+
+    // Con sustituto: reemplaza en Plaza #1 (mismo índice) y asigna slot1 a Pareja
+    const withRep = assignPokemonToBreedingZone(base, 'bicho', zoneId, slot1.uid, 'breeder', {
+      detachFromBattleTeam: true,
+      teamReplacementUid: pcReplacement.uid,
+    });
+    expect(withRep.ok).toBe(true);
+    if (!withRep.ok) return;
+    expect(getBattleTeamUids(withRep.state)).toEqual([pcReplacement.uid, slot2.uid]);
+    expect(withRep.state.habitats.bicho.breedingZones![0].breederUids).toEqual([slot1.uid]);
+
+    // Sin sustituto: saca a slot2 del equipo y lo mete en Rancho
+    const withoutRep = assignPokemonToBreedingZone(
+      withRep.state,
+      'bicho',
+      zoneId,
+      slot2.uid,
+      'queue',
+      { detachFromBattleTeam: true, teamReplacementUid: null },
+    );
+    expect(withoutRep.ok).toBe(true);
+    if (!withoutRep.ok) return;
+    expect(getBattleTeamUids(withoutRep.state)).toEqual([pcReplacement.uid]);
+    expect(withoutRep.state.habitats.bicho.breedingZones![0].queueUids).toEqual([slot2.uid]);
+  });
+
+  it('bloquea sacar a un miembro del Equipo hacia Cría si hay un reto de Liga en curso', () => {
+    const member = makeMon(12, { gender: 'M', level: 50 });
+    const base: SaveState = {
+      ...createInitialSaveState('bicho'),
+      pokemon: [member],
+      discoveredSpeciesIds: [12],
+      battleTeamUids: [member.uid],
+      leagueProgress: {
+        byRegion: {},
+        activeGauntlet: {
+          kind: 'gym',
+          regionId: 'kanto',
+          targetId: 'kanto-gym-1',
+          stepIndex: 0,
+          lockedTeamUids: [member.uid],
+        },
+      },
+    };
+    const zoneId = base.habitats.bicho.breedingZones![0].id;
+    const res = assignPokemonToBreedingZone(base, 'bicho', zoneId, member.uid, 'breeder', {
+      detachFromBattleTeam: true,
+      teamReplacementUid: null,
+    });
+    expect(res.ok).toBe(false);
   });
 });
