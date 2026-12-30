@@ -623,23 +623,6 @@ export function HabitatScene({
           {hoveredInfo}
         </div>
       )}
-
-      {/* Aviso cuando el hábitat está vacío */}
-      {visiblePokemon.length === 0 && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center">
-          <div className="rounded-xl border-2 border-[#4e2d12] bg-[#2a1a0e]/85 px-4 py-3 shadow-lg backdrop-blur-sm">
-            <div className="flex justify-center">
-              <TypeIcon type={habitat.type} size={28} />
-            </div>
-            <p className="mt-1 text-xs font-bold text-[#fff8e7] sm:text-sm">
-              Ruta sin Pokémon exhibidos
-            </p>
-            <p className="mt-0.5 max-w-xs text-[11px] text-amber-100/85">
-              Pulsa en Ocupación para añadir especies de tipo {habitat.type} o usa la Zona de Cría.
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
