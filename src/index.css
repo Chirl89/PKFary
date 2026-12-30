@@ -810,3 +810,29 @@
 .hgss-star-3 {
   animation: hgss-star-3 580ms ease-out 140ms forwards;
 }
+
+/* Halo dorado pulsante HGSS para guiar al jugador paso a paso durante el tutorial */
+@keyframes hgss-tutorial-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px #facc15,
+      0 0 10px rgba(250, 204, 21, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px #fde047,
+      0 0 18px rgba(250, 204, 21, 0.92);
+  }
+}
+
+.tutorial-highlight {
+  position: relative;
+  z-index: 10;
+  animation: hgss-tutorial-pulse 1.35s ease-in-out infinite;
+}
+
+.tutorial-locked {
+  opacity: 0.42;
+  filter: grayscale(0.35);
+}

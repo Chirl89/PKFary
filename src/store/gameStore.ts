@@ -21,14 +21,17 @@ import {
   chooseEvolutionBranch,
   clearBreedingZone,
   completeLeagueBattle,
+  completeTutorial,
+  createInitialTutorialState,
   createPokemonInstance,
   detachBattleTeamFromBreedingZones,
-  DITTO_SPECIES_ID,
   ensureLeagueProgressMigrated,
   executeBulkSendPcToHabitats,
+  grantTutorialDitto,
   isPerfectPokemon,
   KANTO_STARTER_CHOICES,
   markSpeciesSeen,
+  markTutorialStarterMovesReviewed,
   migrateEconomyScaleToCurrent,
   migrateSpeciesConfigsToFinalStage,
   moveBattleTeamMember,
@@ -37,6 +40,7 @@ import {
   movePokemonToPc,
   performSafariAction,
   reconcileBreedingZoneAutomation,
+  reconcileTutorialState,
   releasePokemon,
   removePokemonFromBattleTeam,
   removePokemonFromTraining,
@@ -49,6 +53,7 @@ import {
   setBreedingZoneEquippedItem,
   setPokemonMoves,
   setTrainingEvStat,
+  skipTutorial,
   startLeagueBattle,
   type AssignFamilyToZoneOptions,
   type BattleOutcome,
@@ -201,8 +206,8 @@ function saveVisitorReportsToStorage(reports: readonly StoredVisitorReport[]): v
 
 /**
  * Crea una nueva partida con uno de los 3 iniciales de Kanto (#1 Bulbasaur, #4 Charmander, #7 Squirtle)
- * + un Ditto (#132), ambos protegidos en el PC a Nv. 5 con IVs aleatorios razonables (media ~100),
- * y el hábitat correspondiente al tipo del inicial (Planta, Fuego o Agua) desbloqueado en Nv. 1.
+ * protegido en el PC a Nv. 5 con IVs aleatorios razonables (media ~100), 0 hábitats desbloqueados
+ * y el tutorial guiado activo (Ditto se entrega al completar el combate inicial o al omitir el tutorial).
  */
 export function createStarterSaveState(
   starterSpeciesId: KantoStarterSpeciesId,
@@ -211,7 +216,7 @@ export function createStarterSaveState(
   const choice =
     KANTO_STARTER_CHOICES.find((c) => c.speciesId === starterSpeciesId) ??
     KANTO_STARTER_CHOICES[0];
-  const base = createInitialSaveState(choice.habitatId);
+  const base = createInitialSaveState(null);
 
   const starter = createPokemonInstance(
     {
@@ -225,22 +230,12 @@ export function createStarterSaveState(
     rng,
   );
 
-  const ditto = createPokemonInstance(
-    {
-      speciesId: DITTO_SPECIES_ID,
-      level: STARTER_INITIAL_LEVEL,
-      ivs: rollReasonableStarterIvs(rng),
-      isShiny: false,
-      location: 'pc',
-      habitatId: null,
-    },
-    rng,
-  );
-
   return {
     ...base,
-    pokemon: [starter, ditto],
-    discoveredSpeciesIds: [choice.speciesId, DITTO_SPECIES_ID],
+    pokemon: [starter],
+    discoveredSpeciesIds: [choice.speciesId],
+    starterSpeciesId: choice.speciesId,
+    tutorial: createInitialTutorialState(),
   };
 }
 
@@ -678,8 +673,9 @@ export class GameStore {
       return false;
     }
 
+    const reconciled = reconcileTutorialState(result.state);
     const stamped: SaveState = {
-      ...result.state,
+      ...reconciled,
       updatedAt: new Date().toISOString(),
     };
     this.repository.save(stamped);
@@ -725,8 +721,9 @@ export class GameStore {
       return false;
     }
 
+    const reconciled = reconcileTutorialState(result.state);
     const stamped: SaveState = {
-      ...result.state,
+      ...reconciled,
       updatedAt: new Date().toISOString(),
     };
     this.repository.save(stamped);
@@ -765,11 +762,16 @@ export class GameStore {
       return false;
     }
 
+    const wasTutorialCaterpieStep =
+      this.snapshot.state.tutorial &&
+      !this.snapshot.state.tutorial.completed &&
+      this.snapshot.state.tutorial.step === 'expedition_caterpies';
+
     const stateChanged = result.state !== this.snapshot.state;
-    let nextState = result.state;
-    if (stateChanged) {
+    let nextState = reconcileTutorialState(result.state);
+    if (stateChanged || nextState !== result.state) {
       nextState = {
-        ...result.state,
+        ...nextState,
         updatedAt: new Date().toISOString(),
       };
       this.repository.save(nextState);
@@ -777,10 +779,27 @@ export class GameStore {
       this.lastTickAtMs = Date.now();
     }
 
+    // Al capturar los 2 Caterpie del tutorial (♂ + ♀), cerramos automáticamente la expedición
+    // para que el jugador pase al siguiente paso sin recorrer encuentros sobrantes.
+    const completedTutorialCaterpies =
+      wasTutorialCaterpieStep &&
+      nextState.tutorial?.step === 'unlock_bug_habitat';
+    const nextSession: ExpeditionSession = completedTutorialCaterpies
+      ? {
+          ...result.session,
+          encountersRemaining: 0,
+          finished: true,
+          log: [
+            '¡Has capturado tu pareja de Caterpie (♂ y ♀)! Expedición del tutorial completada.',
+            ...result.session.log,
+          ].slice(0, 12),
+        }
+      : result.session;
+
     this.snapshot = {
       ...this.snapshot,
       state: nextState,
-      activeExpedition: result.session,
+      activeExpedition: nextSession,
       feedback: result.caughtSpeciesName
         ? { kind: 'ok', text: `¡${result.caughtSpeciesName} capturado!` }
         : null,
@@ -1276,17 +1295,20 @@ export class GameStore {
     return result;
   };
 
-  startNewGame = (starterSpeciesId: KantoStarterSpeciesId, rng?: Rng): void => {
+  startNewGame = (
+    starterSpeciesId: KantoStarterSpeciesId,
+    rng?: Rng,
+    options?: { skipTutorial?: boolean },
+  ): void => {
     this.repository.clear();
-    const fresh = createStarterSaveState(starterSpeciesId, rng);
+    let fresh = createStarterSaveState(starterSpeciesId, rng);
+    if (options?.skipTutorial) {
+      fresh = skipTutorial(fresh, rng);
+    }
     const choice =
       KANTO_STARTER_CHOICES.find((c) => c.speciesId === starterSpeciesId) ??
       KANTO_STARTER_CHOICES[0];
     const starterName = getSpeciesById(choice.speciesId)?.name ?? `#${choice.speciesId}`;
-    const habitatName = getHabitatDisplayName(
-      choice.habitatId,
-      fresh.habitats[choice.habitatId].level,
-    );
 
     this.repository.save(fresh);
     this.lastTickAtMs = Date.now();
@@ -1301,7 +1323,9 @@ export class GameStore {
       activeExpedition: null,
       feedback: {
         kind: 'ok',
-        text: `¡Nueva partida iniciada con ${starterName} y Ditto! Hábitat ${habitatName} desbloqueado.`,
+        text: options?.skipTutorial
+          ? `¡Nueva partida iniciada con ${starterName} y Ditto!`
+          : `¡Aventura iniciada con ${starterName}! Sigue la guía para empezar.`,
       },
     };
     if (this.persistVisitorReports) {
@@ -1598,6 +1622,36 @@ export class GameStore {
     return this.applyEngineResult(
       res,
       'Reto de Liga abandonado. Se conserva el daño recibido.',
+    );
+  };
+
+  markTutorialStarterMovesReviewed = (): void => {
+    const next = markTutorialStarterMovesReviewed(this.snapshot.state);
+    if (next === this.snapshot.state) return;
+    this.applyEngineResult({ ok: true, state: next });
+  };
+
+  claimTutorialDitto = (): boolean => {
+    const next = grantTutorialDitto(this.snapshot.state);
+    return this.applyEngineResult(
+      { ok: true, state: next },
+      '¡Has recibido al único Ditto conocido! Guardado en tu PC.',
+    );
+  };
+
+  completeTutorial = (): boolean => {
+    const next = completeTutorial(this.snapshot.state);
+    return this.applyEngineResult(
+      { ok: true, state: next },
+      '¡Tutorial completado! Ya tienes libertad total en PKFary.',
+    );
+  };
+
+  skipTutorial = (): boolean => {
+    const next = skipTutorial(this.snapshot.state);
+    return this.applyEngineResult(
+      { ok: true, state: next },
+      'Tutorial omitido. Ditto ha sido guardado en tu PC y tu 1.er hábitat es gratis.',
     );
   };
 }

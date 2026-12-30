@@ -4,6 +4,7 @@ import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateGeneticScore,
   comparePokemonQualityDesc,
+  getActiveTutorialStep,
   getFamilyMissingDexInfo,
   getHabitatEvolutionPreview,
   getPokemonGroupId,
@@ -393,7 +394,11 @@ export function AssignPcToZoneModal({
               <button
                 type="button"
                 onClick={handleConfirmAssign}
-                className="hgss-btn hgss-btn-safari min-h-10 px-4 text-xs font-extrabold"
+                className={`hgss-btn hgss-btn-safari min-h-10 px-4 text-xs font-extrabold ${
+                  getActiveTutorialStep(state) === 'breed_caterpies'
+                    ? 'tutorial-highlight'
+                    : ''
+                }`}
               >
                 Confirmar entrada
               </button>
@@ -416,6 +421,11 @@ export function AssignPcToZoneModal({
                   state.discoveredSpeciesIds,
                 );
                 const hasMissing = entry.missingDexCount > 0;
+                const isTutorialBugPair =
+                  getActiveTutorialStep(state) === 'breed_caterpies' &&
+                  habitatId === 'bicho' &&
+                  entry.hasMale &&
+                  entry.hasFemale;
                 return (
                   <button
                     key={entry.groupId}
@@ -427,11 +437,13 @@ export function AssignPcToZoneModal({
                       setApprovedSpecialUids({});
                     }}
                     className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border bg-slate-950/80 p-2 text-left transition hover:border-emerald-400/60 ${
-                      entry.hasHabitatSpecificMissing
-                        ? 'border-amber-400/60'
-                        : hasMissing
-                          ? 'border-amber-500/35'
-                          : 'border-slate-800'
+                      isTutorialBugPair
+                        ? 'tutorial-highlight border-amber-400'
+                        : entry.hasHabitatSpecificMissing
+                          ? 'border-amber-400/60'
+                          : hasMissing
+                            ? 'border-amber-500/35'
+                            : 'border-slate-800'
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">

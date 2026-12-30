@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getHabitatDisplayName, HABITATS, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
+  getActiveTutorialStep,
   getHabitatBreedingAttentionCount,
   getHabitatBreedingZones,
   getHabitatCapacityForLevel,
@@ -345,11 +346,18 @@ export function HabitatsView({
               const mobileOverflow = Math.max(0, activeZones.length - mobileSprites.length);
               const desktopSprites = activeZones.slice(0, 5);
               const desktopOverflow = Math.max(0, activeZones.length - desktopSprites.length);
+              const tutorialStep = getActiveTutorialStep(state);
+              const isTutorialBugTarget =
+                (tutorialStep === 'unlock_bug_habitat' || tutorialStep === 'breed_caterpies') &&
+                habitat.id === 'bicho';
+              const isTutorialHabitatLocked =
+                tutorialStep !== null && !isTutorialBugTarget;
 
               return (
                 <button
                   key={habitat.id}
                   type="button"
+                  disabled={isTutorialHabitatLocked}
                   onClick={() => handleSelectHabitat(habitat.id)}
                   className={`relative flex min-h-[84px] flex-col justify-between gap-1.5 rounded-xl border px-2 py-2 text-left transition active:scale-[0.98] sm:min-h-[92px] sm:px-2.5 ${
                     hState.unlocked
@@ -359,6 +367,8 @@ export function HabitatsView({
                       : affordable
                         ? 'border-emerald-500/45 bg-slate-950/85 hover:border-emerald-400'
                         : 'border-slate-800/70 bg-slate-950/65 opacity-75 hover:opacity-95'
+                  } ${isTutorialBugTarget ? 'tutorial-highlight border-amber-400' : ''} ${
+                    isTutorialHabitatLocked ? 'tutorial-locked cursor-not-allowed' : ''
                   }`}
                 >
                   {/* Badge de atención (desbloqueado) o urgentes (bloqueado) */}
@@ -767,6 +777,11 @@ export function HabitatsView({
                 canAffordUnlock
                   ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
                   : 'cursor-not-allowed bg-slate-800 text-slate-500'
+              } ${
+                getActiveTutorialStep(state) === 'unlock_bug_habitat' &&
+                selectedHabitatId === 'bicho'
+                  ? 'tutorial-highlight'
+                  : ''
               }`}
             >
               Desbloquear ({formatMoney(nextUnlockCost)})

@@ -15,4 +15,5 @@ export * from './battlePatterns';
 export * from './battleAi';
 export * from './battleEngine';
 export * from './leagueEngine';
+export * from './tutorialEngine';
 export * from './simulationEngine';

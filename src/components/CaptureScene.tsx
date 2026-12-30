@@ -8,6 +8,7 @@ import { getSpeciesById, getSpeciesGroupId } from '../data/speciesCatalog';
 import {
   calculateCaptureChance,
   calculateFleeChance,
+  getActiveTutorialStep,
   getCompatibleHabitatIds,
   getPokemonGroupId,
   getStarterExpeditionPasses,
@@ -1244,7 +1245,9 @@ export function CaptureScene({
                   type="button"
                   disabled={effectiveBallStock <= 0 || isBusyAnimating}
                   onClick={handleThrowBall}
-                  className="hgss-touch-btn hgss-touch-hero hgss-touch-safari flex min-h-[66px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left"
+                  className={`hgss-touch-btn hgss-touch-hero hgss-touch-safari flex min-h-[66px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left ${
+                    encounter.tutorialGuaranteed ? 'tutorial-highlight' : ''
+                  }`}
                 >
                   <HgssPokeballWatermark />
                   <span className="relative z-10 flex items-center gap-3">
@@ -1311,9 +1314,16 @@ export function CaptureScene({
 
                   <button
                     type="button"
-                    disabled={isBusyAnimating}
+                    disabled={isBusyAnimating || Boolean(encounter.tutorialGuaranteed)}
                     onClick={() => onAction('flee')}
-                    className="hgss-touch-btn hgss-touch-flee flex min-h-[58px] flex-col items-center justify-center px-2 py-2 text-center"
+                    title={
+                      encounter.tutorialGuaranteed
+                        ? 'Captura este Caterpie del tutorial para avanzar'
+                        : undefined
+                    }
+                    className={`hgss-touch-btn hgss-touch-flee flex min-h-[58px] flex-col items-center justify-center px-2 py-2 text-center ${
+                      encounter.tutorialGuaranteed ? 'tutorial-locked cursor-not-allowed' : ''
+                    }`}
                   >
                     <span className="hgss-pixel-shadow inline-flex items-center gap-1.5 text-xs font-black tracking-wide uppercase sm:text-sm">
                       <RunBootIcon size={18} />
@@ -1496,38 +1506,50 @@ export function CaptureScene({
               )}
 
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                {onRepeatZone && zone && starterPasses > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => onRepeatZone({ useFreePass: true })}
-                    className="hgss-touch-btn hgss-touch-bait flex min-h-12 flex-1 items-center justify-center gap-1.5 px-3 text-xs font-black tracking-wide uppercase"
-                  >
-                    <TicketIcon size={16} />
-                    <span className="hgss-pixel-shadow">
-                      Repetir con pase ({starterPasses})
-                    </span>
-                  </button>
-                )}
-                {onRepeatZone && zone && (
-                  <button
-                    type="button"
-                    disabled={!canAffordMoney}
-                    onClick={() => onRepeatZone({ useFreePass: false })}
-                    className="hgss-touch-btn hgss-touch-safari min-h-12 flex-1 px-3 text-xs font-black tracking-wide uppercase disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <span className="hgss-pixel-shadow">
-                      Repetir zona ({formatMoney(zone.entryCost)})
-                    </span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  data-modal-close="true"
-                  onClick={onExit}
-                  className="hgss-btn hgss-btn-steel min-h-12 px-4 text-xs font-black tracking-wide uppercase"
-                >
-                  Volver al mapa
-                </button>
+                {(() => {
+                  const isTutorialDone =
+                    getActiveTutorialStep(state) === 'unlock_bug_habitat';
+                  return (
+                    <>
+                      {!isTutorialDone && onRepeatZone && zone && starterPasses > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onRepeatZone({ useFreePass: true })}
+                          className="hgss-touch-btn hgss-touch-bait flex min-h-12 flex-1 items-center justify-center gap-1.5 px-3 text-xs font-black tracking-wide uppercase"
+                        >
+                          <TicketIcon size={16} />
+                          <span className="hgss-pixel-shadow">
+                            Repetir con pase ({starterPasses})
+                          </span>
+                        </button>
+                      )}
+                      {!isTutorialDone && onRepeatZone && zone && (
+                        <button
+                          type="button"
+                          disabled={!canAffordMoney}
+                          onClick={() => onRepeatZone({ useFreePass: false })}
+                          className="hgss-touch-btn hgss-touch-safari min-h-12 flex-1 px-3 text-xs font-black tracking-wide uppercase disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <span className="hgss-pixel-shadow">
+                            Repetir zona ({formatMoney(zone.entryCost)})
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        data-modal-close="true"
+                        onClick={onExit}
+                        className={`hgss-btn min-h-12 px-4 text-xs font-black tracking-wide uppercase ${
+                          isTutorialDone
+                            ? 'hgss-btn-safari tutorial-highlight flex-1'
+                            : 'hgss-btn-steel'
+                        }`}
+                      >
+                        {isTutorialDone ? 'Continuar tutorial ▸' : 'Volver al mapa'}
+                      </button>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           </div>

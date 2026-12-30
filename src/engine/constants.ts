@@ -37,17 +37,17 @@ export const KANTO_STARTER_CHOICES: readonly KantoStarterChoice[] = [
   {
     speciesId: 1,
     habitatId: 'planta',
-    tagline: 'Equilibrado y resistente · Desbloquea el Bosque Esmeralda',
+    tagline: 'Equilibrado y resistente · Domina Planta y Veneno',
   },
   {
     speciesId: 4,
     habitatId: 'fuego',
-    tagline: 'Ágil y ofensivo · Desbloquea el Rincón Volcánico',
+    tagline: 'Ágil y ofensivo · Especialista en ataques de Fuego',
   },
   {
     speciesId: 7,
     habitatId: 'agua',
-    tagline: 'Defensivo y versátil · Desbloquea el Lago Cristalino',
+    tagline: 'Defensivo y versátil · Sólido en combate de Agua',
   },
 ] as const;
 

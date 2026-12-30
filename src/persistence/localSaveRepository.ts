@@ -41,16 +41,18 @@ export interface StorageLike {
   removeItem(key: string): void;
 }
 
-export function createInitialSaveState(starterHabitatId?: HabitatId): SaveState {
-  const initialUnlockedId: HabitatId =
-    starterHabitatId ?? HABITATS.find((h) => h.isStarter)?.id ?? 'bicho';
+export function createInitialSaveState(starterHabitatId?: HabitatId | null): SaveState {
+  const initialUnlockedId: HabitatId | null =
+    starterHabitatId === null
+      ? null
+      : (starterHabitatId ?? HABITATS.find((h) => h.isStarter)?.id ?? 'bicho');
 
   const habitats = Object.fromEntries(
     HABITATS.map((habitat): [HabitatId, HabitatState] => [
       habitat.id,
       {
         id: habitat.id,
-        unlocked: habitat.id === initialUnlockedId,
+        unlocked: initialUnlockedId !== null && habitat.id === initialUnlockedId,
         level: 1,
         capacity: HABITAT_CAPACITY_BY_LEVEL[0],
         pokemonUids: [],
@@ -74,7 +76,7 @@ export function createInitialSaveState(starterHabitatId?: HabitatId): SaveState 
     starterExpeditionPasses: STARTER_EXPEDITION_INITIAL_PASSES,
     starterExpeditionPassProgress: 0,
     habitats,
-    habitatOrder: [initialUnlockedId],
+    habitatOrder: initialUnlockedId ? [initialUnlockedId] : [],
     pokemon: [],
     eggs: [],
     speciesConfigs: {},

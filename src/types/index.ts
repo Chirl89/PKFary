@@ -398,6 +398,28 @@ export interface ActiveBuff {
   totalSeconds: number;
 }
 
+export type TutorialStepId =
+  | 'train_starter'
+  | 'expedition_caterpies'
+  | 'unlock_bug_habitat'
+  | 'breed_caterpies'
+  | 'retrieve_starter'
+  | 'first_battle'
+  | 'ditto_reward'
+  | 'evolution_stones';
+
+export interface TutorialState {
+  step: TutorialStepId;
+  completed: boolean;
+  skipped?: boolean;
+  /** True una vez el jugador ha abierto/confirmado el editor de 4 ataques de su inicial. */
+  starterMovesReviewed?: boolean;
+  /** True una vez entregado el Ditto único del tutorial (evita duplicados). */
+  dittoGranted?: boolean;
+  /** True una vez aplicado el salto scriptado del inicial a Nv. 12. */
+  starterBoostedToLv12?: boolean;
+}
+
 export interface SaveState {
   saveVersion: number;
   appVersion: string;
@@ -436,6 +458,10 @@ export interface SaveState {
   battleTeamUids?: string[];
   /** Progreso persistente de la Liga Regional (Gimnasios, Rutas, Alto Mando y Revanchas). */
   leagueProgress?: import('./battle').LeagueProgressState;
+  /** Especie del inicial de Kanto elegido al crear la partida (`1` Bulbasaur, `4` Charmander, `7` Squirtle). */
+  starterSpeciesId?: 1 | 4 | 7;
+  /** Estado del tutorial guiado inicial (las partidas anteriores sin este campo se consideran completadas). */
+  tutorial?: TutorialState;
 }
 
 export type ImportSaveResult =

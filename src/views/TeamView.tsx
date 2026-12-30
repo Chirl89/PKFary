@@ -4,7 +4,9 @@ import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateGeneticScore,
   calculatePokemonBattleStats,
+  findTutorialStarterPokemon,
   getActiveLeagueGauntlet,
+  getActiveTutorialStep,
   getBattleTeamPokemon,
   getLeagueTeamLockReason,
   getPokemonBattleCurrentHp,
@@ -280,6 +282,28 @@ export function TeamView({ state, store }: TeamViewProps) {
   const activeRegionName = activeGauntlet
     ? getRegionById(activeGauntlet.regionId as RegionId)?.name ?? activeGauntlet.regionId
     : null;
+  const tutorialStep = getActiveTutorialStep(state);
+  const tutorialStarter =
+    tutorialStep === 'train_starter' || tutorialStep === 'retrieve_starter'
+      ? findTutorialStarterPokemon(state)
+      : undefined;
+  const tutorialStarterInTraining = tutorialStarter?.location === 'training';
+  const tutorialStarterInTeam = Boolean(
+    tutorialStarter && teamMembers.some((m) => m.uid === tutorialStarter.uid),
+  );
+  const tutorialNeedsMovesReview = Boolean(
+    tutorialStep === 'retrieve_starter' &&
+      tutorialStarterInTeam &&
+      !state.tutorial?.starterMovesReviewed,
+  );
+  const highlightTrainingSubTab =
+    (tutorialStep === 'train_starter' ||
+      (tutorialStep === 'retrieve_starter' && tutorialStarterInTraining)) &&
+    subTab !== 'training';
+  const highlightPartySubTab =
+    tutorialStep === 'retrieve_starter' &&
+    !tutorialStarterInTraining &&
+    subTab !== 'party';
 
   return (
     <section className="space-y-4">
@@ -305,11 +329,14 @@ export function TeamView({ state, store }: TeamViewProps) {
           type="button"
           role="tab"
           aria-selected={subTab === 'party'}
+          disabled={tutorialStep === 'train_starter'}
           onClick={() => setSubTab('party')}
           className={`hgss-tab flex min-h-11 flex-1 items-center justify-center gap-2 px-4 text-xs font-bold sm:flex-none ${
             subTab === 'party'
               ? 'hgss-tab-active'
               : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+          } ${highlightPartySubTab ? 'tutorial-highlight' : ''} ${
+            tutorialStep === 'train_starter' ? 'tutorial-locked cursor-not-allowed' : ''
           }`}
         >
           <BattleTeamIcon size={16} />
@@ -328,7 +355,7 @@ export function TeamView({ state, store }: TeamViewProps) {
             subTab === 'training'
               ? 'hgss-tab-active'
               : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
-          }`}
+          } ${highlightTrainingSubTab ? 'tutorial-highlight' : ''}`}
         >
           <TrainingDumbbellIcon size={16} />
           <span>Entrenamiento</span>
@@ -402,6 +429,10 @@ export function TeamView({ state, store }: TeamViewProps) {
                       : isDropTarget
                         ? 'cursor-grabbing border-emerald-400 bg-emerald-950/35 ring-2 ring-emerald-400/75'
                         : 'cursor-grab hover:border-emerald-400/70'
+                  } ${
+                    tutorialNeedsMovesReview && tutorialStarter?.uid === mon.uid
+                      ? 'tutorial-highlight border-amber-400'
+                      : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-1.5">
@@ -501,13 +532,20 @@ export function TeamView({ state, store }: TeamViewProps) {
 
             {Array.from({ length: emptySlots }, (_, i) => {
               const slotNum = teamMembers.length + i + 1;
+              const isTutorialSlotTarget =
+                i === 0 &&
+                tutorialStep === 'retrieve_starter' &&
+                !tutorialStarterInTraining &&
+                !tutorialStarterInTeam;
               return (
                 <button
                   key={`empty-${slotNum}`}
                   type="button"
                   disabled={isTeamLocked}
                   onClick={() => setPickerMode('single')}
-                  className="flex min-h-[126px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-700/90 bg-slate-900/40 p-3 text-center transition hover:border-emerald-400/60 hover:bg-slate-900/70 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[138px]"
+                  className={`flex min-h-[126px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-700/90 bg-slate-900/40 p-3 text-center transition hover:border-emerald-400/60 hover:bg-slate-900/70 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[138px] ${
+                    isTutorialSlotTarget ? 'tutorial-highlight border-amber-400' : ''
+                  }`}
                 >
                   <span className="font-mono text-[11px] font-bold text-slate-500">
                     Plaza #{slotNum}
@@ -725,7 +763,12 @@ export function TeamView({ state, store }: TeamViewProps) {
                           }
                         }}
                         aria-label={`Inspeccionar ${sp.name} antes de añadir al equipo`}
-                        className="hgss-plate flex cursor-pointer flex-col justify-between gap-2 p-2.5 text-left transition hover:border-emerald-400/70"
+                        className={`hgss-plate flex cursor-pointer flex-col justify-between gap-2 p-2.5 text-left transition hover:border-emerald-400/70 ${
+                          tutorialStep === 'retrieve_starter' &&
+                          tutorialStarter?.uid === mon.uid
+                            ? 'tutorial-highlight border-amber-400'
+                            : ''
+                        }`}
                       >
                         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                           <PokemonSprite

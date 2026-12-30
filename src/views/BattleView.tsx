@@ -10,6 +10,7 @@ import { getSpeciesById } from '../data/speciesCatalog';
 import {
   canPokemonEnterBattle,
   getActiveLeagueGauntlet,
+  getActiveTutorialStep,
   getBattleTeamPokemon,
   getPokemonBattleCurrentHp,
   getPokemonBattleMaxHp,
@@ -469,7 +470,9 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
                 type="button"
                 disabled={usableCount === 0 || isLockedByOtherRegion}
                 onClick={() => launchCurrentStep(effectiveRegionId)}
-                className="hgss-btn hgss-btn-safari min-h-12 w-full px-4 text-xs font-black tracking-wide uppercase disabled:cursor-not-allowed disabled:opacity-45"
+                className={`hgss-btn hgss-btn-safari min-h-12 w-full px-4 text-xs font-black tracking-wide uppercase disabled:cursor-not-allowed disabled:opacity-45 ${
+                  getActiveTutorialStep(state) === 'first_battle' ? 'tutorial-highlight' : ''
+                }`}
               >
                 {isLockedByOtherRegion
                   ? `Termina o abandona tu reto en ${activeRegionName}`

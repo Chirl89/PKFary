@@ -1,52 +1,25 @@
-# Paso 88.0 — 14 Fondos Pixel-Art SoulSilver de Expediciones
+# Paso 88.0 — Tutorial Guiado de Bienvenida y Onboarding HGSS
 
-* **Estado:** Pendiente (listo tras cerrar Paso 87.0 en `v0.88.0`)
-* **Rama prevista:** `paso-88` (desde `main`, solo en Fase B de integración; Fase A de generación en modo solo-artefactos sin tocar Git)
-* **Nivel de Complejidad:** Media (generación pixel-art SoulSilver coherente de `14` fondos panorámicos de captura + integración limpia en `CaptureScene.tsx` con arquitectura extensible `zoneId ?? archetype` y caché PWA `CacheFirst`)
-* **Modelo de IA Sugerido:** **Gemini 4 Neon / Image Generator** (generación 1-a-1 de los 14 fondos en modo solo-artefactos con gestión de cuota `503`/`429` y posterior integración rápida en Vite/PWA).
+* **Estado:** En curso (rama `paso-88`)
+* **Rama:** `paso-88` (desde `main`)
+* **Nivel de Complejidad:** Media-Alta (flujo de bienvenida con login opcional Google, intro HGSS, selección de inicial sin hábitat ni Ditto inicial, secuencia guiada scriptada con XP congeladas y salto a Nv. 12, primera expedición con 2 Caterpie `♂+♀` asegurados, combate intro con inicial débil al del jugador, entrega especial de Ditto, explicación de Piedras Evolutivas, resaltado visual `.tutorial-highlight`, bloqueo guiado de acciones y botón `Omitir tutorial` seguro)
+* **Modelo de IA Sugerido:** **Claude Sonnet 5.5 / Gemini 4 Neon**
 
 ---
 
-## Prompt Autocontenido para el Siguiente Agente
-
-### Contexto
-PKFary cerró en `v0.88.0` el Paso 87.0 (*Confirmación y Reemplazo Bidireccional Cría ↔ Equipo*), en `v0.87.0` el Paso 86.0 (*Combate 2D Espectacular*) y en `v0.86.0` el Paso 85.0 (*Expediciones Vivas*), dejando `CaptureScene.tsx` con botones NDS HeartGold/SoulSilver, partículas ambientales por bioma y sprites de combate `160×80` ChirlGold.
-Sin embargo, el escenario de captura en `src/components/CaptureScene.tsx` todavía usa gradientes CSS y óvalos sintéticos como plataforma de terreno.
-
-Las `72` zonas icónicas de expedición (`src/data/expeditions.ts`) ya están clasificadas en **`14` arquetipos de terreno** (mismos arquetipos usados por `ExpeditionZoneIcon` en `src/components/ExpeditionIcons.tsx`):
-1. `forest`
-2. `meadow`
-3. `cave`
-4. `mountain`
-5. `volcano`
-6. `water`
-7. `ice`
-8. `desert`
-9. `ruins`
-10. `tower`
-11. `power`
-12. `flower`
-13. `dragon`
-14. `mystic`
-
-### Objetivos del Paso 88.0
-1. **Generación Pixel-Art SoulSilver (`14/14` fondos panorámicos):**
-   - Generar `14` fondos pixel-art estilo **Pokémon HeartGold/SoulSilver (Nintendo DS, Gen 4)** con perspectiva clásica de encuentro salvaje (cielo/horizonte arriba, entorno rico en planos medios y **plataforma de terreno natural integrada** donde apoya el Pokémon salvaje — sin Pokémon, sin UI, sin texto, sin marcos).
-   - Seguir el protocolo **Fase A (solo-artefactos) → Fase B (integración en rama `paso-88`)** aprendido en `docs/GUIA_LOTES_ARTE_HABITATS.md`:
-     - Generar 1 a 1 en `<Artifact Directory Path>/expeditions/` sin tocar Git durante la Fase A.
-     - Ante `HTTP 503`: programar espera única `DurationSeconds: 900` (15 min).
-     - Ante `HTTP 429` con tiempo de renovación: programar un único temporizador exacto (+30–70 s) o parón limpio si no hay tiempo.
-   - Exportar y optimizar a WebP (`public/expeditions/<archetype>.webp`, resolución consistente panorámica ej. `768×432` o `640×360` según relación de aspecto real de `CaptureScene.tsx`).
-2. **Integración Extensible (`zoneId ?? archetype`) en `src/components/CaptureScene.tsx`:**
-   - Crear un pequeño catálogo/helper (`src/data/expeditionBackdrops.ts` o similar) que resuelva el fondo por `zoneId` (extensible a zonas icónicas futuras) con fallback automático a `archetype` (`public/expeditions/<archetype>.webp`) y fallback seguro al gradiente CSS si falla la carga.
-   - Eliminar los óvalos CSS artificiales bajo el Pokémon salvaje conservando únicamente la sombra de contacto elíptica pegada a los pies y las partículas ambientales por bioma del Paso 85.0.
-   - Usar `image-rendering: pixelated` y precarga limpia con `import.meta.env.BASE_URL` (compatible con GitHub Pages `/PKFary/`).
-3. **Caché PWA y Cobertura Vitest:**
-   - Añadir `**/expeditions/**` a `globIgnores` en `vite.config.ts` y regla `runtimeCaching` `CacheFirst` (`pkfary-expeditions-hgss-v1`) para no inflar el precaché inicial de iOS Safari.
-   - Añadir test Vitest (p. ej. `tests/data/expeditionBackdrops.test.ts`) verificando que los `14/14` archivos `public/expeditions/<archetype>.webp` existen, no están vacíos y cubren las `72/72` zonas de `EXPEDITION_ZONES`.
-
-### Verificación Obligatoria al Implementar (tras `"procede"`)
-- `npm.cmd run lint` (0 errores / 0 warnings).
-- `npx.cmd vitest run --no-file-parallelism` (todos los tests en verde).
-- `npm.cmd run build` (`tsc -b && vite build` PWA sin errores).
-- Comprobar visualmente varios biomas (`forest`, `cave`, `water`, `volcano`, `ice`, `mystic`) en PC y móvil `390×844` verificando alineación del Pokémon salvaje sobre el terreno y legibilidad de los botones HGSS.
+## Decisiones de Diseño Acordadas con Carlos
+1. **Pantalla de Bienvenida (login opcional con Google):** Solo en partidas nuevas (`needsStarterSelection`). Permite `☁️ Iniciar sesión con Google` (si tiene partida en la nube la carga y salta el tutorial) o `▶ Jugar en este dispositivo`.
+2. **Intro breve HGSS + Selección de Inicial HGSS:** Reestilizar `NewGameStarterModal.tsx` a estilo HGSS. Al iniciar partida nueva con tutorial, se entrega únicamente el inicial elegido (`Nv. 5`, sin Ditto todavía y con `0` hábitats desbloqueados).
+3. **XP congeladas durante el tutorial + salto scriptado a `Nv. 12`:** Mientras el tutorial está activo (`tutorial && !tutorial.completed`), la ganancia pasiva de XP queda congelada (`0×`) para evitar *exploits* offline. Al completar el paso de cría de los 2 Caterpie, el inicial sube de forma scriptada a **`Nv. 12`** (aprendiendo *Hoja Afilada* / *Dragoaliento* / *Mordisco* para poder elegir/cambiar sus 4 ataques).
+4. **Secuencia guiada paso a paso con resaltado visual `.tutorial-highlight` y bloqueo limpio (con `Omitir tutorial` siempre disponible):**
+   - `train_starter`: Ir a `Equipo → Entrenamiento` y colocar al inicial en entrenamiento de Nivel (explicando XP y qué son/para qué sirven los EVs).
+   - `expedition_caterpies`: Ir a `Mundo → Explorar` (explicando bloqueo por regiones), entrar a *Bosque Verde* con pase gratis y capturar **2 Caterpie asegurados (`♂ + ♀`, 100 % captura, 0 % huida, botón Huir bloqueado hasta capturar ambos)**.
+   - `unlock_bug_habitat`: Ir a `Hábitats` y desbloquear **Bicho (`0 ₽`)** (único hábitat clicable en este paso).
+   - `breed_caterpies`: Entrar al hábitat **Bicho** → abrir **Zona de Cría** y colocar la pareja `Caterpie ♂ + ♀` (explicando IVs, naturalezas, habilidades y visitantes en el prado). Al completarse, el inicial sube a `Nv. 12`.
+   - `prepare_starter_team`: Ir a `Equipo`, retirar al inicial de Entrenamiento, abrir su ficha para revisar/elegir sus **4 ataques** y añadirlo al **Equipo de Combate**.
+   - `first_battle`: Ir a `Mundo → Combatir` (explicando combate automático a `Nv. 50`) y ganar al primer entrenador (`kanto-intro-1`, que usa el **inicial débil al del jugador**).
+   - `ditto_reward`: Popup especial entregando a **Ditto** (explicando que es el único Ditto conocido, no se puede capturar y puede criar con cualquier especie).
+   - `evolution_stones`: Breve explicación de la **Tienda → Evolutivos** (piedras permanentes que no se consumen, equipables en Cría o aplicables desde la Mochila) → fin del tutorial y desbloqueo total de XP.
+5. **Seguridad y Retrocompatibilidad (`saveVersion: 2`):**
+   - Partidas existentes sin `state.tutorial` se consideran automáticamente completadas (`completed: true`).
+   - Pulsar **`Omitir tutorial`** en cualquier momento entrega automáticamente a Ditto (si aún no se ha entregado), desbloquea las XP y libera toda la interfaz sin *soft-locks*.
