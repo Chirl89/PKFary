@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getExpeditionZonesByRegion } from '../data/expeditions';
 import {
   getRegionDexProgress,
@@ -8,7 +8,6 @@ import {
 } from '../data/regions';
 import {
   getRegionLockReason,
-  getSeenSpeciesSet,
   getStarterExpeditionPassSecondsRemaining,
   getStarterExpeditionPasses,
   getZoneEncounterPool,
@@ -23,12 +22,11 @@ import {
   ExpeditionZoneIcon,
   RegionEmblemIcon,
 } from '../components/ExpeditionIcons';
+import { CrownIcon, TicketIcon } from '../components/PixelIcons';
 import {
-  CompassMapIcon,
-  CrownIcon,
-  LockIcon,
-  TicketIcon,
-} from '../components/PixelIcons';
+  RegionSelectorModal,
+  type RegionSelectorItem,
+} from '../components/RegionSelectorModal';
 
 interface ExpeditionViewProps {
   state: SaveState;
@@ -44,12 +42,37 @@ export function ExpeditionView({
   store,
 }: ExpeditionViewProps) {
   const [selectedRegionId, setSelectedRegionId] = useState<RegionId>('kanto');
+  const [regionModalOpen, setRegionModalOpen] = useState(false);
+  const [passPopoverOpen, setPassPopoverOpen] = useState(false);
+  const passPopoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!passPopoverOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        passPopoverRef.current &&
+        !passPopoverRef.current.contains(event.target as Node)
+      ) {
+        setPassPopoverOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPassPopoverOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [passPopoverOpen]);
 
   const caughtSet = useMemo(
     () => new Set(state.discoveredSpeciesIds),
     [state.discoveredSpeciesIds],
   );
-  const seenSet = useMemo(() => getSeenSpeciesSet(state), [state]);
   const starterPasses = getStarterExpeditionPasses(state);
   const nextPassSeconds = getStarterExpeditionPassSecondsRemaining(state);
 
@@ -63,20 +86,32 @@ export function ExpeditionView({
           state.leagueProgress,
         ),
         progress: getRegionDexProgress(region.id, state.discoveredSpeciesIds),
+        lockReason: getRegionLockReason(state, region.id),
       })),
-    [state.discoveredSpeciesIds, state.leagueProgress],
+    [state],
   );
 
   const selectedRegionEntry =
-    regionProgressList.find((r) => r.region.id === selectedRegionId) ??
-    regionProgressList[0];
+    regionProgressList.find(
+      (r) => r.region.id === selectedRegionId && r.unlocked,
+    ) ?? regionProgressList[0];
+
+  const regionModalItems: RegionSelectorItem[] = useMemo(
+    () =>
+      regionProgressList.map(({ region, unlocked, progress, lockReason }) => ({
+        region,
+        unlocked,
+        progressLabel: `${progress.discovered}/${progress.total}`,
+        isCompleted: progress.completed,
+        lockReason,
+      })),
+    [regionProgressList],
+  );
 
   const zonesForRegion = useMemo(
     () => getExpeditionZonesByRegion(selectedRegionEntry.region.id),
     [selectedRegionEntry.region.id],
   );
-
-  const lockReason = getRegionLockReason(state, selectedRegionEntry.region.id);
 
   if (activeExpedition) {
     return (
@@ -96,142 +131,98 @@ export function ExpeditionView({
   }
 
   return (
-    <section className="space-y-4">
-      {/* Cabecera de expediciones por región (sin recuadro extra envolviendo los botones) */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="hgss-pixel-shadow flex items-center gap-2 text-base font-extrabold text-white">
-              <CompassMapIcon size={18} />
-              <span>Expediciones por Región y Zona</span>
-            </h2>
-            <p className="text-xs text-slate-400">
-              Pulsa una zona para ver su fauna y lanzar una expedición. Completa el 100 % de la región para abrir la siguiente.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+    <section className="space-y-2.5">
+      {/* Fila superior única: Selector de región + Pases gratuitos con menú flotante */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setRegionModalOpen(true)}
+          className="hgss-plate flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1.5 text-left transition hover:border-amber-400/60 sm:flex-initial sm:min-w-60"
+        >
+          <span className="flex min-w-0 items-center gap-2">
             <span
-              className="hgss-hud-strip inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-200"
-              title="Pases gratuitos válidos para cualquier zona desbloqueada: se recarga 1 cada 4 horas (máximo 6)."
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/10"
+              style={{
+                backgroundColor: `${selectedRegionEntry.region.accentColor}26`,
+              }}
             >
-              <TicketIcon size={15} />
-              <span>
-                Pases gratis: {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
-              </span>
-              {nextPassSeconds > 0 && (
-                <span className="ml-1 font-mono text-[11px] text-amber-300/90">
-                  (+1 en {formatDuration(nextPassSeconds)})
+              <RegionEmblemIcon
+                regionId={selectedRegionEntry.region.id}
+                size={18}
+              />
+            </span>
+            <span className="truncate text-xs font-extrabold text-white sm:text-sm">
+              {selectedRegionEntry.region.name}
+            </span>
+            <span className="shrink-0 font-mono text-[11px] font-bold text-emerald-300">
+              {selectedRegionEntry.progress.discovered}/
+              {selectedRegionEntry.progress.total}
+            </span>
+          </span>
+          <span className="shrink-0 text-[11px] text-slate-400" aria-hidden="true">
+            ▼
+          </span>
+        </button>
+
+        <div ref={passPopoverRef} className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setPassPopoverOpen((open) => !open)}
+            aria-expanded={passPopoverOpen}
+            aria-haspopup="dialog"
+            className="hgss-hud-strip flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:border-amber-400/70"
+          >
+            <TicketIcon size={15} />
+            <span className="font-mono">
+              {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
+            </span>
+          </button>
+
+          {passPopoverOpen && (
+            <div
+              role="dialog"
+              aria-label="Información de pases gratuitos"
+              className="hgss-window absolute right-0 top-full z-40 mt-1.5 w-60 space-y-1.5 p-3 shadow-xl"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-amber-200">
+                <span className="inline-flex items-center gap-1.5">
+                  <TicketIcon size={14} />
+                  <span>Pases gratuitos</span>
                 </span>
+                <span className="font-mono">
+                  {starterPasses}/{STARTER_EXPEDITION_MAX_PASSES}
+                </span>
+              </div>
+              {nextPassSeconds > 0 ? (
+                <p className="text-[11px] text-slate-200">
+                  Siguiente pase en{' '}
+                  <strong className="font-mono text-amber-300">
+                    {formatDuration(nextPassSeconds)}
+                  </strong>
+                </p>
+              ) : (
+                <p className="text-[11px] font-semibold text-emerald-300">
+                  Pases al máximo (1 cada 4 h)
+                </p>
               )}
-            </span>
-          </div>
-        </div>
-
-        {/* Selector de Regiones (Gen I -> Gen IX) */}
-        <div className="flex gap-2 overflow-x-auto pb-1.5">
-          {regionProgressList.map(({ region, unlocked, progress }) => {
-            const isSelected = region.id === selectedRegionEntry.region.id;
-            return (
-              <button
-                key={region.id}
-                type="button"
-                onClick={() => setSelectedRegionId(region.id)}
-                className={`flex min-h-14 shrink-0 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left transition ${
-                  isSelected
-                    ? 'border-emerald-400 bg-slate-800/95 shadow-sm'
-                    : unlocked
-                      ? 'border-slate-800 bg-slate-950/80 hover:border-slate-700'
-                      : 'border-slate-800/70 bg-slate-950/50 opacity-75 hover:opacity-100'
-                }`}
-              >
-                <span
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10"
-                  style={{ backgroundColor: `${region.accentColor}26` }}
-                >
-                  <RegionEmblemIcon regionId={region.id} size={22} />
-                </span>
-                <div className="min-w-24">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-xs font-bold text-white">
-                      {region.name}
-                    </span>
-                    {!unlocked ? (
-                      <span className="inline-flex items-center" aria-label="Bloqueada">
-                        <LockIcon size={12} />
-                      </span>
-                    ) : progress.completed ? (
-                      <span className="rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-bold text-emerald-300">
-                        100%
-                      </span>
-                    ) : (
-                      <span className="rounded bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-slate-300">
-                        {region.generationLabel}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-slate-400">
-                    {progress.discovered}/{progress.total} especies
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Progreso de la región seleccionada */}
-      <div className="hgss-window p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10"
-              style={{ backgroundColor: `${selectedRegionEntry.region.accentColor}26` }}
-            >
-              <RegionEmblemIcon regionId={selectedRegionEntry.region.id} size={24} />
-            </span>
-            <div>
-              <h3 className="text-sm font-bold text-white">
-                {selectedRegionEntry.region.name} ({selectedRegionEntry.region.generationLabel})
-              </h3>
-              <p className="text-xs text-slate-400">
-                Pokédex regional: {selectedRegionEntry.progress.discovered}/
-                {selectedRegionEntry.progress.total} ({selectedRegionEntry.progress.percent}%)
+              <p className="text-[10px] text-slate-400">
+                Válidos para cualquier zona desbloqueada sin gastar ₽.
               </p>
             </div>
-          </div>
-
-          {selectedRegionEntry.progress.completed ? (
-            <span className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-200">
-              ✓ Región completada
-            </span>
-          ) : (
-            <span className="rounded-xl border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs font-semibold text-slate-300">
-              Faltan {selectedRegionEntry.progress.missingSpeciesIds.length} especies
-            </span>
           )}
         </div>
-
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-950">
-          <div
-            className="h-full rounded-full bg-emerald-400 transition-all"
-            style={{ width: `${selectedRegionEntry.progress.percent}%` }}
-          />
-        </div>
-
-        {lockReason && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-500/35 bg-amber-950/25 px-3.5 py-2.5 text-xs font-medium text-amber-200">
-            <LockIcon size={14} />
-            <span>{lockReason}</span>
-          </div>
-        )}
       </div>
 
-      {/* Zonas icónicas ultra-compactas de la región */}
-      <div className="grid gap-2 sm:grid-cols-2">
+      {/* 8 zonas de la región en cuadrícula de 2 columnas */}
+      <div className="grid grid-cols-2 gap-2">
         {zonesForRegion.map((zone) => {
           const fullPool = getZoneEncounterPool(zone);
-          const activePool = getZoneEncounterPool(zone, state.discoveredSpeciesIds);
-          const legendariesUnlocked = selectedRegionEntry.progress.legendariesUnlocked;
+          const activePool = getZoneEncounterPool(
+            zone,
+            state.discoveredSpeciesIds,
+          );
+          const legendariesUnlocked =
+            selectedRegionEntry.progress.legendariesUnlocked;
           const visiblePoolSpecies = legendariesUnlocked
             ? fullPool.all
             : fullPool.all.filter((sp) => !sp.isLegendary);
@@ -243,9 +234,6 @@ export function ExpeditionView({
           const caughtCount = visiblePoolSpecies.filter((sp) =>
             caughtSet.has(sp.id),
           ).length;
-          const seenCount = visiblePoolSpecies.filter(
-            (sp) => caughtSet.has(sp.id) || seenSet.has(sp.id),
-          ).length;
           const totalCount = visiblePoolSpecies.length;
           const isCompleted = totalCount > 0 && caughtCount >= totalCount;
 
@@ -254,73 +242,81 @@ export function ExpeditionView({
               key={zone.id}
               type="button"
               onClick={() => onSelectZone(zone.id)}
-              className={`group flex min-h-14 w-full items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition ${
-                !selectedRegionEntry.unlocked
-                  ? 'border-slate-800/70 bg-slate-950/60 opacity-80 hover:border-slate-700 hover:opacity-100'
-                  : isCompleted
-                    ? 'border-emerald-500/30 bg-slate-900/80 hover:border-emerald-400/60 hover:bg-slate-900'
-                    : 'border-slate-800 bg-slate-900/80 hover:border-emerald-400/50 hover:bg-slate-800/80'
+              className={`group flex min-h-[60px] w-full flex-col justify-between rounded-xl border px-2.5 py-2 text-left transition ${
+                isCompleted
+                  ? 'border-emerald-500/35 bg-slate-900/85 hover:border-emerald-400/65 hover:bg-slate-900'
+                  : 'border-slate-800 bg-slate-900/85 hover:border-emerald-400/50 hover:bg-slate-800/85'
               }`}
             >
-              <div className="flex min-w-0 items-center gap-2.5">
+              {/* Línea 1: Icono + Nombre + Estado */}
+              <div className="flex w-full items-center gap-1.5">
                 <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10"
                   style={{ backgroundColor: `${zone.accentColor}26` }}
                   aria-hidden="true"
                 >
-                  <ExpeditionZoneIcon icon={zone.icon} size={22} />
+                  <ExpeditionZoneIcon icon={zone.icon} size={16} />
                 </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h4 className="truncate text-sm font-bold text-white group-hover:text-emerald-200">
-                      {zone.zoneLabel}
-                    </h4>
-                    {!selectedRegionEntry.unlocked && (
-                      <span className="inline-flex items-center" aria-label="Bloqueada">
-                        <LockIcon size={12} />
-                      </span>
-                    )}
-                    {isCompleted && (
-                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
-                        ✓ 100%
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                <h4 className="min-w-0 flex-1 truncate text-xs font-bold text-white group-hover:text-emerald-200 sm:text-sm">
+                  {zone.zoneLabel}
+                </h4>
+                {totalLegendaries > 0 && (
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-[9px] font-bold ${
+                      pendingLegendaries.length > 0
+                        ? 'bg-fuchsia-500/20 text-fuchsia-200'
+                        : 'bg-emerald-500/15 text-emerald-300'
+                    }`}
+                  >
+                    <CrownIcon size={10} />
                     <span>
-                      Vistos <strong className="text-sky-300">{seenCount}</strong>/{totalCount}
+                      {pendingLegendaries.length > 0
+                        ? pendingLegendaries.length
+                        : '✓'}
                     </span>
-                    <span>
-                      Capt. <strong className="text-emerald-300">{caughtCount}</strong>/{totalCount}
-                    </span>
-                    {totalLegendaries > 0 && (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                          pendingLegendaries.length > 0
-                            ? 'bg-fuchsia-500/20 text-fuchsia-200'
-                            : 'bg-emerald-500/15 text-emerald-300'
-                        }`}
-                      >
-                        <CrownIcon size={11} />
-                        <span>
-                          {pendingLegendaries.length > 0
-                            ? `${pendingLegendaries.length}`
-                            : '✓'}
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                </div>
+                  </span>
+                )}
+                {isCompleted && totalLegendaries === 0 && (
+                  <span
+                    className="shrink-0 rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-bold text-emerald-300"
+                    aria-label="Completada al 100%"
+                  >
+                    ✓
+                  </span>
+                )}
               </div>
 
-              <div className="shrink-0 text-right text-xs font-bold text-amber-300">
-                {formatMoney(zone.entryCost)}
+              {/* Línea 2: Capturadas + Coste */}
+              <div className="mt-1.5 flex w-full items-center justify-between gap-1 text-[11px]">
+                <span className="text-slate-400">
+                  Capt.{' '}
+                  <strong
+                    className={
+                      isCompleted ? 'text-emerald-300' : 'text-slate-200'
+                    }
+                  >
+                    {caughtCount}
+                  </strong>
+                  /{totalCount}
+                </span>
+                <span className="shrink-0 font-mono font-bold text-amber-300">
+                  {formatMoney(zone.entryCost)}
+                </span>
               </div>
             </button>
           );
         })}
       </div>
+
+      {regionModalOpen && (
+        <RegionSelectorModal
+          title="Seleccionar Región"
+          items={regionModalItems}
+          selectedRegionId={selectedRegionEntry.region.id}
+          onSelect={(regionId) => setSelectedRegionId(regionId)}
+          onClose={() => setRegionModalOpen(false)}
+        />
+      )}
     </section>
   );
 }
