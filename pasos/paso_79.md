@@ -1,6 +1,6 @@
 # Paso 79.0 — Datos de Combate (ETL PokéAPI: Tabla de Tipos `18×18`, Movimientos ES, Learnsets y Liga Regional)
 
-* **Estado:** En curso (rama `paso-79` creada desde `main` `v0.79.2`, `"procede"` aprobado por Carlos)
+* **Estado:** Implementado (`v0.80.0`, fusionado en `main` el `2026-12-30`)
 * **Rama prevista:** `paso-79` (desde `main` `v0.79.2`)
 * **Nivel de Complejidad:** Media-Alta (procesamiento masivo de CSV oficiales de PokéAPI, clasificación de arquetipos 2D y diseño curado de 9 Ligas Regionales)
 * **Modelo de IA Sugerido:** **Gemini 4 Neon** (procesamiento de contextos masivos y scripts ETL deterministas sobre `1.052` especies y cientos de movimientos oficiales ES)

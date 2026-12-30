@@ -2148,3 +2148,21 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - Fusionado en `main` en `v0.79.2` (`eslint` 0/0, `vitest` 22 suites / 170 tests y `tsc -b && vite build` PWA 77 entradas en verde). Listo para iniciar el **Paso 79.0** (`pasos/paso_79.md`).
+
+
+---
+
+## [v0.80.0] - Paso 79.0: Datos de Combate (Tabla `18×18`, ETL PokéAPI ES, Learnsets y 9 Ligas Regionales)
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- Construida la base de datos estática, determinista y offline-first de combate para los Pasos 80–82:
+  - **Tabla de efectividad `18×18` Gen 6–9 (`src/data/typeChart.ts`):** matriz completa con helper `getTypeEffectiveness(moveType, defenderTypes)` cubriendo inmunidades, dobles resistencias y `4×`.
+  - **ETL PokéAPI reproducible (`scripts/sync-pokeapi-battle-data.mjs`):** descarga de CSV oficiales de PokéAPI respetando el hueco NDS `#494–#543`, las 27 formas regionales `10000..10026` y priorizando `version_group` mainline frente a *Legends Arceus* / *Let's Go*.
+  - **Catálogo de movimientos y learnsets (`src/data/moves.json`, `src/data/learnsets.json`, `src/data/battleCatalog.ts`):** `691` movimientos oficiales en español (`123,8 KB`) clasificados en 7 arquetipos espaciales 2D (`melee_dash`, `projectile`, `beam`, `aoe_pulse`, `buff_self`, `debuff_target`, `heal`), y learnsets estrictos por subida de nivel para `1.052/1.052` especies (`128,3 KB`, sin MTs ni herencia de pre-evoluciones), con `getLearnableMovesAtLevel()`, `pickDefaultMovesForSpecies()` y `buildCompetitiveEvsForSpecies()`.
+  - **9 Ligas Regionales completas (`src/data/league.ts`):** combate fijado a **`Nv. 50`** (`BATTLE_FLAT_LEVEL = 50`), `2` entrenadores introductorios en Kanto (base del futuro tutorial), `72` Gimnasios (8 por región) con entrenadores previos en cadena sin curar ni cambiar equipo (`allowHealBetweenBattles: false`, `allowAbandon: true`) + Líder de `6` Pokémon + checkpoints de `1–2` combates aleatorios de ruta (`14` `ROUTE_TRAINER_ARCHETYPES`), y `36` Alto Mando + `9` Campeones de `6` Pokémon con secuencia cerrada que permite curar entre combates y configuración de **Revanchas**.
+  - **Bundle y Tests (`vite.config.ts`, `tests/data/battleData.test.ts`):** chunk `battle-data` en `manualChunks` y 5 tests integrales de integridad (`23 suites / 175 tests` en verde).
+
+### 2. Resultado Operativo
+- El Paso 79 queda cerrado y fusionado en `main` en `v0.80.0` (`eslint` 0/0, `vitest` 23 suites / 175 tests y `tsc -b && vite build` PWA 77 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 80.0** (`pasos/paso_80.md`).
