@@ -2,6 +2,7 @@ import { getHabitatDisplayName, HABITATS, HABITAT_BY_TYPE, HABITAT_MAP } from '.
 import { isEffectiveFinalStage } from '../data/regions';
 import {
   areSpeciesCrossBreedable,
+  canSpeciesReach,
   getEvolutionStageIndex,
   getSpeciesById,
   getSpeciesGroupId,
@@ -2395,6 +2396,29 @@ export interface PokemonExposureWarning {
 }
 
 /**
+ * Comprueba si `other` sirve como respaldo protegido de `mon`:
+ * - Mismo `groupId` (misma etapa final o misma pre-evolución).
+ * - Si `mon` pertenece a un grupo de pre-evolución ramificada (`isUnbranchedPreEvoGroup`,
+ *   ej. Pikachu, Pichu, Eevee, Poliwhirl...), cualquier descendiente evolucionado de su
+ *   propia línea (`canSpeciesReach(mon.speciesId, other.speciesId)`) también lo respalda,
+ *   porque puede seguir criando esa pre-evolución sin perder la especie ni el género.
+ * - Las etapas finales (ej. Raichu de Alola, Flareon) siguen exigiendo coincidencia exacta
+ *   de `groupId` para no desproteger nunca el último ejemplar de una rama o forma regional.
+ */
+export function isPokemonProtectedLineageBackup(
+  mon: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId'>,
+  other: Pick<PokemonInstance, 'speciesId' | 'inheritedBranchId'>,
+): boolean {
+  const monGroupId = getPokemonGroupId(mon);
+  const otherGroupId = getPokemonGroupId(other);
+  if (monGroupId === otherGroupId) return true;
+  if (isUnbranchedPreEvoGroup(monGroupId)) {
+    return canSpeciesReach(mon.speciesId, other.speciesId);
+  }
+  return false;
+}
+
+/**
  * Evalúa si enviar un Pokémon al hábitat o soltarlo deja al jugador sin ejemplares
  * protegidos de su grupo (último Pokémon) o sin opción de cría ♂+♀ (último de su género).
  */
@@ -2418,10 +2442,10 @@ export function getPokemonExposureWarning(
   const groupSpecies = getSpeciesById(groupId) ?? species;
 
   const protectedInGroup = state.pokemon.filter(
-    (p) => getPokemonGroupId(p) === groupId && p.location !== 'habitat',
+    (p) => p.location !== 'habitat' && isPokemonProtectedLineageBackup(mon, p),
   );
   const remainingProtected = protectedInGroup.filter((p) => p.uid !== mon.uid);
-  const totalInGroup = state.pokemon.filter((p) => getPokemonGroupId(p) === groupId).length;
+  const totalInGroup = state.pokemon.filter((p) => isPokemonProtectedLineageBackup(mon, p)).length;
 
   // 1. Último Pokémon protegido (o último Pokémon total del grupo)
   if (remainingProtected.length === 0) {
