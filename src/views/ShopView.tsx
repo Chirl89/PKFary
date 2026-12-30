@@ -34,6 +34,8 @@ export function ShopView({ state, store }: ShopViewProps) {
     [],
   );
 
+  const activeItems = category === 'evolution' ? evolutionItems : specialItems;
+
   const renderShopCard = (item: BreedingShopItem) => {
     const owned = getOwnedItemCount(state, item.id);
     const equipped = getEquippedItemCount(state, item.id);
@@ -45,51 +47,49 @@ export function ShopView({ state, store }: ShopViewProps) {
     return (
       <article
         key={item.id}
-        className={`hgss-plate flex flex-col justify-between gap-3 p-4 ${
+        className={`hgss-plate flex flex-col justify-between gap-2 p-2.5 sm:p-3 ${
           owned > 0 ? 'border-t-emerald-500' : ''
         }`}
       >
-        <div className="space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5">
+        <div className="space-y-1">
+          <div className="flex items-start justify-between gap-1.5">
+            <div className="flex min-w-0 items-center gap-2">
               <span
-                className="flex h-10 w-10 shrink-0 items-center justify-center"
+                className="flex h-8 w-8 shrink-0 items-center justify-center"
                 aria-hidden="true"
               >
-                <ItemIcon itemId={item.id} size={36} />
+                <ItemIcon itemId={item.id} size={28} />
               </span>
-              <div>
-                <h3 className="text-sm font-bold text-white">{item.name}</h3>
-                <p className="text-[11px] font-semibold text-emerald-300">
-                  {item.shortEffect}
-                </p>
-              </div>
+              <h3 className="line-clamp-2 text-xs font-bold leading-tight text-white sm:text-sm">
+                {item.name}
+              </h3>
             </div>
 
             {owned > 0 && (
-              <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-                <span className="rounded-lg bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
-                  ×{owned}
-                </span>
-                <span className="text-[10px] text-slate-400">
-                  {available} libre{available === 1 ? '' : 's'}
-                  {equipped > 0 ? ` · ${equipped} en uso` : ''}
-                </span>
-              </div>
+              <span
+                className="shrink-0 rounded-md bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300"
+                title={`${available} libre(s)${equipped > 0 ? ` · ${equipped} en uso` : ''}`}
+              >
+                ×{owned}
+              </span>
             )}
           </div>
 
-          <p className="text-xs leading-relaxed text-slate-400">{item.description}</p>
+          {item.category === 'special' && (
+            <p className="text-[11px] leading-snug font-semibold text-emerald-300">
+              {item.shortEffect}
+            </p>
+          )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+        <div className="flex items-center justify-between gap-1.5 border-t border-slate-800/80 pt-2">
+          <div className="flex min-w-0 flex-col text-[11px] leading-tight font-bold">
             <span className={canAffordMoney ? 'text-amber-300' : 'text-rose-400'}>
               {formatMoney(item.priceMoney)}
             </span>
             {item.priceSpecialPoints > 0 && (
               <span className={canAffordPe ? 'text-fuchsia-300' : 'text-rose-400'}>
-                + {item.priceSpecialPoints} PE
+                +{item.priceSpecialPoints} PE
               </span>
             )}
           </div>
@@ -98,13 +98,13 @@ export function ShopView({ state, store }: ShopViewProps) {
             type="button"
             disabled={!canBuy}
             onClick={() => store.buyShopItem(item.id)}
-            className={`hgss-btn min-h-11 px-4 text-xs font-extrabold ${
+            className={`hgss-btn min-h-9 shrink-0 px-2.5 text-[11px] font-extrabold sm:px-3 ${
               canBuy
                 ? 'hgss-btn-safari'
                 : 'hgss-btn-steel cursor-not-allowed opacity-50'
             }`}
           >
-            {owned > 0 ? 'Comprar +1' : 'Comprar'}
+            {owned > 0 ? '+1' : 'Comprar'}
           </button>
         </div>
       </article>
@@ -112,23 +112,18 @@ export function ShopView({ state, store }: ShopViewProps) {
   };
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="hgss-pixel-shadow flex items-center gap-2 text-base font-extrabold text-white">
-            <PokeMartIcon size={18} />
-            <span>Tienda del Safari</span>
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Objetos <strong className="text-slate-200">permanentes</strong> · 2 slots por Zona de Cría (Evolutivo + Especial).
-          </p>
-        </div>
-        <div className="text-xs font-bold text-slate-300">
-          En mochila: <strong className="font-mono text-amber-300">{totalOwnedUnits}</strong>
-        </div>
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="hgss-pixel-shadow flex items-center gap-2 text-base font-extrabold text-white">
+          <PokeMartIcon size={18} />
+          <span>Tienda</span>
+        </h2>
+        <span className="text-xs font-bold text-slate-300">
+          Mochila: <strong className="font-mono text-amber-300">{totalOwnedUnits}</strong>
+        </span>
       </div>
 
-      {/* Filtros compactos de categoría (diferenciados visualmente de la barra superior de Mundo) */}
+      {/* Categorías compactas */}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Categorías de la Tienda">
         <button
           type="button"
@@ -160,35 +155,9 @@ export function ShopView({ state, store }: ShopViewProps) {
         </button>
       </div>
 
-      {category === 'evolution' && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-1">
-            <h3 className="text-sm font-bold text-white">💠 Objetos Evolutivos</h3>
-            <span className="text-[11px] text-amber-300">
-              Coste en ₽ · Equípalos en el Slot Evolutivo de una Zona de Cría
-            </span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {evolutionItems.map(renderShopCard)}
-          </div>
-        </div>
-      )}
-
-      {category === 'special' && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-1">
-            <h3 className="text-sm font-bold text-white">
-              ✨ Objetos Especiales de Cría y Entrenamiento
-            </h3>
-            <span className="text-[11px] text-fuchsia-300">
-              Coste en ₽ + PE · Equípalos en el Slot Especial de una Zona de Cría
-            </span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {specialItems.map(renderShopCard)}
-          </div>
-        </div>
-      )}
+      <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-3">
+        {activeItems.map(renderShopCard)}
+      </div>
     </section>
   );
 }

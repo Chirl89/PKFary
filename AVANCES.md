@@ -2130,3 +2130,21 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - Fusionado en `main` en `v0.79.1` (`eslint` 0/0, `vitest` 22 suites / 170 tests incluyendo test de `swapBattleTeamMembers`, y `tsc -b && vite build` PWA 77 entradas en verde). Listo para iniciar el **Paso 79.0** (`pasos/paso_79.md`).
+
+
+---
+
+## [v0.79.2] - Ajuste Post-Paso 78: Zonas de Cría Directas en Hábitats y Tienda/Mochila Compactas (2 Columnas)
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado (parche sobre `v0.79.1`)
+
+### 1. Qué se ha hecho
+- **Zonas de Cría incrustadas en la vista principal del Hábitat (`HabitatsView.tsx`, `HabitatBreedingPanel.tsx`):**
+  - Eliminado el botón intermedio `🧬 Zonas de Cría`, mostrando la rejilla de zonas directamente debajo de las 4 métricas del hábitat con cabecera inline limpia (`🧬 Zonas de Cría (X/Y)` + badge `⚠️` + `+ Zona` + `⚙️`, sin `←` ni subtítulo duplicado).
+  - Al pulsar una zona (o asignar desde PC), `BreedingZoneDetail` sigue abriéndose a vista completa y `←` devuelve directo al hábitat principal.
+- **Tienda y Mochila simplificadas en 2 columnas (`ShopView.tsx`, `BagView.tsx`):**
+  - Cuadrícula compacta `grid-cols-2` en móvil/tablet (`lg:grid-cols-3` en PC), eliminando cabeceras redundantes y párrafos `description` (Evolutivos sin texto extra; Especiales conservando solo `shortEffect` en 1 línea).
+  - Añadidas las 2 categorías (`💠 Evolutivos` y `✨ Especiales`) en `BagView`, eliminando el badge redundante de categoría en cada tarjeta y sustituyendo el desplegable inline por un modal compacto HGSS (`En uso (N) ›`) con salto directo `Ir →` a cada Zona de Cría.
+
+### 2. Resultado Operativo
+- Fusionado en `main` en `v0.79.2` (`eslint` 0/0, `vitest` 22 suites / 170 tests y `tsc -b && vite build` PWA 77 entradas en verde). Listo para iniciar el **Paso 79.0** (`pasos/paso_79.md`).

@@ -7,7 +7,6 @@ import {
   getHabitatCapacityForLevel,
   getHabitatUpgradeCost,
   getLockedHabitatCompatibleStats,
-  getMaxBreedingZonesForLevel,
   getNextHabitatUnlockCost,
   getOrderedHabitatIds,
   getOrderedUnlockedHabitatIds,
@@ -22,6 +21,7 @@ import {
 import type { GameStore } from '../store/gameStore';
 import type { HabitatId, PokemonInstance, SaveState } from '../types';
 import { formatMoney, formatMoneyCompact } from '../utils/formatters';
+import { BreedingZoneDetail } from '../components/BreedingZoneDetail';
 import { HabitatBreedingPanel } from '../components/HabitatBreedingPanel';
 import {
   HabitatCapturesModal,
@@ -70,7 +70,7 @@ export function HabitatsView({
       HABITATS[0].id,
   );
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
-  const [habitatSubView, setHabitatSubView] = useState<'safari' | 'breeding'>('safari');
+  const [selectedBreedingZoneId, setSelectedBreedingZoneId] = useState<string | null>(null);
   const [isMobileDropdownOpen, setIsMobileDropdownOpen] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
   const [activeModal, setActiveModal] = useState<
@@ -81,7 +81,7 @@ export function HabitatsView({
   useEffect(() => {
     if (returnToHabitatSignal === lastReturnSignalRef.current) return;
     lastReturnSignalRef.current = returnToHabitatSignal;
-    setHabitatSubView('safari');
+    setSelectedBreedingZoneId(null);
     setActiveModal(null);
     setIsMobileDropdownOpen(false);
     setIsReordering(false);
@@ -147,7 +147,7 @@ export function HabitatsView({
     setSelectedHabitatId(id);
     onSelectHabitatChange?.(id);
     setActiveModal(null);
-    setHabitatSubView('safari');
+    setSelectedBreedingZoneId(null);
   };
 
   const handleCycleHabitat = (delta: -1 | 1) => {
@@ -235,27 +235,20 @@ export function HabitatsView({
     [breedingAttentionByHabitat],
   );
 
-  const selectedBreedingMeta = useMemo(() => {
-    if (!selectedState.unlocked) return null;
-    const zones = getHabitatBreedingZones(selectedState);
-    const occupied = zones.filter((z) => z.groupId !== null).length;
-    const maxZones = getMaxBreedingZonesForLevel(selectedState.level);
-    const attentionCount = breedingAttentionByHabitat[selectedHabitatId] ?? 0;
-    return {
-      zonesCount: zones.length,
-      maxZones,
-      occupied,
-      attentionCount,
-      hasAttention: attentionCount > 0,
-    };
-  }, [breedingAttentionByHabitat, selectedHabitatId, selectedState]);
+  const selectedBreedingZone = useMemo(() => {
+    if (!selectedBreedingZoneId || !selectedState.unlocked) return null;
+    const zone = getHabitatBreedingZones(selectedState).find(
+      (z) => z.id === selectedBreedingZoneId,
+    );
+    return zone && zone.groupId !== null ? zone : null;
+  }, [selectedBreedingZoneId, selectedState]);
 
   return (
     <section className="space-y-2.5 lg:grid lg:grid-cols-[296px_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
       {/* Selector de hábitats: barra rápida + rejilla 3×6 en móvil/tablet (solo en vista hábitat) y panel lateral 2×9 en PC */}
       <aside
         className={`space-y-2 lg:hgss-plate lg:sticky lg:top-4 lg:p-3 ${
-          habitatSubView !== 'safari' ? 'hidden lg:block' : ''
+          selectedBreedingZone ? 'hidden lg:block' : ''
         }`}
       >
         <div className="hidden items-center justify-between gap-2 lg:flex">
@@ -721,16 +714,16 @@ export function HabitatsView({
       <div className="min-w-0">
       {selectedState.unlocked ? (
         <div className="space-y-3 sm:space-y-4">
-          {habitatSubView === 'breeding' ? (
-            <HabitatBreedingPanel
-              key={selectedHabitatId}
+          {selectedBreedingZone ? (
+            <BreedingZoneDetail
               habitatId={selectedHabitatId}
+              zone={selectedBreedingZone}
               state={state}
               store={store}
               hasActiveExpedition={hasActiveExpedition}
               onStartMateSearch={onStartMateSearch}
               onGoToActiveExpedition={onGoToActiveExpedition}
-              onBack={() => setHabitatSubView('safari')}
+              onBack={() => setSelectedBreedingZoneId(null)}
             />
           ) : (
             <>
@@ -820,64 +813,14 @@ export function HabitatsView({
             </button>
           </div>
 
-          {/* Tarjeta inferior de Zonas de Cría del hábitat */}
-          {selectedBreedingMeta && (
-            <button
-              type="button"
-              onClick={() => setHabitatSubView('breeding')}
-              className={`hgss-plate group flex w-full flex-col items-start justify-between p-3 text-left transition active:scale-[0.99] ${
-                selectedBreedingMeta.hasAttention
-                  ? 'border-amber-400/75 hover:border-amber-300'
-                  : 'hover:border-emerald-400/70'
-              }`}
-            >
-              <div className="flex w-full items-center justify-between gap-1 text-[11px] text-slate-400">
-                <span className="truncate font-semibold text-slate-300">🧬 Zonas de Cría</span>
-                {selectedBreedingMeta.hasAttention ? (
-                  <span
-                    className="shrink-0 rounded-full border border-amber-400/70 bg-slate-950 px-1.5 py-0.5 text-[10px] leading-none font-bold text-amber-300"
-                    title={`${selectedBreedingMeta.attentionCount} zona(s) de cría requieren atención`}
-                    aria-label={`${selectedBreedingMeta.attentionCount} zona(s) de cría requieren atención`}
-                  >
-                    ⚠️ {selectedBreedingMeta.attentionCount}
-                  </span>
-                ) : (
-                  <span className="shrink-0 text-slate-500 transition group-hover:text-emerald-300">
-                    ›
-                  </span>
-                )}
-              </div>
-              <div
-                className={`mt-0.5 text-sm font-bold ${
-                  selectedBreedingMeta.hasAttention
-                    ? 'text-amber-200'
-                    : selectedBreedingMeta.occupied > 0
-                      ? 'text-emerald-300'
-                      : 'text-white'
-                }`}
-              >
-                {selectedBreedingMeta.occupied} / {selectedBreedingMeta.zonesCount}
-              </div>
-              <div className="mt-0.5 w-full truncate text-[11px] text-slate-400">
-                {selectedBreedingMeta.hasAttention ? (
-                  <span className="text-amber-300">
-                    {selectedBreedingMeta.attentionCount}{' '}
-                    {selectedBreedingMeta.attentionCount === 1
-                      ? 'zona requiere atención'
-                      : 'zonas requieren atención'}
-                  </span>
-                ) : selectedBreedingMeta.occupied > 0 ? (
-                  <span>
-                    {selectedBreedingMeta.occupied}{' '}
-                    {selectedBreedingMeta.occupied === 1 ? 'activa' : 'activas'} · máx.{' '}
-                    {selectedBreedingMeta.maxZones}
-                  </span>
-                ) : (
-                  <span>Sin parejas · máx. {selectedBreedingMeta.maxZones}</span>
-                )}
-              </div>
-            </button>
-          )}
+          {/* Zonas de Cría directamente integradas en la vista principal del hábitat */}
+          <HabitatBreedingPanel
+            key={selectedHabitatId}
+            habitatId={selectedHabitatId}
+            state={state}
+            store={store}
+            onSelectZone={(zoneId) => setSelectedBreedingZoneId(zoneId)}
+          />
 
           {/* Modales de detalle del hábitat */}
           {activeModal === 'upgrade' && (
