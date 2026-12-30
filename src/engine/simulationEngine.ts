@@ -18,6 +18,7 @@ import {
 } from './incubationEngine';
 import { processTrainingEvTick } from './trainingEngine';
 import { processBattleRecoveryTick } from './leagueEngine';
+import { isTutorialActive } from './tutorialEngine';
 import { defaultRng, type Rng } from './rng';
 
 export interface TickResult {
@@ -48,7 +49,7 @@ export function simulateTick(
   rng: Rng = defaultRng,
   nowMs?: number,
 ): TickResult {
-  if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) {
+  if (!Number.isFinite(dtSeconds) || dtSeconds <= 0 || isTutorialActive(initialState)) {
     return {
       state: initialState,
       elapsedSeconds: 0,

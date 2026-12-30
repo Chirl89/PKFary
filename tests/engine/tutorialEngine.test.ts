@@ -20,6 +20,7 @@ import {
   processLevelingAndEvolutionTick,
   reconcileTutorialState,
   removePokemonFromTraining,
+  simulateTick,
   skipTutorial,
   startExpedition,
   TUTORIAL_CATERPIE_SPECIES_ID,
@@ -53,6 +54,14 @@ describe('Tutorial Guiado HGSS (Paso 88.0)', () => {
     const afterTick = processLevelingAndEvolutionTick(trained.state, 36_000);
     expect(afterTick.state.pokemon[0].level).toBe(5);
     expect(afterTick.state.pokemon[0].xpProgress ?? 0).toBe(0);
+
+    // El reloj completo del Safari (`simulateTick`) también queda congelado durante el tutorial
+    const afterSim = simulateTick(trained.state, 7_200, rng);
+    expect(afterSim.elapsedSeconds).toBe(0);
+    expect(afterSim.eggsCreated).toHaveLength(0);
+    expect(afterSim.hatched).toHaveLength(0);
+    expect(afterSim.evolved).toHaveLength(0);
+    expect(afterSim.state.pokemon[0].level).toBe(5);
   });
 
   it('recorre el flujo completo scriptado: entrenar -> 2 Caterpie ♂+♀ -> Bicho 0 ₽ -> cría (salto Nv. 12) -> equipo+ataques -> rival débil -> Ditto -> fin', () => {
