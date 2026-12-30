@@ -7,6 +7,7 @@ import type { SaveState } from '../types';
 import { formatMoney } from '../utils/formatters';
 import { ActionPrompt } from './ActionPrompt';
 import { BreedingSettingsEditor } from './BreedingSettingsEditor';
+import { HelpGuidePanel } from './HelpGuidePanel';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -17,7 +18,7 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
-type SettingsTab = 'breeding' | 'account' | 'dev';
+type SettingsTab = 'breeding' | 'help' | 'account' | 'dev';
 
 export function SettingsModal({
   isOpen,
@@ -121,7 +122,7 @@ export function SettingsModal({
             role="tab"
             aria-selected={effectiveTab === 'breeding'}
             onClick={() => setActiveTab('breeding')}
-            className={`hgss-tab min-h-10 flex-1 px-2.5 text-xs font-bold ${
+            className={`hgss-tab min-h-10 flex-1 px-2 text-xs font-bold ${
               effectiveTab === 'breeding'
                 ? 'hgss-tab-active'
                 : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
@@ -132,15 +133,28 @@ export function SettingsModal({
           <button
             type="button"
             role="tab"
+            aria-selected={effectiveTab === 'help'}
+            onClick={() => setActiveTab('help')}
+            className={`hgss-tab min-h-10 flex-1 px-2 text-xs font-bold ${
+              effectiveTab === 'help'
+                ? 'hgss-tab-active'
+                : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+            }`}
+          >
+            📖 Ayuda
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={effectiveTab === 'account'}
             onClick={() => setActiveTab('account')}
-            className={`hgss-tab relative min-h-10 flex-1 px-2.5 text-xs font-bold ${
+            className={`hgss-tab relative min-h-10 flex-1 px-2 text-xs font-bold ${
               effectiveTab === 'account'
                 ? 'hgss-tab-active'
                 : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
             }`}
           >
-            ☁️ Cuenta y datos
+            ☁️ Cuenta
             {cloudSync.conflict && (
               <span className="ml-1 inline-block h-2 w-2 rounded-full bg-amber-400" />
             )}
@@ -181,6 +195,8 @@ export function SettingsModal({
               />
             </section>
           )}
+
+          {effectiveTab === 'help' && <HelpGuidePanel />}
 
           {effectiveTab === 'account' && (
             <>

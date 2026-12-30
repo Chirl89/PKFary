@@ -189,6 +189,17 @@ export function TutorialEvolutionStonesModal({
                 </p>
               </div>
 
+              <div className="hgss-plate border-amber-400/60 bg-amber-950/25 p-2.5">
+                <div className="font-extrabold text-amber-300">
+                  📖 Guía completa siempre disponible en Ajustes → Ayuda
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-200">
+                  ¿Dudas sobre <strong>cría, afinidad, IVs, Shinies, visitantes, evoluciones, combates o la tienda</strong>?
+                  Tienes todas las mecánicas explicadas al detalle por secciones en{' '}
+                  <strong>Ajustes (⚙️) → 📖 Ayuda</strong>.
+                </p>
+              </div>
+
               <p className="border-t border-slate-700/80 pt-2 text-[11px] text-slate-300">
                 Al cerrar este aviso se desbloqueará la ganancia normal de XP y tendrás libertad total
                 en todo PKFary. ¡Mucha suerte con tu Zona Safari!
