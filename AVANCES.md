@@ -2341,3 +2341,24 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 86 queda cerrado y fusionado en `main` en `v0.87.0` (`eslint` 0/0, `vitest` 26 suites / 197 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 87.0** (`pasos/paso_87.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).
+
+
+
+---
+
+## [v0.88.0] - Paso 87.0: Confirmación y Reemplazo Bidireccional Cría ↔ Equipo
+* **Fecha:** 2026-12-30
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Motor y Store atómicos (`src/engine/teamEngine.ts`, `src/engine/breedingZoneEngine.ts`, `src/store/gameStore.ts`):**
+  - Añadido `getBreederReplacementInfo()` y `addBreederToBattleTeam(state, pokemonUid, { replacementBreederUid })` para retirar un reproductor activo y sustituirlo atómicamente en su pareja (sin enviarlo al hábitat aunque `autoRelease` esté activo, y devolviendo objetos equipados al inventario si la zona queda vacía sin huevos).
+  - Añadido `replaceOrDetachBattleTeamMember()` y `getBattleTeamReplacementCandidates()`, integrados en `assignPokemonToBreedingZone(..., { detachFromBattleTeam, teamReplacementUid })` para sacar a un miembro del Equipo de Combate y opcionalmente sustituirlo en su misma plaza de forma atómica, respetando el bloqueo cuando hay un reto de Liga en curso.
+  - Excluidos los miembros del Equipo de Combate en `assignFamilyToBreedingZone()` para evitar fallos silenciosos al asignar una familia completa.
+- **Modales HGSS y visibilidad en listas (`src/components/ConfirmBreederToTeamModal.tsx`, `src/components/ConfirmTeamToBreedingModal.tsx`, `src/components/PokemonDetailModal.tsx`, `src/components/BreedingZoneDetail.tsx`, `src/components/SpeciesDetailSheet.tsx`, `src/components/AssignPcToZoneModal.tsx`, `src/components/SendFamilyToBreedingModal.tsx`):**
+  - Confirmación con selector de sustituto compatible (Rancho → Candidato → PC → Ditto) u opción *«Quitar sin reemplazar»* al añadir al Equipo un reproductor activo desde `PokemonDetailModal`, `BreedingZoneDetail` o `SpeciesDetailSheet`.
+  - Badge `⚔️ Equipo` en el selector de `BreedingZoneDetail` (corrigiendo también el texto obsoleto `1× XP` → `0,1× XP`) y modal de confirmación con sustituto opcional en la misma plaza del equipo (o aviso claro de bloqueo de Liga) al enviar un miembro del Equipo a Pareja o Rancho desde `BreedingZoneDetail` o `SpeciesDetailSheet`.
+- **Cobertura Vitest (`tests/engine/teamAndFavorites.test.ts`):** 3 nuevos tests verificando reemplazo atómico en ambos sentidos, exclusión de incompatibles/equipo, preservación en PC con `autoRelease` y bloqueo durante reto de Liga (**26 suites / 200 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 87 queda cerrado y fusionado en `main` en `v0.88.0` (`eslint` 0/0, `vitest` 26 suites / 200 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 88.0** (`pasos/paso_88.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).
