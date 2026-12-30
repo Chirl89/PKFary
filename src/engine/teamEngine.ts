@@ -296,3 +296,37 @@ export function moveBattleTeamMember(
     },
   };
 }
+
+/**
+ * Intercambia directamente la posición de dos miembros del Equipo de Combate.
+ */
+export function swapBattleTeamMembers(
+  state: SaveState,
+  firstUid: string,
+  secondUid: string,
+): ActionResult<SaveState> {
+  if (firstUid === secondUid) {
+    return { ok: true, state };
+  }
+
+  const currentTeam = getBattleTeamUids(state);
+  const firstIdx = currentTeam.indexOf(firstUid);
+  const secondIdx = currentTeam.indexOf(secondUid);
+
+  if (firstIdx === -1 || secondIdx === -1) {
+    return { ok: false, error: 'Ambos Pokémon deben pertenecer a tu Equipo de Combate.' };
+  }
+
+  const nextTeam = [...currentTeam];
+  const temp = nextTeam[firstIdx];
+  nextTeam[firstIdx] = nextTeam[secondIdx];
+  nextTeam[secondIdx] = temp;
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      battleTeamUids: nextTeam,
+    },
+  };
+}

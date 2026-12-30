@@ -18,6 +18,7 @@ import {
   processLevelingAndEvolutionTick,
   releasePokemon,
   removePokemonFromBattleTeam,
+  swapBattleTeamMembers,
   togglePokemonFavorite,
   updateBreedingZoneOptions,
 } from '../../src/engine';
@@ -100,6 +101,13 @@ describe('Favoritos, Equipo de Combate y XP 0,1x (Paso 78)', () => {
     if (moveRes.ok) state = moveRes.state;
     expect(getBattleTeamUids(state)[0]).toBe(mons[1].uid);
     expect(getBattleTeamUids(state)[1]).toBe(mons[0].uid);
+
+    // Intercambio directo posición 1 ↔ 6 (arrastrar y soltar)
+    const swapRes = swapBattleTeamMembers(state, mons[1].uid, mons[5].uid);
+    expect(swapRes.ok).toBe(true);
+    if (swapRes.ok) state = swapRes.state;
+    expect(getBattleTeamUids(state)[0]).toBe(mons[5].uid);
+    expect(getBattleTeamUids(state)[5]).toBe(mons[1].uid);
 
     // Un miembro del equipo puede estar a la vez en Zona de Cría
     const zoneId = state.habitats.bicho.breedingZones![0].id;

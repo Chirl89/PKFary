@@ -552,3 +552,30 @@ export function TrainingDumbbellIcon({ size = 16, className, style }: PixelIconP
     </svg>
   );
 }
+
+/** Mochila clásica Pokémon pixel-art HGSS para la pestaña Mochila */
+export function BackpackIcon({ size = 16, className, style }: PixelIconProps) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      {/* Asa superior */}
+      <rect x="6" y="1" width="4" height="1" fill="#101820" />
+      <rect x="5" y="2" width="1" height="2" fill="#101820" />
+      <rect x="10" y="2" width="1" height="2" fill="#101820" />
+      {/* Contorno del cuerpo */}
+      <rect x="3" y="3" width="10" height="1" fill="#101820" />
+      <rect x="2" y="4" width="12" height="10" fill="#101820" />
+      <rect x="3" y="14" width="10" height="1" fill="#101820" />
+      {/* Solapa superior (rojo HGSS) */}
+      <rect x="3" y="4" width="10" height="4" fill="#dc2626" />
+      <rect x="4" y="4" width="8" height="2" fill="#ef4444" />
+      {/* Cuerpo inferior */}
+      <rect x="3" y="8" width="10" height="6" fill="#b91c1c" />
+      {/* Bolsillo frontal */}
+      <rect x="4" y="9" width="8" height="4" fill="#7f1d1d" />
+      <rect x="5" y="10" width="6" height="3" fill="#e2e8f0" />
+      {/* Hebilla dorada */}
+      <rect x="7" y="7" width="2" height="2" fill="#f59e0b" />
+      <rect x="7" y="7" width="2" height="1" fill="#fde68a" />
+    </svg>
+  );
+}

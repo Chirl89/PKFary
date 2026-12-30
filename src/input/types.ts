@@ -33,7 +33,7 @@ export type MainTab =
   | 'habitats'
   | 'world'
   | 'team'
-  | 'shop'
+  | 'bag'
   | 'breeding'
   | 'pc';
 
@@ -41,5 +41,5 @@ export const MAIN_TAB_ORDER: readonly MainTab[] = [
   'habitats',
   'world',
   'team',
-  'shop',
+  'bag',
 ];
