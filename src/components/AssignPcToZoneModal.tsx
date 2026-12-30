@@ -8,6 +8,7 @@ import {
   getHabitatEvolutionPreview,
   getPokemonGroupId,
   isPerfectPokemon,
+  isPokemonInBattleTeam,
   isSpeciesCompatibleWithHabitatBreeding,
   MAX_BACKLOG_PER_GROUP,
   type AssignFamilyOverflowAction,
@@ -55,6 +56,7 @@ export function AssignPcToZoneModal({
     const byGroup = new Map<number, PokemonInstance[]>();
     for (const mon of state.pokemon) {
       if (mon.location !== 'pc') continue;
+      if (isPokemonInBattleTeam(state, mon.uid)) continue;
       const sp = getSpeciesById(mon.speciesId);
       if (!sp || sp.isDitto) continue;
       if (!isSpeciesCompatibleWithHabitatBreeding(mon.speciesId, habitatId)) continue;
@@ -80,7 +82,7 @@ export function AssignPcToZoneModal({
     }
 
     return entries.sort((a, b) => a.groupId - b.groupId);
-  }, [state.pokemon, state.discoveredSpeciesIds, habitatId]);
+  }, [state, habitatId]);
 
   const selectedEntry = useMemo(
     () => assignablePcGroups.find((g) => g.groupId === selectedGroupId) ?? null,
@@ -90,9 +92,12 @@ export function AssignPcToZoneModal({
   const hasFreeDittoInPc = useMemo(
     () =>
       state.pokemon.some(
-        (p) => p.location === 'pc' && Boolean(getSpeciesById(p.speciesId)?.isDitto),
+        (p) =>
+          p.location === 'pc' &&
+          !isPokemonInBattleTeam(state, p.uid) &&
+          Boolean(getSpeciesById(p.speciesId)?.isDitto),
       ),
-    [state.pokemon],
+    [state],
   );
 
   const selectedConfigPlan = useMemo(() => {

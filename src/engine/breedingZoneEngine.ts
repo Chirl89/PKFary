@@ -44,6 +44,7 @@ import {
   INITIAL_INCUBATORS_PER_HABITAT,
   ITEM_EVOLUTION_RULES,
   MAX_BACKLOG_PER_GROUP,
+  MAX_BATTLE_TEAM_SIZE,
   MAX_BREEDERS_PER_SPECIES,
   MAX_BREEDING_ZONES_BY_LEVEL,
   MAX_INCUBATORS_BY_LEVEL,
@@ -53,7 +54,13 @@ import {
   type ItemEvolutionRuleEntry,
 } from './constants';
 import { calculateVisitorCaptureReward } from './economyEngine';
-import { isPokemonInBattleTeam, isPokemonProtectedFromHabitat } from './teamEngine';
+import {
+  addPokemonToBattleTeam,
+  getBattleTeamUids,
+  isPokemonInBattleTeam,
+  isPokemonProtectedFromHabitat,
+  replaceOrDetachBattleTeamMember,
+} from './teamEngine';
 import {
   areBreedersCompatible,
   getCompatibleHabitatIds,
@@ -1059,7 +1066,11 @@ export function assignPokemonToBreedingZone(
   zoneId: string,
   pokemonUid: string,
   role: 'breeder' | 'queue',
-  options?: { skipAutomation?: boolean },
+  options?: {
+    skipAutomation?: boolean;
+    detachFromBattleTeam?: boolean;
+    teamReplacementUid?: string | null;
+  },
 ): ActionResult<SaveState> {
   const habitat = state.habitats[habitatId];
   const config = HABITAT_MAP[habitatId];
@@ -1080,14 +1091,26 @@ export function assignPokemonToBreedingZone(
       error: 'Este Pokémon está en la Zona de Entrenamiento. Retíralo primero de Entrenamiento para asignarlo a una Zona de Cría.',
     };
   }
+  let workingState = state;
   if (isPokemonInBattleTeam(state, pokemonUid)) {
-    return {
-      ok: false,
-      error: 'Este Pokémon forma parte de tu Equipo de Combate. Quítalo del equipo para asignarlo a una Zona de Cría.',
-    };
+    if (!options?.detachFromBattleTeam) {
+      return {
+        ok: false,
+        error: 'Este Pokémon forma parte de tu Equipo de Combate. Quítalo del equipo para asignarlo a una Zona de Cría.',
+      };
+    }
+    const teamRes = replaceOrDetachBattleTeamMember(
+      state,
+      pokemonUid,
+      options.teamReplacementUid ?? null,
+    );
+    if (!teamRes.ok) {
+      return teamRes;
+    }
+    workingState = teamRes.state;
   }
 
-  const initialZone = findBreedingZone(state, habitatId, zoneId);
+  const initialZone = findBreedingZone(workingState, habitatId, zoneId);
   if (!initialZone) {
     return { ok: false, error: 'Zona de Cría no encontrada.' };
   }
@@ -1137,7 +1160,7 @@ export function assignPokemonToBreedingZone(
   const preservedLegacyItemId = isSameZone ? initialZone.equippedItemId : undefined;
 
   // Limpiamos de cualquier contenedor previo
-  const detachedState = detachPokemonFromAllZonesAndHabitats(state, pokemonUid);
+  const detachedState = detachPokemonFromAllZonesAndHabitats(workingState, pokemonUid);
   const currentZone = findBreedingZone(detachedState, habitatId, zoneId);
   if (!currentZone) {
     return { ok: false, error: 'Zona de Cría no encontrada.' };
@@ -1334,7 +1357,7 @@ export function replaceBreederInBreedingZone(
   zoneId: string,
   candidateUid: string,
   replacedUid: string,
-  options?: { sendReplacedToHabitat?: boolean },
+  options?: { sendReplacedToHabitat?: boolean; keepReplacedInPc?: boolean },
 ): ActionResult<SaveState> {
   if (candidateUid === replacedUid) {
     return { ok: false, error: 'Ese Pokémon ya está en ese slot.' };
@@ -1416,9 +1439,9 @@ export function replaceBreederInBreedingZone(
   const effectiveUpdated = updatedZone
     ? resolveEffectiveZoneSettings(assignedRes.state, habitatId, updatedZone).settings
     : null;
-  const shouldSendToHabitat = Boolean(
-    effectiveUpdated?.autoRelease || options?.sendReplacedToHabitat,
-  );
+  const shouldSendToHabitat =
+    !options?.keepReplacedInPc &&
+    Boolean(effectiveUpdated?.autoRelease || options?.sendReplacedToHabitat);
   if (!isReplacedDitto && updatedZone && effectiveUpdated && shouldSendToHabitat) {
     const isUntouchableShiny = replaced.isShiny && !effectiveUpdated.autoReleaseShinies;
     const isProtectedByTeamOrFavorite = isPokemonProtectedFromHabitat(assignedRes.state, replaced);
@@ -3121,6 +3144,7 @@ export function assignFamilyToBreedingZone(
   const pcCandidates = nextState.pokemon
     .filter((p) => {
       if (p.location !== 'pc') return false;
+      if (isPokemonInBattleTeam(nextState, p.uid)) return false;
       const sp = getSpeciesById(p.speciesId);
       if (!sp || sp.isDitto) return false;
       if (!isSpeciesCompatibleWithHabitatBreeding(p.speciesId, habitatId)) return false;
@@ -3142,7 +3166,10 @@ export function assignFamilyToBreedingZone(
   } else if (options.mode === 'pair_with_ditto') {
     chosenBreederUids.push(pcCandidates[0].uid);
     const freeDitto = nextState.pokemon.find(
-      (p) => p.location === 'pc' && Boolean(getSpeciesById(p.speciesId)?.isDitto),
+      (p) =>
+        p.location === 'pc' &&
+        !isPokemonInBattleTeam(nextState, p.uid) &&
+        Boolean(getSpeciesById(p.speciesId)?.isDitto),
     );
     if (freeDitto) {
       chosenBreederUids.push(freeDitto.uid);
@@ -3283,4 +3310,183 @@ export function trimBreedingZoneQueuesToCap(state: SaveState): SaveState {
     habitats: nextHabitats,
     pokemon: nextPokemon,
   };
+}
+
+export interface BreederReplacementCandidate {
+  pokemon: PokemonInstance;
+  source: 'queue' | 'team_candidate' | 'pc';
+  isDitto: boolean;
+}
+
+export interface BreederReplacementInfo {
+  habitatId: HabitatId;
+  zoneId: string;
+  zoneIndex: number;
+  groupId: number | null;
+  partner: PokemonInstance | null;
+  hasAffinity: boolean;
+  breedingProgress: number;
+  incubatingEggsCount: number;
+  willEmptyZone: boolean;
+  candidates: BreederReplacementCandidate[];
+}
+
+/**
+ * Devuelve información de la Zona de Cría y candidatos compatibles para sustituir a un
+ * reproductor activo (`breederUids`) cuando el jugador quiere moverlo al Equipo de Combate.
+ * Devuelve `null` si el Pokémon no está criando activamente en una pareja.
+ */
+export function getBreederReplacementInfo(
+  state: SaveState,
+  pokemonUid: string,
+): BreederReplacementInfo | null {
+  const found = findPokemonBreedingZone(state, pokemonUid);
+  if (!found || !found.zone.breederUids.includes(pokemonUid)) {
+    return null;
+  }
+
+  const { habitatId, zone } = found;
+  const hab = state.habitats[habitatId];
+  const zones = hab ? getHabitatBreedingZones(hab) : [];
+  const zoneIndex = Math.max(1, zones.findIndex((z) => z.id === zone.id) + 1);
+  const partnerUid = zone.breederUids.find((uid) => uid !== pokemonUid) ?? null;
+  const partner = partnerUid
+    ? (state.pokemon.find((p) => p.uid === partnerUid) ?? null)
+    : null;
+  const partnerIsDitto = Boolean(partner && getSpeciesById(partner.speciesId)?.isDitto);
+  const incubatingEggsCount = getBreedingZoneEggs(state, zone.id).length;
+  const willEmptyZone =
+    zone.breederUids.length <= 1 &&
+    zone.queueUids.length === 0 &&
+    !zone.teamCandidateUid;
+
+  const teamUidSet = new Set(getBattleTeamUids(state));
+  const queueSet = new Set(zone.queueUids);
+  const zoneTargets = getZoneBreedingTargets(zone, habitatId);
+
+  const candidates: BreederReplacementCandidate[] = [];
+
+  for (const mon of state.pokemon) {
+    if (mon.uid === pokemonUid) continue;
+    if (partner && mon.uid === partner.uid) continue;
+    if (teamUidSet.has(mon.uid)) continue;
+    if (mon.location === 'habitat' || mon.location === 'training') continue;
+
+    let source: 'queue' | 'team_candidate' | 'pc' | null = null;
+    if (queueSet.has(mon.uid)) {
+      source = 'queue';
+    } else if (zone.teamCandidateUid === mon.uid) {
+      source = 'team_candidate';
+    } else if (mon.location === 'pc') {
+      source = 'pc';
+    }
+    if (!source) continue;
+
+    const sp = getSpeciesById(mon.speciesId);
+    if (!sp) continue;
+    if (isBabySpecies(sp.id)) continue;
+
+    if (sp.isDitto) {
+      // Ditto solo puede entrar si queda un compañero no-Ditto en la pareja
+      if (!partner || partnerIsDitto) continue;
+    } else {
+      if (zone.groupId !== null) {
+        if (!canMemberBelongToZoneGroup(mon, zone.groupId)) continue;
+      } else if (!isSpeciesCompatibleWithHabitatBreeding(mon.speciesId, habitatId)) {
+        continue;
+      }
+    }
+
+    if (partner) {
+      const incompat = areZoneBreedersSlotCompatible(partner, mon);
+      if (incompat) continue;
+    }
+
+    candidates.push({
+      pokemon: mon,
+      source,
+      isDitto: Boolean(sp.isDitto),
+    });
+  }
+
+  const bucketRank = (c: BreederReplacementCandidate): number => {
+    if (c.source === 'queue') return 0;
+    if (c.source === 'team_candidate') return 1;
+    return c.isDitto ? 3 : 2;
+  };
+
+  candidates.sort((a, b) => {
+    const rankDiff = bucketRank(a) - bucketRank(b);
+    if (rankDiff !== 0) return rankDiff;
+    return comparePokemonQualityForZoneDesc(a.pokemon, b.pokemon, zoneTargets);
+  });
+
+  return {
+    habitatId,
+    zoneId: zone.id,
+    zoneIndex,
+    groupId: zone.groupId,
+    partner,
+    hasAffinity: Boolean(zone.affinityEstablished),
+    breedingProgress: zone.breedingProgress,
+    incubatingEggsCount,
+    willEmptyZone,
+    candidates,
+  };
+}
+
+/**
+ * Añade un Pokémon al Equipo de Combate y, si estaba criando en pareja y se indica
+ * `replacementBreederUid`, realiza la sustitución del reproductor y el alta en equipo
+ * de forma 100 % atómica.
+ */
+export function addBreederToBattleTeam(
+  state: SaveState,
+  pokemonUid: string,
+  options?: { replacementBreederUid?: string | null },
+): ActionResult<SaveState> {
+  if (state.leagueProgress?.activeGauntlet) {
+    return {
+      ok: false,
+      error: 'No puedes cambiar los miembros del equipo mientras tienes un reto de Liga en curso.',
+    };
+  }
+
+  const currentTeam = getBattleTeamUids(state);
+  if (currentTeam.includes(pokemonUid)) {
+    return { ok: false, error: 'Este Pokémon ya está en tu Equipo de Combate.' };
+  }
+  if (currentTeam.length >= MAX_BATTLE_TEAM_SIZE) {
+    return {
+      ok: false,
+      error: `Tu Equipo de Combate ya está completo (${MAX_BATTLE_TEAM_SIZE}/${MAX_BATTLE_TEAM_SIZE}). Retira antes a un miembro.`,
+    };
+  }
+
+  const replacementUid = options?.replacementBreederUid ?? null;
+  if (!replacementUid) {
+    return addPokemonToBattleTeam(state, pokemonUid);
+  }
+
+  const found = findPokemonBreedingZone(state, pokemonUid);
+  if (!found || !found.zone.breederUids.includes(pokemonUid)) {
+    return {
+      ok: false,
+      error: 'El Pokémon seleccionado ya no está criando en una pareja.',
+    };
+  }
+
+  const replacedRes = replaceBreederInBreedingZone(
+    state,
+    found.habitatId,
+    found.zone.id,
+    replacementUid,
+    pokemonUid,
+    { keepReplacedInPc: true },
+  );
+  if (!replacedRes.ok) {
+    return replacedRes;
+  }
+
+  return addPokemonToBattleTeam(replacedRes.state, pokemonUid);
 }

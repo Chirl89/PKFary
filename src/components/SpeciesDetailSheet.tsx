@@ -12,6 +12,7 @@ import {
   familyHasBranchedEvolution,
   findMateSearchInfoForGroup,
   getAvailableEvolutions,
+  getBreederReplacementInfo,
   getBreedingTargetsForPokemon,
   getCompatibleHabitatIds,
   getDisplaySpeciesForGroup,
@@ -29,6 +30,8 @@ import {
 import type { GameStore } from '../store/gameStore';
 import type { HabitatId, PokemonInstance, SaveState } from '../types';
 import { formatMoney, formatSpeciesNumber } from '../utils/formatters';
+import { ConfirmBreederToTeamModal } from './ConfirmBreederToTeamModal';
+import { ConfirmTeamToBreedingModal } from './ConfirmTeamToBreedingModal';
 import { ExpeditionZoneIcon } from './ExpeditionIcons';
 import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonDetailModal } from './PokemonDetailModal';
@@ -75,6 +78,14 @@ export function SpeciesDetailSheet({
   } | null>(null);
   const [expandedHabitatsFamilyId, setExpandedHabitatsFamilyId] = useState<number | null>(null);
   const [mateBoostFamilyId, setMateBoostFamilyId] = useState<number | null>(null);
+  const [pendingBreederToTeamUid, setPendingBreederToTeamUid] = useState<string | null>(null);
+  const [pendingTeamToBreeding, setPendingTeamToBreeding] = useState<{
+    pokemonUid: string;
+    habitatId: HabitatId;
+    zoneId: string;
+    role: 'breeder' | 'queue';
+    destinationLabel: string;
+  } | null>(null);
 
   const showHabitatMembers = familyId !== null && expandedHabitatsFamilyId === familyId;
   const matePeBoostEnabled = familyId !== null && mateBoostFamilyId === familyId;
@@ -718,6 +729,8 @@ export function SpeciesDetailSheet({
                       onClick={() => {
                         if (isInTeam) {
                           store.removePokemonFromBattleTeam(actionMon.uid);
+                        } else if (getBreederReplacementInfo(state, actionMon.uid)) {
+                          setPendingBreederToTeamUid(actionMon.uid);
                         } else {
                           store.addPokemonToBattleTeam(actionMon.uid);
                         }
@@ -855,6 +868,16 @@ export function SpeciesDetailSheet({
                                         disabled={!zone.canAssignAsBreeder}
                                         title={zone.breederDisabledReason ?? undefined}
                                         onClick={() => {
+                                          if (isPokemonInBattleTeam(state, actionMon.uid)) {
+                                            setPendingTeamToBreeding({
+                                              pokemonUid: actionMon.uid,
+                                              habitatId: target.habitatId,
+                                              zoneId: zone.zoneId,
+                                              role: 'breeder',
+                                              destinationLabel: `${getHabitatDisplayName(target.habitatId)} · Zona #${zone.zoneIndex} (Pareja)`,
+                                            });
+                                            return;
+                                          }
                                           const ok = store.assignPokemonToBreedingZone(
                                             target.habitatId,
                                             zone.zoneId,
@@ -876,6 +899,16 @@ export function SpeciesDetailSheet({
                                           type="button"
                                           disabled={!zone.canAssignAsQueue}
                                           onClick={() => {
+                                            if (isPokemonInBattleTeam(state, actionMon.uid)) {
+                                              setPendingTeamToBreeding({
+                                                pokemonUid: actionMon.uid,
+                                                habitatId: target.habitatId,
+                                                zoneId: zone.zoneId,
+                                                role: 'queue',
+                                                destinationLabel: `${getHabitatDisplayName(target.habitatId)} · Zona #${zone.zoneIndex} (Rancho)`,
+                                              });
+                                              return;
+                                            }
                                             const ok = store.assignPokemonToBreedingZone(
                                               target.habitatId,
                                               zone.zoneId,
@@ -1044,6 +1077,40 @@ export function SpeciesDetailSheet({
           const uid = detailUid;
           setDetailUid(null);
           openActionModal(uid);
+        }}
+      />
+      <ConfirmBreederToTeamModal
+        pokemonUid={pendingBreederToTeamUid}
+        state={state}
+        onCancel={() => setPendingBreederToTeamUid(null)}
+        onConfirm={(replacementBreederUid) => {
+          if (!pendingBreederToTeamUid) return;
+          const ok = store.addPokemonToBattleTeam(pendingBreederToTeamUid, {
+            replacementBreederUid,
+          });
+          setPendingBreederToTeamUid(null);
+          if (ok) closeActionModal();
+        }}
+      />
+      <ConfirmTeamToBreedingModal
+        pokemonUid={pendingTeamToBreeding?.pokemonUid ?? null}
+        destinationLabel={pendingTeamToBreeding?.destinationLabel ?? 'Zona de Cría'}
+        state={state}
+        onCancel={() => setPendingTeamToBreeding(null)}
+        onConfirm={(teamReplacementUid) => {
+          if (!pendingTeamToBreeding) return;
+          const ok = store.assignPokemonToBreedingZone(
+            pendingTeamToBreeding.habitatId,
+            pendingTeamToBreeding.zoneId,
+            pendingTeamToBreeding.pokemonUid,
+            pendingTeamToBreeding.role,
+            {
+              detachFromBattleTeam: true,
+              teamReplacementUid,
+            },
+          );
+          setPendingTeamToBreeding(null);
+          if (ok) closeActionModal();
         }}
       />
     </div>
