@@ -358,6 +358,10 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
       'ko',
       'recuperacion',
       'recuperación',
+      'retador',
+      'diario',
+      'elite',
+      'élite',
     ],
     bullets: [
       {
@@ -383,6 +387,10 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
       {
         label: 'Recuperación tras combates',
         text: 'Los Pokémon heridos recuperan un 10 % de sus PS máximos cada 6 min y pueden volver a luchar heridos. Si un Pokémon cae KO, queda bloqueado 60 min hasta recuperarse al 100 %.',
+      },
+      {
+        label: 'Retadores Diarios (tras la 1.ª medalla)',
+        text: 'Cada día (reset local 00:00) aparece 1 Retador difícil escalado por encima de tu progreso de Liga en Mundo → Combatir, con 1 único intento (aceptar, perder o rechazar consume el día). Aplica daño de PS y no puede aceptarse con un Gimnasio o Alto Mando en curso. Otorga ₽, PE y premios jugosos (líneas evolutivas nuevas de regiones desbloqueadas, género faltante para pareja —nunca Legendarios ni Ditto—, objetos evolutivos o Menta de Naturaleza). Un 20 % de los días aparece un Retador Élite con un 5 % de probabilidad de objeto especial de cría (1 % total global).',
       },
     ],
   },

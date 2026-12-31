@@ -121,6 +121,19 @@ export function getRegionLeagueProgress(
 }
 
 /**
+ * Devuelve cuántas medallas de Gimnasio totales ha ganado el jugador en todas las regiones (`0..72`).
+ */
+export function getTotalEarnedBadgesCount(state: SaveState): number {
+  const byRegion = state.leagueProgress?.byRegion;
+  if (!byRegion) return 0;
+  let total = 0;
+  for (const region of REGIONS) {
+    total += byRegion[region.id]?.badgesEarned ?? 0;
+  }
+  return total;
+}
+
+/**
  * Devuelve cuántas Ligas Regionales (Alto Mando + Campeón) han sido completadas (`0..9`).
  */
 export function getCompletedLeaguesCount(state: SaveState): number {
@@ -643,7 +656,7 @@ export function getRegionCurrentChallenge(
 // Inicio, resolución y abandono de combates de Liga
 // ---------------------------------------------------------------------------
 
-function buildInitialHpMapForTeam(team: PokemonInstance[]): Record<string, number> {
+export function buildInitialHpMapForTeam(team: PokemonInstance[]): Record<string, number> {
   const map: Record<string, number> = {};
   for (const mon of team) {
     if (isPokemonBattleKo(mon)) {
@@ -761,7 +774,7 @@ export function startLeagueBattle(
   };
 }
 
-function applyOutcomeHpToPokemonList(
+export function applyOutcomeHpToPokemonList(
   pokemon: PokemonInstance[],
   outcome: BattleOutcome,
   options: { fullHealTeamUids?: Set<string>; koAllTeamUids?: Set<string> } = {},

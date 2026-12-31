@@ -22,7 +22,7 @@ import {
   resolveAvailableArenaBackdropId,
   type ArenaChallengeKind,
 } from '../data/arenaBackdrops';
-import type { PokemonType } from '../types';
+import type { DailyChallengeRewardSummary, PokemonType } from '../types';
 import {
   getOrLoadArenaBackdrop,
   getOrLoadFollowerSprite,
@@ -44,6 +44,8 @@ import {
   updateArenaVfx,
   type ArenaVfxRuntime,
 } from './battleArenaVfx';
+import { ItemIcon } from './ItemIcon';
+import { GenderIcon } from './PixelIcons';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeIcon } from './TypeIcon';
 
@@ -1123,6 +1125,7 @@ export interface BattleArenaSceneProps {
     pe: number;
     unlockedRegionName?: string | null;
     healedFull?: boolean;
+    dailyReward?: DailyChallengeRewardSummary | null;
   } | null;
   onComplete?: (outcome: BattleOutcome) => void;
   onContinueNext?: () => void;
@@ -1578,6 +1581,77 @@ export function BattleArenaScene({
                   )}
                 </div>
               )}
+              {!isPracticeMode &&
+                outcome.winner === 'player' &&
+                rewardSummary?.dailyReward &&
+                (rewardSummary.dailyReward.pokemonSpeciesId ||
+                  rewardSummary.dailyReward.itemId) && (
+                  <div className="mt-2.5 flex items-center justify-center gap-2.5 rounded-lg border border-amber-400/50 bg-amber-950/35 px-3 py-2 text-left">
+                    {rewardSummary.dailyReward.pokemonSpeciesId &&
+                      rewardSummary.dailyReward.pokemonSlug && (
+                        <>
+                          <PokemonSprite
+                            slug={rewardSummary.dailyReward.pokemonSlug}
+                            name={rewardSummary.dailyReward.pokemonName ?? 'Pokémon'}
+                            isShiny={false}
+                            size={40}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1 text-xs font-extrabold text-white">
+                              <span className="truncate">
+                                {rewardSummary.dailyReward.pokemonName}
+                              </span>
+                              {rewardSummary.dailyReward.pokemonGender && (
+                                <span
+                                  className={
+                                    rewardSummary.dailyReward.pokemonGender === 'M'
+                                      ? 'text-sky-300'
+                                      : 'text-pink-300'
+                                  }
+                                >
+                                  <GenderIcon
+                                    gender={rewardSummary.dailyReward.pokemonGender}
+                                    size={11}
+                                  />
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] font-bold text-amber-200">
+                              {rewardSummary.dailyReward.kind === 'missing_gender'
+                                ? '¡Género para pareja! Enviado a tu PC'
+                                : '¡Nueva especie! Enviado a tu PC'}
+                            </p>
+                          </div>
+                        </>
+                      )}
+                    {rewardSummary.dailyReward.itemId && (
+                      <>
+                        <ItemIcon
+                          itemId={rewardSummary.dailyReward.itemId}
+                          size={28}
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-extrabold text-white">
+                            {rewardSummary.dailyReward.itemName}
+                          </div>
+                          <p
+                            className={`text-[10px] font-bold ${
+                              rewardSummary.dailyReward.isSpecialItem
+                                ? 'text-fuchsia-200'
+                                : 'text-emerald-200'
+                            }`}
+                          >
+                            {rewardSummary.dailyReward.isSpecialItem
+                              ? '★ Objeto Especial añadido a tu Mochila'
+                              : rewardSummary.dailyReward.kind === 'mint_pack'
+                                ? 'Consumible añadido a tu Mochila'
+                                : 'Objeto evolutivo añadido a tu Mochila'}
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
             </div>
 
             <div className="mt-3 space-y-1.5">

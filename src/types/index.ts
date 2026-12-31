@@ -477,6 +477,8 @@ export interface SaveState {
   battleTeamUids?: string[];
   /** Progreso persistente de la Liga Regional (Gimnasios, Rutas, Alto Mando y Revanchas). */
   leagueProgress?: import('./battle').LeagueProgressState;
+  /** Retador Diario en Combate (1 intento por fecha local YYYY-MM-DD tras la 1.ª medalla). */
+  dailyChallenge?: import('./battle').DailyChallengeState;
   /** Especie del inicial de Kanto elegido al crear la partida (`1` Bulbasaur, `4` Charmander, `7` Squirtle). */
   starterSpeciesId?: 1 | 4 | 7;
   /** Estado del tutorial guiado inicial (las partidas anteriores sin este campo se consideran completadas). */

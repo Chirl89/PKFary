@@ -218,3 +218,47 @@ export interface LeagueProgressState {
   /** Regiones ya abiertas por Pokédex 100 % en partidas anteriores al Paso 82 (migración única). */
   legacyUnlockedRegions?: string[];
 }
+
+export type DailyChallengeTier = 'normal' | 'elite';
+
+export type DailyChallengeStatus = 'pending' | 'in_progress' | 'won' | 'lost' | 'declined';
+
+export type DailyChallengeRewardKind =
+  | 'new_species'
+  | 'missing_gender'
+  | 'evolution_item'
+  | 'special_item'
+  | 'mint_pack'
+  | 'currency_pack';
+
+export interface DailyChallengeRewardSummary {
+  kind: DailyChallengeRewardKind;
+  money: number;
+  pe: number;
+  pokemonSpeciesId?: number;
+  pokemonName?: string;
+  pokemonSlug?: string;
+  pokemonGender?: 'M' | 'F' | null;
+  pokemonUid?: string;
+  itemId?: import('./index').ShopItemId;
+  itemName?: string;
+  isSpecialItem?: boolean;
+}
+
+export interface DailyChallengeState {
+  /** Fecha local `YYYY-MM-DD` a la que corresponde este retador. */
+  dateKey: string;
+  tier: DailyChallengeTier;
+  status: DailyChallengeStatus;
+  seed: number;
+  trainerName: string;
+  trainerTitle: string;
+  archetypeLabel: string;
+  specialtyType: PokemonType | 'Variado';
+  aiDifficulty: number;
+  team: LeaguePokemonSpec[];
+  /** Resumen orientativo mostrado antes de aceptar (sin spoilear especie exacta ni 1 %). */
+  potentialRewardHint: string;
+  /** Recompensa real otorgada al ganar (solo cuando `status === 'won'`). */
+  grantedReward?: DailyChallengeRewardSummary | null;
+}

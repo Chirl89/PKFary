@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getRegionLeague } from '../data/league';
 import {
   getRegionById,
@@ -12,15 +12,18 @@ import {
   getActiveLeagueGauntlet,
   getActiveTutorialStep,
   getBattleTeamPokemon,
+  getDailyChallengeForToday,
   getPokemonBattleCurrentHp,
   getPokemonBattleMaxHp,
   getPokemonBattleRecoverySecondsRemaining,
   getRegionCurrentChallenge,
   getRegionLeagueProgress,
   getRegionLockReason,
+  isDailyChallengeUnlocked,
   isPokemonBattleKo,
   type BattleOutcome,
   type BattleWeatherKind,
+  type CompleteDailyChallengeResult,
   type CompleteLeagueBattleResult,
   type CreateBattleOptions,
 } from '../engine';
@@ -50,6 +53,7 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
   );
   const [regionModalOpen, setRegionModalOpen] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [confirmDeclineDaily, setConfirmDeclineDaily] = useState(false);
   const [devWeather, setDevWeather] = useState<BattleWeatherKind | null>(
     import.meta.env.DEV ? 'rain' : null,
   );
@@ -61,8 +65,20 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
     options: CreateBattleOptions;
     challengeKind: 'intro' | 'route' | 'gym' | 'elite' | 'rematch';
     gymId: string | null;
+    isDailyChallenge?: boolean;
   } | null>(null);
   const [lastResult, setLastResult] = useState<CompleteLeagueBattleResult | null>(null);
+  const [lastDailyResult, setLastDailyResult] =
+    useState<CompleteDailyChallengeResult | null>(null);
+
+  const dailyUnlocked = isDailyChallengeUnlocked(state);
+  const dailyChallenge = getDailyChallengeForToday(state);
+
+  useEffect(() => {
+    if (dailyUnlocked && !dailyChallenge) {
+      store.ensureDailyChallengeToday();
+    }
+  }, [dailyUnlocked, dailyChallenge, store]);
 
   const effectiveRegionId: RegionId = isRegionUnlocked(
     selectedRegionId,
@@ -131,6 +147,7 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
     if (kind === 'completed_awaiting_dex') return;
     const nextSeed = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1337;
     setLastResult(null);
+    setLastDailyResult(null);
     setActiveBattle({
       id: `${startRes.step?.id ?? kind}-${nextSeed}`,
       regionId,
@@ -141,27 +158,63 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
           : startRes.battleOptions,
       challengeKind: kind,
       gymId: kind === 'gym' ? startRes.challenge.targetId : null,
+      isDailyChallenge: false,
     });
+  };
+
+  const launchDailyChallenge = () => {
+    const startRes = store.startDailyChallengeBattle();
+    if (!startRes.ok || !startRes.battleOptions || !startRes.challenge) {
+      return;
+    }
+    const nextSeed = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 4242;
+    setConfirmDeclineDaily(false);
+    setLastResult(null);
+    setLastDailyResult(null);
+    setActiveBattle({
+      id: `daily-${startRes.challenge.dateKey}-${nextSeed}`,
+      regionId: effectiveRegionId,
+      seed: nextSeed,
+      options:
+        import.meta.env.DEV && devWeather
+          ? { ...startRes.battleOptions, initialWeather: devWeather }
+          : startRes.battleOptions,
+      challengeKind: startRes.challenge.tier === 'elite' ? 'elite' : 'route',
+      gymId: null,
+      isDailyChallenge: true,
+    });
+  };
+
+  const handleDeclineDaily = () => {
+    store.declineDailyChallenge();
+    setConfirmDeclineDaily(false);
   };
 
   const handleBattleComplete = (outcome: BattleOutcome) => {
     if (!activeBattle) return;
+    if (activeBattle.isDailyChallenge) {
+      const result = store.completeDailyChallengeBattle(outcome);
+      setLastDailyResult(result);
+      return;
+    }
     const result = store.completeLeagueBattle(activeBattle.regionId, outcome);
     setLastResult(result);
   };
 
   const handleContinueNext = () => {
     if (!activeBattle) return;
-    if (lastResult?.won && lastResult.hasMoreStepsInGauntlet) {
+    if (!activeBattle.isDailyChallenge && lastResult?.won && lastResult.hasMoreStepsInGauntlet) {
       launchCurrentStep(activeBattle.regionId);
       return;
     }
     setActiveBattle(null);
     setLastResult(null);
+    setLastDailyResult(null);
   };
 
   const handleCloseArena = () => {
     if (
+      !activeBattle?.isDailyChallenge &&
       activeBattle?.challengeKind === 'gym' &&
       lastResult?.won &&
       lastResult.hasMoreStepsInGauntlet
@@ -171,6 +224,7 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
     }
     setActiveBattle(null);
     setLastResult(null);
+    setLastDailyResult(null);
   };
 
   const handleAbandonGauntlet = () => {
@@ -184,6 +238,145 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
 
   return (
     <section className="space-y-2.5">
+      {/* Retador Diario (combate prioritario arriba del todo) */}
+      {dailyUnlocked && dailyChallenge && (
+        dailyChallenge.status === 'pending' ? (
+          <div
+            className={`hgss-window space-y-2.5 p-3 ${
+              dailyChallenge.tier === 'elite'
+                ? 'border-fuchsia-400/80 bg-fuchsia-950/25'
+                : 'border-amber-400/80 bg-amber-950/20'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-black tracking-wide uppercase ${
+                      dailyChallenge.tier === 'elite'
+                        ? 'bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/50'
+                        : 'bg-amber-400/20 text-amber-200 border border-amber-400/40'
+                    }`}
+                  >
+                    {dailyChallenge.tier === 'elite' ? '★ Retador Élite' : '⚔️ Retador Diario'}
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    1 intento hoy
+                  </span>
+                </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  {dailyChallenge.specialtyType !== 'Variado' && (
+                    <TypeIcon type={dailyChallenge.specialtyType} size={15} />
+                  )}
+                  <h3 className="truncate text-sm font-extrabold text-white">
+                    {dailyChallenge.trainerTitle} {dailyChallenge.trainerName}
+                  </h3>
+                </div>
+                <p className="text-[11px] text-slate-300">
+                  {dailyChallenge.archetypeLabel} · Recompensa:{' '}
+                  <span className="font-semibold text-amber-200">
+                    {dailyChallenge.potentialRewardHint}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 overflow-x-auto">
+              {dailyChallenge.team.map((spec, idx) => {
+                const sp = getSpeciesById(spec.speciesId);
+                if (!sp) return null;
+                return (
+                  <div
+                    key={`daily-${dailyChallenge.dateKey}-${idx}-${spec.speciesId}`}
+                    title={sp.name}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-700/80 bg-slate-950/80"
+                  >
+                    <PokemonSprite
+                      slug={sp.slug}
+                      name={sp.name}
+                      isShiny={false}
+                      size={28}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {activeGauntlet && (
+              <p className="rounded border border-amber-500/40 bg-amber-950/40 px-2 py-1 text-[10px] font-semibold text-amber-200">
+                Termina o abandona tu reto de Liga actual antes de aceptar al Retador Diario.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={usableCount === 0 || Boolean(activeGauntlet)}
+                onClick={launchDailyChallenge}
+                className="hgss-btn hgss-btn-safari min-h-11 flex-1 px-3 text-xs font-black tracking-wide uppercase disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {usableCount === 0
+                  ? 'Equipo debilitado'
+                  : 'Aceptar combate'}
+              </button>
+
+              {!confirmDeclineDaily ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeclineDaily(true)}
+                  className="hgss-btn hgss-btn-steel min-h-11 px-3 text-xs font-bold text-slate-300"
+                >
+                  Rechazar
+                </button>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleDeclineDaily}
+                    className="min-h-11 rounded border border-rose-400 bg-rose-600 px-2.5 text-[11px] font-black text-white uppercase"
+                  >
+                    Sí, rechazar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeclineDaily(false)}
+                    className="min-h-11 rounded border border-slate-600 bg-slate-800 px-2.5 text-[11px] font-bold text-slate-200"
+                  >
+                    No
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="hgss-plate flex items-center justify-between gap-2 px-3 py-2 text-[11px]">
+            <div className="min-w-0 truncate text-slate-300">
+              <span className="font-bold text-slate-200">
+                {dailyChallenge.tier === 'elite' ? '★ Retador Élite' : '⚔️ Retador Diario'}
+              </span>
+              {' · '}
+              {dailyChallenge.status === 'won' ? (
+                <span className="font-semibold text-emerald-300">
+                  Vencido ✓
+                  {dailyChallenge.grantedReward?.pokemonName
+                    ? ` (${dailyChallenge.grantedReward.pokemonName})`
+                    : dailyChallenge.grantedReward?.itemName
+                      ? ` (${dailyChallenge.grantedReward.itemName})`
+                      : ''}
+                </span>
+              ) : dailyChallenge.status === 'declined' ? (
+                <span className="text-slate-400">Rechazado hoy</span>
+              ) : (
+                <span className="text-rose-300">Intento agotado</span>
+              )}
+            </div>
+            <span className="shrink-0 text-[10px] font-semibold text-slate-500">
+              Vuelve mañana
+            </span>
+          </div>
+        )
+      )}
+
       {/* Fila superior única: Selector de región compacto */}
       <div className="flex items-center justify-between gap-2">
         <button
@@ -542,32 +735,44 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
           challengeKind={activeBattle.challengeKind}
           gymId={activeBattle.gymId}
           rewardSummary={
-            lastResult?.won
-              ? {
-                  money: lastResult.rewardMoney,
-                  pe: lastResult.rewardPe,
-                  unlockedRegionName: lastResult.unlockedNextRegionId
-                    ? getRegionById(lastResult.unlockedNextRegionId).name
-                    : null,
-                  healedFull:
-                    activeBattle.challengeKind === 'elite' ||
-                    activeBattle.challengeKind === 'rematch',
-                }
-              : null
+            activeBattle.isDailyChallenge
+              ? lastDailyResult?.won && lastDailyResult.reward
+                ? {
+                    money: lastDailyResult.reward.money,
+                    pe: lastDailyResult.reward.pe,
+                    dailyReward: lastDailyResult.reward,
+                  }
+                : null
+              : lastResult?.won
+                ? {
+                    money: lastResult.rewardMoney,
+                    pe: lastResult.rewardPe,
+                    unlockedRegionName: lastResult.unlockedNextRegionId
+                      ? getRegionById(lastResult.unlockedNextRegionId).name
+                      : null,
+                    healedFull:
+                      activeBattle.challengeKind === 'elite' ||
+                      activeBattle.challengeKind === 'rematch',
+                  }
+                : null
           }
           onComplete={handleBattleComplete}
           onContinueNext={
-            lastResult?.won && lastResult.hasMoreStepsInGauntlet
+            !activeBattle.isDailyChallenge &&
+            lastResult?.won &&
+            lastResult.hasMoreStepsInGauntlet
               ? handleContinueNext
               : undefined
           }
           continueLabel="Siguiente combate →"
           closeLabel={
+            !activeBattle.isDailyChallenge &&
             activeBattle.challengeKind === 'gym' &&
             lastResult?.won &&
             lastResult.hasMoreStepsInGauntlet
               ? 'Abandonar gimnasio'
-              : activeBattle.challengeKind !== 'gym' &&
+              : !activeBattle.isDailyChallenge &&
+                  activeBattle.challengeKind !== 'gym' &&
                   lastResult?.won &&
                   lastResult.hasMoreStepsInGauntlet
                 ? 'Salir (seguir luego)'

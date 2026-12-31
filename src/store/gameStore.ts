@@ -21,11 +21,15 @@ import {
   buyShopItem,
   chooseEvolutionBranch,
   clearBreedingZone,
+  closeAbandonedDailyChallengeOnBoot,
+  completeDailyChallengeBattle,
   completeLeagueBattle,
   completeTutorial,
   createInitialTutorialState,
   createPokemonInstance,
+  declineDailyChallenge,
   detachBattleTeamFromBreedingZones,
+  ensureDailyChallengeForToday,
   ensureLeagueProgressMigrated,
   executeBulkSendPcToHabitats,
   getOwnedItemCount,
@@ -57,12 +61,15 @@ import {
   setPokemonMoves,
   setTrainingEvStat,
   skipTutorial,
+  startDailyChallengeBattle,
   startLeagueBattle,
   type AssignFamilyToZoneOptions,
   type BattleOutcome,
   type BreedingZoneItemSlot,
   type ClearBreedingZoneOptions,
+  type CompleteDailyChallengeResult,
   type CompleteLeagueBattleResult,
+  type StartDailyChallengeResult,
   type StartLeagueBattleResult,
   simulateTick,
   STARTER_INITIAL_LEVEL,
@@ -335,12 +342,16 @@ export class GameStore {
 
     if (loaded) {
       this.bootLoadedUpdatedAt = loaded.updatedAt;
-      const migrated = ensureLeagueProgressMigrated(
-        detachBattleTeamFromBreedingZones(
-          trimBreedingZoneQueuesToCap(
-            migrateEconomyScaleToCurrent(
-              syncHabitatCapacitiesToCurve(
-                migrateSpeciesConfigsToFinalStage(loaded),
+      const migrated = ensureDailyChallengeForToday(
+        closeAbandonedDailyChallengeOnBoot(
+          ensureLeagueProgressMigrated(
+            detachBattleTeamFromBreedingZones(
+              trimBreedingZoneQueuesToCap(
+                migrateEconomyScaleToCurrent(
+                  syncHabitatCapacitiesToCurve(
+                    migrateSpeciesConfigsToFinalStage(loaded),
+                  ),
+                ),
               ),
             ),
           ),
@@ -1287,12 +1298,16 @@ export class GameStore {
       return result;
     }
 
-    const nextState: SaveState = ensureLeagueProgressMigrated(
-      detachBattleTeamFromBreedingZones(
-        trimBreedingZoneQueuesToCap(
-          migrateEconomyScaleToCurrent(
-            syncHabitatCapacitiesToCurve(
-              migrateSpeciesConfigsToFinalStage(result.state),
+    const nextState: SaveState = ensureDailyChallengeForToday(
+      closeAbandonedDailyChallengeOnBoot(
+        ensureLeagueProgressMigrated(
+          detachBattleTeamFromBreedingZones(
+            trimBreedingZoneQueuesToCap(
+              migrateEconomyScaleToCurrent(
+                syncHabitatCapacitiesToCurve(
+                  migrateSpeciesConfigsToFinalStage(result.state),
+                ),
+              ),
             ),
           ),
         ),
@@ -1403,12 +1418,16 @@ export class GameStore {
   };
 
   replaceStateFromCloud = (remoteState: SaveState): void => {
-    let nextState: SaveState = ensureLeagueProgressMigrated(
-      detachBattleTeamFromBreedingZones(
-        trimBreedingZoneQueuesToCap(
-          migrateEconomyScaleToCurrent(
-            syncHabitatCapacitiesToCurve(
-              migrateSpeciesConfigsToFinalStage(remoteState),
+    let nextState: SaveState = ensureDailyChallengeForToday(
+      closeAbandonedDailyChallengeOnBoot(
+        ensureLeagueProgressMigrated(
+          detachBattleTeamFromBreedingZones(
+            trimBreedingZoneQueuesToCap(
+              migrateEconomyScaleToCurrent(
+                syncHabitatCapacitiesToCurve(
+                  migrateSpeciesConfigsToFinalStage(remoteState),
+                ),
+              ),
             ),
           ),
         ),
@@ -1663,6 +1682,92 @@ export class GameStore {
       res,
       'Reto de Liga abandonado. Se conserva el daño recibido.',
     );
+  };
+
+  ensureDailyChallengeToday = (): void => {
+    const next = ensureDailyChallengeForToday(this.snapshot.state);
+    if (next === this.snapshot.state) return;
+    this.snapshot = {
+      ...this.snapshot,
+      state: next,
+    };
+    this.dirtySinceLastSave = true;
+    this.persistNow({ passive: true });
+    this.emit();
+  };
+
+  startDailyChallengeBattle = (): StartDailyChallengeResult => {
+    const res = startDailyChallengeBattle(this.snapshot.state);
+    if (!res.ok) {
+      this.applyEngineResult({ ok: false, error: res.message });
+      return res;
+    }
+    const stamped: SaveState = {
+      ...res.state,
+      updatedAt: new Date().toISOString(),
+    };
+    this.repository.save(stamped);
+    this.dirtySinceLastSave = false;
+    this.lastTickAtMs = Date.now();
+    this.snapshot = {
+      ...this.snapshot,
+      state: stamped,
+      feedback: null,
+    };
+    this.emitMutation('immediate', 'daily_challenge_start');
+    this.emit();
+    return { ...res, state: stamped };
+  };
+
+  completeDailyChallengeBattle = (
+    outcome: BattleOutcome,
+  ): CompleteDailyChallengeResult => {
+    const res = completeDailyChallengeBattle(this.snapshot.state, outcome);
+    if (!res.ok) {
+      this.applyEngineResult({ ok: false, error: res.message });
+      return res;
+    }
+    const stamped: SaveState = {
+      ...res.state,
+      updatedAt: new Date().toISOString(),
+    };
+    this.repository.save(stamped);
+    this.dirtySinceLastSave = false;
+    this.lastTickAtMs = Date.now();
+    this.snapshot = {
+      ...this.snapshot,
+      state: stamped,
+      feedback: { kind: res.won ? 'ok' : 'error', text: res.message },
+    };
+    this.emitMutation('immediate', 'daily_challenge_complete');
+    this.emit();
+    return { ...res, state: stamped };
+  };
+
+  declineDailyChallenge = (): boolean => {
+    const res = declineDailyChallenge(this.snapshot.state);
+    if (!res.ok) {
+      this.applyEngineResult(res);
+      return false;
+    }
+    const stamped: SaveState = {
+      ...res.state,
+      updatedAt: new Date().toISOString(),
+    };
+    this.repository.save(stamped);
+    this.dirtySinceLastSave = false;
+    this.lastTickAtMs = Date.now();
+    this.snapshot = {
+      ...this.snapshot,
+      state: stamped,
+      feedback: {
+        kind: 'ok',
+        text: 'Retador Diario rechazado. Volverá mañana con un nuevo desafío.',
+      },
+    };
+    this.emitMutation('immediate', 'daily_challenge_decline');
+    this.emit();
+    return true;
   };
 
   markTutorialStarterMovesReviewed = (): void => {

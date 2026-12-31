@@ -9,6 +9,7 @@ import {
   getStarterExpeditionPasses,
   getTotalBreedingAttentionCount,
   getTrainingAttentionCount,
+  hasPendingDailyChallenge,
   type KantoStarterSpeciesId,
   type StartExpeditionOptions,
 } from './engine';
@@ -437,6 +438,10 @@ export function App() {
   );
 
   const battleTeamCount = useMemo(() => getBattleTeamUids(state).length, [state]);
+  const dailyChallengePending = useMemo(
+    () => hasPendingDailyChallenge(state),
+    [state],
+  );
 
   return (
     <div className="hgss-shell min-h-dvh pb-24 text-slate-100 lg:pb-8">
@@ -469,6 +474,7 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={selectMainTab}
         hasActiveExpedition={activeExpedition !== null}
+        hasPendingDailyChallenge={dailyChallengePending}
         battleTeamCount={battleTeamCount}
         trainingAttentionCount={getTrainingAttentionCount(state)}
         tutorialAllowedTabs={tutorialAllowedTabs}
@@ -627,6 +633,13 @@ export function App() {
                   >
                     <BattleSwordsIcon size={16} />
                     <span>Combatir</span>
+                    {dailyChallengePending && (
+                      <span
+                        className="h-2 w-2 rounded-xs border border-[#0c121d] bg-amber-400"
+                        aria-label="Retador Diario disponible"
+                        title="Retador Diario disponible hoy"
+                      />
+                    )}
                   </button>
                   <button
                     type="button"
