@@ -39,3 +39,10 @@ PKFary (`v0.92.0`, `saveVersion: 2`) cuenta con un simulador de combate 2D autom
 
 ### Criterios de Aceptación y Sanity Check
 * `npm.cmd run lint` (`0/0`), `npx.cmd vitest run --no-file-parallelism` (100 % verde con la nueva suite de habilidades y climas) y `npm.cmd run build` (`tsc -b && vite build` PWA sin errores).
+
+---
+
+### Decisiones Técnicas Acordadas con Carlos (Pre-Implementación)
+- **Nieve Gen 9 unificada:** `Paisaje Nevado`, `Granizo` y `Nevada` invocan el mismo clima `snow` (`+35 % Def` a tipo Hielo, sin daño residual), diferenciando Hielo de `sandstorm` (`1/16` PS cada `2,5 s` + `+35 % SpD` a Roca).
+- **Sinergias climáticas incluidas:** `Rayo Solar` y `Cuchilla Solar` sin carga en Sol (y `×0,5` daño bajo Lluvia/Arena/Nieve); `Trueno` y `Vendaval` con precisión `100 %` en Lluvia; `Ventisca` con precisión `100 %` en Nieve.
+- **Pruebas rápidas de clima en `DEV`:** añadir un selector rápido **solo-dev (`import.meta.env.DEV`)** para forzar un clima inicial (`Sol` / `Lluvia` / `Arena` / `Nieve`) en el siguiente combate sin alterar los datos reales de la Liga en producción.
