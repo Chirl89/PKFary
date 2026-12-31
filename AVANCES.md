@@ -2491,3 +2491,27 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 91 queda cerrado y fusionado en `main` en `v0.91.0` (`eslint` 0/0, `vitest` 30 suites / 215 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 92.0** (`pasos/paso_92.md` — *Combate 2D: Estilo Visual PokeRivalsRoyale, Auditoría de Ataques y Evasión de Hazards*).
+
+
+
+---
+
+## [v0.92.0] - Paso 92.0: Combate 2D (*PokeRivalsRoyale*, Auditoría de 691 Movimientos, Evasión de Hazards y Entrenamiento → Cría)
+* **Fecha:** 2026-12-31
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Auditoría completa de los `691` movimientos (`src/engine/battlePatterns.ts`, `src/engine/battleAi.ts`, `src/engine/battleEngine.ts`):**
+  - Centralizado `resolveEffectiveArchetype2D(move)` (expuesto en `ResolvedAttackPattern.effectiveArchetype2D`) como fuente única de verdad consumida por cooldowns, scoring, ejecución y clasificación de rol táctico.
+  - Corregido *Ascuas* (`ember`) y especiales mal clasificados en `CONE_BREATH_SLUGS`/`aoe_pulse` a **proyectil** claro; corregidos ataques físicos a distancia (*Lanzarrocas*, *Tumba Rocas*, *Roca Afilada*, *Antiaéreo*, *Picotazo Veneno*, *Esquirla Helada*, *Puntada Sombría*, *Lanzamugre*, *Balón Ígneo*, etc.) a `projectile`, ráfagas (*Hoja Afilada*, *Avalancha*, *Pedrada*, *Pin Misil*, *Semilladora*, *Día de Pago*, *Follaje*, *Al Ataque*…) a `fan_barrage`, lanzados de ida y vuelta (*Huesomerang*, *Psicocorte*, *Tajo Acuático*, *Anclaje*…) a `boomerang`, rayos reales (*Rayo Hielo*, *Psicorrayo*, *Rayo Aurora*, *Aerochorro*…) a `beam`, y golpes de contacto (*Ataque Ala*, *Picotazo*, *Hoja Aguda*, *Tijera X*, *Giro Bola*…) a `melee_dash`.
+- **Evasión real de hazards en el suelo (`src/engine/battleAi.ts`, `src/engine/battleEngine.ts`):**
+  - Implementado `computeHazardAvoidanceSteering()` con prioridad absoluta de salida inmediata al pisar/rozar un hazard hostil (activa al 100 % incluso en gimnasios iniciales como Brock), escape bordeando paredes sin rebotar hacia el hazard (`wallBuffer` reducido al escapar), resolución simultánea de `2` hazards solapados y rodeo tangencial preventivo (`detour`), manteniendo 100 % de determinismo.
+- **Elevación visual estilo *PokeRivalsRoyale* (`src/components/battleArenaVfx.ts`, `src/components/BattleArenaScene.tsx`):**
+  - Ampliado el presupuesto VFX (`420` partículas, `22` *afterimages*, estelas *ribbon* de `12` puntos, `0 shadowBlur`), añadidas ondas de choque concéntricas con rayos radiales (`drawShockwaves`) y destello breve de pantalla (`drawImpactFlash`) en críticos/impactos pesados.
+  - Telegrafiados progresivos en suelo (`beamTelegraph`, `pulseTelegraph`, `blink_strike`), *squash & stretch* + rebote de paso en sprites, destello radial limpio al recibir daño (sin cuadrado blanco) y barra de daño retardado (*chip bar* ámbar/dorada) sobre el sprite y en `FighterHudCard`.
+- **Asignación de Pokémon en Entrenamiento a Zonas de Cría con confirmación (`breedingZoneEngine.ts`, `gameStore.ts`, `ConfirmTeamToBreedingModal.tsx`, `AssignPcToZoneModal.tsx`, `BreedingZoneDetail.tsx`, `SpeciesDetailSheet.tsx`):**
+  - Habilitada la selección de Pokémon en `location === 'training'` desde todos los selectores de Zona de Cría con badge `🏋️ Entrenando` y aviso de confirmación previo (`detachFromTraining: true`) que libera limpiamente su plaza de Entrenamiento.
+- **Tests (`tests/engine/battleAuditAndHazards.test.ts`):** 6 nuevos tests cubriendo auditoría de los `691` movimientos, escape/borde/doble hazard/rodeo, determinismo bit-a-bit y `detachFromTraining` (**31 suites / 221 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 92 queda cerrado y fusionado en `main` en `v0.92.0` (`eslint` 0/0, `vitest` 31 suites / 221 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 93.0** (`pasos/paso_93.md` — *Habilidades y Climas en Combate 2D*).

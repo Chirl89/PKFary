@@ -36,6 +36,7 @@ interface AssignableGroupEntry {
   members: PokemonInstance[];
   freeCount: number;
   teamCount: number;
+  trainingCount: number;
   hasMale: boolean;
   hasFemale: boolean;
   missingDexCount: number;
@@ -64,7 +65,7 @@ export function AssignPcToZoneModal({
   const assignablePcGroups = useMemo<AssignableGroupEntry[]>(() => {
     const byGroup = new Map<number, PokemonInstance[]>();
     for (const mon of state.pokemon) {
-      if (mon.location !== 'pc') continue;
+      if (mon.location !== 'pc' && mon.location !== 'training') continue;
       const sp = getSpeciesById(mon.speciesId);
       if (!sp || sp.isDitto) continue;
       if (!isSpeciesCompatibleWithHabitatBreeding(mon.speciesId, habitatId)) continue;
@@ -77,13 +78,14 @@ export function AssignPcToZoneModal({
     const entries: AssignableGroupEntry[] = [];
     for (const [groupId, list] of byGroup.entries()) {
       const sorted = [...list].sort((a, b) => {
-        const aInTeam = isPokemonInBattleTeam(state, a.uid) ? 1 : 0;
-        const bInTeam = isPokemonInBattleTeam(state, b.uid) ? 1 : 0;
-        if (aInTeam !== bInTeam) return aInTeam - bInTeam;
+        const aPrio = a.location === 'training' ? 2 : isPokemonInBattleTeam(state, a.uid) ? 1 : 0;
+        const bPrio = b.location === 'training' ? 2 : isPokemonInBattleTeam(state, b.uid) ? 1 : 0;
+        if (aPrio !== bPrio) return aPrio - bPrio;
         return comparePokemonQualityDesc(a, b);
       });
       const teamCount = sorted.filter((m) => isPokemonInBattleTeam(state, m.uid)).length;
-      const freeCount = sorted.length - teamCount;
+      const trainingCount = sorted.filter((m) => m.location === 'training').length;
+      const freeCount = sorted.length - teamCount - trainingCount;
       const dexInfo = getFamilyMissingDexInfo(groupId, state.discoveredSpeciesIds, habitatId);
       entries.push({
         groupId,
@@ -91,6 +93,7 @@ export function AssignPcToZoneModal({
         members: sorted,
         freeCount,
         teamCount,
+        trainingCount,
         hasMale: sorted.some((m) => m.gender === 'M'),
         hasFemale: sorted.some((m) => m.gender === 'F'),
         missingDexCount: dexInfo.missingCount,
@@ -141,8 +144,12 @@ export function AssignPcToZoneModal({
     const chosenTeamUids = Array.from(chosenUids).filter((uid) =>
       isPokemonInBattleTeam(state, uid),
     );
+    const chosenTrainingUids = Array.from(chosenUids).filter(
+      (uid) => selectedEntry.members.find((m) => m.uid === uid)?.location === 'training',
+    );
+    const chosenConfirmUids = [...chosenTeamUids, ...chosenTrainingUids];
     const remaining = selectedEntry.members.filter(
-      (m) => !chosenUids.has(m.uid) && !isPokemonInBattleTeam(state, m.uid),
+      (m) => !chosenUids.has(m.uid) && !isPokemonInBattleTeam(state, m.uid) && m.location !== 'training',
     );
     const specialRemaining = remaining.filter((m) => m.isShiny || isPerfectPokemon(m));
     return {
@@ -151,6 +158,8 @@ export function AssignPcToZoneModal({
       effectiveMode,
       chosenCount: chosenUids.size,
       chosenTeamUids,
+      chosenTrainingUids,
+      chosenConfirmUids,
       remaining,
       specialRemaining,
     };
@@ -158,6 +167,7 @@ export function AssignPcToZoneModal({
 
   const executeAssign = (
     detachFromBattleTeam: boolean,
+    detachFromTraining: boolean,
     teamReplacementsByUid?: Record<string, string | null>,
   ) => {
     if (!selectedEntry || !selectedConfigPlan) return;
@@ -169,6 +179,7 @@ export function AssignPcToZoneModal({
       overflowAction: selectedConfigPlan.remaining.length > 0 ? overflowAction : 'leave_pc',
       habitatOverflowAllowSpecialUids: allowedSpecials,
       detachFromBattleTeam,
+      detachFromTraining,
       teamReplacementsByUid,
     });
     if (ok) {
@@ -179,12 +190,12 @@ export function AssignPcToZoneModal({
 
   const handleConfirmAssign = () => {
     if (!selectedEntry || !selectedConfigPlan) return;
-    if (selectedConfigPlan.chosenTeamUids.length > 0) {
+    if (selectedConfigPlan.chosenConfirmUids.length > 0) {
       setResolvedTeamReplacements({});
-      setPendingTeamQueue(selectedConfigPlan.chosenTeamUids);
+      setPendingTeamQueue(selectedConfigPlan.chosenConfirmUids);
       return;
     }
-    executeAssign(false);
+    executeAssign(false, false);
   };
 
   return (
@@ -503,6 +514,11 @@ export function AssignPcToZoneModal({
                               ⚔️ Equipo
                             </span>
                           )}
+                          {entry.trainingCount > 0 && (
+                            <span className="rounded border border-sky-400/55 bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-200">
+                              🏋️ Entrenando
+                            </span>
+                          )}
                           {hasMissing && (
                             <span className="rounded border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
                               {entry.hasHabitatSpecificMissing
@@ -512,9 +528,13 @@ export function AssignPcToZoneModal({
                           )}
                         </div>
                         <div className="text-[10px] text-slate-400">
-                          {entry.freeCount > 0
-                            ? `${entry.freeCount} en PC${entry.teamCount > 0 ? ` · ${entry.teamCount} en Equipo` : ''}`
-                            : `${entry.teamCount} en Equipo`}
+                          {[
+                            entry.freeCount > 0 ? `${entry.freeCount} en PC` : null,
+                            entry.teamCount > 0 ? `${entry.teamCount} en Equipo` : null,
+                            entry.trainingCount > 0 ? `${entry.trainingCount} entrenando` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                           {entry.hasMale && entry.hasFemale ? ' · ♂+♀ listo' : ''}
                           {evoPreview
                             ? ` · Evoluciona aquí → ${evoPreview.isDiscovered ? evoPreview.targetName : '?'}`
@@ -550,7 +570,11 @@ export function AssignPcToZoneModal({
           } else {
             setPendingTeamQueue([]);
             setResolvedTeamReplacements({});
-            executeAssign(true, nextReplacements);
+            executeAssign(
+              (selectedConfigPlan?.chosenTeamUids.length ?? 0) > 0,
+              (selectedConfigPlan?.chosenTrainingUids.length ?? 0) > 0,
+              nextReplacements,
+            );
           }
         }}
         onCancel={() => {

@@ -72,14 +72,31 @@ export interface VfxAfterimage {
   life: number;
 }
 
+export interface VfxShockwave {
+  x: number;
+  y: number;
+  maxRadius: number;
+  color: string;
+  coreColor: string;
+  lineWidth: number;
+  age: number;
+  life: number;
+  withRays?: boolean;
+}
+
 export interface ArenaVfxRuntime {
   particles: VfxParticle[];
   afterimages: VfxAfterimage[];
+  shockwaves: VfxShockwave[];
   projectileTrails: Map<number, Array<{ x: number; y: number }>>;
+  hpChipMap: Map<string, number>;
   seenEffectIds: Set<number>;
   shakeTimer: number;
   shakeDuration: number;
   shakeIntensity: number;
+  impactFlashTimer: number;
+  impactFlashDuration: number;
+  impactFlashColor: string;
   /** Frames de hitstop puramente visual (solo 1×/2×, nunca altera el motor determinista). */
   hitstopFrames: number;
   emitTimer: number;
@@ -91,11 +108,16 @@ export function createArenaVfxRuntime(): ArenaVfxRuntime {
   return {
     particles: [],
     afterimages: [],
+    shockwaves: [],
     projectileTrails: new Map(),
+    hpChipMap: new Map(),
     seenEffectIds: new Set<number>(),
     shakeTimer: 0,
     shakeDuration: 0.16,
     shakeIntensity: 0,
+    impactFlashTimer: 0,
+    impactFlashDuration: 0.14,
+    impactFlashColor: '#ffffff',
     hitstopFrames: 0,
     emitTimer: 0,
     afterimageTimer: 0,
@@ -103,9 +125,27 @@ export function createArenaVfxRuntime(): ArenaVfxRuntime {
   };
 }
 
-const MAX_PARTICLES = 220;
-const MAX_AFTERIMAGES = 14;
-const MAX_TRAIL_POINTS = 7;
+const MAX_PARTICLES = 420;
+const MAX_AFTERIMAGES = 22;
+const MAX_TRAIL_POINTS = 12;
+const MAX_SHOCKWAVES = 28;
+
+function pushShockwave(vfx: ArenaVfxRuntime, sw: VfxShockwave): void {
+  if (vfx.shockwaves.length >= MAX_SHOCKWAVES) {
+    vfx.shockwaves.shift();
+  }
+  vfx.shockwaves.push(sw);
+}
+
+function triggerImpactFlash(
+  vfx: ArenaVfxRuntime,
+  color: string,
+  duration = 0.14,
+): void {
+  vfx.impactFlashColor = color;
+  vfx.impactFlashDuration = duration;
+  vfx.impactFlashTimer = duration;
+}
 
 function pushParticle(vfx: ArenaVfxRuntime, p: VfxParticle): void {
   if (vfx.particles.length >= MAX_PARTICLES) {
@@ -184,6 +224,33 @@ export function updateArenaVfx(
   if (vfx.shakeTimer > 0) {
     vfx.shakeTimer = Math.max(0, vfx.shakeTimer - dt);
   }
+  if (vfx.impactFlashTimer > 0) {
+    vfx.impactFlashTimer = Math.max(0, vfx.impactFlashTimer - dt);
+  }
+
+  // Actualizar barras de daño retardado (chip bar) sobre los sprites activos
+  for (const active of [
+    sim.playerTeam[sim.playerActive.memberIndex],
+    sim.enemyTeam[sim.enemyActive.memberIndex],
+  ]) {
+    if (!active) continue;
+    const ratio = Math.max(0, Math.min(1, active.currentHp / Math.max(1, active.maxHp)));
+    const prev = vfx.hpChipMap.get(active.uid);
+    if (prev === undefined || prev < ratio) {
+      vfx.hpChipMap.set(active.uid, ratio);
+    } else if (prev > ratio) {
+      vfx.hpChipMap.set(active.uid, Math.max(ratio, prev - dt * 0.55));
+    }
+  }
+
+  // Avanzar ondas de choque visuales
+  for (let i = vfx.shockwaves.length - 1; i >= 0; i -= 1) {
+    const sw = vfx.shockwaves[i];
+    sw.age += dt;
+    if (sw.age >= sw.life) {
+      vfx.shockwaves.splice(i, 1);
+    }
+  }
 
   // 0) Actualizar estelas (ribbons) de proyectiles vivos
   const activeProjIds = new Set<number>();
@@ -224,32 +291,70 @@ export function updateArenaVfx(
     if (fx.kind === 'hit') {
       const crit = fx.impactWeight === 'critical';
       const heavy = crit || fx.impactWeight === 'heavy' || fx.radius >= 28;
+      const pal = TYPE_VFX_PALETTES[fx.type] ?? TYPE_VFX_PALETTES.Normal;
       spawnBurst(
         vfx,
         from.x,
         from.y,
         fx.type,
-        crit ? 26 : heavy ? 18 : 10,
-        65,
-        crit ? 220 : heavy ? 175 : 120,
+        crit ? 36 : heavy ? 24 : 13,
+        70,
+        crit ? 255 : heavy ? 195 : 135,
         0.2,
-        0.46,
+        0.5,
       );
-      triggerScreenShake(vfx, crit ? 7.5 : heavy ? 5.2 : 2.2, crit ? 0.22 : heavy ? 0.17 : 0.11);
+      pushShockwave(vfx, {
+        x: from.x,
+        y: from.y,
+        maxRadius: crit ? 54 : heavy ? 40 : 24,
+        color: pal.main,
+        coreColor: pal.core,
+        lineWidth: crit ? 4.5 : heavy ? 3.2 : 2.2,
+        age: 0,
+        life: crit ? 0.34 : heavy ? 0.26 : 0.19,
+        withRays: crit || heavy,
+      });
+      triggerScreenShake(vfx, crit ? 8.2 : heavy ? 5.6 : 2.4, crit ? 0.23 : heavy ? 0.18 : 0.11);
       if (crit) {
         vfx.hitstopFrames = Math.max(vfx.hitstopFrames, 4);
+        triggerImpactFlash(vfx, '#fef08a', 0.14);
       } else if (heavy) {
         vfx.hitstopFrames = Math.max(vfx.hitstopFrames, 2);
+        triggerImpactFlash(vfx, pal.mid, 0.09);
       }
     } else if (fx.kind === 'shockwave') {
-      spawnBurst(vfx, from.x, from.y, fx.type, 12, 95, 175, 0.18, 0.34);
+      const pal = TYPE_VFX_PALETTES[fx.type] ?? TYPE_VFX_PALETTES.Normal;
+      spawnBurst(vfx, from.x, from.y, fx.type, 16, 100, 195, 0.18, 0.36);
+      pushShockwave(vfx, {
+        x: from.x,
+        y: from.y,
+        maxRadius: Math.max(36, fx.radius * 0.95),
+        color: pal.main,
+        coreColor: pal.core,
+        lineWidth: 3.5,
+        age: 0,
+        life: 0.28,
+        withRays: true,
+      });
     } else if (fx.kind === 'blink_vanish' || fx.kind === 'blink_appear') {
-      spawnBurst(vfx, from.x, from.y, fx.type, 14, 55, 145, 0.18, 0.34);
+      const pal = TYPE_VFX_PALETTES[fx.type] ?? TYPE_VFX_PALETTES.Normal;
+      spawnBurst(vfx, from.x, from.y, fx.type, 18, 60, 165, 0.18, 0.36);
+      pushShockwave(vfx, {
+        x: from.x,
+        y: from.y,
+        maxRadius: fx.kind === 'blink_appear' ? 42 : 28,
+        color: pal.mid,
+        coreColor: pal.core,
+        lineWidth: fx.kind === 'blink_appear' ? 3.6 : 2.2,
+        age: 0,
+        life: 0.24,
+        withRays: fx.kind === 'blink_appear',
+      });
       if (fx.kind === 'blink_appear') {
-        triggerScreenShake(vfx, 3.6, 0.13);
+        triggerScreenShake(vfx, 4.2, 0.14);
       }
     } else if (fx.kind === 'evade_dash') {
-      spawnBurst(vfx, from.x, from.y, 'Volador', 9, 45, 115, 0.14, 0.26);
+      spawnBurst(vfx, from.x, from.y, 'Volador', 12, 50, 130, 0.14, 0.28);
     } else if (fx.kind === 'beam') {
       spawnBurst(vfx, from.x, from.y, fx.type, 12, 50, 130, 0.18, 0.36);
       const pal = TYPE_VFX_PALETTES[fx.type] ?? TYPE_VFX_PALETTES.Normal;
@@ -1539,6 +1644,69 @@ export function drawConeBreath(
   ctx.restore();
 }
 
+export function drawShockwaves(
+  ctx: CanvasRenderingContext2D,
+  vfx: ArenaVfxRuntime,
+): void {
+  if (vfx.shockwaves.length === 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const sw of vfx.shockwaves) {
+    const t = Math.min(1, sw.age / Math.max(0.01, sw.life));
+    const easeOut = 1 - (1 - t) * (1 - t);
+    const r = 6 + sw.maxRadius * easeOut;
+    const alpha = Math.max(0, 1 - t);
+
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.strokeStyle = sw.color;
+    ctx.lineWidth = Math.max(1, sw.lineWidth * (1 - t * 0.55));
+    ctx.beginPath();
+    ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.strokeStyle = sw.coreColor;
+    ctx.lineWidth = Math.max(1, sw.lineWidth * 0.45 * (1 - t * 0.5));
+    ctx.beginPath();
+    ctx.arc(sw.x, sw.y, r * 0.86, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (sw.withRays && t < 0.72) {
+      const rayAlpha = (1 - t / 0.72) * 0.85;
+      ctx.globalAlpha = rayAlpha;
+      ctx.strokeStyle = sw.coreColor;
+      ctx.lineWidth = 2;
+      const rayCount = 8;
+      for (let i = 0; i < rayCount; i += 1) {
+        const ang = (Math.PI * 2 * i) / rayCount + 0.3;
+        const innerR = r * 0.55;
+        const outerR = r * 1.18;
+        ctx.beginPath();
+        ctx.moveTo(sw.x + Math.cos(ang) * innerR, sw.y + Math.sin(ang) * innerR);
+        ctx.lineTo(sw.x + Math.cos(ang) * outerR, sw.y + Math.sin(ang) * outerR);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+export function drawImpactFlash(
+  ctx: CanvasRenderingContext2D,
+  vfx: ArenaVfxRuntime,
+  width: number,
+  height: number,
+): void {
+  if (vfx.impactFlashTimer <= 0) return;
+  const frac = Math.min(1, vfx.impactFlashTimer / Math.max(0.01, vfx.impactFlashDuration));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = frac * 0.2;
+  ctx.fillStyle = vfx.impactFlashColor;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
 export function drawBlinkIndicator(
   ctx: CanvasRenderingContext2D,
   blink: BattleBlinkState,
@@ -1549,7 +1717,26 @@ export function drawBlinkIndicator(
   const curAlong = blink.originAlong + (blink.targetAlong - blink.originAlong) * frac;
   const curAcross = blink.originAcross + (blink.targetAcross - blink.originAcross) * frac;
   const pos = project(curAlong, curAcross);
+  const targetPos = project(blink.targetAlong, blink.targetAcross);
   const pal = TYPE_VFX_PALETTES[blink.move.type] ?? TYPE_VFX_PALETTES.Normal;
+
+  // Telegrafiado estilo PokeRivalsRoyale en el punto de aterrizaje / reaparición
+  ctx.save();
+  const teleRadius = 26;
+  ctx.globalAlpha = 0.22 + frac * 0.28;
+  ctx.fillStyle = pal.main;
+  ctx.beginPath();
+  ctx.arc(targetPos.x, targetPos.y, teleRadius * frac, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.65;
+  ctx.strokeStyle = pal.mid;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.arc(targetPos.x, targetPos.y, teleRadius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
 
   ctx.save();
   if (blink.style === 'dig') {

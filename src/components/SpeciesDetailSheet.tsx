@@ -868,7 +868,10 @@ export function SpeciesDetailSheet({
                                         disabled={!zone.canAssignAsBreeder}
                                         title={zone.breederDisabledReason ?? undefined}
                                         onClick={() => {
-                                          if (isPokemonInBattleTeam(state, actionMon.uid)) {
+                                          if (
+                                            isPokemonInBattleTeam(state, actionMon.uid) ||
+                                            actionMon.location === 'training'
+                                          ) {
                                             setPendingTeamToBreeding({
                                               pokemonUid: actionMon.uid,
                                               habitatId: target.habitatId,
@@ -899,7 +902,10 @@ export function SpeciesDetailSheet({
                                           type="button"
                                           disabled={!zone.canAssignAsQueue}
                                           onClick={() => {
-                                            if (isPokemonInBattleTeam(state, actionMon.uid)) {
+                                            if (
+                                              isPokemonInBattleTeam(state, actionMon.uid) ||
+                                              actionMon.location === 'training'
+                                            ) {
                                               setPendingTeamToBreeding({
                                                 pokemonUid: actionMon.uid,
                                                 habitatId: target.habitatId,
@@ -1099,13 +1105,16 @@ export function SpeciesDetailSheet({
         onCancel={() => setPendingTeamToBreeding(null)}
         onConfirm={(teamReplacementUid) => {
           if (!pendingTeamToBreeding) return;
+          const targetMon = state.pokemon.find((p) => p.uid === pendingTeamToBreeding.pokemonUid);
+          const isTraining = targetMon?.location === 'training';
           const ok = store.assignPokemonToBreedingZone(
             pendingTeamToBreeding.habitatId,
             pendingTeamToBreeding.zoneId,
             pendingTeamToBreeding.pokemonUid,
             pendingTeamToBreeding.role,
             {
-              detachFromBattleTeam: true,
+              detachFromBattleTeam: !isTraining,
+              detachFromTraining: isTraining,
               teamReplacementUid,
             },
           );

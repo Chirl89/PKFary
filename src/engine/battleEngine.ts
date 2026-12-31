@@ -16,12 +16,14 @@ import {
 } from '../types';
 import {
   classifyFighterRole,
+  computeHazardAvoidanceSteering,
   computeLeadAimTarget,
   type BattleTacticalRole,
 } from './battleAi';
 import {
   buildBasicStrikeMove,
   resolveBattleAttackPattern,
+  resolveEffectiveArchetype2D,
   type BlinkSubStyle,
 } from './battlePatterns';
 import type { Rng } from './rng';
@@ -792,7 +794,7 @@ function getPerMoveCooldownSeconds(member: BattleTeamMember, move: MoveDefinitio
   const speedFactor = clamp(1.18 - (effSpe - 65) * 0.0022, 0.82, 1.22);
 
   let base = 2.6;
-  switch (move.archetype2D) {
+  switch (resolveEffectiveArchetype2D(move)) {
     case 'melee_dash':
       base = 2.1;
       break;
@@ -1196,6 +1198,7 @@ function scoreCandidateMove(
       ? getEffectiveStat(defender, 'def')
       : getEffectiveStat(defender, 'spd');
   const acc = (move.accuracy ?? 100) / 100;
+  const effArch = resolvedPattern.effectiveArchetype2D;
 
   // Preferencia táctica por alcance según el patrón real 2D
   let rangeFit = 1;
@@ -1205,13 +1208,13 @@ function scoreCandidateMove(
     rangeFit = distance <= 265 && distance >= 65 ? 1.2 : 0.85;
   } else if (resolvedPattern.pattern === 'ground_hazard') {
     rangeFit = activeOwnHazards < MAX_GROUND_HAZARDS_PER_SIDE ? 1.12 : 0.55;
-  } else if (move.archetype2D === 'melee_dash') {
+  } else if (effArch === 'melee_dash') {
     rangeFit = distance <= 185 ? 1.15 : 0.72;
-  } else if (move.archetype2D === 'aoe_pulse') {
+  } else if (effArch === 'aoe_pulse') {
     rangeFit = distance <= 125 ? 1.18 : 0.45;
-  } else if (move.archetype2D === 'projectile') {
+  } else if (effArch === 'projectile') {
     rangeFit = distance > 300 ? 0.75 : distance >= 95 ? 1.08 : 0.94;
-  } else if (move.archetype2D === 'beam') {
+  } else if (effArch === 'beam') {
     rangeFit = distance >= 100 ? 1.1 : 0.95;
   }
 
@@ -1244,8 +1247,8 @@ function selectReadyMoveForFighter(
     if (resolvedPattern.pattern === 'blink_strike' && distance > 275) continue;
     if (resolvedPattern.pattern === 'standard') {
       // Para melee_dash o aoe_pulse demasiado lejos, esperar acercarse a rango real de contacto
-      if (move.archetype2D === 'aoe_pulse' && distance > 145) continue;
-      if (move.archetype2D === 'melee_dash' && distance > 148) continue;
+      if (resolvedPattern.effectiveArchetype2D === 'aoe_pulse' && distance > 145) continue;
+      if (resolvedPattern.effectiveArchetype2D === 'melee_dash' && distance > 148) continue;
     }
 
     const jitter = 0.92 + rng.next() * 0.16;
@@ -1996,7 +1999,7 @@ function launchMove(
 
   const aiDifficulty = getSideAiDifficulty(state, side);
   const resolvedPattern = resolveBattleAttackPattern(move);
-  const archetype: MoveArchetype2D = move.archetype2D;
+  const archetype: MoveArchetype2D = resolvedPattern.effectiveArchetype2D;
 
   // 0) Zonas persistentes / hazards en el suelo (incluye Trampa Rocas, Púas, Giro Fuego, Torbellino...)
   if (resolvedPattern.pattern === 'ground_hazard') {
@@ -2846,6 +2849,7 @@ function updateFighterMovementAndActions(
     return;
   }
 
+  let isEscapingHazard = false;
   if (fighter.evadeTimer > 0) {
     fighter.evadeTimer = Math.max(0, fighter.evadeTimer - dt);
     desiredAlong = fighter.evadeAlong;
@@ -2874,20 +2878,32 @@ function updateFighterMovementAndActions(
       desiredAlong += -ny * fighter.strafeDir * roleProfile.strafeWeight;
       desiredAcross += nx * fighter.strafeDir * roleProfile.strafeWeight;
 
-      // Salir suavemente de hazards enemigos en el suelo si estamos pisando uno
-      for (const hz of state.groundHazards) {
-        if (hz.side === side) continue;
-        const hdx = fighter.along - hz.along;
-        const hdy = fighter.across - hz.across;
-        const hdist = Math.hypot(hdx, hdy);
-        if (hdist < hz.radius + 14) {
-          const pushScale = 0.6 + aiDifficulty * 0.6;
-          if (hdist > 1) {
-            desiredAlong += (hdx / hdist) * pushScale;
-            desiredAcross += (hdy / hdist) * pushScale;
-          } else {
-            desiredAlong += fighter.strafeDir * pushScale;
-          }
+      // Evasión real de hazards hostiles en el suelo:
+      // 1) Prioridad absoluta de salida inmediata si está pisando/rozando uno (incluso en Brock)
+      // 2) Rodeo tangencial preventivo si su ruta normal cruza un hazard
+      const enemyHazards = state.groundHazards.filter((hz) => hz.side !== side);
+      if (enemyHazards.length > 0) {
+        const hzSteer = computeHazardAvoidanceSteering({
+          fighterAlong: fighter.along,
+          fighterAcross: fighter.across,
+          fighterRadius: fighter.radius,
+          desiredAlong,
+          desiredAcross,
+          strafeDir: fighter.strafeDir,
+          hazards: enemyHazards,
+          minAlong: ARENA_MARGIN_ALONG,
+          maxAlong: BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG,
+          minAcross: ARENA_MARGIN_ACROSS,
+          maxAcross: BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS,
+          aiDifficulty,
+        });
+        if (hzSteer.mode === 'escape') {
+          desiredAlong = hzSteer.along;
+          desiredAcross = hzSteer.across;
+          isEscapingHazard = true;
+        } else if (hzSteer.mode === 'detour') {
+          desiredAlong = hzSteer.along;
+          desiredAcross = hzSteer.across;
         }
       }
 
@@ -2923,37 +2939,41 @@ function updateFighterMovementAndActions(
   }
 
   // Anti-atasco geométrico contra márgenes usando `strafeDir` estable (nunca oscila en el eje central)
-  const wallBuffer = 42;
+  // Si está escapando de un hazard pegado a la pared, permitir que bordee el margen sin empujarlo de vuelta
+  const wallBuffer = isEscapingHazard ? 14 : 42;
 
   if (fighter.along <= ARENA_MARGIN_ALONG + wallBuffer && desiredAlong < 0) {
-    desiredAlong = 0.35;
+    desiredAlong = isEscapingHazard ? 0.1 : 0.35;
     desiredAcross += fighter.strafeDir * 0.85;
   } else if (
     fighter.along >= BATTLE_ARENA_ALONG - ARENA_MARGIN_ALONG - wallBuffer &&
     desiredAlong > 0
   ) {
-    desiredAlong = -0.35;
+    desiredAlong = isEscapingHazard ? -0.1 : -0.35;
     desiredAcross += fighter.strafeDir * 0.85;
   }
 
   if (fighter.across <= ARENA_MARGIN_ACROSS + wallBuffer && desiredAcross < 0) {
-    desiredAcross = 0.35;
+    desiredAcross = isEscapingHazard ? 0.1 : 0.35;
     desiredAlong += fighter.strafeDir * 0.85;
   } else if (
     fighter.across >= BATTLE_ARENA_ACROSS - ARENA_MARGIN_ACROSS - wallBuffer &&
     desiredAcross > 0
   ) {
-    desiredAcross = -0.35;
+    desiredAcross = isEscapingHazard ? -0.1 : -0.35;
     desiredAlong += fighter.strafeDir * 0.85;
   }
 
   const mag = Math.hypot(desiredAlong, desiredAcross);
   const hazardSlow = getHazardSlowFactorAt(state, side, fighter.along, fighter.across);
-  const moveSpeed = getMoveSpeedPxPerSec(mon) * (isEvading ? 1.65 : 1) * hazardSlow;
+  const moveSpeed =
+    getMoveSpeedPxPerSec(mon) *
+    (isEvading ? 1.65 : isEscapingHazard ? 1.24 : 1) *
+    hazardSlow;
   const targetVx = mag > 0.05 ? (desiredAlong / mag) * moveSpeed : 0;
   const targetVy = mag > 0.05 ? (desiredAcross / mag) * moveSpeed : 0;
   // Suavizado de velocidad (steering) para eliminar cualquier vibración de cambio brusco de dirección
-  const steerBlend = Math.min(1, dt * (isEvading ? 16 : 9));
+  const steerBlend = Math.min(1, dt * (isEvading || isEscapingHazard ? 16 : 9));
   fighter.vx += (targetVx - fighter.vx) * steerBlend;
   fighter.vy += (targetVy - fighter.vy) * steerBlend;
 
@@ -2987,10 +3007,11 @@ function updateFighterMovementAndActions(
     if (picked) {
       const statusRole =
         picked.move.category === 'status' ? resolveEffectiveStatusSpec(picked.move).role : null;
-      const pickedPattern = resolveBattleAttackPattern(picked.move).pattern;
+      const pickedResolved = resolveBattleAttackPattern(picked.move);
+      const pickedPattern = pickedResolved.pattern;
       const immobilizesSelf =
-        picked.move.archetype2D === 'beam' ||
-        picked.move.archetype2D === 'aoe_pulse' ||
+        pickedResolved.effectiveArchetype2D === 'beam' ||
+        pickedResolved.effectiveArchetype2D === 'aoe_pulse' ||
         pickedPattern === 'cone_breath' ||
         statusRole === 'buff_self' ||
         statusRole === 'heal';
