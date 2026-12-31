@@ -3,7 +3,6 @@ import { getAbilityDescription } from '../data/abilities';
 import { getMoveById } from '../data/battleCatalog';
 import { HABITAT_MAP } from '../data/habitats';
 import {
-  formatNatureWithEffect,
   NATURE_MODIFIERS,
   type NatureStatCode,
 } from '../data/natures';
@@ -16,7 +15,9 @@ import {
   getActiveTutorialStep,
   getBattleTeamPokemon,
   getBreederReplacementInfo,
+  getEffectiveBattleNature,
   getEffectivePokemonMoves,
+  getOwnedConsumableCount,
   getPokemonBattleCurrentHp,
   getPokemonBattleMaxHp,
   getPokemonBattleRecoverySecondsRemaining,
@@ -33,6 +34,8 @@ import type { GameStore } from '../store/gameStore';
 import { BATTLE_FLAT_LEVEL, type Evs, type Ivs, type MoveArchetype2D, type PokemonInstance, type SaveState } from '../types';
 import { formatDuration, formatSpeciesNumber } from '../utils/formatters';
 import { ConfirmBreederToTeamModal } from './ConfirmBreederToTeamModal';
+import { NatureInfoBadge } from './NatureInfoBadge';
+import { NatureMintModal } from './NatureMintModal';
 import { BattleSwordsIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonSprite } from './PokemonSprite';
 import { TypeBadge } from './TypeBadge';
@@ -118,12 +121,14 @@ export function PokemonDetailModal({
   const [draftMoves, setDraftMoves] = useState<number[]>([]);
   const [confirmEvReset, setConfirmEvReset] = useState<'all' | keyof Evs | null>(null);
   const [confirmBreederToTeam, setConfirmBreederToTeam] = useState(false);
+  const [mintModalOpen, setMintModalOpen] = useState(false);
 
   useEffect(() => {
     setStatsMode('actual');
     setEditingMoves(false);
     setConfirmEvReset(null);
     setConfirmBreederToTeam(false);
+    setMintModalOpen(false);
   }, [pokemonUid]);
 
   useEffect(() => {
@@ -165,7 +170,9 @@ export function PokemonDetailModal({
   const evTotal = evs.hp + evs.atk + evs.def + evs.spa + evs.spd + evs.spe;
   const ivTotal =
     mon.ivs.hp + mon.ivs.atk + mon.ivs.def + mon.ivs.spa + mon.ivs.spd + mon.ivs.spe;
-  const natureMod = NATURE_MODIFIERS[mon.nature];
+  const effectiveNature = getEffectiveBattleNature(mon);
+  const natureMod = NATURE_MODIFIERS[effectiveNature];
+  const mintStock = getOwnedConsumableCount(state, 'menta_naturaleza');
   const abilityDesc = getAbilityDescription(mon.ability);
   const effectiveMoveIds = getEffectivePokemonMoves(mon);
   const selectableMoves = editingMoves ? getSelectableMoveIdsForPokemon(mon) : null;
@@ -298,12 +305,33 @@ export function PokemonDetailModal({
           {/* Naturaleza y Habilidad */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-2.5">
-              <div className="text-[10px] font-bold tracking-wide text-slate-400 uppercase">
-                Naturaleza
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[10px] font-bold tracking-wide text-slate-400 uppercase">
+                  Naturaleza
+                </div>
+                {!isInHabitat && mintStock > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setMintModalOpen(true)}
+                    className="rounded-md border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/25"
+                  >
+                    🌿 Menta (×{mintStock})
+                  </button>
+                )}
               </div>
               <div className="mt-0.5 text-xs font-bold text-white">
-                {formatNatureWithEffect(mon.nature)}
+                <NatureInfoBadge
+                  nature={mon.nature}
+                  mintNature={mon.mintNature}
+                  showShortInline
+                  className="text-white"
+                />
               </div>
+              {mon.mintNature && mon.mintNature !== mon.nature && (
+                <div className="mt-0.5 text-[10px] text-amber-300/85">
+                  Original (cría): {mon.nature}
+                </div>
+              )}
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-2.5">
               <div className="text-[10px] font-bold tracking-wide text-slate-400 uppercase">
@@ -794,6 +822,13 @@ export function PokemonDetailModal({
             onAddedToTeam(teamMembers.length + 1);
           }
         }}
+      />
+      <NatureMintModal
+        open={mintModalOpen}
+        state={state}
+        store={store}
+        preselectedPokemonUid={mon.uid}
+        onClose={() => setMintModalOpen(false)}
       />
     </div>
   );

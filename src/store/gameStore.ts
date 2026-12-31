@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getHabitatDisplayName } from '../data/habitats';
-import { getBreedingItemById } from '../data/items';
+import { getBreedingItemById, getShopItemById } from '../data/items';
 import type { RegionId } from '../data/regions';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
@@ -8,6 +8,7 @@ import {
   addBreederToBattleTeam,
   advanceExpeditionEncounter,
   applyFreeEvolutionItemToPokemon,
+  applyNatureMint,
   assignFamilyToBreedingZone,
   assignGroupToBreedingZone,
   assignPokemonToBreeding,
@@ -27,6 +28,7 @@ import {
   detachBattleTeamFromBreedingZones,
   ensureLeagueProgressMigrated,
   executeBulkSendPcToHabitats,
+  getOwnedItemCount,
   grantTutorialDitto,
   isPerfectPokemon,
   KANTO_STARTER_CHOICES,
@@ -1126,15 +1128,26 @@ export class GameStore {
     );
   };
 
-  buyShopItem = (itemId: BreedingZoneItemId): boolean => {
-    const item = getBreedingItemById(itemId);
+  buyShopItem = (itemId: import('../types').ShopItemId): boolean => {
+    const item = getShopItemById(itemId);
     const result = buyShopItem(this.snapshot.state, itemId);
-    const totalOwned = result.ok ? (result.state.ownedZoneItems?.[itemId] ?? 1) : 0;
+    const totalOwned = result.ok ? getOwnedItemCount(result.state, itemId) : 0;
     return this.applyEngineResult(
       result,
       item
         ? `${item.icon} ${item.name} comprado (Total: ${totalOwned}).`
         : '¡Objeto comprado!',
+    );
+  };
+
+  applyNatureMint = (
+    pokemonUid: string,
+    targetNature: import('../types').NatureId,
+  ): boolean => {
+    const result = applyNatureMint(this.snapshot.state, pokemonUid, targetNature);
+    return this.applyEngineResult(
+      result,
+      `🌿 Menta aplicada: ahora combate con naturaleza ${targetNature}.`,
     );
   };
 

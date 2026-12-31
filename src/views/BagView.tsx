@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import {
-  BREEDING_SHOP_ITEMS,
+  ALL_SHOP_ITEMS,
   getBreedingItemById,
-  type BreedingShopItem,
+  type ShopCatalogItem,
   type ShopItemCategory,
 } from '../data/items';
 import { getSpeciesById } from '../data/speciesCatalog';
@@ -24,6 +24,7 @@ import type {
   SaveState,
 } from '../types';
 import { ItemIcon } from '../components/ItemIcon';
+import { NatureMintModal } from '../components/NatureMintModal';
 import { BackpackIcon, PokeMartIcon, SparkleIcon } from '../components/PixelIcons';
 import { PokemonSprite } from '../components/PokemonSprite';
 import { TypeIcon } from '../components/TypeIcon';
@@ -45,7 +46,7 @@ export function BagView({
 
   const ownedEvolutionItems = useMemo(
     () =>
-      BREEDING_SHOP_ITEMS.filter(
+      ALL_SHOP_ITEMS.filter(
         (item) => item.category === 'evolution' && getOwnedItemCount(state, item.id) > 0,
       ),
     [state],
@@ -53,7 +54,7 @@ export function BagView({
 
   const ownedSpecialItems = useMemo(
     () =>
-      BREEDING_SHOP_ITEMS.filter(
+      ALL_SHOP_ITEMS.filter(
         (item) => item.category === 'special' && getOwnedItemCount(state, item.id) > 0,
       ),
     [state],
@@ -64,18 +65,30 @@ export function BagView({
   );
   const [modalItemId, setModalItemId] = useState<BreedingZoneItemId | null>(null);
   const [applyItemId, setApplyItemId] = useState<EvolutionShopItemId | null>(null);
+  const [mintModalOpen, setMintModalOpen] = useState(false);
+  const [evolutionBanner, setEvolutionBanner] = useState<{
+    fromName: string;
+    fromSlug: string;
+    toName: string;
+    toSlug: string;
+    isShiny: boolean;
+  } | null>(null);
 
   useEffect(() => {
-    if (!modalItemId && !applyItemId) return;
+    if (!modalItemId && !applyItemId && !evolutionBanner) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setModalItemId(null);
-        setApplyItemId(null);
+        if (evolutionBanner) {
+          setEvolutionBanner(null);
+        } else {
+          setModalItemId(null);
+          setApplyItemId(null);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [applyItemId, modalItemId]);
+  }, [applyItemId, evolutionBanner, modalItemId]);
 
   const activeItems = category === 'evolution' ? ownedEvolutionItems : ownedSpecialItems;
 
@@ -91,9 +104,10 @@ export function BagView({
   );
   const teamUidSet = useMemo(() => new Set(getBattleTeamUids(state)), [state]);
 
-  const renderBagCard = (item: BreedingShopItem) => {
+  const renderBagCard = (item: ShopCatalogItem) => {
     const owned = getOwnedItemCount(state, item.id);
-    const locations = getItemEquippedLocations(state, item.id);
+    const isConsumable = Boolean(item.consumable);
+    const locations = item.consumable ? [] : getItemEquippedLocations(state, item.id);
     const equipped = locations.length;
     const available = Math.max(0, owned - equipped);
 
@@ -130,10 +144,22 @@ export function BagView({
 
         <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-800/80 pt-2">
           <span className="text-[10px] text-slate-400">
-            {available} libre{available === 1 ? '' : 's'}
+            {isConsumable
+              ? 'Consumible'
+              : `${available} libre${available === 1 ? '' : 's'}`}
           </span>
 
           <div className="flex items-center gap-1">
+            {isConsumable && owned > 0 && item.id === 'menta_naturaleza' && (
+              <button
+                type="button"
+                onClick={() => setMintModalOpen(true)}
+                className="flex min-h-8 items-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2 text-[11px] font-bold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25"
+              >
+                <span>Aplicar</span>
+                <span aria-hidden="true">›</span>
+              </button>
+            )}
             {item.category === 'evolution' && available > 0 && (
               <button
                 type="button"
@@ -144,16 +170,17 @@ export function BagView({
                 <span aria-hidden="true">›</span>
               </button>
             )}
-            {equipped > 0 ? (
+            {!isConsumable && equipped > 0 ? (
               <button
                 type="button"
-                onClick={() => setModalItemId(item.id)}
+                onClick={() => setModalItemId(item.id as BreedingZoneItemId)}
                 className="flex min-h-8 items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2 text-[11px] font-bold text-amber-200 transition hover:border-amber-300 hover:bg-amber-500/25"
               >
                 <span>En uso ({equipped})</span>
                 <span aria-hidden="true">›</span>
               </button>
             ) : (
+              !isConsumable &&
               item.category !== 'evolution' && (
                 <span className="text-[10px] font-semibold text-slate-500">Sin equipar</span>
               )
@@ -431,11 +458,21 @@ export function BagView({
                             key={opt.targetSpeciesId}
                             type="button"
                             onClick={() => {
-                              store.applyFreeEvolutionItem(
+                              const toSp = getSpeciesById(opt.targetSpeciesId);
+                              const evolvedOk = store.applyFreeEvolutionItem(
                                 applyItemId,
                                 pokemon.uid,
                                 opt.targetSpeciesId,
                               );
+                              if (evolvedOk && toSp) {
+                                setEvolutionBanner({
+                                  fromName: sp.name,
+                                  fromSlug: sp.slug,
+                                  toName: toSp.name,
+                                  toSlug: toSp.slug,
+                                  isShiny: pokemon.isShiny,
+                                });
+                              }
                             }}
                             className="hgss-btn hgss-btn-safari min-h-8 flex-1 px-2.5 text-[11px] font-extrabold"
                           >
@@ -451,6 +488,77 @@ export function BagView({
           </div>
         </div>
       )}
+
+      {/* Modal visual de evolución tras aplicar una piedra/objeto evolutivo libre */}
+      {evolutionBanner && (
+        <div
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-[#0a0f18]/85 p-3 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          data-focus-scope="modal"
+          aria-label="Evolución completada"
+          onClick={() => setEvolutionBanner(null)}
+        >
+          <div
+            className="hgss-window w-full max-w-sm space-y-4 p-4 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-[11px] font-bold tracking-wide text-amber-300 uppercase">
+              ✨ ¡Evolución completada!
+            </div>
+
+            <div className="flex items-center justify-center gap-4 py-2">
+              <div className="flex flex-col items-center gap-1">
+                <PokemonSprite
+                  slug={evolutionBanner.fromSlug}
+                  name={evolutionBanner.fromName}
+                  isShiny={evolutionBanner.isShiny}
+                  size={64}
+                />
+                <span className="text-[11px] font-semibold text-slate-400">
+                  {evolutionBanner.fromName}
+                </span>
+              </div>
+
+              <span className="text-2xl font-extrabold text-emerald-400" aria-hidden="true">
+                →
+              </span>
+
+              <div className="flex flex-col items-center gap-1">
+                <PokemonSprite
+                  slug={evolutionBanner.toSlug}
+                  name={evolutionBanner.toName}
+                  isShiny={evolutionBanner.isShiny}
+                  size={72}
+                />
+                <span className="text-xs font-extrabold text-white">
+                  {evolutionBanner.toName}
+                  {evolutionBanner.isShiny ? ' ✨' : ''}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-sm font-bold text-emerald-200">
+              ¡{evolutionBanner.fromName} ha evolucionado a {evolutionBanner.toName}!
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setEvolutionBanner(null)}
+              className="hgss-btn hgss-btn-safari min-h-10 w-full text-xs font-extrabold"
+            >
+              ¡Genial!
+            </button>
+          </div>
+        </div>
+      )}
+
+      <NatureMintModal
+        open={mintModalOpen}
+        state={state}
+        store={store}
+        onClose={() => setMintModalOpen(false)}
+      />
     </section>
   );
 }

@@ -46,18 +46,13 @@ test.describe('PKFary — Flujo E2E principal (v0.68)', () => {
     await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: /Tienda/i }).click();
     await expect(page.getByText(/Evolutivos|Especiales/i).first()).toBeVisible();
 
-    // 7. Abrir Ajustes -> pestaña Cuenta y datos -> Exportar/Importar JSON v2
+    // 7. Abrir Ajustes -> pestaña Cuenta (sin Exportar/Importar JSON)
     await page.getByRole('button', { name: /Ajustes/i }).click();
     const settingsDialog = page.getByRole('dialog', { name: 'Ajustes y guardado' });
     await expect(settingsDialog).toBeVisible();
-    await settingsDialog.getByRole('button', { name: /Cuenta y datos/i }).click();
-
-    await settingsDialog.getByRole('button', { name: 'Exportar a texto' }).click();
-    const textarea = settingsDialog.locator('textarea');
-    await expect(textarea).toHaveValue(/"saveVersion": 2/);
-
-    await settingsDialog.getByRole('button', { name: 'Importar JSON pegado' }).click();
-    await expect(page.getByText('Partida importada correctamente.')).toBeVisible();
+    await settingsDialog.getByRole('button', { name: /Cuenta/i }).click();
+    await expect(settingsDialog.getByText(/Sincronización en la Nube/i)).toBeVisible();
+    await expect(settingsDialog.getByRole('button', { name: 'Exportar a texto' })).toHaveCount(0);
 
     // 8. Cerrar modal con tecla Escape (acción CANCEL)
     await page.keyboard.press('Escape');

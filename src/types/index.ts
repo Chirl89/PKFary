@@ -249,6 +249,8 @@ export interface PokemonInstance {
   gender: PokemonGender;
   ivs: Ivs;
   nature: NatureId;
+  /** Naturaleza efectiva aplicada por Menta de Naturaleza (solo combate; no altera herencia de cría). */
+  mintNature?: NatureId;
   ability: string;
   isShiny: boolean;
   location: PokemonLocation;
@@ -304,6 +306,8 @@ export interface Egg {
   breedingZoneId?: string | null;
   ivs: Ivs;
   nature: NatureId;
+  /** Naturaleza efectiva aplicada por Menta de Naturaleza (solo combate; no altera herencia de cría). */
+  mintNature?: NatureId;
   ability: string;
   gender: PokemonGender;
   isShiny: boolean;
@@ -374,6 +378,10 @@ export type SpecialBreedingItemId =
   | 'lazo_destino';
 
 export type BreedingZoneItemId = EvolutionShopItemId | SpecialBreedingItemId;
+
+export type ConsumableShopItemId = 'menta_naturaleza';
+
+export type ShopItemId = BreedingZoneItemId | ConsumableShopItemId;
 
 export type ItemId = CropId | CraftableItemId;
 
@@ -452,6 +460,10 @@ export interface SaveState {
   unlockedItems?: BreedingZoneItemId[];
   /** Cantidad de unidades permanentes compradas por objeto (1 unidad = 1 Zona de Cría a la vez). */
   ownedZoneItems?: Partial<Record<BreedingZoneItemId, number>>;
+  /** Cantidad de unidades consumibles en Mochila (ej. Menta de Naturaleza). */
+  ownedConsumableItems?: Partial<Record<ConsumableShopItemId, number>>;
+  /** `true` una vez reclamado el 2.º Ditto de recompensa al completar 4 Ligas Regionales. */
+  secondDittoRewardClaimed?: boolean;
   /** Ajustes globales por defecto de las Zonas de Cría (heredados por Hábitat → Zona). */
   globalBreedingSettings?: BreedingZoneSettings;
   /** UIDs ordenados (1..6) de los Pokémon que forman el Equipo de Combate. */

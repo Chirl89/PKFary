@@ -31,10 +31,6 @@ export function SettingsModal({
   const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
     cloudSync.conflict ? 'account' : 'breeding',
   );
-  const [jsonBuffer, setJsonBuffer] = useState('');
-  const [localMsg, setLocalMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(
-    null,
-  );
   const [confirmReset, setConfirmReset] = useState(false);
 
   if (!isOpen) return null;
@@ -46,37 +42,8 @@ export function SettingsModal({
         ? 'breeding'
         : activeTab;
 
-  function handleExport() {
-    const exported = store.exportJson();
-    setJsonBuffer(exported);
-    setLocalMsg({ kind: 'ok', text: 'JSON de partida generado.' });
-  }
-
-  function handleDownload() {
-    const exported = store.exportJson();
-    setJsonBuffer(exported);
-    const blob = new Blob([exported], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pkfary-save-v${APP_VERSION}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setLocalMsg({ kind: 'ok', text: 'Archivo JSON descargado.' });
-  }
-
-  function handleImport() {
-    const result = store.importJson(jsonBuffer);
-    if (!result.ok) {
-      setLocalMsg({ kind: 'error', text: result.error });
-      return;
-    }
-    setLocalMsg({ kind: 'ok', text: 'Partida importada correctamente.' });
-  }
-
   function handleStartNewGameFlow() {
     setConfirmReset(false);
-    setJsonBuffer('');
     onRequestNewGame();
   }
 
@@ -336,20 +303,6 @@ export function SettingsModal({
           </section>
 
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={handleExport}
-              className="min-h-11 rounded-xl bg-sky-500/20 px-4 text-xs font-semibold text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-500/30"
-            >
-              Exportar a texto
-            </button>
-            <button
-              type="button"
-              onClick={handleDownload}
-              className="min-h-11 rounded-xl bg-slate-800 px-4 text-xs font-semibold text-slate-100 hover:bg-slate-700"
-            >
-              Descargar .json
-            </button>
             {!confirmReset ? (
               <button
                 type="button"
@@ -376,38 +329,6 @@ export function SettingsModal({
                 </button>
               </div>
             )}
-          </div>
-
-          {localMsg && (
-            <div
-              className={`rounded-xl border px-3 py-2 text-xs font-medium ${
-                localMsg.kind === 'ok'
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                  : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
-              }`}
-            >
-              {localMsg.text}
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <label className="block text-xs font-medium text-slate-300">
-              JSON de partida (Exportar / Pegar para Importar)
-            </label>
-            <textarea
-              value={jsonBuffer}
-              onChange={(e) => setJsonBuffer(e.target.value)}
-              rows={8}
-              placeholder="Pulsa 'Exportar a texto' o pega aquí un JSON de partida válido..."
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleImport}
-              className="min-h-11 w-full rounded-xl bg-amber-400 px-4 text-sm font-semibold text-slate-950 hover:bg-amber-300"
-            >
-              Importar JSON pegado
-            </button>
           </div>
             </>
           )}

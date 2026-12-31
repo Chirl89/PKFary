@@ -1,6 +1,20 @@
-import { BREEDING_SHOP_ITEMS, getBreedingItemById } from '../data/items';
+import {
+  BREEDING_SHOP_ITEMS,
+  CONSUMABLE_SHOP_ITEMS,
+  getBreedingItemById,
+  getShopItemById,
+  isConsumableShopItemId,
+} from '../data/items';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
-import type { BreedingZoneItemId, HabitatId, SaveState } from '../types';
+import {
+  NATURES,
+  type BreedingZoneItemId,
+  type ConsumableShopItemId,
+  type HabitatId,
+  type NatureId,
+  type SaveState,
+  type ShopItemId,
+} from '../types';
 import {
   getHabitatBreedingZones,
   getZoneEquippedEvolutionItemId,
@@ -21,10 +35,28 @@ export interface EquippedItemLocation {
 }
 
 /**
+ * Devuelve cuántas unidades consumibles de `itemId` posee el jugador en la Mochila.
+ */
+export function getOwnedConsumableCount(
+  state: SaveState,
+  itemId: ConsumableShopItemId,
+): number {
+  const raw = state.ownedConsumableItems?.[itemId];
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) {
+    return Math.floor(raw);
+  }
+  return 0;
+}
+
+/**
  * Devuelve cuántas unidades permanentes de `itemId` posee el jugador en total.
+ * Si recibe un consumible, delega a `getOwnedConsumableCount`.
  * Mantiene retrocompatibilidad con `unlockedItems` (si existiera sin `ownedZoneItems`, cuenta como 1).
  */
-export function getOwnedItemCount(state: SaveState, itemId: BreedingZoneItemId): number {
+export function getOwnedItemCount(state: SaveState, itemId: ShopItemId): number {
+  if (isConsumableShopItemId(itemId)) {
+    return getOwnedConsumableCount(state, itemId);
+  }
   const fromMap = state.ownedZoneItems?.[itemId];
   if (typeof fromMap === 'number' && Number.isFinite(fromMap) && fromMap >= 0) {
     return Math.floor(fromMap);
@@ -102,11 +134,14 @@ export function getAvailableItemCount(state: SaveState, itemId: BreedingZoneItem
 }
 
 /**
- * Devuelve el total de unidades permanentes compradas en la Tienda.
+ * Devuelve el total de unidades compradas en la Tienda (permanentes + consumibles en Mochila).
  */
 export function getTotalOwnedZoneItemsCount(state: SaveState): number {
   let total = 0;
   for (const item of BREEDING_SHOP_ITEMS) {
+    total += getOwnedItemCount(state, item.id);
+  }
+  for (const item of CONSUMABLE_SHOP_ITEMS) {
     total += getOwnedItemCount(state, item.id);
   }
   return total;
@@ -133,15 +168,13 @@ export function isItemUnlocked(state: SaveState, itemId: BreedingZoneItemId): bo
 }
 
 /**
- * Compra una unidad permanente (no consumible) de un objeto en la Tienda a precio fijo.
- * Cada unidad permite equipar el objeto en 1 Zona de Cría a la vez; si se desean 6 zonas
- * simultáneas con ese objeto, se compran 6 unidades.
+ * Compra una unidad de un objeto en la Tienda a precio fijo (permanente equipable o consumible).
  */
 export function buyShopItem(
   state: SaveState,
-  itemId: BreedingZoneItemId,
+  itemId: ShopItemId,
 ): ActionResult<SaveState> {
-  const item = getBreedingItemById(itemId);
+  const item = getShopItemById(itemId);
   if (!item) {
     return { ok: false, error: `Objeto desconocido: ${itemId}.` };
   }
@@ -160,6 +193,22 @@ export function buyShopItem(
     };
   }
 
+  if (isConsumableShopItemId(itemId)) {
+    const prevOwned = getOwnedConsumableCount(state, itemId);
+    return {
+      ok: true,
+      state: {
+        ...state,
+        money: state.money - item.priceMoney,
+        specialPoints: state.specialPoints - item.priceSpecialPoints,
+        ownedConsumableItems: {
+          ...(state.ownedConsumableItems ?? {}),
+          [itemId]: prevOwned + 1,
+        },
+      },
+    };
+  }
+
   const prevOwned = getOwnedItemCount(state, itemId);
   const nextOwnedZoneItems: Partial<Record<BreedingZoneItemId, number>> = {
     ...(state.ownedZoneItems ?? {}),
@@ -175,6 +224,66 @@ export function buyShopItem(
       specialPoints: state.specialPoints - item.priceSpecialPoints,
       ownedZoneItems: nextOwnedZoneItems,
       unlockedItems: nextUnlocked,
+    },
+  };
+}
+
+/**
+ * Consume 1 Menta de Naturaleza de la Mochila para cambiar la naturaleza efectiva en combate
+ * (`mintNature`) de un Pokémon. No altera su `nature` original heredada al criar.
+ */
+export function applyNatureMint(
+  state: SaveState,
+  pokemonUid: string,
+  targetNature: NatureId,
+): ActionResult<SaveState> {
+  if (!NATURES.includes(targetNature)) {
+    return { ok: false, error: `Naturaleza no válida: ${targetNature}.` };
+  }
+
+  const stock = getOwnedConsumableCount(state, 'menta_naturaleza');
+  if (stock <= 0) {
+    return {
+      ok: false,
+      error: 'No tienes ninguna Menta de Naturaleza en la Mochila. Cómprala en la Tienda.',
+    };
+  }
+
+  const pokemon = state.pokemon.find((p) => p.uid === pokemonUid);
+  if (!pokemon) {
+    return { ok: false, error: `Pokémon no encontrado: ${pokemonUid}.` };
+  }
+
+  const currentEffective = pokemon.mintNature ?? pokemon.nature;
+  if (currentEffective === targetNature) {
+    return {
+      ok: false,
+      error: `Este Pokémon ya combate con naturaleza ${targetNature}.`,
+    };
+  }
+
+  const nextOwnedConsumables: Partial<Record<ConsumableShopItemId, number>> = {
+    ...(state.ownedConsumableItems ?? {}),
+    menta_naturaleza: Math.max(0, stock - 1),
+  };
+
+  const nextPokemon = state.pokemon.map((p) => {
+    if (p.uid !== pokemonUid) return p;
+    const copy = { ...p };
+    if (targetNature === p.nature) {
+      delete copy.mintNature;
+    } else {
+      copy.mintNature = targetNature;
+    }
+    return copy;
+  });
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      ownedConsumableItems: nextOwnedConsumables,
+      pokemon: nextPokemon,
     },
   };
 }
