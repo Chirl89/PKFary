@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAbilityDescription } from '../data/abilities';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById, type BreedingShopItem } from '../data/items';
-import { formatNatureWithEffect, getNatureShortLabel } from '../data/natures';
+import { formatNatureWithEffect } from '../data/natures';
 import { isEffectiveFinalStage } from '../data/regions';
 import { getSpeciesById, isBabySpecies } from '../data/speciesCatalog';
 import {
@@ -53,6 +53,7 @@ import { BreedingZoneScene } from './BreedingZoneScene';
 import { ConfirmBreederToTeamModal } from './ConfirmBreederToTeamModal';
 import { ConfirmTeamToBreedingModal } from './ConfirmTeamToBreedingModal';
 import { ItemIcon } from './ItemIcon';
+import { NatureInfoBadge } from './NatureInfoBadge';
 import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonDetailModal } from './PokemonDetailModal';
 import { PokemonSprite } from './PokemonSprite';
@@ -752,15 +753,14 @@ export function BreedingZoneDetail({
             className={`truncate ${
               targetMatch.matchesNature ? 'font-semibold text-emerald-300' : 'text-slate-300'
             }`}
-            title={
-              targetMatch.matchesNature
-                ? `${formatNatureWithEffect(mon.nature)} · Cumple la naturaleza objetivo`
-                : formatNatureWithEffect(mon.nature)
-            }
           >
-            {targetMatch.matchesNature ? '🎯 ' : ''}
-            {mon.nature}{' '}
-            <span className="text-[9px] text-slate-400">({getNatureShortLabel(mon.nature)})</span>
+            <NatureInfoBadge
+              nature={mon.nature}
+              mintNature={mon.mintNature}
+              matchesTarget={targetMatch.matchesNature}
+              showShortInline
+              className="text-inherit"
+            />
           </div>
           <div
             className={`truncate ${
@@ -1186,8 +1186,33 @@ export function BreedingZoneDetail({
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-300">
                       <span className="font-mono font-bold text-emerald-300">Nv.{cand.level}</span>
-                      <span>· {getNatureShortLabel(cand.nature)}</span>
+                      <span>·</span>
+                      <NatureInfoBadge
+                        nature={cand.nature}
+                        mintNature={cand.mintNature}
+                        showShortInline
+                        className="text-slate-200"
+                      />
                       <span>· {cand.ability}</span>
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-3 gap-1">
+                      {IV_LABELS.map(({ key, label }) => {
+                        const val = cand.ivs[key];
+                        return (
+                          <span
+                            key={key}
+                            className={`rounded border px-1 py-0.5 text-center font-mono text-[9px] leading-none ${
+                              val === 31
+                                ? 'border-amber-400/50 bg-amber-400/15 font-bold text-amber-300'
+                                : val >= 25
+                                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                                  : 'border-slate-800 bg-slate-950/70 text-slate-400'
+                            }`}
+                          >
+                            {label}:{val}
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -1321,11 +1346,13 @@ export function BreedingZoneDetail({
                         : 'text-slate-300'
                     }`}
                   >
-                    {queueTargetMatch.matchesNature ? '🎯 ' : ''}
-                    {mon.nature}{' '}
-                    <span className="text-[9px] text-slate-400">
-                      ({getNatureShortLabel(mon.nature)})
-                    </span>
+                    <NatureInfoBadge
+                      nature={mon.nature}
+                      mintNature={mon.mintNature}
+                      matchesTarget={queueTargetMatch.matchesNature}
+                      showShortInline
+                      className="text-inherit"
+                    />
                   </div>
                   <div
                     className={`truncate ${

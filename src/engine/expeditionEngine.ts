@@ -31,6 +31,8 @@ import type {
 } from '../types';
 import {
   BASE_SHINY_CHANCE,
+  DITTO_ENDGAME_ZONE_IDS,
+  DITTO_SPECIES_ID,
   LEGENDARY_RADAR_PE_COST,
   LEGENDARY_RADAR_WEIGHT_MULTIPLIER,
   MATE_SEARCH_GENDER_CHANCE,
@@ -39,7 +41,9 @@ import {
   STARTER_EXPEDITION_INITIAL_PASSES,
   STARTER_EXPEDITION_MAX_PASSES,
   STARTER_EXPEDITION_PASS_RECHARGE_SECONDS,
+  WILD_DITTO_REQUIRED_LEAGUES,
 } from './constants';
+import { getCompletedLeaguesCount } from './leagueEngine';
 import {
   addPokemonAndRoute,
   getPokemonGroupId,
@@ -334,6 +338,23 @@ function getStaticBaseZonePool(zone: ExpeditionZone): ZoneEncounterPool {
   return pool;
 }
 
+const DITTO_ENDGAME_ZONE_SET = new Set<string>(DITTO_ENDGAME_ZONE_IDS);
+
+/**
+ * Indica si el jugador ha completado las 9 Ligas Regionales y puede encontrar
+ * Ditto salvaje en las 9 zonas designadas (1 por región).
+ */
+export function areWildDittosUnlocked(state: SaveState): boolean {
+  return getCompletedLeaguesCount(state) >= WILD_DITTO_REQUIRED_LEAGUES;
+}
+
+/**
+ * Indica si esta zona admite Ditto salvaje cuando se han completado las 9 Ligas.
+ */
+export function isDittoEndgameZone(zoneId: string): boolean {
+  return DITTO_ENDGAME_ZONE_SET.has(zoneId);
+}
+
 /**
  * Devuelve el pool de encuentros de una zona.
  * Si se pasa `discoveredSpeciesIds`:
@@ -342,20 +363,26 @@ function getStaticBaseZonePool(zone: ExpeditionZone): ZoneEncounterPool {
  * - Una vez desbloqueados, prioriza los Legendarios de la zona que aún NO han sido capturados.
  * - Si ya se capturaron todos los Legendarios de esa zona, vuelven a estar
  *   disponibles todos los Legendarios de la zona para poder criarlos o recapturarlos.
+ * Si `options?.includeWildDitto` es `true` y la zona pertenece a `DITTO_ENDGAME_ZONE_IDS`,
+ * añade Ditto (`#132`) como encuentro `special` (raro) sin alterar el conteo de la Pokédex regional.
  */
 export function getZoneEncounterPool(
   zone: ExpeditionZone,
   discoveredSpeciesIds?: readonly number[],
+  options?: { includeWildDitto?: boolean },
 ): ZoneEncounterPool {
   const base = getStaticBaseZonePool(zone);
-  if (!discoveredSpeciesIds) {
+  const shouldAddDitto =
+    Boolean(options?.includeWildDitto) && DITTO_ENDGAME_ZONE_SET.has(zone.id);
+  const dittoSpecies = shouldAddDitto ? getSpeciesById(DITTO_SPECIES_ID) : undefined;
+
+  if (!discoveredSpeciesIds && !dittoSpecies) {
     return base;
   }
 
-  const discoveredSet = new Set(discoveredSpeciesIds);
-
   let filteredLegendaries = base.legendaries;
-  if (base.legendaries.length > 0) {
+  if (discoveredSpeciesIds && base.legendaries.length > 0) {
+    const discoveredSet = new Set(discoveredSpeciesIds);
     if (!areRegionLegendariesUnlocked(zone.regionId, discoveredSpeciesIds)) {
       filteredLegendaries = [];
     } else {
@@ -371,7 +398,12 @@ export function getZoneEncounterPool(
     }
   }
 
-  if (filteredLegendaries === base.legendaries) {
+  const nextSpecial =
+    dittoSpecies && !base.special.some((sp) => sp.id === dittoSpecies.id)
+      ? [...base.special, dittoSpecies]
+      : base.special;
+
+  if (filteredLegendaries === base.legendaries && nextSpecial === base.special) {
     return base;
   }
 
@@ -379,13 +411,13 @@ export function getZoneEncounterPool(
     common: base.common,
     uncommon: base.uncommon,
     rare: base.rare,
-    special: base.special,
+    special: nextSpecial,
     legendaries: filteredLegendaries,
     all: [
       ...base.common,
       ...base.uncommon,
       ...base.rare,
-      ...base.special,
+      ...nextSpecial,
       ...filteredLegendaries,
     ],
   };
@@ -493,7 +525,9 @@ export function canStartExpedition(
     return { ok: false, error: lockReason };
   }
 
-  const pool = getZoneEncounterPool(zone, state.discoveredSpeciesIds);
+  const pool = getZoneEncounterPool(zone, state.discoveredSpeciesIds, {
+    includeWildDitto: areWildDittosUnlocked(state),
+  });
   if (pool.all.length === 0) {
     return {
       ok: false,
@@ -576,13 +610,14 @@ function buildWeightedZoneBuckets(
   discoveredSpeciesIds?: readonly number[],
   legendaryRadarActive = false,
   excludeCommon = false,
+  includeWildDitto = false,
 ): {
   bucketKey: keyof ZoneBucketProbabilities;
   rarity: EncounterRarity;
   weight: number;
   list: Species[];
 }[] {
-  const pool = getZoneEncounterPool(zone, discoveredSpeciesIds);
+  const pool = getZoneEncounterPool(zone, discoveredSpeciesIds, { includeWildDitto });
   const nonLegendarySpecial = pool.special;
   const availableLegendaries = pool.legendaries;
 
@@ -645,12 +680,14 @@ export function getZoneBucketProbabilities(
   zone: ExpeditionZone,
   discoveredSpeciesIds?: readonly number[],
   legendaryRadarActive = false,
+  includeWildDitto = false,
 ): ZoneBucketProbabilities {
   const buckets = buildWeightedZoneBuckets(
     zone,
     discoveredSpeciesIds,
     legendaryRadarActive,
     false,
+    includeWildDitto,
   );
   const totalWeight = buckets.reduce((acc, b) => acc + b.weight, 0);
   const result: ZoneBucketProbabilities = {
@@ -674,13 +711,15 @@ function pickEncounterRarityAndSpecies(
   discoveredSpeciesIds?: readonly number[],
   legendaryRadarActive = false,
   excludeCommon = false,
+  includeWildDitto = false,
 ): { rarity: EncounterRarity; species: Species } {
-  const pool = getZoneEncounterPool(zone, discoveredSpeciesIds);
+  const pool = getZoneEncounterPool(zone, discoveredSpeciesIds, { includeWildDitto });
   let buckets = buildWeightedZoneBuckets(
     zone,
     discoveredSpeciesIds,
     legendaryRadarActive,
     excludeCommon,
+    includeWildDitto,
   );
   if (buckets.length === 0 && excludeCommon) {
     buckets = buildWeightedZoneBuckets(
@@ -688,6 +727,7 @@ function pickEncounterRarityAndSpecies(
       discoveredSpeciesIds,
       legendaryRadarActive,
       false,
+      includeWildDitto,
     );
   }
 
@@ -884,11 +924,14 @@ export function generateWildEncounter(
     discoveredSpeciesIds?: readonly number[];
     legendaryRadarActive?: boolean;
     mateSearchBoost?: MateSearchBoost;
+    includeWildDitto?: boolean;
     /** Permite forzar un evento concreto (útil en tests deterministas). */
     forcedRouteEventId?: EncounterRouteEventId | null;
   } = {},
 ): WildEncounter {
-  const pool = getZoneEncounterPool(zone, options.discoveredSpeciesIds);
+  const pool = getZoneEncounterPool(zone, options.discoveredSpeciesIds, {
+    includeWildDitto: options.includeWildDitto,
+  });
   const mateBoost = options.mateSearchBoost;
   const boostedTargets = mateBoost
     ? pool.all.filter((sp) => mateBoost.targetSpeciesIds.includes(sp.id))
@@ -924,6 +967,7 @@ export function generateWildEncounter(
       options.discoveredSpeciesIds,
       options.legendaryRadarActive ?? false,
       routeEvent?.id === 'rare_track',
+      options.includeWildDitto ?? false,
     );
     rarity = picked.rarity;
     species = picked.species;
@@ -1178,6 +1222,7 @@ export function startExpedition(
         discoveredSpeciesIds: state.discoveredSpeciesIds,
         legendaryRadarActive: useLegendaryRadar,
         mateSearchBoost,
+        includeWildDitto: areWildDittosUnlocked(state),
       });
   const species = getSpeciesById(firstEncounter.speciesId);
 
@@ -1264,6 +1309,7 @@ export function advanceExpeditionEncounter(
         discoveredSpeciesIds: state?.discoveredSpeciesIds,
         legendaryRadarActive: session.legendaryRadarActive,
         mateSearchBoost: session.mateSearchBoost,
+        includeWildDitto: state ? areWildDittosUnlocked(state) : false,
       });
   const species = getSpeciesById(nextEncounter.speciesId);
   const encounterNumber = session.totalEncounters - session.encountersRemaining + 1;

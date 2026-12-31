@@ -2470,3 +2470,24 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 90 queda cerrado y fusionado en `main` en `v0.90.0` (`eslint` 0/0, `vitest` 29 suites / 211 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 89.0** (`pasos/paso_89.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*) junto al cierre de `#20 liga` al renovar la cuota.
+
+
+
+---
+
+## [v0.91.0] - Paso 91.0: QoL de Cría, Hábitats, Equipo, Mentas (Opción A), EXP y Limpieza
+* **Fecha:** 2026-12-31
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Reset completo al vaciar Zonas de Cría (`breedingZoneEngine.ts`, `teamEngine.ts`, `habitatEngine.ts`):** al quedar vacía una Zona de Cría (`groupId: null` sin huevos), se restablecen automáticamente `useCustomSettings: false`, `targetNature: null` y `targetAbility: null` (preservándolos durante swaps de reproductores en `replaceBreederInBreedingZone`).
+- **Eliminación de fondos procedurales y flash de carga (`HabitatScene.tsx`, eliminación de `habitatTilemaps.ts`):** borradas ~1.060 líneas del antiguo motor procedural de mapas y su fallback, esperando a `backdrop.status === 'ready'` antes de pintar el primer frame para erradicar el destello inicial.
+- **IVs `3×2` en candidato de Equipo y popup reutilizable de naturaleza (`NatureInfoBadge.tsx`, `BreedingZoneDetail.tsx`, `PokemonDetailModal.tsx`):** añadida rejilla `3×2` de los 6 IVs en el slot `Reserva Equipo` e integrado el popup HGSS de naturaleza (`+10 % / -10 %` y nota de naturaleza original si lleva Menta).
+- **Progresión de Ditto (`4` y `9` Ligas) + protección del último Ditto (`leagueEngine.ts`, `expeditionEngine.ts`, `habitatEngine.ts`, `ExpeditionDetailModal.tsx`):** recompensa idempotente (y retroactiva) del **2.º Ditto** al completar `4` Ligas Regionales (`secondDittoRewardClaimed`), inyección dinámica de **Ditto salvaje** en `9` zonas (`DITTO_ENDGAME_ZONE_IDS`, 1 por región) al completar las `9` Ligas sin alterar `RAW_ZONES` ni el conteo regional, y protección estricta sobre el último Ditto protegido (`countProtectedDittos`).
+- **Filtros de origen en Equipo/Entrenamiento y EXP `0,5×` (`TeamView.tsx`, `TrainingSection.tsx`, `constants.ts`, `helpGuide.ts`):** chips `Todos | PC | Entrenamiento/Equipo | Reserva Equipo | Cría/Rancho` (+ `❤️`) en los selectores, y `TRAINING_XP_RATE_FACTOR = 0.5` (conservando `0,1×` en Hábitats/Cría).
+- **Menta de Naturaleza consumible (`15.000 ₽ + 2 PE`, Opción A) y popup visual de evolución (`items.ts`, `shopEngine.ts`, `ShopView.tsx`, `BagView.tsx`, `NatureMintModal.tsx`, `ItemIcon.tsx`):** primera mecánica de objeto consumible (`ownedConsumableItems.menta_naturaleza`) que cambia `mintNature` solo para stats de combate (`getEffectiveBattleNature`) sin alterar `pokemon.nature` en cría; y modal HGSS `[Sprite pre-evo] → [Sprite evo]` al aplicar piedras/objetos evolutivos desde Mochila.
+- **Retirada de Exportar/Importar JSON en Ajustes (`SettingsModal.tsx`, `tests/e2e/pkfary.spec.ts`):** eliminada la UI de JSON conservando las funciones internas de `localSaveRepository.ts` para Firestore y tests.
+- **Tests (`tests/engine/paso91QolAndMints.test.ts`):** 4 nuevos tests cubriendo reset de zona, Mentas, progresión/protección de Ditto y factor de EXP (**30 suites / 215 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 91 queda cerrado y fusionado en `main` en `v0.91.0` (`eslint` 0/0, `vitest` 30 suites / 215 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 92.0** (`pasos/paso_92.md` — *Combate 2D: Estilo Visual PokeRivalsRoyale, Auditoría de Ataques y Evasión de Hazards*).

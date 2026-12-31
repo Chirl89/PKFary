@@ -1,6 +1,8 @@
 import type {
   BreedingZoneItemId,
+  ConsumableShopItemId,
   EvolutionShopItemId,
+  ShopItemId,
   SpecialBreedingItemId,
 } from '../types';
 
@@ -11,11 +13,26 @@ export interface BreedingShopItem {
   name: string;
   icon: string;
   category: ShopItemCategory;
+  consumable?: false;
   priceMoney: number;
   priceSpecialPoints: number;
   shortEffect: string;
   description: string;
 }
+
+export interface ConsumableShopItem {
+  id: ConsumableShopItemId;
+  name: string;
+  icon: string;
+  category: ShopItemCategory;
+  consumable: true;
+  priceMoney: number;
+  priceSpecialPoints: number;
+  shortEffect: string;
+  description: string;
+}
+
+export type ShopCatalogItem = BreedingShopItem | ConsumableShopItem;
 
 /**
  * Catálogo de objetos permanentes (no consumibles) comprables en la Tienda
@@ -297,16 +314,54 @@ export const BREEDING_SHOP_ITEMS: readonly BreedingShopItem[] = [
   },
 ] as const;
 
+export const CONSUMABLE_SHOP_ITEMS: readonly ConsumableShopItem[] = [
+  {
+    id: 'menta_naturaleza',
+    name: 'Menta de Naturaleza',
+    icon: '🌿',
+    category: 'special',
+    consumable: true,
+    priceMoney: 15000,
+    priceSpecialPoints: 2,
+    shortEffect: 'Cambia la naturaleza en combate (consumible)',
+    description:
+      'Modifica los bonificadores de estadísticas (+10 % / -10 %) de un Pokémon en combate. No cambia la naturaleza original que hereda al criar. Se consume al aplicarla.',
+  },
+] as const;
+
+export const ALL_SHOP_ITEMS: readonly ShopCatalogItem[] = [
+  ...BREEDING_SHOP_ITEMS,
+  ...CONSUMABLE_SHOP_ITEMS,
+] as const;
+
 export const BREEDING_ITEM_MAP: Readonly<Record<BreedingZoneItemId, BreedingShopItem>> =
   Object.fromEntries(
     BREEDING_SHOP_ITEMS.map((item) => [item.id, item]),
   ) as Record<BreedingZoneItemId, BreedingShopItem>;
+
+export const ALL_SHOP_ITEM_MAP: Readonly<Record<ShopItemId, ShopCatalogItem>> =
+  Object.fromEntries(
+    ALL_SHOP_ITEMS.map((item) => [item.id, item]),
+  ) as Record<ShopItemId, ShopCatalogItem>;
 
 export function getBreedingItemById(
   itemId: string | null | undefined,
 ): BreedingShopItem | undefined {
   if (!itemId) return undefined;
   return BREEDING_ITEM_MAP[itemId as BreedingZoneItemId];
+}
+
+export function getShopItemById(
+  itemId: string | null | undefined,
+): ShopCatalogItem | undefined {
+  if (!itemId) return undefined;
+  return ALL_SHOP_ITEM_MAP[itemId as ShopItemId];
+}
+
+export function isConsumableShopItemId(
+  itemId: string | null | undefined,
+): itemId is ConsumableShopItemId {
+  return Boolean(getShopItemById(itemId)?.consumable);
 }
 
 export function isEvolutionShopItemId(

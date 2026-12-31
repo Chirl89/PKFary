@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
-import { BREEDING_SHOP_ITEMS, type BreedingShopItem } from '../data/items';
+import {
+  ALL_SHOP_ITEMS,
+  type ShopCatalogItem,
+} from '../data/items';
 import {
   getAvailableItemCount,
   getEquippedItemCount,
@@ -25,21 +28,21 @@ export function ShopView({ state, store }: ShopViewProps) {
   const totalOwnedUnits = useMemo(() => getTotalOwnedZoneItemsCount(state), [state]);
 
   const evolutionItems = useMemo(
-    () => BREEDING_SHOP_ITEMS.filter((item) => item.category === 'evolution'),
+    () => ALL_SHOP_ITEMS.filter((item) => item.category === 'evolution'),
     [],
   );
 
   const specialItems = useMemo(
-    () => BREEDING_SHOP_ITEMS.filter((item) => item.category === 'special'),
+    () => ALL_SHOP_ITEMS.filter((item) => item.category === 'special'),
     [],
   );
 
   const activeItems = category === 'evolution' ? evolutionItems : specialItems;
 
-  const renderShopCard = (item: BreedingShopItem) => {
+  const renderShopCard = (item: ShopCatalogItem) => {
     const owned = getOwnedItemCount(state, item.id);
-    const equipped = getEquippedItemCount(state, item.id);
-    const available = getAvailableItemCount(state, item.id);
+    const equipped = item.consumable ? 0 : getEquippedItemCount(state, item.id);
+    const available = item.consumable ? owned : getAvailableItemCount(state, item.id);
     const canAffordMoney = state.money >= item.priceMoney;
     const canAffordPe = state.specialPoints >= item.priceSpecialPoints;
     const canBuy = canAffordMoney && canAffordPe;

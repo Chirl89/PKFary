@@ -24,8 +24,14 @@ import {
 } from '../types';
 import { computeLeagueAiDifficulty } from './battleAi';
 import type { BattleOutcome, CreateBattleOptions } from './battleEngine';
-import type { ActionResult } from './constants';
-import { createSeededRng } from './rng';
+import {
+  DITTO_SPECIES_ID,
+  SECOND_DITTO_REQUIRED_LEAGUES,
+  STARTER_INITIAL_LEVEL,
+  type ActionResult,
+} from './constants';
+import { createPokemonInstance, rollReasonableStarterIvs } from './pokemonFactory';
+import { createSeededRng, defaultRng, type Rng } from './rng';
 import { calculatePokemonBattleStats, getBattleTeamPokemon, getBattleTeamUids, ZERO_EVS } from './teamEngine';
 import { getWeakStarterSpeciesId } from './tutorialEngine';
 
@@ -85,6 +91,7 @@ export interface CompleteLeagueBattleResult {
   rewardMoney: number;
   rewardPe: number;
   unlockedNextRegionId: RegionId | null;
+  grantedSecondDitto?: boolean;
   gauntletCompleted: boolean;
   hasMoreStepsInGauntlet: boolean;
 }
@@ -114,13 +121,73 @@ export function getRegionLeagueProgress(
 }
 
 /**
+ * Devuelve cuántas Ligas Regionales (Alto Mando + Campeón) han sido completadas (`0..9`).
+ */
+export function getCompletedLeaguesCount(state: SaveState): number {
+  const byRegion = state.leagueProgress?.byRegion;
+  if (!byRegion) return 0;
+  let count = 0;
+  for (const region of REGIONS) {
+    if (byRegion[region.id]?.championCleared) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Entrega el 2.º Ditto de recompensa en el PC al completar al menos 4 Ligas Regionales.
+ * Idempotente gracias a `state.secondDittoRewardClaimed` (seguro para partidas existentes).
+ */
+export function grantSecondDittoIfEligible(
+  state: SaveState,
+  rng: Rng = defaultRng,
+): { state: SaveState; grantedDitto: PokemonInstance | null } {
+  if (state.secondDittoRewardClaimed) {
+    return { state, grantedDitto: null };
+  }
+  if (getCompletedLeaguesCount(state) < SECOND_DITTO_REQUIRED_LEAGUES) {
+    return { state, grantedDitto: null };
+  }
+
+  const ditto = createPokemonInstance(
+    {
+      speciesId: DITTO_SPECIES_ID,
+      level: STARTER_INITIAL_LEVEL,
+      location: 'pc',
+      ivs: rollReasonableStarterIvs(rng),
+      isShiny: false,
+    },
+    rng,
+  );
+
+  const discovered = state.discoveredSpeciesIds.includes(DITTO_SPECIES_ID)
+    ? state.discoveredSpeciesIds
+    : [...state.discoveredSpeciesIds, DITTO_SPECIES_ID];
+  const seen = state.seenSpeciesIds?.includes(DITTO_SPECIES_ID)
+    ? state.seenSpeciesIds
+    : [...(state.seenSpeciesIds ?? state.discoveredSpeciesIds), DITTO_SPECIES_ID];
+
+  return {
+    grantedDitto: ditto,
+    state: {
+      ...state,
+      secondDittoRewardClaimed: true,
+      discoveredSpeciesIds: discovered,
+      seenSpeciesIds: seen,
+      pokemon: [...state.pokemon, ditto],
+    },
+  };
+}
+
+/**
  * Migración única e idempotente para partidas anteriores al Paso 82:
  * conserva en `legacyUnlockedRegions` las regiones ya abiertas por Pokédex 100 %
  * para no bloquear acceso previo, mientras cualquier región futura requiere superar el Alto Mando.
  */
 export function ensureLeagueProgressMigrated(state: SaveState): SaveState {
   if (state.leagueProgress !== undefined) {
-    return state;
+    return grantSecondDittoIfEligible(state).state;
   }
 
   const legacyUnlocked: RegionId[] = [];
@@ -882,7 +949,7 @@ export function completeLeagueBattle(
     }
   }
 
-  const nextState: SaveState = {
+  let nextState: SaveState = {
     ...state,
     money: Math.round((state.money + rewardMoney) * 100) / 100,
     specialPoints: Math.round((state.specialPoints + rewardPe) * 100) / 100,
@@ -897,6 +964,10 @@ export function completeLeagueBattle(
     },
   };
 
+  const dittoGrant = grantSecondDittoIfEligible(nextState);
+  nextState = dittoGrant.state;
+  const grantedSecondDitto = Boolean(dittoGrant.grantedDitto);
+
   const rewardParts: string[] = [];
   if (rewardMoney > 0) rewardParts.push(`+${rewardMoney} ₽`);
   if (rewardPe > 0) rewardParts.push(`+${rewardPe} PE`);
@@ -904,15 +975,19 @@ export function completeLeagueBattle(
   const unlockSuffix = unlockedNextRegionId
     ? ` ¡Has desbloqueado ${getRegionById(unlockedNextRegionId).name}!`
     : '';
+  const dittoSuffix = grantedSecondDitto
+    ? ' ¡Has completado 4 Ligas y recibido un 2.º Ditto en tu PC!'
+    : '';
 
   return {
     ok: true,
     state: nextState,
-    message: `¡Victoria contra ${step.trainerName}!${rewardSuffix}${unlockSuffix}`,
+    message: `¡Victoria contra ${step.trainerName}!${rewardSuffix}${unlockSuffix}${dittoSuffix}`,
     won: true,
     rewardMoney,
     rewardPe,
     unlockedNextRegionId,
+    grantedSecondDitto,
     gauntletCompleted,
     hasMoreStepsInGauntlet,
   };

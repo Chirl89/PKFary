@@ -51,6 +51,9 @@ export function TeamView({ state, store }: TeamViewProps) {
   const [selectedDetailUid, setSelectedDetailUid] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [originFilter, setOriginFilter] = useState<
+    'all' | 'pc' | 'training' | 'team_reserve' | 'breeding'
+  >('all');
   const [draggingUid, setDraggingUid] = useState<string | null>(null);
   const [dragOverUid, setDragOverUid] = useState<string | null>(null);
   const [dragGhost, setDragGhost] = useState<{
@@ -247,6 +250,15 @@ export function TeamView({ state, store }: TeamViewProps) {
 
   const teamMembers = useMemo(() => getBattleTeamPokemon(state), [state]);
   const teamUidSet = useMemo(() => new Set(teamMembers.map((m) => m.uid)), [teamMembers]);
+  const teamCandidateUidSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const hab of Object.values(state.habitats)) {
+      for (const z of hab.breedingZones ?? []) {
+        if (z.teamCandidateUid) set.add(z.teamCandidateUid);
+      }
+    }
+    return set;
+  }, [state.habitats]);
 
   const candidates = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -255,6 +267,15 @@ export function TeamView({ state, store }: TeamViewProps) {
         if (mon.location === 'habitat') return false;
         if (teamUidSet.has(mon.uid)) return false;
         if (favoritesOnly && !mon.isFavorite) return false;
+        if (originFilter === 'pc' && mon.location !== 'pc') return false;
+        if (originFilter === 'training' && mon.location !== 'training') return false;
+        if (originFilter === 'team_reserve' && !teamCandidateUidSet.has(mon.uid)) return false;
+        if (
+          originFilter === 'breeding' &&
+          !((mon.location === 'breeding' || mon.location === 'evaluation') && !teamCandidateUidSet.has(mon.uid))
+        ) {
+          return false;
+        }
         if (!q) return true;
         const sp = getSpeciesById(mon.speciesId);
         if (!sp) return false;
@@ -268,7 +289,7 @@ export function TeamView({ state, store }: TeamViewProps) {
         if (scDiff !== 0) return scDiff;
         return a.speciesId - b.speciesId;
       });
-  }, [favoritesOnly, search, state.pokemon, teamUidSet]);
+  }, [favoritesOnly, originFilter, search, state.pokemon, teamCandidateUidSet, teamUidSet]);
 
   const totalFavorites = useMemo(
     () => state.pokemon.filter((p) => p.location !== 'habitat' && p.isFavorite).length,
@@ -713,26 +734,52 @@ export function TeamView({ state, store }: TeamViewProps) {
               </button>
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-800 px-4 py-2.5">
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar especie o ID..."
-                className="min-h-10 min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setFavoritesOnly((prev) => !prev)}
-                className={`flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${
-                  favoritesOnly
-                    ? 'bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/60'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                }`}
-              >
-                <FavoriteHeartIcon size={14} filled={favoritesOnly} />
-                <span>Favoritos ({totalFavorites})</span>
-              </button>
+            <div className="shrink-0 space-y-2 border-b border-slate-800 px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar especie o ID..."
+                  className="min-h-10 min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setFavoritesOnly((prev) => !prev)}
+                  className={`flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${
+                    favoritesOnly
+                      ? 'bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/60'
+                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  }`}
+                >
+                  <FavoriteHeartIcon size={14} filled={favoritesOnly} />
+                  <span>({totalFavorites})</span>
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'Todos' },
+                    { id: 'pc', label: 'PC' },
+                    { id: 'training', label: 'Entrenamiento' },
+                    { id: 'team_reserve', label: 'Reserva Equipo' },
+                    { id: 'breeding', label: 'Cría/Rancho' },
+                  ] as const
+                ).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setOriginFilter(chip.id)}
+                    className={`min-h-8 rounded-lg px-2.5 text-[11px] font-bold transition ${
+                      originFilter === chip.id
+                        ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/60'
+                        : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">

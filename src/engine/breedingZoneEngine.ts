@@ -717,6 +717,7 @@ export function detachPokemonFromAllZonesAndHabitats(
       return {
         ...zone,
         groupId: shouldResetZone ? null : zone.groupId,
+        useCustomSettings: shouldResetZone ? false : zone.useCustomSettings,
         targetNature: shouldResetZone ? null : (zone.targetNature ?? null),
         targetAbility: shouldResetZone ? null : (zone.targetAbility ?? null),
         equippedEvolutionItemId: shouldResetZone ? null : zone.equippedEvolutionItemId,
@@ -956,6 +957,7 @@ export function clearBreedingZone(
     (z) => ({
       ...z,
       groupId: keepZoneForEggs ? z.groupId : null,
+      useCustomSettings: keepZoneForEggs ? z.useCustomSettings : false,
       targetNature: keepZoneForEggs ? (z.targetNature ?? null) : null,
       targetAbility: keepZoneForEggs ? (z.targetAbility ?? null) : null,
       equippedEvolutionItemId: keepZoneForEggs ? z.equippedEvolutionItemId : null,
@@ -1376,6 +1378,9 @@ export function replaceBreederInBreedingZone(
   }
   const isReplacedDitto = Boolean(getSpeciesById(replaced.speciesId)?.isDitto);
   const preservedGroupId = zone.groupId;
+  const preservedUseCustomSettings = zone.useCustomSettings;
+  const preservedTargetNature = zone.targetNature;
+  const preservedTargetAbility = zone.targetAbility;
   const preservedEvolutionItemId = zone.equippedEvolutionItemId;
   const preservedSpecialItemId = zone.equippedSpecialItemId;
   const preservedLegacyItemId = zone.equippedItemId;
@@ -1414,6 +1419,9 @@ export function replaceBreederInBreedingZone(
               ? {
                   ...z,
                   groupId: preservedGroupId,
+                  useCustomSettings: preservedUseCustomSettings,
+                  targetNature: preservedTargetNature ?? null,
+                  targetAbility: preservedTargetAbility ?? null,
                   equippedEvolutionItemId: preservedEvolutionItemId ?? null,
                   equippedSpecialItemId: preservedSpecialItemId ?? null,
                   equippedItemId: preservedLegacyItemId ?? null,
@@ -3082,6 +3090,9 @@ export function vacateBreedingZone(
     (z) => ({
       ...z,
       groupId: null,
+      useCustomSettings: false,
+      targetNature: null,
+      targetAbility: null,
       breederUids: [],
       teamCandidateUid: null,
       queueUids: [],

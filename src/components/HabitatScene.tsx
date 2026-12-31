@@ -22,7 +22,6 @@ import {
   getOrLoadFollowerSprite,
   getOrLoadHabitatBackdrop,
 } from '../utils/canvasAssetCache';
-import { getRenderedHabitatMap, type RenderedHabitatMap } from './habitatTilemaps';
 import { TypeIcon } from './TypeIcon';
 
 /**
@@ -171,15 +170,10 @@ export function HabitatScene({
   useEffect(() => {
     const currentList = visiblePokemonRef.current;
     const collisionMask = getIllustratedCollisionMask(habitat.id, variantSuffix);
-    const fallbackMap: RenderedHabitatMap | null = collisionMask
-      ? null
-      : getRenderedHabitatMap(habitat.id);
 
-    const walkableList = collisionMask ? collisionMask.walkable : (fallbackMap?.walkable ?? []);
+    const walkableList = collisionMask ? collisionMask.walkable : [];
     const isCellWalkable = (c: number, r: number) =>
-      collisionMask
-        ? collisionMask.isWalkable(c, r)
-        : Boolean(fallbackMap?.isWalkable(c, r));
+      collisionMask ? collisionMask.isWalkable(c, r) : false;
 
     const prevByUid = new Map(walkersRef.current.map((w) => [w.uid, w]));
     const occupied = new Set<string>();
@@ -278,10 +272,9 @@ export function HabitatScene({
     const collisionMask = getIllustratedCollisionMask(habitat.id, variantSuffix);
     const hasIllustrated = hasIllustratedHabitatMap(habitat.id);
     const backdrop = hasIllustrated ? getOrLoadHabitatBackdrop(habitat.id, variantSuffix) : null;
-    const fallbackMap = getRenderedHabitatMap(habitat.id);
 
     const canWalkAt = (c: number, r: number) =>
-      collisionMask ? collisionMask.isWalkable(c, r) : fallbackMap.isWalkable(c, r);
+      collisionMask ? collisionMask.isWalkable(c, r) : false;
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -381,14 +374,16 @@ export function HabitatScene({
         }
       }
 
-      // 2. Dibujar fondo de ruta HGSS
-      if (backdrop && backdrop.status === 'ready') {
-        ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(backdrop.img, 0, 0, canvasWidth, canvasHeight);
-      } else {
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(fallbackMap.canvas, 0, 0, canvasWidth, canvasHeight);
+      // 2. Dibujar fondo de ruta HGSS (esperar a `ready` para evitar cualquier flash de carga)
+      if (!backdrop || backdrop.status !== 'ready') {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+        rafId = window.requestAnimationFrame(renderFrame);
+        return;
       }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(backdrop.img, 0, 0, canvasWidth, canvasHeight);
 
       // 3. Y-sorting y renderizado 1:1 exacto (32×32 / 64×64) de los acompañantes
       ctx.imageSmoothingEnabled = false;

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { ExpeditionZone } from '../data/expeditions';
 import {
+  areWildDittosUnlocked,
   canStartExpedition,
   getActiveTutorialStep,
   getSeenSpeciesSet,
@@ -62,8 +63,11 @@ export function ExpeditionDetailModal({
 
   const poolData = useMemo(() => {
     if (!zone) return null;
-    const fullPool = getZoneEncounterPool(zone);
-    const activePool = getZoneEncounterPool(zone, state.discoveredSpeciesIds);
+    const includeWildDitto = areWildDittosUnlocked(state);
+    const fullPool = getZoneEncounterPool(zone, undefined, { includeWildDitto });
+    const activePool = getZoneEncounterPool(zone, state.discoveredSpeciesIds, {
+      includeWildDitto,
+    });
     const effectiveRadarForOdds =
       regionUnlocked &&
       legendariesUnlocked &&
@@ -73,6 +77,7 @@ export function ExpeditionDetailModal({
       zone,
       state.discoveredSpeciesIds,
       effectiveRadarForOdds,
+      includeWildDitto,
     );
     const visibleSpecies = legendariesUnlocked
       ? fullPool.all
@@ -142,7 +147,7 @@ export function ExpeditionDetailModal({
     };
   }, [
     zone,
-    state.discoveredSpeciesIds,
+    state,
     regionUnlocked,
     legendariesUnlocked,
     radarEnabled,

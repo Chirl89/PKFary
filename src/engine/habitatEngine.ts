@@ -484,7 +484,10 @@ function detachPokemonFromContainers(
     const inPokemonUids = habitat.pokemonUids.includes(pokemonUid);
     const hasZoneRef = Boolean(
       habitat.breedingZones?.some(
-        (z) => z.breederUids.includes(pokemonUid) || z.queueUids.includes(pokemonUid),
+        (z) =>
+          z.breederUids.includes(pokemonUid) ||
+          z.queueUids.includes(pokemonUid) ||
+          z.teamCandidateUid === pokemonUid,
       ),
     );
     if (inPokemonUids || hasZoneRef) {
@@ -492,23 +495,32 @@ function detachPokemonFromContainers(
         ? habitat.breedingZones!.map((z) => {
             const inB = z.breederUids.includes(pokemonUid);
             const inQ = z.queueUids.includes(pokemonUid);
-            if (!inB && !inQ) return z;
+            const isTeamCand = z.teamCandidateUid === pokemonUid;
+            if (!inB && !inQ && !isTeamCand) return z;
             const nextBreederUids = inB
               ? z.breederUids.filter((u) => u !== pokemonUid)
               : z.breederUids;
             const nextQueueUids = inQ
               ? z.queueUids.filter((u) => u !== pokemonUid)
               : z.queueUids;
-            const isNowEmpty = nextBreederUids.length === 0 && nextQueueUids.length === 0;
+            const nextTeamCandidateUid = isTeamCand ? null : (z.teamCandidateUid ?? null);
+            const isNowEmpty =
+              nextBreederUids.length === 0 &&
+              nextQueueUids.length === 0 &&
+              nextTeamCandidateUid === null;
             const hasZoneEgg = state.eggs.some((egg) => egg.breedingZoneId === z.id);
             const shouldResetZone = isNowEmpty && !hasZoneEgg;
             return {
               ...z,
               groupId: shouldResetZone ? null : z.groupId,
+              useCustomSettings: shouldResetZone ? false : z.useCustomSettings,
+              targetNature: shouldResetZone ? null : (z.targetNature ?? null),
+              targetAbility: shouldResetZone ? null : (z.targetAbility ?? null),
               equippedEvolutionItemId: shouldResetZone ? null : z.equippedEvolutionItemId,
               equippedSpecialItemId: shouldResetZone ? null : z.equippedSpecialItemId,
               equippedItemId: shouldResetZone ? null : z.equippedItemId,
               breederUids: nextBreederUids,
+              teamCandidateUid: nextTeamCandidateUid,
               queueUids: nextQueueUids,
               breedingProgress: inB || isNowEmpty ? 0 : z.breedingProgress,
               affinityEstablished: inB || isNowEmpty ? false : z.affinityEstablished,
@@ -751,6 +763,25 @@ export function upgradeHabitat(
   };
 }
 
+/**
+ * Cuenta cuántos Ditto tiene el jugador en ubicaciones protegidas
+ * (`pc`, `breeding`, `evaluation`, `training`), excluyendo opcionalmente un `uid`.
+ */
+export function countProtectedDittos(
+  state: SaveState,
+  excludeUid?: string,
+): number {
+  let count = 0;
+  for (const mon of state.pokemon) {
+    if (excludeUid && mon.uid === excludeUid) continue;
+    if (mon.location === 'habitat') continue;
+    if (getSpeciesById(mon.speciesId)?.isDitto) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 export function assignPokemonToHabitat(
   state: SaveState,
   pokemonUid: string,
@@ -778,10 +809,10 @@ export function assignPokemonToHabitat(
   }
 
   const pokemonSpecies = getSpeciesById(pokemon.speciesId);
-  if (pokemonSpecies?.isDitto) {
+  if (pokemonSpecies?.isDitto && countProtectedDittos(state, pokemon.uid) < 1) {
     return {
       ok: false,
-      error: 'Tu Ditto único está protegido y no puede exponerse en hábitats Safari.',
+      error: 'Tu último Ditto está protegido y no puede exponerse en hábitats Safari.',
     };
   }
 
@@ -1164,10 +1195,10 @@ export function releasePokemon(
     };
   }
 
-  if (getSpeciesById(pokemon.speciesId)?.isDitto) {
+  if (getSpeciesById(pokemon.speciesId)?.isDitto && countProtectedDittos(state, pokemon.uid) < 1) {
     return {
       ok: false,
-      error: 'Tu Ditto único está protegido y no puede soltarse.',
+      error: 'Tu último Ditto está protegido y no puede soltarse.',
     };
   }
 

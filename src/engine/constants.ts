@@ -26,6 +26,22 @@ export const STARTER_IV_SUM_MIN = 88;
 export const STARTER_IV_SUM_MAX = 112;
 export const STARTER_INITIAL_LEVEL = 5;
 export const DITTO_SPECIES_ID = 132;
+/** Número de Ligas Regionales completadas para recibir el 2.º Ditto de recompensa. */
+export const SECOND_DITTO_REQUIRED_LEAGUES = 4;
+/** Número de Ligas Regionales completadas para habilitar Ditto salvaje en expediciones. */
+export const WILD_DITTO_REQUIRED_LEAGUES = 9;
+/** 1 zona de expedición por región donde Ditto aparece como encuentro raro tras completar las 9 Ligas. */
+export const DITTO_ENDGAME_ZONE_IDS: readonly string[] = [
+  'kanto-cueva-celeste',
+  'johto-parque-nacional',
+  'hoenn-cascada-meteoro',
+  'sinnoh-cueva-extravio',
+  'teselia-bahia-arenisca',
+  'kalos-bosque-extraviado',
+  'alola-monte-hokulani',
+  'galar-area-silvestre',
+  'paldea-lago-cazola',
+] as const;
 
 export interface KantoStarterChoice {
   speciesId: 1 | 4 | 7;
@@ -407,8 +423,8 @@ export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
   legendary: 2.2,
 };
 
-/** Factor de velocidad de XP en Zona de Entrenamiento (Nivel puro `1×`, EVs `0×`). */
-export const TRAINING_XP_RATE_FACTOR = 1;
+/** Factor de velocidad de XP en Zona de Entrenamiento (Nivel puro `0,5×`, EVs `0×`). */
+export const TRAINING_XP_RATE_FACTOR = 0.5;
 export const TRAINING_EV_XP_RATE_FACTOR = 0;
 /** Factor de velocidad de XP en Zona de Cría y su cola de espera (`0,1×`; `1×` reservado a Entrenamiento). */
 export const BREEDING_XP_RATE_FACTOR = 0.1;

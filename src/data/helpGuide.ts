@@ -262,7 +262,7 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
     bullets: [
       {
         label: 'Velocidad de XP según ubicación',
-        text: 'Zona de Entrenamiento (Nivel): 1× XP (máximo ritmo). Hábitats, Pareja y Rancho: 0,1× XP. PC y Entrenamiento de EVs: 0× XP (congelada).',
+        text: 'Zona de Entrenamiento (Nivel): 0,5× XP (máximo ritmo). Hábitats, Pareja y Rancho: 0,1× XP. PC y Entrenamiento de EVs: 0× XP (congelada).',
       },
       {
         label: 'Evolución por nivel (1:1)',
@@ -337,7 +337,7 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
     id: 'team_battle',
     icon: '⚔️',
     title: 'Equipo, Entrenamiento, Movimientos y Liga 2D',
-    subtitle: 'Equipo 6v6, Nivel 1×, EVs 252/510, arena 2D a Nv. 50 y recuperación',
+    subtitle: 'Equipo 6v6, Nivel 0,5×, EVs 252/510, arena 2D a Nv. 50 y recuperación',
     keywords: [
       'equipo',
       'entrenamiento',
@@ -362,7 +362,7 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
       },
       {
         label: 'Zona de Entrenamiento (6 Nivel + 2 EVs)',
-        text: 'Las 6 plazas de Nivel suben a 1× XP puro para alcanzar niveles altos y aprender ataques. Las 2 plazas de EVs entrenan ~10,5 EVs/h (sin XP) hasta 252 por stat y 510 en total; puedes resetear 1 stat por 6.000 ₽ o todos por 10.000 ₽.',
+        text: 'Las 6 plazas de Nivel suben a 0,5× XP puro para alcanzar niveles altos y aprender ataques. Las 2 plazas de EVs entrenan ~10,5 EVs/h (sin XP) hasta 252 por stat y 510 en total; puedes resetear 1 stat por 6.000 ₽ o todos por 10.000 ₽.',
       },
       {
         label: '4 Movimientos por nivel y vista Nv. 50',
@@ -415,6 +415,10 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
       {
         label: 'Lazo Destino',
         text: 'Aumenta los IVs heredados de los progenitores de 3 a 5 (solo 1 stat aleatorio).',
+      },
+      {
+        label: 'Menta de Naturaleza (15.000 ₽ + 2 PE · consumible)',
+        text: 'Cambia los modificadores de naturaleza (+10 % / -10 %) de un Pokémon en combate sin alterar su naturaleza original de cría. Se consume al aplicarla desde la Mochila o la ficha del Pokémon.',
       },
       {
         label: 'Campana Alivio',
@@ -470,7 +474,7 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
       },
       {
         label: 'Guardado Offline y Nube (Google)',
-        text: 'Tu partida se guarda automáticamente en el dispositivo. Desde Ajustes → Cuenta puedes iniciar sesión con Google para sincronizar entre móvil y PC, o exportar/importar tu partida en JSON.',
+        text: 'Tu partida se guarda automáticamente en el dispositivo. Desde Ajustes → Cuenta puedes iniciar sesión con Google para sincronizar entre móvil y PC o iniciar una nueva partida.',
       },
     ],
   },

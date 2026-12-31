@@ -37,6 +37,17 @@ export function getPokemonEvs(pokemon: PokemonInstance): Evs {
   };
 }
 
+/**
+ * Devuelve la naturaleza efectiva en combate de un Pokémon:
+ * si recibió una Menta de Naturaleza, aplica `mintNature`; en caso contrario, su `nature` original.
+ * Nota: la cría sigue heredando siempre `pokemon.nature`.
+ */
+export function getEffectiveBattleNature(
+  pokemon: Pick<PokemonInstance, 'nature' | 'mintNature'>,
+): PokemonInstance['nature'] {
+  return pokemon.mintNature ?? pokemon.nature;
+}
+
 function getNatureMultiplier(nature: PokemonInstance['nature'], code: NatureStatCode): number {
   const mod = NATURE_MODIFIERS[nature];
   if (!mod) return 1;
@@ -78,7 +89,7 @@ export function calculatePokemonBattleStats(
     code: NatureStatCode,
   ): number => {
     const raw = Math.floor(((2 * baseVal + ivVal + Math.floor(evVal / 4)) * level) / 100) + 5;
-    return Math.floor(raw * getNatureMultiplier(pokemon.nature, code));
+    return Math.floor(raw * getNatureMultiplier(getEffectiveBattleNature(pokemon), code));
   };
 
   const atk = calcOther(base.atk, ivs.atk, evs.atk, 'Atq');
@@ -229,6 +240,9 @@ export function detachPokemonFromBreedingZonesInState(
         affinityPairKey: inBreeders ? undefined : zone.affinityPairKey,
         ...(zoneIsEmpty && !hasZoneEggs
           ? {
+              useCustomSettings: false,
+              targetNature: null,
+              targetAbility: null,
               equippedEvolutionItemId: null,
               equippedSpecialItemId: null,
               equippedItemId: null,
@@ -308,6 +322,7 @@ export function evictSoloDittoFromBreedingZones(state: SaveState): SaveState {
       return {
         ...zone,
         groupId: shouldResetZone ? null : zone.groupId,
+        useCustomSettings: shouldResetZone ? false : zone.useCustomSettings,
         targetNature: shouldResetZone ? null : (zone.targetNature ?? null),
         targetAbility: shouldResetZone ? null : (zone.targetAbility ?? null),
         breederUids: [],
