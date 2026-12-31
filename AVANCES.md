@@ -2515,3 +2515,24 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 92 queda cerrado y fusionado en `main` en `v0.92.0` (`eslint` 0/0, `vitest` 31 suites / 221 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 93.0** (`pasos/paso_93.md` — *Habilidades y Climas en Combate 2D*).
+
+
+
+---
+
+## [v0.93.0] - Paso 93.0: Habilidades y Climas en Combate 2D
+* **Fecha:** 2026-12-31
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Sistema de 4 Climas en Combate 2D (`src/engine/battleWeather.ts`):**
+  - Implementados **Sol Intenso** (`Fuego ×1,35`, `Agua ×0,65`, `Rayo Solar`/`Cuchilla Solar` sin fase de carga), **Lluvia** (`Agua ×1,35`, `Fuego ×0,65`, `Trueno`/`Vendaval` con precisión `100 %`), **Tormenta de Arena** (`1/16` PS máx. cada `2,5 s` a tipos no Roca/Tierra/Acero ni *Muro Mágico*/*Velo Arena*/*Ímpetu Arena* + `+35 % SpD` a tipo Roca) y **Nieve Gen 9** (`Paisaje Nevado`, `Granizo` y `Nevada` unificados: `+35 % Def` a tipo Hielo sin daño residual y `Ventisca` con precisión `100 %`). Duración `15 s` reemplazable y `×0,5` en movimientos solares fuera de Sol.
+- **Registro Validado de `45` Habilidades Activas (`src/engine/battleAbilities.ts`, `battleEngine.ts`, `battlePatterns.ts`):**
+  - Añadido `ability` a `BattleTeamMember` (desde `PokemonInstance.ability` en jugador y `species.abilities[0]` determinista en Liga) y soporte en `battlePatterns.ts` para tratar los 5 movimientos climáticos como `buff_self` en vez de `debuff_target`.
+  - Activación al entrar y en relevos (*Sequía*, *Llovizna*, *Chorro Arena*, *Nevada*, *Intimidación* bloqueable por *Cuerpo Puro*/*Fuerza Mental*), velocidad/curación/desgaste climático (*Clorofila*, *Nado Rápido*, *Ímpetu Arena*, *Quitanieves*, *Poder Solar*, *Cura Lluvia*, *Piel Seca*, *Gélido*), inmunidades/absorciones (*Levitación*, *Absorbe Agua*, *Absorbe Fuego*, *Absorbe Electricidad*, *Pararrayos*, *Colector*, *Herbívoro*), ofensivas/defensivas/supervivencia (*Espesura*, *Mar Llamas*, *Torrente*, *Enjambre*, *Agallas*, *Potencia*, *Energía Pura*, *Adaptable*, *Experto*, *Sebo*, *Ignífugo*, *Multiescamas*, *Escama Especial*, *Robustez*, *Cabeza Roca*, *Muro Mágico*, *Impulso*) y contacto (*Piel Tosca*, *Punta Acero*, *Cuerpo Llama*, *Electricidad Estática*, *Punto Tóxico*).
+- **VFX Atmosféricos, HUD de Clima y Selector DEV (`battleArenaVfx.ts`, `BattleArenaScene.tsx`, `BattleView.tsx`):**
+  - Añadido `drawWeatherOverlay()` (`0 shadowBlur`, 100 % determinista por `time`) con gotas diagonales de lluvia, haces/motas solares, ráfagas/granos de arena y copos de nieve, badge superior con cuenta atrás del clima y selector solo-dev (`import.meta.env.DEV`) en `BattleView.tsx`.
+- **Tests (`tests/engine/battleWeatherAndAbilities.test.ts`):** 5 nuevos tests validando grafía exacta `45/45` contra `species.json` y `abilityDescriptions.json`, sinergias/multiplicadores, climas al entrar y expiración, *Intimidación*/*Cuerpo Puro*/inmunidades, *Robustez* (`1 PS`) y determinismo bit-a-bit (**32 suites / 226 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 93 queda cerrado y fusionado en `main` en `v0.93.0` (`eslint` 0/0, `vitest` 32 suites / 226 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 94.0** (`pasos/paso_94.md` — *Retadores Diarios en Combate*).

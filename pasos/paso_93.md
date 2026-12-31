@@ -1,6 +1,6 @@
 # Paso 93.0 — Habilidades y Climas en Combate 2D
 
-* **Estado:** Pendiente
+* **Estado:** Implementado (`v0.93.0`, fusionado en `main`)
 * **Rama prevista:** `paso-93` (desde `main`)
 * **Nivel de Complejidad:** Alta (ingeniería de simulación determinista 2D con efectos de clima, daño periódico, multiplicadores elementales/velocidad y activación fiel de habilidades clave sin romper el determinismo)
 * **Modelo de IA Sugerido:** **Claude Opus 5.5** (diseño modular y determinista del sistema de climas y habilidades en `battleEngine.ts` preservando invariancia bit-a-bit entre `1×`, `2×`, `4×` y `Saltar`)
