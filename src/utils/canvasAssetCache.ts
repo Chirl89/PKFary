@@ -1,5 +1,6 @@
 import { LruCache } from './lruCache';
 import {
+  getArenaBackdropUrl,
   getBreedingBackdropUrl,
   getFollowerSpriteUrl,
   getHabitatBackdropUrl,
@@ -84,6 +85,29 @@ export function getOrLoadBreedingBackdrop(habitatId: string): CachedBackdropEntr
     entry.status = 'error';
   };
   img.src = getBreedingBackdropUrl(habitatId);
+  return entry;
+}
+
+/**
+ * Carga y cachea con política LRU los fondos temáticos de arena de combate
+ * (`public/arenas/<id>.webp`, 560×420 SoulSilver).
+ */
+export function getOrLoadArenaBackdrop(arenaId: string): CachedBackdropEntry {
+  const cacheKey = `arena:${arenaId}`;
+  const existing = backdropImageCache.get(cacheKey);
+  if (existing) return existing;
+
+  const img = new Image();
+  const entry: CachedBackdropEntry = { img, status: 'loading' };
+  backdropImageCache.set(cacheKey, entry);
+
+  img.onload = () => {
+    entry.status = 'ready';
+  };
+  img.onerror = () => {
+    entry.status = 'error';
+  };
+  img.src = getArenaBackdropUrl(arenaId);
   return entry;
 }
 

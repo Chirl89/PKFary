@@ -22,6 +22,7 @@ export function getFollowerSpriteUrl(speciesId: number, isShiny = false): string
 
 export const HABITAT_BACKDROP_VERSION = 3;
 export const BREEDING_BACKDROP_VERSION = 2;
+export const ARENA_BACKDROP_VERSION = 1;
 
 export function getHabitatBackdropUrl(
   habitatId: string,
@@ -37,6 +38,12 @@ export function getBreedingBackdropUrl(habitatId: string): string {
   const base = import.meta.env.BASE_URL || '/';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
   return `${normalizedBase}breeding/${habitatId}.webp?v=${BREEDING_BACKDROP_VERSION}`;
+}
+
+export function getArenaBackdropUrl(arenaId: string): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}arenas/${arenaId}.webp?v=${ARENA_BACKDROP_VERSION}`;
 }
 
 /**

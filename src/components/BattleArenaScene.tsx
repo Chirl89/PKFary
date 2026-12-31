@@ -16,8 +16,15 @@ import {
   type CreateBattleOptions,
   type PersistentBattleStatus,
 } from '../engine';
+import {
+  resolveAvailableArenaBackdropId,
+  type ArenaChallengeKind,
+} from '../data/arenaBackdrops';
 import type { PokemonType } from '../types';
-import { getOrLoadFollowerSprite } from '../utils/canvasAssetCache';
+import {
+  getOrLoadArenaBackdrop,
+  getOrLoadFollowerSprite,
+} from '../utils/canvasAssetCache';
 import { formatDuration } from '../utils/formatters';
 import {
   createArenaVfxRuntime,
@@ -211,6 +218,7 @@ function projectFacingToDir(
 function createArenaBackdropCanvas(
   orientation: ArenaOrientation,
   theme: PokemonType | 'Variado',
+  illustratedImg?: HTMLImageElement | null,
 ): HTMLCanvasElement {
   const w = orientation === 'horizontal' ? BATTLE_ARENA_ALONG : BATTLE_ARENA_ACROSS;
   const h = orientation === 'horizontal' ? BATTLE_ARENA_ACROSS : BATTLE_ARENA_ALONG;
@@ -219,6 +227,20 @@ function createArenaBackdropCanvas(
   off.height = h;
   const ctx = off.getContext('2d');
   if (!ctx) return off;
+
+  if (illustratedImg && illustratedImg.naturalWidth > 0 && illustratedImg.naturalHeight > 0) {
+    ctx.imageSmoothingEnabled = false;
+    if (orientation === 'horizontal') {
+      ctx.drawImage(illustratedImg, 0, 0, w, h);
+    } else {
+      ctx.save();
+      ctx.translate(0, h);
+      ctx.rotate(-Math.PI / 2);
+      ctx.drawImage(illustratedImg, 0, 0, BATTLE_ARENA_ALONG, BATTLE_ARENA_ACROSS);
+      ctx.restore();
+    }
+    return off;
+  }
 
   const pal = getArenaPalette(theme);
   const border = 22;
@@ -1011,6 +1033,8 @@ export interface BattleArenaSceneProps {
   battleOptions: CreateBattleOptions;
   seed?: number;
   isPracticeMode?: boolean;
+  challengeKind?: ArenaChallengeKind;
+  gymId?: string | null;
   rewardSummary?: {
     money: number;
     pe: number;
@@ -1029,6 +1053,8 @@ export function BattleArenaScene({
   battleOptions,
   seed = 1337,
   isPracticeMode = false,
+  challengeKind,
+  gymId = null,
   rewardSummary = null,
   onComplete,
   onContinueNext,
@@ -1043,6 +1069,7 @@ export function BattleArenaScene({
   const orientationRef = useRef<ArenaOrientation>(orientation);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const backdropRef = useRef<HTMLCanvasElement | null>(null);
+  const bakedArenaKeyRef = useRef<string | null>(null);
 
   const simRef = useRef<BattleSimulationState | null>(null);
   const vfxRef = useRef<ArenaVfxRuntime>(createArenaVfxRuntime());
@@ -1056,6 +1083,15 @@ export function BattleArenaScene({
   }, [onComplete]);
 
   const arenaTheme = battleOptions.arenaTheme ?? 'Normal';
+  const arenaBackdropId = useMemo(
+    () =>
+      resolveAvailableArenaBackdropId({
+        arenaTheme,
+        challengeKind: challengeKind ?? (isPracticeMode ? 'practice' : undefined),
+        gymId,
+      }),
+    [arenaTheme, challengeKind, gymId, isPracticeMode],
+  );
   const initialSim = useMemo(() => createBattleState(battleOptions), [battleOptions]);
 
   const [hud, setHud] = useState<HudSnapshot>(() => extractHudSnapshot(initialSim));
@@ -1077,8 +1113,17 @@ export function BattleArenaScene({
 
   useEffect(() => {
     orientationRef.current = orientation;
+    if (arenaBackdropId) {
+      const entry = getOrLoadArenaBackdrop(arenaBackdropId);
+      if (entry.status === 'ready') {
+        backdropRef.current = createArenaBackdropCanvas(orientation, arenaTheme, entry.img);
+        bakedArenaKeyRef.current = `${arenaBackdropId}:${orientation}`;
+        return;
+      }
+    }
     backdropRef.current = createArenaBackdropCanvas(orientation, arenaTheme);
-  }, [arenaTheme, orientation]);
+    bakedArenaKeyRef.current = null;
+  }, [arenaBackdropId, arenaTheme, orientation]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -1174,6 +1219,22 @@ export function BattleArenaScene({
         }
 
         const canvas = canvasRef.current;
+        if (arenaBackdropId) {
+          const desiredKey = `${arenaBackdropId}:${curOrientation}`;
+          if (bakedArenaKeyRef.current !== desiredKey) {
+            const entry = getOrLoadArenaBackdrop(arenaBackdropId);
+            if (entry.status === 'ready') {
+              backdropRef.current = createArenaBackdropCanvas(
+                curOrientation,
+                arenaTheme,
+                entry.img,
+              );
+              bakedArenaKeyRef.current = desiredKey;
+            } else if (entry.status === 'error') {
+              bakedArenaKeyRef.current = desiredKey;
+            }
+          }
+        }
         const backdrop = backdropRef.current;
         if (canvas && backdrop) {
           const ctx = canvas.getContext('2d');
@@ -1194,7 +1255,7 @@ export function BattleArenaScene({
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, [arenaTheme]);
+  }, [arenaBackdropId, arenaTheme]);
 
   const handleSkip = () => {
     const sim = simRef.current;
