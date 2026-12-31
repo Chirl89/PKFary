@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { getHabitatDisplayName } from '../data/habitats';
+import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
+import { getSpeciesById } from '../data/speciesCatalog';
 import {
   evaluateBreedingZoneStatus,
+  findBreedingZone,
   getActiveTutorialStep,
   getHabitatBreedingAttentionCount,
   getHabitatBreedingZones,
@@ -15,6 +17,7 @@ import { formatMoney } from '../utils/formatters';
 import { AssignPcToZoneModal } from './AssignPcToZoneModal';
 import { BreedingSettingsEditor } from './BreedingSettingsEditor';
 import { BreedingZoneCard } from './BreedingZoneCard';
+import { PokemonSprite } from './PokemonSprite';
 
 interface HabitatBreedingPanelProps {
   habitatId: HabitatId;
@@ -130,17 +133,46 @@ export function HabitatBreedingPanel({
           {zones.map((zone, idx) => {
             const st = evaluateBreedingZoneStatus(state, habitatId, zone);
             if (zone.groupId === null) {
+              const srcZone = zone.supplySource
+                ? findBreedingZone(state, zone.supplySource.habitatId, zone.supplySource.zoneId)
+                : null;
+              const srcSpecies = srcZone?.groupId ? getSpeciesById(srcZone.groupId) : null;
+              const srcHabType = zone.supplySource
+                ? HABITAT_MAP[zone.supplySource.habitatId].type
+                : null;
               return (
                 <button
                   key={zone.id}
                   type="button"
                   onClick={() => setAssigningZoneId(zone.id)}
-                  className="flex min-h-[84px] flex-col items-center justify-center gap-0.5 rounded-2xl border border-dashed border-slate-700 bg-slate-950/60 p-3 text-center transition hover:border-emerald-400/70 hover:bg-slate-900"
+                  className={`flex min-h-[84px] flex-col items-center justify-center gap-0.5 rounded-2xl border border-dashed p-3 text-center transition ${
+                    zone.supplySource
+                      ? 'border-cyan-400/60 bg-cyan-950/20 hover:border-cyan-300'
+                      : 'border-slate-700 bg-slate-950/60 hover:border-emerald-400/70 hover:bg-slate-900'
+                  }`}
                 >
-                  <span className="text-lg font-bold text-emerald-400">+</span>
-                  <span className="text-[10px] font-semibold text-slate-400">
-                    Zona #{idx + 1}
-                  </span>
+                  {zone.supplySource ? (
+                    <>
+                      <div className="flex items-center gap-1">
+                        {srcSpecies && (
+                          <PokemonSprite slug={srcSpecies.slug} name={srcSpecies.name} size={28} />
+                        )}
+                        <span className="text-xs font-bold text-cyan-200">
+                          🔗 {srcSpecies?.name ?? 'Enlazada'}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-semibold text-cyan-300/80">
+                        Esperando ♂/♀ ({srcHabType})
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-lg font-bold text-emerald-400">+</span>
+                      <span className="text-[10px] font-semibold text-slate-400">
+                        Zona #{idx + 1}
+                      </span>
+                    </>
+                  )}
                 </button>
               );
             }

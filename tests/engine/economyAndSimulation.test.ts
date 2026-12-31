@@ -177,10 +177,11 @@ describe('EconomyEngine y SimulationEngine (offline-friendly)', () => {
     expect(runA.state.pokemon.some((p) => p.uid === 'bf_m')).toBe(true);
     expect(runA.state.pokemon.some((p) => p.uid === 'bf_f')).toBe(true);
 
-    // 2. Tope offline seguro (24 horas -> se limita a MAX_OFFLINE_DT_SECONDS = 8h)
-    const longRun = simulateTick(sA, 86_400, createSeededRng(777));
+    // 2. Tope offline seguro (48 horas -> se limita a MAX_OFFLINE_DT_SECONDS = 24h)
+    const longRun = simulateTick(sA, 172_800, createSeededRng(777));
     expect(longRun.wasClamped).toBe(true);
     expect(longRun.elapsedSeconds).toBe(MAX_OFFLINE_DT_SECONDS);
+    expect(MAX_OFFLINE_DT_SECONDS).toBe(86_400);
     expect(longRun.state.eggs.length).toBeLessThanOrEqual(6);
   });
 

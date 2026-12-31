@@ -46,7 +46,7 @@ export function OfflineSummaryModal({
               </span>
               {summary.wasClamped && (
                 <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
-                  Tope máximo 8 h
+                  Tope máximo 24 h
                 </span>
               )}
             </div>

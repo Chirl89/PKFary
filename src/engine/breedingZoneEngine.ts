@@ -13,6 +13,7 @@ import {
   getEvolutionStageIndex,
   getLineGrowthTier,
   getSpeciesById,
+  getSpeciesGenderMode,
   getSpeciesGroupId,
   isBabySpecies,
 } from '../data/speciesCatalog';
@@ -21,6 +22,7 @@ import {
   type BreedingZoneItemId,
   type BreedingZoneSettings,
   type BreedingZoneState,
+  type BreedingZoneSupplySource,
   type Egg,
   type EvolutionShopItemId,
   type HabitatId,
@@ -178,6 +180,7 @@ export function makeDefaultBreedingZone(habitatId: HabitatId, index: number): Br
   return {
     id: `${habitatId}-zone-${index}`,
     groupId: null,
+    supplySource: null,
     breederUids: [],
     queueUids: [],
     breedingProgress: 0,
@@ -682,6 +685,7 @@ export function detachPokemonFromAllZonesAndHabitats(
   pokemonUid: string,
 ): SaveState {
   let habitatsChanged = false;
+  let anyZoneReset = false;
   const nextHabitats = { ...state.habitats };
 
   for (const hId of Object.keys(state.habitats) as HabitatId[]) {
@@ -695,6 +699,7 @@ export function detachPokemonFromAllZonesAndHabitats(
 
     const zones = getHabitatBreedingZones(habitat);
     let zonesChanged = false;
+    let habitatZoneReset = false;
     const nextZones = zones.map((zone) => {
       const inBreeders = zone.breederUids.includes(pokemonUid);
       const inQueue = zone.queueUids.includes(pokemonUid);
@@ -714,9 +719,11 @@ export function detachPokemonFromAllZonesAndHabitats(
         nextTeamCandidateUid === null;
       const hasZoneEgg = state.eggs.some((egg) => egg.breedingZoneId === zone.id);
       const shouldResetZone = isNowEmpty && !hasZoneEgg;
+      if (shouldResetZone) habitatZoneReset = true;
       return {
         ...zone,
         groupId: shouldResetZone ? null : zone.groupId,
+        supplySource: shouldResetZone ? null : (zone.supplySource ?? null),
         useCustomSettings: shouldResetZone ? false : zone.useCustomSettings,
         targetNature: shouldResetZone ? null : (zone.targetNature ?? null),
         targetAbility: shouldResetZone ? null : (zone.targetAbility ?? null),
@@ -740,6 +747,9 @@ export function detachPokemonFromAllZonesAndHabitats(
       };
       habitatsChanged = true;
     }
+    if (habitatZoneReset) {
+      anyZoneReset = true;
+    }
   }
 
   let configsChanged = false;
@@ -757,11 +767,12 @@ export function detachPokemonFromAllZonesAndHabitats(
   }
 
   if (!habitatsChanged && !configsChanged) return state;
-  return {
+  const detached: SaveState = {
     ...state,
     habitats: habitatsChanged ? nextHabitats : state.habitats,
     speciesConfigs: configsChanged ? nextConfigs : state.speciesConfigs,
   };
+  return anyZoneReset ? pruneInvalidSupplyLinks(detached) : detached;
 }
 
 export function buyHabitatBreedingZone(
@@ -885,15 +896,18 @@ export function assignGroupToBreedingZone(
   }
 
   const normalizedGroupId = getSpeciesGroupId(groupId);
-  const nextState = updateHabitatZone(state, habitatId, zoneId, (z) => ({
-    ...z,
-    groupId: normalizedGroupId,
-    targetNature: null,
-    targetAbility: null,
-    breedingProgress: 0,
-    affinityEstablished: false,
-    affinityPairKey: undefined,
-  }));
+  const nextState = pruneInvalidSupplyLinks(
+    updateHabitatZone(state, habitatId, zoneId, (z) => ({
+      ...z,
+      groupId: normalizedGroupId,
+      supplySource: null,
+      targetNature: null,
+      targetAbility: null,
+      breedingProgress: 0,
+      affinityEstablished: false,
+      affinityPairKey: undefined,
+    })),
+  );
 
   return { ok: true, state: nextState };
 }
@@ -946,32 +960,384 @@ export function clearBreedingZone(
       ? state.eggs.filter((egg) => !(egg.source === 'breeding' && egg.breedingZoneId === zoneId))
       : state.eggs;
 
-  const nextState = updateHabitatZone(
-    {
-      ...state,
-      pokemon: nextPokemon,
-      eggs: nextEggs,
-    },
-    habitatId,
-    zoneId,
-    (z) => ({
-      ...z,
-      groupId: keepZoneForEggs ? z.groupId : null,
-      useCustomSettings: keepZoneForEggs ? z.useCustomSettings : false,
-      targetNature: keepZoneForEggs ? (z.targetNature ?? null) : null,
-      targetAbility: keepZoneForEggs ? (z.targetAbility ?? null) : null,
-      equippedEvolutionItemId: keepZoneForEggs ? z.equippedEvolutionItemId : null,
-      equippedSpecialItemId: keepZoneForEggs ? z.equippedSpecialItemId : null,
-      equippedItemId: keepZoneForEggs ? z.equippedItemId : null,
-      breederUids: [],
-      teamCandidateUid: null,
-      queueUids: [],
-      breedingProgress: 0,
-      affinityEstablished: false,
-      affinityPairKey: undefined,
-    }),
+  const nextState = pruneInvalidSupplyLinks(
+    updateHabitatZone(
+      {
+        ...state,
+        pokemon: nextPokemon,
+        eggs: nextEggs,
+      },
+      habitatId,
+      zoneId,
+      (z) => ({
+        ...z,
+        groupId: keepZoneForEggs ? z.groupId : null,
+        supplySource: null,
+        useCustomSettings: keepZoneForEggs ? z.useCustomSettings : false,
+        targetNature: keepZoneForEggs ? (z.targetNature ?? null) : null,
+        targetAbility: keepZoneForEggs ? (z.targetAbility ?? null) : null,
+        equippedEvolutionItemId: keepZoneForEggs ? z.equippedEvolutionItemId : null,
+        equippedSpecialItemId: keepZoneForEggs ? z.equippedSpecialItemId : null,
+        equippedItemId: keepZoneForEggs ? z.equippedItemId : null,
+        breederUids: [],
+        teamCandidateUid: null,
+        queueUids: [],
+        breedingProgress: 0,
+        affinityEstablished: false,
+        affinityPairKey: undefined,
+      }),
+    ),
   );
 
+  return { ok: true, state: nextState };
+}
+
+export interface BreedingZoneSupplyTarget {
+  habitatId: HabitatId;
+  zone: BreedingZoneState;
+}
+
+export interface EligibleSupplySourceZone {
+  habitatId: HabitatId;
+  zone: BreedingZoneState;
+  displaySpecies: Species;
+}
+
+/**
+ * Devuelve la zona destino (si existe) que está enlazada 1:1 para recibir crías
+ * desde `(sourceHabitatId, sourceZoneId)`.
+ */
+export function findSupplyTargetForSource(
+  state: SaveState,
+  sourceHabitatId: HabitatId,
+  sourceZoneId: string,
+): BreedingZoneSupplyTarget | null {
+  for (const hId of Object.keys(state.habitats) as HabitatId[]) {
+    const hab = state.habitats[hId];
+    if (!hab?.unlocked) continue;
+    for (const z of getHabitatBreedingZones(hab)) {
+      if (
+        z.supplySource &&
+        z.supplySource.habitatId === sourceHabitatId &&
+        z.supplySource.zoneId === sourceZoneId
+      ) {
+        return { habitatId: hId, zone: z };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Comprueba si `(sourceHabitatId, sourceZone)` es elegible como zona origen de abastecimiento
+ * 1:1 para una zona destino vacía ubicada en `targetHabitatId`:
+ * - Debe ser distinta de la zona destino y estar activa (`groupId !== null` y con miembros).
+ * - La especie del grupo debe poder tener ambos géneros (`♂` y `♀`) y no ser Ditto ni bebé.
+ * - Su etapa final (o evolución por entorno) debe ser compatible con `targetHabitatId`.
+ * - No puede estar abasteciendo ya a otra zona destino (enlace 1:1).
+ */
+export function canZoneActAsSupplySourceForHabitat(
+  state: SaveState,
+  sourceHabitatId: HabitatId,
+  sourceZone: BreedingZoneState,
+  targetHabitatId: HabitatId,
+  targetZoneId: string,
+): boolean {
+  if (sourceZone.id === targetZoneId) return false;
+  if (sourceZone.groupId === null) return false;
+  if (sourceZone.breederUids.length === 0 && sourceZone.queueUids.length === 0) {
+    return false;
+  }
+  const groupSpecies = getSpeciesById(sourceZone.groupId);
+  if (!groupSpecies || groupSpecies.isDitto) {
+    return false;
+  }
+  if (getSpeciesGenderMode(groupSpecies) !== 'both') {
+    return false;
+  }
+  if (!isSpeciesCompatibleWithHabitatBreeding(sourceZone.groupId, targetHabitatId)) {
+    return false;
+  }
+  const existingTarget = findSupplyTargetForSource(state, sourceHabitatId, sourceZone.id);
+  if (existingTarget && existingTarget.zone.id !== targetZoneId) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Lista todas las Zonas de Cría activas elegibles como origen de abastecimiento 1:1
+ * para la zona destino `(targetHabitatId, targetZoneId)`.
+ */
+export function getEligibleSupplySourceZones(
+  state: SaveState,
+  targetHabitatId: HabitatId,
+  targetZoneId: string,
+): EligibleSupplySourceZone[] {
+  const results: EligibleSupplySourceZone[] = [];
+  for (const hId of getOrderedUnlockedHabitatIds(state)) {
+    const hab = state.habitats[hId];
+    if (!hab?.unlocked) continue;
+    for (const z of getHabitatBreedingZones(hab)) {
+      if (!canZoneActAsSupplySourceForHabitat(state, hId, z, targetHabitatId, targetZoneId)) {
+        continue;
+      }
+      const displaySpecies =
+        resolveZoneTargetSpecies(z, hId) ??
+        (z.groupId !== null ? getSpeciesById(z.groupId) ?? null : null);
+      if (!displaySpecies) continue;
+      results.push({ habitatId: hId, zone: z, displaySpecies });
+    }
+  }
+  return results;
+}
+
+/**
+ * Limpia cualquier enlace `supplySource` cuya zona origen se haya vaciado, haya cambiado
+ * a una especie incompatible o cuya zona destino ya haya completado su pareja `2/2`.
+ */
+export function pruneInvalidSupplyLinks(state: SaveState): SaveState {
+  let changed = false;
+  const nextHabitats = { ...state.habitats };
+
+  for (const hId of Object.keys(state.habitats) as HabitatId[]) {
+    const hab = state.habitats[hId];
+    if (!hab?.breedingZones) continue;
+    let habChanged = false;
+    const nextZones = hab.breedingZones.map((zone) => {
+      if (!zone.supplySource) return zone;
+      const src = findBreedingZone(state, zone.supplySource.habitatId, zone.supplySource.zoneId);
+      const isSourceValid =
+        Boolean(src) &&
+        src!.groupId !== null &&
+        isSpeciesCompatibleWithHabitatBreeding(src!.groupId, hId) &&
+        (zone.groupId === null ||
+          zone.groupId === src!.groupId ||
+          areSpeciesCrossBreedable(zone.groupId, src!.groupId));
+      const isTargetOpen = zone.breederUids.length < MAX_BREEDERS_PER_SPECIES;
+      if (isSourceValid && isTargetOpen) return zone;
+      habChanged = true;
+      return {
+        ...zone,
+        supplySource: null,
+      };
+    });
+    if (habChanged) {
+      nextHabitats[hId] = { ...hab, breedingZones: nextZones };
+      changed = true;
+    }
+  }
+
+  return changed ? { ...state, habitats: nextHabitats } : state;
+}
+
+/**
+ * Transfiere automáticamente desde la cola (`queueUids`) de `(sourceHabitatId, sourceZoneId)`
+ * el primer `♂` y/o la primera `♀` excedentes que falten en su zona destino enlazada 1:1.
+ * Se ejecuta tras los checks de sustituir padres / equipo e independientemente de `autoRelease`.
+ * - Excluye los 19 Pokémon bebé (Opción A: esperan a evolucionar en el Rancho), Shinies y Favoritos.
+ * - Auto-desactiva `supplySource` al completarse `2/2` o si el enlace dejó de ser válido.
+ */
+export function processBreedingZoneSupplyForSource(
+  state: SaveState,
+  sourceHabitatId: HabitatId,
+  sourceZoneId: string,
+): { state: SaveState; transferredUids: string[] } {
+  const target = findSupplyTargetForSource(state, sourceHabitatId, sourceZoneId);
+  if (!target) {
+    return { state, transferredUids: [] };
+  }
+
+  const sourceZone = findBreedingZone(state, sourceHabitatId, sourceZoneId);
+  const targetZone = findBreedingZone(state, target.habitatId, target.zone.id);
+  if (!sourceZone || !targetZone) {
+    return { state: pruneInvalidSupplyLinks(state), transferredUids: [] };
+  }
+
+  // Validar que el enlace sigue vigente
+  if (
+    sourceZone.groupId === null ||
+    targetZone.breederUids.length >= MAX_BREEDERS_PER_SPECIES ||
+    !isSpeciesCompatibleWithHabitatBreeding(sourceZone.groupId, target.habitatId) ||
+    (targetZone.groupId !== null &&
+      targetZone.groupId !== sourceZone.groupId &&
+      !areSpeciesCrossBreedable(targetZone.groupId, sourceZone.groupId))
+  ) {
+    return {
+      state: updateHabitatZone(state, target.habitatId, targetZone.id, (z) => ({
+        ...z,
+        supplySource: null,
+      })),
+      transferredUids: [],
+    };
+  }
+
+  if (sourceZone.queueUids.length === 0) {
+    return { state, transferredUids: [] };
+  }
+
+  const pokemonByUid = new Map(state.pokemon.map((p) => [p.uid, p]));
+  const existingTargetBreeders = targetZone.breederUids
+    .map((uid) => pokemonByUid.get(uid))
+    .filter((p): p is PokemonInstance => Boolean(p));
+
+  const hasMale = existingTargetBreeders.some((b) => b.gender === 'M');
+  const hasFemale = existingTargetBreeders.some((b) => b.gender === 'F');
+  const neededGenders: Array<'M' | 'F'> = [];
+  if (!hasMale) neededGenders.push('M');
+  if (!hasFemale) neededGenders.push('F');
+
+  if (neededGenders.length === 0) {
+    return {
+      state: updateHabitatZone(state, target.habitatId, targetZone.id, (z) => ({
+        ...z,
+        supplySource: null,
+      })),
+      transferredUids: [],
+    };
+  }
+
+  const selected: PokemonInstance[] = [];
+  const selectedUidSet = new Set<string>();
+  for (const neededGender of neededGenders) {
+    if (existingTargetBreeders.length + selected.length >= MAX_BREEDERS_PER_SPECIES) break;
+    for (const uid of sourceZone.queueUids) {
+      if (selectedUidSet.has(uid)) continue;
+      const mon = pokemonByUid.get(uid);
+      if (!mon) continue;
+      if (mon.gender !== neededGender) continue;
+      if (mon.isShiny || mon.isFavorite) continue;
+      if (isPokemonProtectedFromHabitat(state, mon)) continue;
+      const sp = getSpeciesById(mon.speciesId);
+      if (!sp || sp.isDitto || isBabySpecies(sp.id)) continue;
+      if (targetZone.groupId !== null) {
+        if (!canMemberBelongToZoneGroup(mon, targetZone.groupId)) continue;
+      } else if (!isSpeciesCompatibleWithHabitatBreeding(mon.speciesId, target.habitatId)) {
+        continue;
+      }
+      selected.push(mon);
+      selectedUidSet.add(mon.uid);
+      break;
+    }
+  }
+
+  if (selected.length === 0) {
+    return { state, transferredUids: [] };
+  }
+
+  const nextTargetGroupId = targetZone.groupId ?? getPokemonGroupId(selected[0]);
+  const transferredUids = selected.map((m) => m.uid);
+  const nextTargetBreederUids = [...targetZone.breederUids, ...transferredUids];
+  const completedPair = nextTargetBreederUids.length >= MAX_BREEDERS_PER_SPECIES;
+
+  const nextPokemon = state.pokemon.map((p) => {
+    if (!selectedUidSet.has(p.uid)) return p;
+    const copy: PokemonInstance = {
+      ...p,
+      location: 'breeding',
+      habitatId: target.habitatId,
+      breedingZoneId: targetZone.id,
+    };
+    delete copy.pendingAutoRelease;
+    return copy;
+  });
+
+  let nextState: SaveState = {
+    ...state,
+    pokemon: nextPokemon,
+  };
+
+  nextState = updateHabitatZone(nextState, sourceHabitatId, sourceZoneId, (z) => ({
+    ...z,
+    queueUids: z.queueUids.filter((uid) => !selectedUidSet.has(uid)),
+  }));
+
+  nextState = updateHabitatZone(nextState, target.habitatId, targetZone.id, (z) => ({
+    ...z,
+    groupId: nextTargetGroupId,
+    breederUids: nextTargetBreederUids,
+    supplySource: completedPair ? null : z.supplySource,
+    breedingProgress: 0,
+    affinityEstablished: false,
+    affinityPairKey: undefined,
+  }));
+
+  return { state: nextState, transferredUids };
+}
+
+/**
+ * Configura o elimina el enlace 1:1 de abastecimiento de pareja en una Zona de Cría vacía.
+ * Si se activa un enlace y la zona origen ya tiene excedentes válidos en su Rancho,
+ * ejecuta inmediatamente la reconciliación de la zona origen para transferirlos.
+ */
+export function setBreedingZoneSupplySource(
+  state: SaveState,
+  targetHabitatId: HabitatId,
+  targetZoneId: string,
+  source: BreedingZoneSupplySource | null,
+): ActionResult<SaveState> {
+  const targetHabitat = state.habitats[targetHabitatId];
+  if (!targetHabitat || !targetHabitat.unlocked) {
+    return { ok: false, error: 'El hábitat destino no está desbloqueado.' };
+  }
+  const targetZone = findBreedingZone(state, targetHabitatId, targetZoneId);
+  if (!targetZone) {
+    return { ok: false, error: 'Zona de Cría destino no encontrada.' };
+  }
+
+  if (source === null) {
+    if (!targetZone.supplySource) {
+      return { ok: true, state };
+    }
+    return {
+      ok: true,
+      state: updateHabitatZone(state, targetHabitatId, targetZoneId, (z) => ({
+        ...z,
+        supplySource: null,
+      })),
+    };
+  }
+
+  const isTargetEmpty =
+    targetZone.groupId === null &&
+    targetZone.breederUids.length === 0 &&
+    targetZone.queueUids.length === 0 &&
+    !targetZone.teamCandidateUid &&
+    getBreedingZoneEggs(state, targetZoneId).length === 0;
+  if (!isTargetEmpty) {
+    return {
+      ok: false,
+      error: 'Solo puedes vincular abastecimiento desde una Zona de Cría vacía.',
+    };
+  }
+
+  const sourceHabitat = state.habitats[source.habitatId];
+  const sourceZone = findBreedingZone(state, source.habitatId, source.zoneId);
+  if (!sourceHabitat?.unlocked || !sourceZone) {
+    return { ok: false, error: 'La Zona de Cría origen no existe o no está disponible.' };
+  }
+
+  if (
+    !canZoneActAsSupplySourceForHabitat(
+      state,
+      source.habitatId,
+      sourceZone,
+      targetHabitatId,
+      targetZoneId,
+    )
+  ) {
+    return {
+      ok: false,
+      error: 'Esa Zona de Cría no es compatible o ya está abasteciendo a otra zona.',
+    };
+  }
+
+  let nextState = updateHabitatZone(state, targetHabitatId, targetZoneId, (z) => ({
+    ...z,
+    supplySource: { habitatId: source.habitatId, zoneId: source.zoneId },
+  }));
+
+  nextState = reconcileBreedingZoneAutomation(nextState, source.habitatId, source.zoneId);
   return { ok: true, state: nextState };
 }
 
@@ -1046,6 +1412,9 @@ export function reconcileBreedingZoneAutomation(
       nextState = syncZoneTeamCandidate(nextState, habitatId, zoneId);
     }
   }
+
+  // Abastecimiento 1:1 a otra Zona de Cría vinculada (tras checks de padres/equipo e independiente de `autoRelease`)
+  nextState = processBreedingZoneSupplyForSource(nextState, habitatId, zoneId).state;
 
   const afterAutoZone = findBreedingZone(nextState, habitatId, zoneId);
   const afterEffective = afterAutoZone
@@ -1226,6 +1595,7 @@ export function assignPokemonToBreedingZone(
     (z) => ({
       ...z,
       groupId: targetGroupId,
+      supplySource: null,
       ...(isSameZone
         ? {
             equippedEvolutionItemId: preservedEvolutionItemId,
