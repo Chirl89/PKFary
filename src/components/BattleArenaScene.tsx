@@ -31,7 +31,9 @@ import {
   drawBlinkIndicator,
   drawConeBreath,
   drawGroundHazard,
+  drawImpactFlash,
   drawParticles,
+  drawShockwaves,
   drawStyledEffect,
   drawStyledProjectile,
   pushDashAfterimage,
@@ -381,6 +383,7 @@ function drawFighter(
   fighter: BattleFighterRuntime,
   team: BattleTeamMember[],
   orientation: ArenaOrientation,
+  vfx: ArenaVfxRuntime,
   finishOutroSec = 0,
 ): void {
   // Animación de cambio de Pokémon (`switchAnim`)
@@ -526,7 +529,7 @@ function drawFighter(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Telegráfico de rayo (`beam`) con aura de carga pulsante
+  // Telegráfico de rayo (`beam`) estilo PokeRivalsRoyale: carril relleno progresivo + núcleo convergente
   if (fighter.beamTelegraph) {
     const target = projectPoint(
       fighter.beamTelegraph.targetAlong,
@@ -535,30 +538,56 @@ function drawFighter(
     );
     const pal = TYPE_VFX_PALETTES[fighter.beamTelegraph.move.type] ?? TYPE_VFX_PALETTES.Normal;
     const chargePct = Math.min(1, fighter.beamTelegraph.elapsed / Math.max(0.01, fighter.beamTelegraph.duration));
+    const dx = target.x - sx;
+    const dy = target.y - (sy - 6);
+    const ang = Math.atan2(dy, dx);
+    const len = Math.hypot(dx, dy);
+
+    ctx.save();
+    ctx.translate(sx, sy - 6);
+    ctx.rotate(ang);
+    ctx.globalAlpha = 0.22 + chargePct * 0.24;
+    ctx.fillStyle = pal.main;
+    ctx.fillRect(0, -10, len * chargePct, 20);
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = pal.mid;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(0, -10, len, 20);
+    ctx.setLineDash([]);
+    ctx.restore();
+
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = pal.glow;
     ctx.beginPath();
-    ctx.arc(sx, sy - 6, 10 + chargePct * 12, 0, Math.PI * 2);
+    ctx.arc(sx, sy - 6, 11 + chargePct * 14, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = pal.mid;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = pal.core;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(sx, sy - 6);
-    ctx.lineTo(target.x, target.y);
+    ctx.arc(sx, sy - 6, Math.max(4, 24 * (1 - chargePct)), 0, Math.PI * 2);
     ctx.stroke();
-    ctx.setLineDash([]);
     ctx.restore();
   }
 
-  // Telegráfico de onda (`aoe_pulse`)
+  // Telegráfico de onda (`aoe_pulse`) estilo PokeRivalsRoyale: disco que se llena hasta detonar
   if (fighter.pulseTelegraph) {
-    const colors = TYPE_EFFECT_COLORS[fighter.pulseTelegraph.move.type] ?? TYPE_EFFECT_COLORS.Normal;
+    const pal = TYPE_VFX_PALETTES[fighter.pulseTelegraph.move.type] ?? TYPE_VFX_PALETTES.Normal;
+    const chargePct = Math.min(
+      1,
+      fighter.pulseTelegraph.elapsed / Math.max(0.01, fighter.pulseTelegraph.duration),
+    );
     ctx.save();
-    ctx.strokeStyle = colors.main;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([5, 5]);
+    ctx.globalAlpha = 0.16 + chargePct * 0.24;
+    ctx.fillStyle = pal.main;
+    ctx.beginPath();
+    ctx.arc(sx, sy, fighter.pulseTelegraph.radius * chargePct, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.8;
+    ctx.strokeStyle = pal.mid;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([6, 4]);
     ctx.beginPath();
     ctx.arc(sx, sy, fighter.pulseTelegraph.radius, 0, Math.PI * 2);
     ctx.stroke();
@@ -651,14 +680,34 @@ function drawFighter(
   const frameIdx = DIR_FRAME_BASE[dir] + frameOffset;
 
   const drawSize = member.isLarge ? 60 : 42;
-  const drawX = Math.round(sx - drawSize / 2);
   const drawY = Math.round(sy - drawSize + 10);
+
+  // Squash & Stretch + rebote suave de paso estilo PokeRivalsRoyale
+  let scaleX = 1;
+  let scaleY = 1;
+  const bobY = moving ? Math.abs(Math.sin(fighter.stepPhase * Math.PI)) * -2.5 : 0;
+  if (member.hitFlashTimer > 0) {
+    const hitT = Math.min(1, member.hitFlashTimer / 0.22);
+    scaleX = 1 - hitT * 0.14;
+    scaleY = 1 + hitT * 0.14;
+  } else if (fighter.dash !== null) {
+    scaleX = 1.14;
+    scaleY = 0.88;
+  } else if (fighter.beamTelegraph || fighter.pulseTelegraph) {
+    const pulse = Math.sin(vfx.time * 28) * 0.05;
+    scaleX = 1 + pulse;
+    scaleY = 1 - pulse;
+  }
 
   if (spriteEntry.status === 'ready') {
     ctx.save();
+    ctx.translate(sx, sy + 10 + bobY);
+    ctx.scale(scaleX, scaleY);
     if (member.hitFlashTimer > 0) {
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = Math.floor(member.hitFlashTimer * 36) % 2 === 0 ? 0.6 : 1;
     }
+    const localX = -drawSize / 2;
+    const localY = -drawSize;
     if (spriteEntry.isFollowerSheet) {
       const sheetW = spriteEntry.img.naturalWidth;
       const sheetH = spriteEntry.img.naturalHeight;
@@ -670,14 +719,14 @@ function drawFighter(
           0,
           cellW,
           sheetH,
-          drawX,
-          drawY,
+          localX,
+          localY,
           drawSize,
           drawSize,
         );
       }
     } else {
-      ctx.drawImage(spriteEntry.img, drawX, drawY, drawSize, drawSize);
+      ctx.drawImage(spriteEntry.img, localX, localY, drawSize, drawSize);
     }
     ctx.restore();
   } else {
@@ -685,19 +734,32 @@ function drawFighter(
     ctx.fillRect(sx - 12, sy - 20, 24, 24);
   }
 
+  // Destello de impacto radial limpio (sin cuadrado blanco artificial)
   if (member.hitFlashTimer > 0) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.fillRect(sx - 14, sy - 22, 28, 28);
+    const flashFrac = Math.min(1, member.hitFlashTimer / 0.22);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = flashFrac * 0.55;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(sx, sy - drawSize * 0.35, member.isLarge ? 22 : 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
-  // Mini barra de PS sobre el sprite
-  const barW = 42;
+  // Mini barra de PS sobre el sprite con chip bar de daño retardado
+  const barW = 44;
   const barH = 5;
   const bx = sx - Math.floor(barW / 2);
   const by = drawY - 7;
   const hpRatio = Math.max(0, Math.min(1, member.currentHp / Math.max(1, member.maxHp)));
+  const chipRatio = Math.max(hpRatio, vfx.hpChipMap.get(member.uid) ?? hpRatio);
   ctx.fillStyle = '#090d12';
   ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+  if (chipRatio > hpRatio) {
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(bx, by, Math.round(barW * chipRatio), barH);
+  }
   ctx.fillStyle = hpRatio > 0.5 ? '#22c55e' : hpRatio > 0.2 ? '#facc15' : '#f43f5e';
   ctx.fillRect(bx, by, Math.round(barW * hpRatio), barH);
 
@@ -836,7 +898,7 @@ function renderArenaFrame(
   ].sort((a, b) => a.sy - b.sy);
 
   for (const item of fighters) {
-    drawFighter(ctx, item.fighter, item.team, orientation, finishOutroSec);
+    drawFighter(ctx, item.fighter, item.team, orientation, vfx, finishOutroSec);
   }
 
   // 2b) Conos / alientos continuos activos (`coneState`)
@@ -846,7 +908,8 @@ function renderArenaFrame(
     }
   }
 
-  // 3) Partículas vivas y efectos espaciales multi-capa
+  // 3) Ondas de choque, partículas vivas y efectos espaciales multi-capa
+  drawShockwaves(ctx, vfx);
   drawParticles(ctx, vfx);
   for (const fx of state.effects) {
     drawStyledEffect(ctx, fx, project, vfx.time);
@@ -882,6 +945,9 @@ function renderArenaFrame(
     ctx.fillText(ft.text, 0, 0);
     ctx.restore();
   }
+
+  // 6) Destello breve de pantalla en impactos críticos / pesados
+  drawImpactFlash(ctx, vfx, backdrop.width, backdrop.height);
 
   ctx.restore();
 }
@@ -996,9 +1062,14 @@ function FighterHudCard({
       </div>
 
       <div className="mt-1 flex items-center gap-2">
-        <div className="h-2 flex-1 overflow-hidden rounded-sm border border-slate-950 bg-slate-900">
+        <div className="relative h-2 flex-1 overflow-hidden rounded-sm border border-slate-950 bg-slate-900">
+          {/* Chip bar de daño retardado estilo PokeRivalsRoyale */}
           <div
-            className={`h-full transition-[width] duration-100 ${barColor}`}
+            className="absolute inset-y-0 left-0 bg-amber-200/90 transition-[width] duration-500 ease-out"
+            style={{ width: `${Math.round(hpRatio * 100)}%` }}
+          />
+          <div
+            className={`relative h-full transition-[width] duration-100 ${barColor}`}
             style={{ width: `${Math.round(hpRatio * 100)}%` }}
           />
         </div>

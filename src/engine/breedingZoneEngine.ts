@@ -1072,6 +1072,7 @@ export function assignPokemonToBreedingZone(
   options?: {
     skipAutomation?: boolean;
     detachFromBattleTeam?: boolean;
+    detachFromTraining?: boolean;
     teamReplacementUid?: string | null;
   },
 ): ActionResult<SaveState> {
@@ -1088,14 +1089,26 @@ export function assignPokemonToBreedingZone(
   if (!species) {
     return { ok: false, error: 'Especie desconocida.' };
   }
+  let workingState = state;
   if (pokemon.location === 'training') {
-    return {
-      ok: false,
-      error: 'Este Pokémon está en la Zona de Entrenamiento. Retíralo primero de Entrenamiento para asignarlo a una Zona de Cría.',
+    if (!options?.detachFromTraining) {
+      return {
+        ok: false,
+        error: 'Este Pokémon está en la Zona de Entrenamiento. Retíralo primero de Entrenamiento para asignarlo a una Zona de Cría.',
+      };
+    }
+    workingState = {
+      ...workingState,
+      pokemon: workingState.pokemon.map((p) => {
+        if (p.uid !== pokemonUid) return p;
+        const next: PokemonInstance = { ...p, location: 'pc', habitatId: null };
+        delete next.trainingMode;
+        delete next.trainingEvStat;
+        return next;
+      }),
     };
   }
-  let workingState = state;
-  if (isPokemonInBattleTeam(state, pokemonUid)) {
+  if (isPokemonInBattleTeam(workingState, pokemonUid)) {
     if (!options?.detachFromBattleTeam) {
       return {
         ok: false,
@@ -1103,7 +1116,7 @@ export function assignPokemonToBreedingZone(
       };
     }
     const teamRes = replaceOrDetachBattleTeamMember(
-      state,
+      workingState,
       pokemonUid,
       options.teamReplacementUid ?? null,
     );
@@ -3118,6 +3131,7 @@ export interface AssignFamilyToZoneOptions {
   allowVacateOccupied?: boolean;
   habitatOverflowAllowSpecialUids?: readonly string[];
   detachFromBattleTeam?: boolean;
+  detachFromTraining?: boolean;
   teamReplacementsByUid?: Readonly<Record<string, string | null>>;
 }
 
@@ -3159,9 +3173,14 @@ export function assignFamilyToBreedingZone(
   }
 
   const allowTeamMembers = Boolean(options.detachFromBattleTeam);
+  const allowTrainingMembers = Boolean(options.detachFromTraining);
   const pcCandidates = nextState.pokemon
     .filter((p) => {
-      if (p.location !== 'pc') return false;
+      if (p.location === 'training') {
+        if (!allowTrainingMembers) return false;
+      } else if (p.location !== 'pc') {
+        return false;
+      }
       if (!allowTeamMembers && isPokemonInBattleTeam(nextState, p.uid)) return false;
       const sp = getSpeciesById(p.speciesId);
       if (!sp || sp.isDitto) return false;
@@ -3169,9 +3188,11 @@ export function assignFamilyToBreedingZone(
       return getPokemonGroupId(p) === groupId;
     })
     .sort((a, b) => {
-      const aInTeam = isPokemonInBattleTeam(nextState, a.uid) ? 1 : 0;
-      const bInTeam = isPokemonInBattleTeam(nextState, b.uid) ? 1 : 0;
-      if (aInTeam !== bInTeam) return aInTeam - bInTeam;
+      const aPrio =
+        a.location === 'training' ? 2 : isPokemonInBattleTeam(nextState, a.uid) ? 1 : 0;
+      const bPrio =
+        b.location === 'training' ? 2 : isPokemonInBattleTeam(nextState, b.uid) ? 1 : 0;
+      if (aPrio !== bPrio) return aPrio - bPrio;
       return comparePokemonQualityDesc(a, b);
     });
 
@@ -3210,22 +3231,25 @@ export function assignFamilyToBreedingZone(
 
   let assignedBreeders = 0;
   for (const uid of chosenBreederUids) {
+    const monBefore = nextState.pokemon.find((p) => p.uid === uid);
     const isTeamMember = isPokemonInBattleTeam(nextState, uid);
+    const isTrainingMember = monBefore?.location === 'training';
     const res = assignPokemonToBreedingZone(
       nextState,
       habitatId,
       zoneId,
       uid,
       'breeder',
-      isTeamMember
+      isTeamMember || isTrainingMember
         ? {
-            detachFromBattleTeam: true,
-            teamReplacementUid: options.teamReplacementsByUid?.[uid] ?? null,
+            detachFromBattleTeam: isTeamMember,
+            detachFromTraining: isTrainingMember,
+            teamReplacementUid: isTeamMember ? (options.teamReplacementsByUid?.[uid] ?? null) : null,
           }
         : undefined,
     );
     if (!res.ok) {
-      if (isTeamMember) {
+      if (isTeamMember || isTrainingMember) {
         return res;
       }
       continue;

@@ -1,7 +1,7 @@
 # Paso 92.0 — Combate 2D: Estilo Visual *PokeRivalsRoyale*, Auditoría de Ataques y Evasión de Hazards
 
-* **Estado:** Pendiente
-* **Rama prevista:** `paso-92` (desde `main`)
+* **Estado:** Implementado (`v0.92.0` — fusionado en `main`)
+* **Rama ejecutada:** `paso-92` (fusionada y eliminada)
 * **Nivel de Complejidad:** Alta (ingeniería de simulación determinista 2D, auditoría masiva de `691` movimientos y renderizado Canvas 2D a 60 fps en iOS Safari sin `shadowBlur`)
 * **Modelo de IA Sugerido:** **Claude Opus 5.5** (razonamiento algorítmico profundo en IA táctica, evasión de hazards sin oscilación y auditoría sistemática de patrones de ataque manteniendo 100 % de determinismo)
 

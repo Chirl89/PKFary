@@ -409,7 +409,11 @@ export function BreedingZoneDetail({
     const inBreeders = new Set(zone.breederUids);
     return state.pokemon.filter((p) => {
       if (inBreeders.has(p.uid)) return false;
-      if (p.location !== 'pc' && !(p.location === 'evaluation' && p.breedingZoneId === zone.id)) {
+      if (
+        p.location !== 'pc' &&
+        p.location !== 'training' &&
+        !(p.location === 'evaluation' && p.breedingZoneId === zone.id)
+      ) {
         return false;
       }
       const sp = getSpeciesById(p.speciesId);
@@ -431,7 +435,7 @@ export function BreedingZoneDetail({
         const sp = getSpeciesById(p.speciesId);
         if (!sp) return false;
         if (slotPickerTarget === 'queue') {
-          return p.location === 'pc' && !sp.isDitto;
+          return (p.location === 'pc' || p.location === 'training') && !sp.isDitto;
         }
         if (slotPickerTarget === 'M') {
           return p.gender === 'M' || sp.isDitto;
@@ -1833,13 +1837,14 @@ export function BreedingZoneDetail({
                   if (!sp) return null;
                   const candMatch = evaluateBreedingTargetMatch(mon, zoneTargets);
                   const inTeam = isPokemonInBattleTeam(state, mon.uid);
+                  const inTraining = mon.location === 'training';
                   return (
                     <button
                       key={mon.uid}
                       type="button"
                       onClick={() => {
                         const targetRole = slotPickerTarget === 'queue' ? 'queue' : 'breeder';
-                        if (inTeam) {
+                        if (inTeam || inTraining) {
                           setPendingTeamToBreeding({
                             pokemonUid: mon.uid,
                             role: targetRole,
@@ -1861,7 +1866,9 @@ export function BreedingZoneDetail({
                       className={`flex min-h-12 w-full flex-col gap-1 rounded-xl border p-2 text-left transition ${
                         inTeam
                           ? 'border-amber-500/45 bg-amber-950/15 hover:border-amber-400/80'
-                          : 'border-slate-800 bg-slate-950/80 hover:border-emerald-400/60'
+                          : inTraining
+                            ? 'border-sky-500/45 bg-sky-950/15 hover:border-sky-400/80'
+                            : 'border-slate-800 bg-slate-950/80 hover:border-emerald-400/60'
                       }`}
                     >
                       <div className="flex w-full items-center justify-between gap-2">
@@ -1885,11 +1892,23 @@ export function BreedingZoneDetail({
                                   ⚔️ Equipo
                                 </span>
                               )}
+                              {inTraining && (
+                                <span className="rounded bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-extrabold text-sky-200">
+                                  🏋️ Entrenando
+                                </span>
+                              )}
                               {isPerfectPokemon(mon) && <span>⭐</span>}
                               {mon.isShiny && <span>✨</span>}
                             </div>
                             <div className="text-[10px] text-slate-400">
-                              Nv.{mon.level} · {inTeam ? 'En Equipo (PC)' : mon.location === 'pc' ? 'PC' : 'Rancho'}
+                              Nv.{mon.level} ·{' '}
+                              {inTeam
+                                ? 'En Equipo (PC)'
+                                : inTraining
+                                  ? 'En Entrenamiento'
+                                  : mon.location === 'pc'
+                                    ? 'PC'
+                                    : 'Rancho'}
                             </div>
                             <div className="text-[10px] text-slate-400">
                               <span
@@ -2419,13 +2438,16 @@ export function BreedingZoneDetail({
         onCancel={() => setPendingTeamToBreeding(null)}
         onConfirm={(teamReplacementUid) => {
           if (!pendingTeamToBreeding) return;
+          const targetMon = state.pokemon.find((p) => p.uid === pendingTeamToBreeding.pokemonUid);
+          const isTraining = targetMon?.location === 'training';
           const ok = store.assignPokemonToBreedingZone(
             habitatId,
             zone.id,
             pendingTeamToBreeding.pokemonUid,
             pendingTeamToBreeding.role,
             {
-              detachFromBattleTeam: true,
+              detachFromBattleTeam: !isTraining,
+              detachFromTraining: isTraining,
               teamReplacementUid,
             },
           );

@@ -926,6 +926,7 @@ export class GameStore {
     role: 'breeder' | 'queue',
     options?: {
       detachFromBattleTeam?: boolean;
+      detachFromTraining?: boolean;
       teamReplacementUid?: string | null;
     },
   ): boolean => {
@@ -933,11 +934,13 @@ export class GameStore {
       role === 'breeder'
         ? 'Asignado a la pareja de cría.'
         : 'Añadido a la cola de evaluación de la Zona de Cría.';
-    const msg = options?.detachFromBattleTeam
-      ? options.teamReplacementUid
-        ? `${baseMsg} Sustituto añadido al Equipo.`
-        : `${baseMsg} Retirado del Equipo de Combate.`
-      : baseMsg;
+    const msg = options?.detachFromTraining
+      ? `${baseMsg} Retirado de Entrenamiento.`
+      : options?.detachFromBattleTeam
+        ? options.teamReplacementUid
+          ? `${baseMsg} Sustituto añadido al Equipo.`
+          : `${baseMsg} Retirado del Equipo de Combate.`
+        : baseMsg;
     return this.applyEngineResult(
       assignPokemonToBreedingZone(
         this.snapshot.state,

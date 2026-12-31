@@ -75,9 +75,98 @@ export function ConfirmTeamToBreedingModal({
   const sp = getSpeciesById(mon.speciesId);
   if (!sp) return null;
 
+  const isTraining = mon.location === 'training';
   const teamUids = getBattleTeamUids(state);
   const teamSlotIndex = teamUids.indexOf(pokemonUid);
-  if (teamSlotIndex === -1) return null;
+  if (!isTraining && teamSlotIndex === -1) return null;
+
+  const trainingModeLabel =
+    mon.trainingMode === 'ev'
+      ? `Entrenamiento de EVs${mon.trainingEvStat ? ` (${mon.trainingEvStat.toUpperCase()})` : ''}`
+      : 'Entrenamiento de Nivel';
+
+  if (isTraining) {
+    return (
+      <div
+        className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/85 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+        role="dialog"
+        aria-modal="true"
+        data-focus-scope="modal"
+        aria-label={`Confirmar retirada de ${sp.name} de la Zona de Entrenamiento`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onCancel();
+        }}
+      >
+        <div
+          className="hgss-window flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-sky-500/60 bg-slate-900 shadow-2xl sm:rounded-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/85 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="text-base" aria-hidden="true">
+                🏋️
+              </span>
+              <h3 className="truncate text-sm font-extrabold text-sky-200">
+                Pokémon en Zona de Entrenamiento
+              </h3>
+            </div>
+            <button
+              type="button"
+              data-modal-close
+              onClick={onCancel}
+              aria-label="Cerrar confirmación"
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+            <div className="flex items-center gap-2.5 rounded-xl border border-sky-500/40 bg-sky-950/25 p-2.5">
+              <PokemonSprite slug={sp.slug} name={sp.name} isShiny={mon.isShiny} size={42} />
+              <div className="min-w-0 text-xs text-slate-200">
+                <p className="leading-snug">
+                  <strong className="text-white">
+                    {sp.name}
+                    {mon.gender ? (mon.gender === 'M' ? ' ♂' : ' ♀') : ''}
+                  </strong>{' '}
+                  (Nv.{mon.level}) está en{' '}
+                  <strong className="text-sky-200">{trainingModeLabel}</strong>.
+                </p>
+                <p className="mt-1 text-[11px] text-sky-100/85">
+                  Si lo envías a <strong>{destinationLabel}</strong>,{' '}
+                  <strong>saldrá de la Zona de Entrenamiento</strong> y dejará libre su plaza.
+                </p>
+                {extraWarning && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-200">
+                    ⚠️ {extraWarning}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/85 px-4 py-3">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="hgss-btn hgss-btn-steel min-h-10 flex-1 px-3 text-xs font-bold"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => onConfirm(null)}
+              className="min-h-10 flex-1 rounded-xl border border-sky-400/60 bg-sky-500/20 px-3 text-xs font-extrabold text-sky-100 transition hover:bg-sky-500/30"
+            >
+              Sacar de Entrenamiento y enviar
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const isLocked = isBattleTeamLockedByLeague(state);
   const lockReason = getLeagueTeamLockReason(state);
