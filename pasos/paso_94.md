@@ -1,40 +1,22 @@
 # Paso 94.0 — Retadores Diarios en Combate
 
-* **Estado:** Pendiente
-* **Rama prevista:** `paso-94` (desde `main`)
-* **Nivel de Complejidad:** Media-Alta (motor puro diario con fecha local `YYYY-MM-DD`, generador determinista de equipos difíciles escalados a la Liga, cálculo inteligente de recompensas de Pokédex/parejas/objetos sin romper progresión, persistencia `saveVersion: 2` y UI prioritaria en `Mundo → Combatir` con aviso estilo huevos)
-* **Modelo de IA Sugerido:** **Claude Sonnet 5.5 / Claude Opus 5.5** (equilibrio entre motor puro determinista de retos/recompensas y UI HGSS sin fricción en `BattleView` y `NavBar`)
+* **Estado:** Implementado (Congelado en `v0.95.0`)
+* **Rama ejecutada:** `paso-94` (fusionada en `main`)
+* **Nivel de Complejidad:** Media-Alta
+* **Modelo de IA Utilizado:** Gemini 4 Neon
 
 ---
 
-## Prompt Autocontenido para el Siguiente Agente
+## Resumen de Implementación y Decisiones Cerradas
 
-### Contexto Actual (`v0.94.0`)
-PKFary (`v0.94.0`, `saveVersion: 2`, tras adelantar el Paso 95.0 de abastecimiento 1:1, popup de naturaleza y tope offline `24 h`) cuenta con un sistema completo de Liga Regional en `Mundo → Combatir` (`src/engine/leagueEngine.ts`, `src/data/league.ts`, `src/views/BattleView.tsx`, `src/components/BattleArenaScene.tsx`) y un simulador 2D determinista con 4 climas y 45 habilidades activas (`src/engine/battleEngine.ts`, `battleWeather.ts`, `battleAbilities.ts`).
-
-### Objetivos y Reglas Cerradas con Carlos para el Paso 94.0
-1. **Motor Puro de Retadores Diarios (`src/engine/dailyChallengeEngine.ts` + `src/types/index.ts`):**
-   - **Frecuencia y reset:** `1` reto diario por fecha local `YYYY-MM-DD` (persistido en un campo opcional de `SaveState`, retrocompatible con `saveVersion: 2` y Firestore).
-   - **Desbloqueo:** se activa únicamente **tras ganar la 1.ª medalla** (total de medallas ≥ `1`) y fuera del tutorial.
-   - **Dificultad:** equipo rival difícil de ganar, escalado **un escalón por encima** del progreso actual de Liga del jugador (con variedad de categorías, incluyendo retos **Élite** puntuales).
-   - **1 único intento diario:**
-     - El jugador puede **Aceptar** (combatir) o **Rechazar** (desaparece hasta el día siguiente).
-     - Si **pierde** el combate (o se retira), **no hay reintento**: el retador se marcha hasta el día siguiente.
-     - No debe interrumpir ni reiniciar una racha activa de Gimnasio o Alto Mando (solo se permite lanzarlo cuando no haya un gauntlet a medias, o bien sin afectar al gauntlet en curso).
-2. **Sistema de Recompensas Jugosas (Blindado contra *exploits* y atajos):**
-   - **Especies de regalo:**
-     - Priorizar especies que le falten al jugador en `discoveredSpeciesIds` dentro de las **regiones ya desbloqueadas**, o bien un ejemplar del **género faltante** para completar una pareja de cría existente.
-     - **Prohibición estricta:** **NUNCA Legendarios ni Ditto**, y **NUNCA especies de regiones aún bloqueadas**.
-   - **Objetos evolutivos:** piedras/objetos evolutivos de la tienda (priorizando los que el jugador aún no tenga o necesite).
-   - **Objetos especiales (`Lazo Destino`, `Piedra Eterna`, `Huevo Suerte`, `Amuleto Oval`, `Campana Alivio`…):** **únicamente en retos de categoría Élite con una probabilidad del `1 %`**, para no trivializar la Tienda Especial.
-   - **Respaldo limpio:** si el jugador ya tiene todas las especies no-legendarias de sus regiones desbloqueadas y parejas completas, otorgar recompensa jugosa alternativa (`PE` + `₽` y/o `Menta de Naturaleza`).
-3. **UI Prioritaria y Aviso en `Mundo → Combatir` (`BattleView.tsx`, `NavBar.tsx`, `WorldView.tsx`):**
-   - Mostrar un **aviso visual** (estilo indicador de atención/huevos) en `Mundo` / subpestaña `Combatir` mientras exista un Retador Diario pendiente de aceptar o rechazar hoy.
-   - En `BattleView.tsx`, colocar la tarjeta del Retador Diario **arriba como combate prioritario** mostrando arquetipo/categoría (Normal / Élite), vista previa de su equipo, resumen de la recompensa potencial y botones claros **Aceptar combate** / **Rechazar** (con confirmación breve al rechazar).
-   - Popup de victoria mostrando exactamente la recompensa obtenida (sprite + género si es Pokémon regalado enviado al PC, icono de objeto, `₽`/`PE`).
-   - Actualizar también `src/data/helpGuide.ts` con la sección de Retadores Diarios.
-4. **Cobertura Vitest (`tests/engine/dailyChallengeEngine.test.ts`):**
-   - Desbloqueo tras 1.ª medalla, reset por fecha `YYYY-MM-DD`, 1 único intento (rechazo y derrota consumen el día), exclusión absoluta de Legendarios/Ditto/regiones bloqueadas, probabilidad `1 %` de objetos especiales solo en retos Élite y entrega atómica de recompensas.
-
-### Criterios de Aceptación y Sanity Check
-* `npm.cmd run lint` (`0/0`), `npx.cmd vitest run --no-file-parallelism` (100 % verde) y `npm.cmd run build` (`tsc -b && vite build` PWA sin errores).
+1. **Motor Puro de Retadores Diarios (`src/engine/dailyChallengeEngine.ts`, `src/types/battle.ts`, `src/types/index.ts`, `src/engine/leagueEngine.ts`):**
+   - Campo opcional `dailyChallenge?: DailyChallengeState` en `SaveState` (`saveVersion: 2`), desbloqueado con `>= 1` medalla y fuera del tutorial, con reset por fecha local `YYYY-MM-DD`.
+   - Generador determinista de equipos difíciles escalados por encima del progreso actual de Liga (`3→6` Pokémon, IVs, EVs, nivel de movimientos y `aiDifficulty`), con `DAILY_ELITE_CHANCE = 0.20` (`20 %` retos Élite).
+   - **Anti-*save-scumming*:** `startDailyChallengeBattle` persiste inmediatamente `status = 'in_progress'`; recargar/cerrar a mitad dispara `closeAbandonedDailyChallengeOnBoot` marcando `'lost'`. Aplica daño/KO normal de PS y bloquea aceptar con `activeGauntlet` activo.
+   - **Recompensas blindadas:** líneas evolutivas nuevas (etapa base/salvaje de regiones desbloqueadas, nunca Legendarios ni Ditto), género contrario faltante para pareja, objetos evolutivos, Menta/botín extra de respaldo, y objetos especiales de cría exclusivos de Élite al `5 %` (`0,20 × 0,05 = 1 %` total global).
+2. **UI Prioritaria, Avisos y Ayuda (`src/store/gameStore.ts`, `src/components/NavBar.tsx`, `src/App.tsx`, `src/views/BattleView.tsx`, `src/components/BattleArenaScene.tsx`, `src/data/helpGuide.ts`):**
+   - Punto ámbar de aviso en `Mundo` y en la subpestaña `Combatir` mientras exista un reto diario `pending`.
+   - Tarjeta prioritaria en `BattleView.tsx` (Normal / `★ Retador Élite`), confirmación de rechazo y recuadro de premio en el modal de victoria de `BattleArenaScene.tsx`.
+3. **Cobertura Vitest y Sanity Check:**
+   - Nueva suite `tests/engine/dailyChallengeEngine.test.ts` (4 tests).
+   - `npm.cmd run lint` (`0/0`), `npx.cmd vitest run --no-file-parallelism` (`34` suites / `235` tests en verde) y `npm.cmd run build` (`tsc -b && vite build` PWA 78 entradas en verde).

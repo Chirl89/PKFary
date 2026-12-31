@@ -2558,3 +2558,26 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 95 queda cerrado y fusionado en `main` en `v0.94.0` (`eslint` 0/0, `vitest` 33 suites / 231 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 94.0** (`pasos/paso_94.md` — *Retadores Diarios en Combate*).
+
+
+
+---
+
+## [v0.95.0] - Paso 94.0: Retadores Diarios en Combate
+* **Fecha:** 2026-12-31
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Motor puro de Retadores Diarios (`src/engine/dailyChallengeEngine.ts`, `src/types/battle.ts`, `src/types/index.ts`, `src/engine/leagueEngine.ts`):**
+  - Campo retrocompatible `dailyChallenge?: DailyChallengeState` en `SaveState` (`saveVersion: 2`), desbloqueado tras ganar al menos `1` medalla y fuera del tutorial, con reset por fecha local `YYYY-MM-DD`.
+  - Generador determinista de retadores difíciles escalados un peldaño por encima del progreso de Liga (`3→6` Pokémon, IVs, EVs, nivel de movimientos y `aiDifficulty`), con **`20 %`** de días **Retador Élite** (`DAILY_ELITE_CHANCE = 0.2`).
+  - **1 único intento diario anti-*save-scumming*:** `startDailyChallengeBattle()` pasa inmediatamente el estado a `in_progress` y persiste en disco/nube; cualquier cierre/recarga (`F5`) se cierra como `lost` en `closeAbandonedDailyChallengeOnBoot()`. Aplica desgaste/KO de PS normal y bloquea aceptar mientras haya un `activeGauntlet` (Gimnasio, Alto Mando o Revancha) en curso.
+  - **Recompensas blindadas:** `₽` + `PE` escalados más premio principal: línea evolutiva completamente nueva (etapa base/salvaje de regiones desbloqueadas, nunca Legendarios ni Ditto), género faltante para completar pareja, objeto evolutivo (priorizando no poseídos), Menta/botín extra de respaldo, y **objeto especial de cría exclusivo en retos Élite al `5 %`** (`0,20 × 0,05 = 1 %` total global exacto).
+- **Store, Avisos y UI HGSS (`src/store/gameStore.ts`, `src/components/NavBar.tsx`, `src/App.tsx`, `src/views/BattleView.tsx`, `src/components/BattleArenaScene.tsx`, `src/data/helpGuide.ts`):**
+  - Indicador visual de atención en `Mundo` y en la subpestaña `Combatir` mientras el reto diario está `pending`.
+  - Tarjeta prioritaria en la parte superior de `BattleView` (Normal vs. `★ Retador Élite`), vista previa del equipo rival, pista de recompensa, botones **Aceptar combate** / **Rechazar** (con confirmación rápida) y recuadro de premio obtenido en el popup de victoria de `BattleArenaScene`.
+  - Guía de Ayuda actualizada con la mecánica completa de Retadores Diarios.
+- **Tests (`tests/engine/dailyChallengeEngine.test.ts`):** 4 nuevos tests cubriendo desbloqueo, reset `YYYY-MM-DD`, bloqueo por gauntlet, anti-save-scum, exclusión de Legendarios/Ditto/regiones bloqueadas, detección de género faltante (`Charizard ♂ → Charmander ♀`) y tasa `1 %` Élite (**34 suites / 235 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 94 queda cerrado y fusionado en `main` en `v0.95.0` (`eslint` 0/0, `vitest` 34 suites / 235 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 96.0** (`pasos/paso_96.md` — *Audio y Música Retro HGSS (Web Audio)*).

@@ -12,6 +12,7 @@ interface NavBarProps {
   activeTab: MainTab;
   onSelectTab: (tab: MainTab) => void;
   hasActiveExpedition: boolean;
+  hasPendingDailyChallenge?: boolean;
   battleTeamCount: number;
   trainingAttentionCount?: number;
   tutorialAllowedTabs?: readonly MainTab[] | null;
@@ -31,6 +32,7 @@ export function NavBar({
   activeTab,
   onSelectTab,
   hasActiveExpedition,
+  hasPendingDailyChallenge = false,
   battleTeamCount,
   trainingAttentionCount = 0,
   tutorialAllowedTabs = null,
@@ -48,7 +50,7 @@ export function NavBar({
       label: 'Mundo',
       shortLabel: 'Mundo',
       renderIcon: (size) => <CompassMapIcon size={size} />,
-      activeDot: hasActiveExpedition,
+      activeDot: hasActiveExpedition || hasPendingDailyChallenge,
     },
     {
       id: 'team',
