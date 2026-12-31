@@ -26,7 +26,41 @@ import {
   resolveEffectiveArchetype2D,
   type BlinkSubStyle,
 } from './battlePatterns';
+import {
+  checkAbilityMoveImmunity,
+  getAbilityDefensiveDamageMultiplier,
+  getAbilityOffensiveMultiplier,
+  getAbilitySpeedMultiplier,
+  getAbilityStabMultiplier,
+  getAbilityWeatherTickEffect,
+  getContactAbilityReaction,
+  getEntryWeatherFromAbility,
+  isImmuneToIndirectDamage,
+  isImmuneToIntimidate,
+  isImmuneToRecoil,
+} from './battleAbilities';
+import {
+  BATTLE_WEATHER_DURATION_SECONDS,
+  BATTLE_WEATHER_META,
+  BATTLE_WEATHER_TICK_INTERVAL_SECONDS,
+  createWeatherState,
+  getWeatherDamageMultiplier,
+  getWeatherDefenseMultiplier,
+  getWeatherFromMoveSlug,
+  isChargeBypassedByWeather,
+  isGuaranteedAccuracyByWeather,
+  isImmuneToSandstormDamage,
+  type BattleWeatherKind,
+  type BattleWeatherState,
+} from './battleWeather';
 import type { Rng } from './rng';
+
+export {
+  BATTLE_WEATHER_DURATION_SECONDS,
+  BATTLE_WEATHER_META,
+  type BattleWeatherKind,
+  type BattleWeatherState,
+};
 import { calculatePokemonBattleStats } from './teamEngine';
 import { getEffectivePokemonMoves } from './trainingEngine';
 
@@ -98,6 +132,7 @@ export interface BattleTeamMember {
   isLarge: boolean;
   level: number;
   nature: NatureId;
+  ability: string;
   stats: CalculatedBattleStats;
   maxHp: number;
   currentHp: number;
@@ -115,6 +150,8 @@ export interface BattleTeamMember {
   kos: number;
   fainted: boolean;
   hitFlashTimer: number;
+  flashFireActive: boolean;
+  speedBoostTimer: number;
 }
 
 /** Duración de carga previa para movimientos de 2 turnos (Rayo Solar, Ataque Aéreo, Geocontrol...). */
@@ -410,6 +447,7 @@ export interface BattleSimulationState {
   arenaTheme: PokemonType | 'Variado';
   playerAiDifficulty: number;
   enemyAiDifficulty: number;
+  weather: BattleWeatherState | null;
 }
 
 export interface CreateBattleOptions {
@@ -424,6 +462,8 @@ export interface CreateBattleOptions {
   enemyAiDifficulty?: number;
   /** Dificultad táctica de la IA del equipo del jugador (`0..1`, default `0.78`). */
   playerAiDifficulty?: number;
+  /** Opcional: clima inicial forzado (pruebas Vitest y selector DEV). */
+  initialWeather?: BattleWeatherKind | null;
 }
 
 function clamp(val: number, min: number, max: number): number {
@@ -518,6 +558,7 @@ function buildPlayerMember(
     isLarge: LARGE_SPECIES_SET.has(mon.speciesId),
     level: BATTLE_FLAT_LEVEL,
     nature: mon.nature,
+    ability: mon.ability || species?.abilities[0] || '',
     stats,
     maxHp: stats.hp,
     currentHp,
@@ -535,6 +576,8 @@ function buildPlayerMember(
     kos: 0,
     fainted: currentHp <= 0,
     hitFlashTimer: 0,
+    flashFireActive: false,
+    speedBoostTimer: 0,
   };
 }
 
@@ -557,6 +600,7 @@ function buildEnemyMember(spec: LeaguePokemonSpec, index: number): BattleTeamMem
     isLarge: LARGE_SPECIES_SET.has(spec.speciesId),
     level: BATTLE_FLAT_LEVEL,
     nature: spec.nature,
+    ability: species?.abilities[0] ?? '',
     stats,
     maxHp: stats.hp,
     currentHp: stats.hp,
@@ -574,6 +618,8 @@ function buildEnemyMember(spec: LeaguePokemonSpec, index: number): BattleTeamMem
     kos: 0,
     fainted: false,
     hitFlashTimer: 0,
+    flashFireActive: false,
+    speedBoostTimer: 0,
   };
 }
 
@@ -764,21 +810,198 @@ function pushEffect(
   }
 }
 
-function getEffectiveStat(member: BattleTeamMember, key: StatStageKey): number {
+function getEffectiveStat(
+  member: BattleTeamMember,
+  key: StatStageKey,
+  weather: BattleWeatherKind | null = null,
+): number {
   let value = member.stats[key] * getStatStageMultiplier(member.statStages[key]);
-  if (key === 'atk' && member.status === 'burn') {
+  if (key === 'atk' && member.status === 'burn' && member.ability !== 'Agallas') {
     value *= 0.5;
   }
-  if (key === 'spe' && member.status === 'paralysis') {
-    value *= 0.5;
+  if (key === 'spe') {
+    if (member.status === 'paralysis') {
+      value *= 0.5;
+    }
+    value *= getAbilitySpeedMultiplier(member.ability, weather);
   }
   return Math.max(1, value);
 }
 
-/** Velocidad de desplazamiento pausada y legible en la arena 560×420 (`36..82 px/s`). */
-function getMoveSpeedPxPerSec(member: BattleTeamMember): number {
-  const effSpe = getEffectiveStat(member, 'spe');
-  return clamp(32 + effSpe * 0.34, 36, 82);
+/** Velocidad de desplazamiento pausada y legible en la arena 560×420 (`36..82 px/s`, hasta `96` con boost climático). */
+function getMoveSpeedPxPerSec(
+  member: BattleTeamMember,
+  weather: BattleWeatherKind | null = null,
+): number {
+  const weatherSpeedBoost = getAbilitySpeedMultiplier(member.ability, weather) > 1;
+  const effSpe = getEffectiveStat(member, 'spe', weather);
+  return clamp(32 + effSpe * 0.34, 36, weatherSpeedBoost ? 96 : 82);
+}
+
+function getWeatherTypeForEffect(kind: BattleWeatherKind): PokemonType {
+  switch (kind) {
+    case 'sun':
+      return 'Fuego';
+    case 'rain':
+      return 'Agua';
+    case 'sandstorm':
+      return 'Roca';
+    case 'snow':
+      return 'Hielo';
+  }
+}
+
+function setBattleWeather(
+  state: BattleSimulationState,
+  kind: BattleWeatherKind,
+  sourceSide: 'player' | 'enemy' | 'dev',
+  sourceLabel?: string,
+): void {
+  const meta = BATTLE_WEATHER_META[kind];
+  state.weather = createWeatherState(kind, sourceSide, BATTLE_WEATHER_DURATION_SECONDS);
+  pushEffect(state, {
+    kind: 'shockwave',
+    type: getWeatherTypeForEffect(kind),
+    fromAlong: BATTLE_ARENA_ALONG / 2,
+    fromAcross: BATTLE_ARENA_ACROSS / 2,
+    toAlong: BATTLE_ARENA_ALONG / 2,
+    toAcross: BATTLE_ARENA_ACROSS / 2,
+    radius: 110,
+    duration: 0.45,
+  });
+  pushLog(
+    state,
+    sourceLabel ? `${sourceLabel}: ${meta.logStartText}` : meta.logStartText,
+    'status',
+  );
+}
+
+function triggerEntryAbility(state: BattleSimulationState, side: BattleSide): void {
+  if (state.finished) return;
+  const team = side === 'player' ? state.playerTeam : state.enemyTeam;
+  const fighter = side === 'player' ? state.playerActive : state.enemyActive;
+  const oppTeam = side === 'player' ? state.enemyTeam : state.playerTeam;
+  const oppFighter = side === 'player' ? state.enemyActive : state.playerActive;
+  const mon = team[fighter.memberIndex];
+  const oppMon = oppTeam[oppFighter.memberIndex];
+  if (!mon || mon.fainted) return;
+
+  mon.speedBoostTimer = 0;
+
+  // 1) Habilidad climática al entrar (Sequía, Llovizna, Chorro Arena, Nevada)
+  const entryWeather = getEntryWeatherFromAbility(mon.ability);
+  if (entryWeather && state.weather?.kind !== entryWeather) {
+    pushFloatingText(
+      state,
+      fighter.along,
+      fighter.across - 34,
+      `¡${mon.ability}!`,
+      BATTLE_WEATHER_META[entryWeather].color,
+      true,
+    );
+    setBattleWeather(state, entryWeather, side, `${mon.speciesName} (${mon.ability})`);
+  }
+
+  // 2) Intimidación (-1 Ataque al rival si no es inmune)
+  if (mon.ability === 'Intimidación' && oppMon && !oppMon.fainted && !oppFighter.switchAnim) {
+    pushFloatingText(state, fighter.along, fighter.across - 34, '¡Intimidación!', '#f97316', true);
+    if (isImmuneToIntimidate(oppMon.ability)) {
+      pushFloatingText(
+        state,
+        oppFighter.along,
+        oppFighter.across - 28,
+        `¡${oppMon.ability}!`,
+        '#93c5fd',
+      );
+      pushLog(
+        state,
+        `${mon.speciesName} activó Intimidación, pero ${oppMon.ability} protegió a ${oppMon.speciesName}.`,
+        'status',
+      );
+    } else {
+      applyStatChange(state, oppMon, oppFighter, 'atk', -1);
+      pushLog(
+        state,
+        `¡Intimidación de ${mon.speciesName} redujo el Ataque de ${oppMon.speciesName}!`,
+        'status',
+      );
+    }
+  }
+}
+
+function tickBattleWeather(state: BattleSimulationState, dt: number): void {
+  const weather = state.weather;
+  if (!weather || state.finished) return;
+
+  weather.remainingSeconds -= dt;
+  if (weather.remainingSeconds <= 0) {
+    const meta = BATTLE_WEATHER_META[weather.kind];
+    state.weather = null;
+    pushLog(state, meta.logEndText, 'info');
+    return;
+  }
+
+  weather.tickAccumulator += dt;
+  if (weather.tickAccumulator < BATTLE_WEATHER_TICK_INTERVAL_SECONDS) return;
+  weather.tickAccumulator -= BATTLE_WEATHER_TICK_INTERVAL_SECONDS;
+
+  const sides: BattleSide[] = ['player', 'enemy'];
+  for (const side of sides) {
+    if (state.finished) break;
+    const team = side === 'player' ? state.playerTeam : state.enemyTeam;
+    const fighter = side === 'player' ? state.playerActive : state.enemyActive;
+    const oppTeam = side === 'player' ? state.enemyTeam : state.playerTeam;
+    const oppFighter = side === 'player' ? state.enemyActive : state.playerActive;
+    const mon = team[fighter.memberIndex];
+    if (!mon || mon.fainted || fighter.switchAnim) continue;
+
+    // Daño residual de Tormenta de Arena (1/16 PS máx.)
+    if (
+      weather.kind === 'sandstorm' &&
+      !isImmuneToSandstormDamage(mon.types, mon.ability)
+    ) {
+      const dmg = Math.max(1, Math.floor(mon.maxHp / 16));
+      mon.currentHp = Math.max(0, mon.currentHp - dmg);
+      mon.hitFlashTimer = 0.14;
+      pushFloatingText(state, fighter.along, fighter.across - 18, `-${dmg} Arena`, '#d97706');
+      if (mon.currentHp <= 0) {
+        handlePokemonFainted(state, side, oppTeam[oppFighter.memberIndex] ?? null);
+        continue;
+      }
+    }
+
+    // Curación o desgaste periódico por habilidad bajo clima (Cura Lluvia, Piel Seca, Gélido, Poder Solar)
+    const abilityTick = getAbilityWeatherTickEffect(mon.ability, weather.kind);
+    if (!abilityTick) continue;
+    if (abilityTick.hpFractionDelta > 0) {
+      const healAmt = Math.max(1, Math.floor(mon.maxHp * abilityTick.hpFractionDelta));
+      const actualHeal = Math.min(mon.maxHp - mon.currentHp, healAmt);
+      if (actualHeal > 0) {
+        mon.currentHp += actualHeal;
+        pushFloatingText(
+          state,
+          fighter.along,
+          fighter.across - 20,
+          `+${actualHeal} (${abilityTick.label})`,
+          '#4ade80',
+        );
+      }
+    } else if (abilityTick.hpFractionDelta < 0 && !isImmuneToIndirectDamage(mon.ability)) {
+      const dmg = Math.max(1, Math.floor(mon.maxHp * Math.abs(abilityTick.hpFractionDelta)));
+      mon.currentHp = Math.max(0, mon.currentHp - dmg);
+      mon.hitFlashTimer = 0.14;
+      pushFloatingText(
+        state,
+        fighter.along,
+        fighter.across - 20,
+        `-${dmg} (${abilityTick.label})`,
+        '#fb923c',
+      );
+      if (mon.currentHp <= 0) {
+        handlePokemonFainted(state, side, oppTeam[oppFighter.memberIndex] ?? null);
+      }
+    }
+  }
 }
 
 /**
@@ -965,9 +1188,10 @@ function isImmuneToStatus(target: BattleTeamMember, ailment: PersistentBattleSta
 }
 
 interface ResolvedStatusSpec {
-  role: 'heal' | 'buff_self' | 'debuff_target' | 'noop';
+  role: 'heal' | 'buff_self' | 'debuff_target' | 'weather' | 'noop';
   changes: ReadonlyArray<{ stat: StatStageKey; change: number; target: 'self' | 'opponent' }>;
   resetsAllStages?: boolean;
+  weatherKind?: BattleWeatherKind;
 }
 
 const MULTI_STAT_STATUS_MOVES: Readonly<Record<string, ResolvedStatusSpec>> = {
@@ -1113,6 +1337,10 @@ const MULTI_STAT_STATUS_MOVES: Readonly<Record<string, ResolvedStatusSpec>> = {
 };
 
 function resolveEffectiveStatusSpec(move: MoveDefinition): ResolvedStatusSpec {
+  const weatherKind = getWeatherFromMoveSlug(move.slug);
+  if (weatherKind) {
+    return { role: 'weather', changes: [], weatherKind };
+  }
   if (move.healPercent && move.healPercent > 0) {
     return { role: 'heal', changes: [] };
   }
@@ -1145,6 +1373,7 @@ function scoreCandidateMove(
   move: MoveDefinition,
   distance: number,
   activeOwnHazards = 0,
+  activeWeather: BattleWeatherKind | null = null,
 ): number {
   const resolvedPattern = resolveBattleAttackPattern(move);
   if (move.category === 'status') {
@@ -1153,6 +1382,9 @@ function scoreCandidateMove(
     }
     const spec = resolveEffectiveStatusSpec(move);
     if (spec.role === 'noop') return -100;
+    if (spec.role === 'weather' && spec.weatherKind) {
+      return activeWeather === spec.weatherKind ? -80 : 76;
+    }
     if (spec.role === 'heal') {
       if (attacker.healUses >= BATTLE_MAX_HEAL_USES) return -100;
       const hpRatio = attacker.currentHp / attacker.maxHp;
@@ -1185,19 +1417,23 @@ function scoreCandidateMove(
 
   const eff = getTypeEffectiveness(move.type, defender.types);
   if (eff <= 0) return -100;
+  if (checkAbilityMoveImmunity(defender.ability, move.type, false) !== null) return -100;
 
   const power = move.power ?? 45;
   const avgHits = move.hits ? (move.hits[0] + move.hits[1]) / 2 : 1;
-  const stab = attacker.types.includes(move.type) ? 1.5 : 1;
+  const stab = getAbilityStabMultiplier(attacker.ability, attacker.types.includes(move.type));
+  const weatherMult = getWeatherDamageMultiplier(activeWeather, move.type, move.slug);
   const atkStat =
     move.category === 'physical'
-      ? getEffectiveStat(attacker, 'atk')
-      : getEffectiveStat(attacker, 'spa');
+      ? getEffectiveStat(attacker, 'atk', activeWeather)
+      : getEffectiveStat(attacker, 'spa', activeWeather);
   const defStat =
     move.category === 'physical'
-      ? getEffectiveStat(defender, 'def')
-      : getEffectiveStat(defender, 'spd');
-  const acc = (move.accuracy ?? 100) / 100;
+      ? getEffectiveStat(defender, 'def', activeWeather)
+      : getEffectiveStat(defender, 'spd', activeWeather);
+  const acc = isGuaranteedAccuracyByWeather(activeWeather, move.slug)
+    ? 1
+    : (move.accuracy ?? 100) / 100;
   const effArch = resolvedPattern.effectiveArchetype2D;
 
   // Preferencia táctica por alcance según el patrón real 2D
@@ -1218,7 +1454,7 @@ function scoreCandidateMove(
     rangeFit = distance >= 100 ? 1.1 : 0.95;
   }
 
-  return power * avgHits * stab * eff * (atkStat / Math.max(1, defStat)) * acc * rangeFit;
+  return power * avgHits * stab * weatherMult * eff * (atkStat / Math.max(1, defStat)) * acc * rangeFit;
 }
 
 function selectReadyMoveForFighter(
@@ -1227,6 +1463,7 @@ function selectReadyMoveForFighter(
   distance: number,
   rng: Rng,
   activeOwnHazards = 0,
+  activeWeather: BattleWeatherKind | null = null,
 ): { move: MoveDefinition; moveIndex: number } | null {
   let bestScore = -999;
   let bestIdx = -1;
@@ -1235,7 +1472,14 @@ function selectReadyMoveForFighter(
   for (let i = 0; i < attacker.moves.length; i += 1) {
     if (attacker.ppRemaining[i] <= 0) continue;
     const move = attacker.moves[i];
-    const baseScore = scoreCandidateMove(attacker, defender, move, distance, activeOwnHazards);
+    const baseScore = scoreCandidateMove(
+      attacker,
+      defender,
+      move,
+      distance,
+      activeOwnHazards,
+      activeWeather,
+    );
     if (baseScore <= -90) continue;
     hasAnyValidMove = true;
 
@@ -1390,9 +1634,11 @@ function applyDamageHit(
   defenderFighter: BattleFighterRuntime,
   move: MoveDefinition,
   rng: Rng,
-  options?: { damageScale?: number; isBasicStrike?: boolean },
+  options?: { damageScale?: number; isBasicStrike?: boolean; isContact?: boolean },
 ): void {
   if (defender.fainted || isFighterInvulnerable(defenderFighter)) return;
+
+  const weatherKind = state.weather?.kind ?? null;
 
   if (defender.status === 'freeze' && move.type === 'Fuego') {
     defender.status = null;
@@ -1400,7 +1646,12 @@ function applyDamageHit(
     pushLog(state, `${defender.speciesName} se descongeló.`, 'status');
   }
 
-  if (move.accuracy !== null && move.accuracy < 100 && !options?.isBasicStrike) {
+  if (
+    move.accuracy !== null &&
+    move.accuracy < 100 &&
+    !options?.isBasicStrike &&
+    !isGuaranteedAccuracyByWeather(weatherKind, move.slug)
+  ) {
     if (rng.next() * 100 > move.accuracy) {
       pushFloatingText(state, defenderFighter.along, defenderFighter.across - 16, '¡Falló!', '#cbd5e1');
       pushLog(
@@ -1413,6 +1664,104 @@ function applyDamageHit(
   }
 
   const isStruggle = move.id === 0;
+  // Inmunidad o absorción elemental por habilidad del defensor (Levitación, Absorbe Agua/Fuego/Elec., Pararrayos...)
+  const abilityImmunity = checkAbilityMoveImmunity(defender.ability, move.type, isStruggle);
+  if (abilityImmunity) {
+    if (abilityImmunity.kind === 'immune') {
+      pushFloatingText(
+        state,
+        defenderFighter.along,
+        defenderFighter.across - 20,
+        `¡${abilityImmunity.ability}!`,
+        '#93c5fd',
+        true,
+      );
+      if (!options?.isBasicStrike) {
+        pushLog(
+          state,
+          `${abilityImmunity.ability} protegió a ${defender.speciesName} de ${move.name}.`,
+          'status',
+        );
+      }
+      return;
+    }
+    if (abilityImmunity.kind === 'heal') {
+      const healAmt = Math.max(1, Math.round(defender.maxHp * abilityImmunity.healFraction));
+      const actualHeal = Math.min(defender.maxHp - defender.currentHp, healAmt);
+      defender.currentHp += actualHeal;
+      pushEffect(state, {
+        kind: 'heal',
+        type: move.type,
+        fromAlong: defenderFighter.along,
+        fromAcross: defenderFighter.across,
+        toAlong: defenderFighter.along,
+        toAcross: defenderFighter.across,
+        radius: 26,
+        duration: 0.45,
+      });
+      pushFloatingText(
+        state,
+        defenderFighter.along,
+        defenderFighter.across - 22,
+        actualHeal > 0 ? `+${actualHeal} (${abilityImmunity.ability})` : `¡${abilityImmunity.ability}!`,
+        '#4ade80',
+        true,
+      );
+      if (!options?.isBasicStrike) {
+        pushLog(
+          state,
+          `¡${abilityImmunity.ability} de ${defender.speciesName} absorbió ${move.name}!`,
+          'status',
+        );
+      }
+      return;
+    }
+    if (abilityImmunity.kind === 'boost_stat') {
+      pushFloatingText(
+        state,
+        defenderFighter.along,
+        defenderFighter.across - 34,
+        `¡${abilityImmunity.ability}!`,
+        '#7dd3fc',
+        true,
+      );
+      applyStatChange(
+        state,
+        defender,
+        defenderFighter,
+        abilityImmunity.stat,
+        abilityImmunity.change,
+      );
+      if (!options?.isBasicStrike) {
+        pushLog(
+          state,
+          `¡${abilityImmunity.ability} de ${defender.speciesName} absorbió ${move.name}!`,
+          'status',
+        );
+      }
+      return;
+    }
+    if (abilityImmunity.kind === 'flash_fire') {
+      defender.flashFireActive = true;
+      pushFloatingText(
+        state,
+        defenderFighter.along,
+        defenderFighter.across - 22,
+        '¡Absorbe Fuego!',
+        '#fb923c',
+        true,
+      );
+      if (!options?.isBasicStrike) {
+        pushLog(
+          state,
+          `¡Absorbe Fuego potenció los ataques Fuego de ${defender.speciesName}!`,
+          'status',
+        );
+      }
+      return;
+    }
+  }
+
   const eff = isStruggle ? 1 : getTypeEffectiveness(move.type, defender.types);
   if (eff === 0) {
     pushFloatingText(state, defenderFighter.along, defenderFighter.across - 16, 'Inmune', '#94a3b8');
@@ -1434,16 +1783,40 @@ function applyDamageHit(
       : defender.statStages[isPhysical ? 'def' : 'spd'];
 
   let atkStat = attacker.stats[isPhysical ? 'atk' : 'spa'] * getStatStageMultiplier(atkStage);
-  if (isPhysical && attacker.status === 'burn' && !isCrit) {
+  if (isPhysical && attacker.status === 'burn' && !isCrit && attacker.ability !== 'Agallas') {
     atkStat *= 0.5;
   }
+  const weatherDefMult = getWeatherDefenseMultiplier(weatherKind, defender.types, isPhysical);
   const defStat = Math.max(
     1,
-    defender.stats[isPhysical ? 'def' : 'spd'] * getStatStageMultiplier(defStage),
+    defender.stats[isPhysical ? 'def' : 'spd'] * getStatStageMultiplier(defStage) * weatherDefMult,
   );
 
   const power = move.power ?? (move.category === 'status' ? 38 : 50);
-  const stab = !isStruggle && !options?.isBasicStrike && attacker.types.includes(move.type) ? 1.5 : 1;
+  const hasStab = !isStruggle && !options?.isBasicStrike && attacker.types.includes(move.type);
+  const stab = getAbilityStabMultiplier(attacker.ability, hasStab);
+  const weatherDmgMult = isStruggle
+    ? 1
+    : getWeatherDamageMultiplier(weatherKind, move.type, move.slug);
+  const offAbility = getAbilityOffensiveMultiplier({
+    ability: attacker.ability,
+    moveType: move.type,
+    isPhysical,
+    power,
+    hpRatio: attacker.currentHp / Math.max(1, attacker.maxHp),
+    hasStatus: attacker.status !== null,
+    weather: weatherKind,
+    flashFireActive: attacker.flashFireActive,
+  });
+  const defAbility = getAbilityDefensiveDamageMultiplier(
+    defender.ability,
+    move.type,
+    isPhysical,
+    defender.currentHp === defender.maxHp,
+    defender.status !== null,
+  );
+  const totalBonusMult = weatherDmgMult * offAbility.multiplier * defAbility.multiplier;
+
   // Si el daño ya viene escalado por patrón multi-proyectil/cono/hazard, no repetir `move.hits` dentro de cada impacto
   const useMultiHitRoll =
     !options?.damageScale && !options?.isBasicStrike && move.hits !== undefined;
@@ -1456,16 +1829,59 @@ function applyDamageHit(
   for (let h = 0; h < hitCount; h += 1) {
     const roll = 0.85 + rng.next() * 0.15;
     const raw = (((2 * BATTLE_FLAT_LEVEL) / 5 + 2) * power * (atkStat / defStat)) / 50 + 2;
-    const single = Math.max(1, Math.floor(raw * stab * eff * (isCrit ? 1.5 : 1) * roll));
+    const single = Math.max(
+      1,
+      Math.floor(raw * stab * eff * totalBonusMult * (isCrit ? 1.5 : 1) * roll),
+    );
     totalDamage += single;
   }
 
   const patternScale = options?.damageScale ?? 1;
   const scaledDamage = Math.max(1, Math.round(totalDamage * 0.68 * patternScale));
-  const applied = Math.min(defender.currentHp, scaledDamage);
+  let applied = Math.min(defender.currentHp, scaledDamage);
+  let sturdyTriggered = false;
+  if (
+    defender.ability === 'Robustez' &&
+    defender.currentHp === defender.maxHp &&
+    applied >= defender.currentHp &&
+    defender.maxHp > 1 &&
+    !options?.isBasicStrike
+  ) {
+    applied = defender.currentHp - 1;
+    sturdyTriggered = true;
+  }
+
   defender.currentHp -= applied;
   defender.hitFlashTimer = options?.isBasicStrike ? 0.14 : 0.22;
   attacker.damageDealt += applied;
+
+  if (sturdyTriggered) {
+    pushFloatingText(
+      state,
+      defenderFighter.along,
+      defenderFighter.across - 44,
+      '¡Robustez!',
+      '#facc15',
+      true,
+    );
+    pushLog(state, `¡${defender.speciesName} resistió el golpe gracias a Robustez!`, 'status');
+  } else if (defAbility.triggeredAbility && !options?.isBasicStrike) {
+    pushFloatingText(
+      state,
+      defenderFighter.along,
+      defenderFighter.across - 44,
+      `¡${defAbility.triggeredAbility}!`,
+      '#93c5fd',
+    );
+  } else if (offAbility.triggeredAbility && !options?.isBasicStrike) {
+    pushFloatingText(
+      state,
+      attackerFighter.along,
+      attackerFighter.across - 34,
+      `¡${offAbility.triggeredAbility}!`,
+      '#fde047',
+    );
+  }
 
   const isHeavyHit =
     !options?.isBasicStrike &&
@@ -1555,13 +1971,60 @@ function applyDamageHit(
         attacker.currentHp += actualHeal;
         pushFloatingText(state, attackerFighter.along, attackerFighter.across - 18, `+${actualHeal}`, '#4ade80');
       }
-    } else if (move.drainPercent < 0 && !attacker.fainted) {
+    } else if (
+      move.drainPercent < 0 &&
+      !attacker.fainted &&
+      !isImmuneToRecoil(attacker.ability)
+    ) {
       const recoil = Math.max(1, Math.round((applied * Math.abs(move.drainPercent)) / 100));
       attacker.currentHp = Math.max(0, attacker.currentHp - recoil);
       attacker.hitFlashTimer = 0.16;
       pushFloatingText(state, attackerFighter.along, attackerFighter.across - 18, `-${recoil}`, '#fb7185');
       if (attacker.currentHp <= 0) {
         handlePokemonFainted(state, attackerSide, defender);
+      }
+    }
+  }
+
+  // Reacciones de contacto (Piel Tosca, Punta Acero, Cuerpo Llama, Electricidad Estática, Punto Tóxico)
+  if (options?.isContact && !options?.isBasicStrike && applied > 0 && !attacker.fainted) {
+    const contactReaction = getContactAbilityReaction(defender.ability);
+    if (contactReaction) {
+      if (contactReaction.recoilFraction && !isImmuneToIndirectDamage(attacker.ability)) {
+        const contactDmg = Math.max(1, Math.floor(attacker.maxHp * contactReaction.recoilFraction));
+        attacker.currentHp = Math.max(0, attacker.currentHp - contactDmg);
+        attacker.hitFlashTimer = 0.16;
+        pushFloatingText(
+          state,
+          attackerFighter.along,
+          attackerFighter.across - 24,
+          `-${contactDmg} (${contactReaction.ability})`,
+          '#fb7185',
+        );
+        pushLog(
+          state,
+          `¡${contactReaction.ability} de ${defender.speciesName} hirió a ${attacker.speciesName}!`,
+          'status',
+        );
+        if (attacker.currentHp <= 0) {
+          handlePokemonFainted(state, attackerSide, defender);
+        }
+      }
+      if (
+        contactReaction.inflictStatus &&
+        contactReaction.statusChance &&
+        !attacker.fainted &&
+        attacker.status === null &&
+        rng.next() < contactReaction.statusChance
+      ) {
+        applyStatusAilment(state, attacker, attackerFighter, contactReaction.inflictStatus, rng);
+        if (attacker.status === contactReaction.inflictStatus) {
+          pushLog(
+            state,
+            `¡${contactReaction.ability} de ${defender.speciesName} afectó a ${attacker.speciesName}!`,
+            'status',
+          );
+        }
       }
     }
   }
@@ -1622,6 +2085,23 @@ function executeStatusMove(
   }
 
   const spec = resolveEffectiveStatusSpec(move);
+  if (spec.role === 'weather' && spec.weatherKind) {
+    setBattleWeather(
+      state,
+      spec.weatherKind,
+      attackerSide,
+      `${attacker.speciesName} usó ${move.name}`,
+    );
+    pushFloatingText(
+      state,
+      attackerFighter.along,
+      attackerFighter.across - 24,
+      `¡${BATTLE_WEATHER_META[spec.weatherKind].name}!`,
+      BATTLE_WEATHER_META[spec.weatherKind].color,
+      true,
+    );
+    return;
+  }
   if (spec.role === 'buff_self') {
     if (spec.resetsAllStages) {
       for (const k of ['atk', 'def', 'spa', 'spd', 'spe'] as const) {
@@ -1908,6 +2388,17 @@ function tickCooldownsAndStatus(
   if (mon.flinchTimer > 0) mon.flinchTimer = Math.max(0, mon.flinchTimer - dt);
   if (mon.confusionTimer > 0) mon.confusionTimer = Math.max(0, mon.confusionTimer - dt);
 
+  // Habilidad Impulso (+1 Vel cada 4,5 s en combate)
+  if (mon.ability === 'Impulso' && !fighter.switchAnim && mon.statStages.spe < 6) {
+    mon.speedBoostTimer += dt;
+    if (mon.speedBoostTimer >= 4.5) {
+      mon.speedBoostTimer -= 4.5;
+      applyStatChange(state, mon, fighter, 'spe', 1);
+      pushFloatingText(state, fighter.along, fighter.across - 34, '¡Impulso!', '#38bdf8');
+      pushLog(state, `¡Impulso aumentó la Velocidad de ${mon.speciesName}!`, 'status');
+    }
+  }
+
   if (!mon.status || fighter.switchAnim) return;
 
   mon.statusTimer -= dt;
@@ -1930,6 +2421,9 @@ function tickCooldownsAndStatus(
     mon.statusTimer <= 0
   ) {
     mon.statusTimer = 3.0;
+    if (isImmuneToIndirectDamage(mon.ability)) {
+      return;
+    }
     let frac = mon.status === 'burn' ? 1 / 16 : 1 / 8;
     if (mon.status === 'bad_poison') {
       mon.badPoisonTicks = Math.min(6, mon.badPoisonTicks + 1);
@@ -2047,6 +2541,15 @@ function launchMove(
     const statusSpec = resolveEffectiveStatusSpec(move);
     if (statusSpec.role === 'heal') {
       executeStatusMove(state, side, mon, fighter, oppMon, oppFighter, move, rng);
+      return;
+    }
+    if (statusSpec.role === 'weather') {
+      fighter.buffCast = {
+        move,
+        moveIndex,
+        elapsed: 0,
+        duration: 0.55,
+      };
       return;
     }
     if (statusSpec.role === 'buff_self') {
@@ -2248,7 +2751,9 @@ function launchMove(
   }
 
   if (archetype === 'melee_dash') {
-    const isChargeMove = CHARGE_MOVE_SLUGS.has(move.slug);
+    const weatherKind = state.weather?.kind ?? null;
+    const chargeBypassed = isChargeBypassedByWeather(weatherKind, move.slug);
+    const isChargeMove = CHARGE_MOVE_SLUGS.has(move.slug) && !chargeBypassed;
     fighter.dash = {
       move,
       moveIndex,
@@ -2261,12 +2766,16 @@ function launchMove(
     };
     if (isChargeMove) {
       pushFloatingText(state, fighter.along, fighter.across - 24, '¡Cargando!', '#fef08a');
+    } else if (chargeBypassed) {
+      pushFloatingText(state, fighter.along, fighter.across - 24, '¡Sol Intenso!', '#fbbf24');
     }
     return;
   }
 
   if (archetype === 'beam') {
-    const isChargeMove = CHARGE_MOVE_SLUGS.has(move.slug);
+    const weatherKind = state.weather?.kind ?? null;
+    const chargeBypassed = isChargeBypassedByWeather(weatherKind, move.slug);
+    const isChargeMove = CHARGE_MOVE_SLUGS.has(move.slug) && !chargeBypassed;
     fighter.beamTelegraph = {
       move,
       moveIndex,
@@ -2277,6 +2786,8 @@ function launchMove(
     };
     if (isChargeMove) {
       pushFloatingText(state, fighter.along, fighter.across - 24, '¡Cargando energía!', '#fef08a');
+    } else if (chargeBypassed) {
+      pushFloatingText(state, fighter.along, fighter.across - 24, '¡Sol Intenso!', '#fbbf24');
     }
     return;
   }
@@ -2471,6 +2982,7 @@ function updateFighterMovementAndActions(
       });
       if (nextMon) {
         pushFloatingText(state, sw.toAlong, sw.toAcross - 26, `¡${nextMon.speciesName}!`, '#fef08a');
+        triggerEntryAbility(state, side);
       }
     }
     if (sw.elapsed >= sw.duration) {
@@ -2594,6 +3106,7 @@ function updateFighterMovementAndActions(
         });
         applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, blink.move, rng, {
           damageScale: blink.damageScale,
+          isContact: true,
         });
       } else {
         pushFloatingText(state, oppFighter.along, oppFighter.across - 18, '¡Esquivó!', '#cbd5e1');
@@ -2696,6 +3209,7 @@ function updateFighterMovementAndActions(
       applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, dash.move, rng, {
         damageScale: dash.damageScale,
         isBasicStrike: dash.isBasicStrike,
+        isContact: !dash.isBasicStrike,
       });
       if (RECHARGE_MOVE_SLUGS.has(dash.move.slug) && !mon.fainted) {
         fighter.rechargeTimer = BATTLE_RECHARGE_MOVE_SECONDS;
@@ -2964,10 +3478,11 @@ function updateFighterMovementAndActions(
     desiredAlong += fighter.strafeDir * 0.85;
   }
 
+  const weatherKind = state.weather?.kind ?? null;
   const mag = Math.hypot(desiredAlong, desiredAcross);
   const hazardSlow = getHazardSlowFactorAt(state, side, fighter.along, fighter.across);
   const moveSpeed =
-    getMoveSpeedPxPerSec(mon) *
+    getMoveSpeedPxPerSec(mon, weatherKind) *
     (isEvading ? 1.65 : isEscapingHazard ? 1.24 : 1) *
     hazardSlow;
   const targetVx = mag > 0.05 ? (desiredAlong / mag) * moveSpeed : 0;
@@ -3003,7 +3518,7 @@ function updateFighterMovementAndActions(
   fighter.globalCooldown -= dt;
   if (fighter.globalCooldown <= 0 && !isFighterInvulnerable(oppFighter)) {
     const ownHazards = state.groundHazards.filter((hz) => hz.side === side).length;
-    const picked = selectReadyMoveForFighter(mon, oppMon, dist, rng, ownHazards);
+    const picked = selectReadyMoveForFighter(mon, oppMon, dist, rng, ownHazards, weatherKind);
     if (picked) {
       const statusRole =
         picked.move.category === 'status' ? resolveEffectiveStatusSpec(picked.move).role : null;
@@ -3014,6 +3529,7 @@ function updateFighterMovementAndActions(
         pickedResolved.effectiveArchetype2D === 'aoe_pulse' ||
         pickedPattern === 'cone_breath' ||
         statusRole === 'buff_self' ||
+        statusRole === 'weather' ||
         statusRole === 'heal';
       if (isEvading && immobilizesSelf) {
         fighter.globalCooldown = 0.14;
@@ -3284,6 +3800,7 @@ export function createBattleState(options: CreateBattleOptions): BattleSimulatio
     arenaTheme: options.arenaTheme ?? 'Normal',
     playerAiDifficulty: clamp(options.playerAiDifficulty ?? 0.78, 0.1, 1),
     enemyAiDifficulty: clamp(options.enemyAiDifficulty ?? 0.5, 0.1, 1),
+    weather: null,
   };
 
   const pActive = playerTeam[firstPlayerIdx];
@@ -3298,6 +3815,19 @@ export function createBattleState(options: CreateBattleOptions): BattleSimulatio
       `¡Combate contra ${state.enemyTrainerName}! ${pActive.speciesName} vs ${eActive.speciesName}.`,
       'info',
     );
+    // Habilidades de entrada al inicio del combate (más rápido primero)
+    const pSpe = getEffectiveStat(pActive, 'spe');
+    const eSpe = getEffectiveStat(eActive, 'spe');
+    if (pSpe >= eSpe) {
+      triggerEntryAbility(state, 'player');
+      triggerEntryAbility(state, 'enemy');
+    } else {
+      triggerEntryAbility(state, 'enemy');
+      triggerEntryAbility(state, 'player');
+    }
+    if (options.initialWeather) {
+      setBattleWeather(state, options.initialWeather, 'dev', 'Clima inicial');
+    }
   }
 
   return state;
@@ -3316,15 +3846,19 @@ export function stepBattle(
   state.elapsed += dt;
   state.tickCount += 1;
 
+  tickBattleWeather(state, dt);
+  if (state.finished) return state;
+
   tickCooldownsAndStatus(state, 'player', dt);
   if (state.finished) return state;
   tickCooldownsAndStatus(state, 'enemy', dt);
   if (state.finished) return state;
 
+  const weatherKind = state.weather?.kind ?? null;
   const pMon = state.playerTeam[state.playerActive.memberIndex];
   const eMon = state.enemyTeam[state.enemyActive.memberIndex];
-  const pSpeed = pMon ? getEffectiveStat(pMon, 'spe') : 0;
-  const eSpeed = eMon ? getEffectiveStat(eMon, 'spe') : 0;
+  const pSpeed = pMon ? getEffectiveStat(pMon, 'spe', weatherKind) : 0;
+  const eSpeed = eMon ? getEffectiveStat(eMon, 'spe', weatherKind) : 0;
 
   if (pSpeed >= eSpeed) {
     updateFighterMovementAndActions(state, 'player', dt, rng);

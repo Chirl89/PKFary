@@ -1,4 +1,5 @@
 import type { MoveArchetype2D, MoveDefinition, PokemonType } from '../types';
+import { getWeatherFromMoveSlug } from './battleWeather';
 
 export type BattleAttackPattern =
   | 'standard'
@@ -333,6 +334,9 @@ const CONE_BREATH_SLUGS = new Set<string>([
  */
 export function resolveEffectiveArchetype2D(move: MoveDefinition): MoveArchetype2D {
   if (move.category === 'status') {
+    if (getWeatherFromMoveSlug(move.slug) !== null) {
+      return 'buff_self';
+    }
     return move.archetype2D;
   }
   const slug = move.slug;

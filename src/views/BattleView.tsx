@@ -20,6 +20,7 @@ import {
   getRegionLockReason,
   isPokemonBattleKo,
   type BattleOutcome,
+  type BattleWeatherKind,
   type CompleteLeagueBattleResult,
   type CreateBattleOptions,
 } from '../engine';
@@ -49,6 +50,9 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
   );
   const [regionModalOpen, setRegionModalOpen] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [devWeather, setDevWeather] = useState<BattleWeatherKind | null>(
+    import.meta.env.DEV ? 'rain' : null,
+  );
 
   const [activeBattle, setActiveBattle] = useState<{
     id: string;
@@ -131,7 +135,10 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
       id: `${startRes.step?.id ?? kind}-${nextSeed}`,
       regionId,
       seed: nextSeed,
-      options: startRes.battleOptions,
+      options:
+        import.meta.env.DEV && devWeather
+          ? { ...startRes.battleOptions, initialWeather: devWeather }
+          : startRes.battleOptions,
       challengeKind: kind,
       gymId: kind === 'gym' ? startRes.challenge.targetId : null,
     });
@@ -466,6 +473,34 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
                 );
               })}
             </div>
+
+            {import.meta.env.DEV && currentStep && (
+              <div className="flex flex-wrap items-center gap-1 rounded border border-dashed border-amber-500/45 bg-amber-950/20 px-2.5 py-1.5 text-[10px]">
+                <span className="font-black text-amber-300 uppercase">DEV Clima:</span>
+                {(
+                  [
+                    { id: null, label: 'Normal' },
+                    { id: 'sun', label: '☀️ Sol' },
+                    { id: 'rain', label: '🌧️ Lluvia' },
+                    { id: 'sandstorm', label: '🌪️ Arena' },
+                    { id: 'snow', label: '❄️ Nieve' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id ?? 'none'}
+                    type="button"
+                    onClick={() => setDevWeather(opt.id)}
+                    className={`rounded border px-2 py-0.5 font-bold transition ${
+                      devWeather === opt.id
+                        ? 'border-amber-400 bg-amber-500/25 text-amber-100'
+                        : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {currentStep && (
               <button

@@ -11,6 +11,8 @@ export * from './incubationEngine';
 export * from './evolutionEngine';
 export * from './economyEngine';
 export * from './expeditionEngine';
+export * from './battleWeather';
+export * from './battleAbilities';
 export * from './battlePatterns';
 export * from './battleAi';
 export * from './battleEngine';

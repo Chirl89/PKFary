@@ -3,6 +3,7 @@ import {
   BATTLE_ARENA_ACROSS,
   BATTLE_ARENA_ALONG,
   BATTLE_FIXED_DT,
+  BATTLE_WEATHER_META,
   createBattleState,
   createSeededRng,
   forfeitBattle,
@@ -13,6 +14,7 @@ import {
   type BattleOutcome,
   type BattleSimulationState,
   type BattleTeamMember,
+  type BattleWeatherKind,
   type CreateBattleOptions,
   type PersistentBattleStatus,
 } from '../engine';
@@ -36,6 +38,7 @@ import {
   drawShockwaves,
   drawStyledEffect,
   drawStyledProjectile,
+  drawWeatherOverlay,
   pushDashAfterimage,
   TYPE_VFX_PALETTES,
   updateArenaVfx,
@@ -946,6 +949,11 @@ function renderArenaFrame(
     ctx.restore();
   }
 
+  // 5b) Capa atmosférica de clima activo (Sol, Lluvia, Arena, Nieve)
+  if (state.weather) {
+    drawWeatherOverlay(ctx, state.weather.kind, backdrop.width, backdrop.height, vfx.time);
+  }
+
   // 6) Destello breve de pantalla en impactos críticos / pesados
   drawImpactFlash(ctx, vfx, backdrop.width, backdrop.height);
 
@@ -961,6 +969,7 @@ interface HudSnapshot {
   playerBalls: Array<{ fainted: boolean; active: boolean }>;
   enemyBalls: Array<{ fainted: boolean; active: boolean }>;
   recentLogs: BattleLogEntry[];
+  weather: { kind: BattleWeatherKind; remainingSeconds: number } | null;
 }
 
 function extractHudSnapshot(state: BattleSimulationState): HudSnapshot {
@@ -979,6 +988,9 @@ function extractHudSnapshot(state: BattleSimulationState): HudSnapshot {
       active: idx === state.enemyActive.memberIndex,
     })),
     recentLogs: state.log.slice(0, 2),
+    weather: state.weather
+      ? { kind: state.weather.kind, remainingSeconds: state.weather.remainingSeconds }
+      : null,
   };
 }
 
@@ -1438,6 +1450,26 @@ export function BattleArenaScene({
 
       {/* Arena 2D ocupando todo el espacio central disponible */}
       <div className="relative flex min-h-0 flex-1 items-center justify-center p-1">
+        {hud.weather && (
+          <div
+            className="pointer-events-none absolute top-2.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded border border-[#d4a64a]/80 bg-[#0e141a]/88 px-2.5 py-0.5 text-[10px] font-black tracking-wide uppercase shadow-md"
+            style={{ color: BATTLE_WEATHER_META[hud.weather.kind].color }}
+          >
+            <span>
+              {hud.weather.kind === 'sun'
+                ? '☀️'
+                : hud.weather.kind === 'rain'
+                  ? '🌧️'
+                  : hud.weather.kind === 'sandstorm'
+                    ? '🌪️'
+                    : '❄️'}
+            </span>
+            <span>{BATTLE_WEATHER_META[hud.weather.kind].name}</span>
+            <span className="font-mono text-slate-300">
+              {Math.ceil(hud.weather.remainingSeconds)}s
+            </span>
+          </div>
+        )}
         <canvas
           ref={canvasRef}
           width={canvasW}

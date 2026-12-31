@@ -1786,3 +1786,108 @@ export function drawBlinkIndicator(
   }
   ctx.restore();
 }
+
+/**
+ * Capa atmosférica de clima sobre el Canvas 2D (0 shadowBlur, determinista por `time`).
+ * - `sun`: tinte cálido + haces diagonales suaves y motas doradas.
+ * - `rain`: tinte azulado frío + 42 gotas diagonales rápidas.
+ * - `sandstorm`: tinte ocre + ráfagas horizontales y 48 granos de arena.
+ * - `snow`: tinte gélido + 38 copos pixelados con deriva sinusoidal.
+ */
+export function drawWeatherOverlay(
+  ctx: CanvasRenderingContext2D,
+  weatherKind: 'sun' | 'rain' | 'sandstorm' | 'snow',
+  width: number,
+  height: number,
+  time: number,
+): void {
+  ctx.save();
+
+  if (weatherKind === 'sun') {
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.11)';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.globalCompositeOperation = 'lighter';
+    const pulse = 0.06 + Math.sin(time * 2.4) * 0.025;
+    ctx.fillStyle = `rgba(254, 240, 138, ${pulse.toFixed(3)})`;
+    for (let i = 0; i < 4; i += 1) {
+      const x0 = ((i * 155 + time * 12) % (width + 180)) - 90;
+      ctx.beginPath();
+      ctx.moveTo(x0, 0);
+      ctx.lineTo(x0 + 54, 0);
+      ctx.lineTo(x0 - 46, height);
+      ctx.lineTo(x0 - 100, height);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.45)';
+    for (let i = 0; i < 16; i += 1) {
+      const seed = i * 73.17;
+      const x = ((seed * 19 + time * 18) % width + width) % width;
+      const y = ((seed * 31 + Math.sin(time * 2 + i) * 14) % height + height) % height;
+      ctx.fillRect(Math.round(x), Math.round(y), 3, 3);
+    }
+  } else if (weatherKind === 'rain') {
+    ctx.fillStyle = 'rgba(30, 64, 175, 0.14)';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.62)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < 44; i += 1) {
+      const seed = i * 97.31;
+      const speed = 260 + (i % 4) * 45;
+      const x = ((seed * 13 - time * speed * 0.28) % (width + 40) + width + 40) % (width + 40) - 20;
+      const y = ((seed * 29 + time * speed) % (height + 40)) - 20;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 5, y + 15);
+    }
+    ctx.stroke();
+  } else if (weatherKind === 'sandstorm') {
+    ctx.fillStyle = 'rgba(180, 120, 48, 0.16)';
+    ctx.fillRect(0, 0, width, height);
+
+    // Ráfagas rápidas de viento ocre
+    ctx.strokeStyle = 'rgba(253, 224, 155, 0.24)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 12; i += 1) {
+      const seed = i * 61.9;
+      const x = ((seed * 23 + time * 310) % (width + 120)) - 60;
+      const y = ((seed * 41) % height) + Math.sin(time * 4 + i) * 6;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 42, y - 4);
+    }
+    ctx.stroke();
+
+    // Granos de arena
+    for (let i = 0; i < 48; i += 1) {
+      const seed = i * 53.7;
+      const speed = 190 + (i % 5) * 40;
+      const x = ((seed * 17 + time * speed) % (width + 20)) - 10;
+      const y = ((seed * 37 + Math.sin(time * 5 + i) * 10) % height + height) % height;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(254, 243, 199, 0.58)' : 'rgba(217, 119, 6, 0.62)';
+      const sz = i % 3 === 0 ? 3 : 2;
+      ctx.fillRect(Math.round(x), Math.round(y), sz, sz);
+    }
+  } else if (weatherKind === 'snow') {
+    ctx.fillStyle = 'rgba(165, 243, 252, 0.12)';
+    ctx.fillRect(0, 0, width, height);
+
+    for (let i = 0; i < 38; i += 1) {
+      const seed = i * 83.13;
+      const speed = 42 + (i % 4) * 18;
+      const x =
+        ((seed * 19 + Math.sin(time * 1.8 + i) * 18 + time * 14) % (width + 20) + width + 20) %
+          (width + 20) -
+        10;
+      const y = ((seed * 31 + time * speed) % (height + 20)) - 10;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.85)' : 'rgba(186, 230, 253, 0.72)';
+      const sz = i % 4 === 0 ? 4 : 3;
+      ctx.fillRect(Math.round(x), Math.round(y), sz, sz);
+    }
+  }
+
+  ctx.restore();
+}
