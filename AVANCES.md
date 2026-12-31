@@ -2449,3 +2449,24 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 88.3 queda cerrado y fusionado en `main` en `v0.89.4` (`eslint` 0/0, `vitest` 28 suites / 208 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado sigue siendo el **Paso 89.0** (`pasos/paso_89.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*).
+
+
+
+---
+
+## [v0.90.0] - Paso 90.0: Fondos Temáticos de Combate (19/20 Arenas SoulSilver)
+* **Fecha:** 2026-12-31
+* **Estado en el Plan:** Implementado (`19/20` integradas; `#20 liga` pendiente de cuota con fallback procedural)
+
+### 1. Qué se ha hecho
+- **19 arenas pixel-art SoulSilver `560×420` WebP (`public/arenas/<id>.webp`, `972,8 KB` totales):**
+  - Generadas 1 a 1 en modo solo-artefactos con perspectiva cenital ortogonal simétrica y centro despejado para los **`18` tipos de Gimnasio** (`roca`, `agua`, `electrico`, `planta`, `veneno`, `psiquico`, `fuego`, `tierra`, `bicho`, `volador`, `normal`, `lucha`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`) y **`ruta`** (combates de ruta e intro). `#20 liga` queda temporalmente con el estadio procedural hasta renovar la cuota semanal de generación.
+- **Resolución extensible, Canvas adaptativo y caché LRU/PWA (`src/data/arenaBackdrops.ts`, `src/utils/sprites.ts`, `src/utils/canvasAssetCache.ts`, `src/components/BattleArenaScene.tsx`, `src/views/BattleView.tsx`, `vite.config.ts`):**
+  - Módulo `arenaBackdrops.ts` con resolución `gymId ?? challengeKind / arenaTheme` y conjunto `AVAILABLE_ARENA_BACKDROPS` que habilita `#20 liga` en 1 línea al añadir el archivo.
+  - Precarga en `backdropImageCache` (LRU) con horneado en canvas auxiliar sin parpadeos: dibujo directo `560×420` en horizontal y rotación exacta `-90°` a `420×560` en vertical móvil.
+  - Exclusión `**/arenas/**` del precaché Workbox + regla `CacheFirst` (`pkfary-arenas-hgss-v1`, `?v=1`).
+- **Documentación y tests (`docs/GUIA_LOTES_ARTE_ARENAS.md`, `tests/data/arenaAssets.test.ts`):**
+  - Guía actualizada (`19/20` integradas) y 3 nuevos tests verificando dimensiones `560×420`, unicidad SHA-256, resolución de los 18 tipos + `ruta` + fallback de `liga` y regex PWA.
+
+### 2. Resultado Operativo
+- El Paso 90 queda cerrado y fusionado en `main` en `v0.90.0` (`eslint` 0/0, `vitest` 29 suites / 211 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 89.0** (`pasos/paso_89.md` — *14 Fondos Pixel-Art SoulSilver de Expediciones*) junto al cierre de `#20 liga` al renovar la cuota.
