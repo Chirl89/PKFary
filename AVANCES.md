@@ -2536,3 +2536,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 93 queda cerrado y fusionado en `main` en `v0.93.0` (`eslint` 0/0, `vitest` 32 suites / 226 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 94.0** (`pasos/paso_94.md` — *Retadores Diarios en Combate*).
+
+
+
+---
+
+## [v0.94.0] - Paso 95.0: Abastecimiento de Pareja 1:1 entre Zonas de Cría, Popup de Naturaleza y Tope Offline `24 h`
+* **Fecha:** 2026-12-31
+* **Estado en el Plan:** Implementado *(adelantado antes del Paso 94.0)*
+
+### 1. Qué se ha hecho
+- **Abastecimiento de pareja 1:1 entre Zonas de Cría (`src/types/index.ts`, `src/engine/breedingZoneEngine.ts`, `src/engine/incubationEngine.ts`, `src/engine/evolutionEngine.ts`, `src/store/gameStore.ts`):**
+  - Añadido `supplySource?: { habitatId, zoneId } | null` en `BreedingZoneState` (`saveVersion: 2`), elegibilidad estricta 1:1 (`getEligibleSupplySourceZones`: compatibilidad por etapa final/entorno y ambos géneros posibles) y transferencia automática (`processBreedingZoneSupplyForSource`) ejecutada tras `autoReplaceBreeders` y `syncZoneTeamCandidate` e independientemente de `autoRelease`.
+  - Envía género a género el primer `♂` y la primera `♀` excedentes del Rancho origen a `breederUids` de la zona destino hasta completar `2/2`, excluyendo Shinies, Favoritos y los 19 Pokémon bebé (Opción A: esperan a evolucionar en el Rancho y pasan solos al crecer), y auto-desactivándose al completar `2/2`, asignar manualmente en destino o vaciar/cambiar la zona origen.
+  - UI integrada en `AssignPcToZoneModal.tsx` (pestaña `🔗 Desde otra zona`), `HabitatBreedingPanel.tsx`, `AllBreedingZonesPanel.tsx`, `BreedingZoneCard.tsx` y `BreedingZoneDetail.tsx`.
+- **Popup HGSS de Naturaleza Objetivo (`src/components/NaturePickerModal.tsx`, `src/components/BreedingZoneDetail.tsx`):**
+  - Sustituido el `<select>` nativo de naturaleza objetivo por un botón que abre un modal HGSS con `Ninguna` y las 25 naturalezas con badges visuales `+10% Stat` / `-10% Stat` / `Neutra (±0%)`.
+- **Tope de progreso offline a `24 h` (`src/engine/constants.ts`, `src/components/OfflineSummaryModal.tsx`, `src/data/helpGuide.ts`):**
+  - Ampliado `MAX_OFFLINE_DT_SECONDS` de `28_800` (`8 h`) a **`86_400` (`24 h`)** y actualizados el badge del modal offline y la Guía de Ayuda.
+- **Tests (`tests/engine/breedingZoneSupply.test.ts`, `tests/engine/economyAndSimulation.test.ts`):** 5 nuevos tests cubriendo elegibilidad 1:1, transferencia sin `autoRelease`, prioridad padres/equipo, exclusión de Shinies/Favoritos/bebés con evolución automática de Pichu, auto-desactivación y tope `24 h` (**33 suites / 231 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 95 queda cerrado y fusionado en `main` en `v0.94.0` (`eslint` 0/0, `vitest` 33 suites / 231 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 94.0** (`pasos/paso_94.md` — *Retadores Diarios en Combate*).

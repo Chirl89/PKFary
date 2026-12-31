@@ -9,8 +9,8 @@
 
 ## Prompt Autocontenido para el Siguiente Agente
 
-### Contexto Actual (`v0.93.0`)
-PKFary (`v0.93.0`, `saveVersion: 2`) cuenta con un sistema completo de Liga Regional en `Mundo → Combatir` (`src/engine/leagueEngine.ts`, `src/data/league.ts`, `src/views/BattleView.tsx`, `src/components/BattleArenaScene.tsx`) y un simulador 2D determinista con 4 climas y 45 habilidades activas (`src/engine/battleEngine.ts`, `battleWeather.ts`, `battleAbilities.ts`).
+### Contexto Actual (`v0.94.0`)
+PKFary (`v0.94.0`, `saveVersion: 2`, tras adelantar el Paso 95.0 de abastecimiento 1:1, popup de naturaleza y tope offline `24 h`) cuenta con un sistema completo de Liga Regional en `Mundo → Combatir` (`src/engine/leagueEngine.ts`, `src/data/league.ts`, `src/views/BattleView.tsx`, `src/components/BattleArenaScene.tsx`) y un simulador 2D determinista con 4 climas y 45 habilidades activas (`src/engine/battleEngine.ts`, `battleWeather.ts`, `battleAbilities.ts`).
 
 ### Objetivos y Reglas Cerradas con Carlos para el Paso 94.0
 1. **Motor Puro de Retadores Diarios (`src/engine/dailyChallengeEngine.ts` + `src/types/index.ts`):**
