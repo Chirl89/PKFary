@@ -17,30 +17,30 @@ Documento maestro reutilizable para generar las **20 arenas pixel-art de combate
 
 ---
 
-## 2. Catálogo Completo de las 20 Arenas (`0/20` pendientes)
+## 2. Catálogo Completo de las 20 Arenas (`19/20` integradas, `1/20` pendiente)
 
 | # | Archivo (`<id>`) | Temática / Uso | Perímetro y Suelo Sugerido | Estado |
 | :-: | :--- | :--- | :--- | :---: |
-| 1 | `roca` | Gimnasio Roca | Suelo de arena compacta y losas de arenisca clara con línea de estadio; perímetro de pilares de roca tallada, fósiles incrustados y cantos rodados | pendiente |
-| 2 | `agua` | Gimnasio Agua | Plataforma central de baldosas celestes/turquesa secas con círculo de estadio; perímetro de piscina cristalina, pasarelas y chorros de agua | pendiente |
-| 3 | `electrico` | Gimnasio Eléctrico | Suelo metálico azul-grafito con líneas amarillas de circuito y círculo central; perímetro de bobinas Tesla, cables de cobre y generadores | pendiente |
-| 4 | `planta` | Gimnasio Planta | Suelo de césped corto cuidado y tierra batida con marcas blancas de estadio; perímetro de setos floridos, invernadero de cristal y árboles frondosos | pendiente |
-| 5 | `veneno` | Gimnasio Veneno | Suelo de baldosa pizarra morado oscuro con marcas violeta; perímetro de estanques tóxicos burbujeantes, tuberías ninja y linternas púrpuras | pendiente |
-| 6 | `psiquico` | Gimnasio Psíquico | Suelo liso índigo/lavanda con patrón geométrico arcano sutil y círculo central; perímetro de baldosas flotantes, cristales magenta y pilares místicos | pendiente |
-| 7 | `fuego` | Gimnasio Fuego | Suelo de piedra basáltica oscura con marcas ocres/doradas de combate; perímetro de canales de magma brillante, braseros y rejas de hierro forjado | pendiente |
-| 8 | `tierra` | Gimnasio Tierra | Suelo de tierra rojiza y arcilla apisonada con círculo de batalla; perímetro de muros de cañón estratificado, taladros/pilares de piedra y dunas | pendiente |
-| 9 | `bicho` | Gimnasio Bicho | Suelo de madera clara y musgo de invernadero con líneas de arena; perímetro de troncos gigantes, telarañas en esquinas, hojas y faroles de jardín | pendiente |
-| 10 | `volador` | Gimnasio Volador | Plataforma elevada de piedra blanca y celeste con líneas de viento; perímetro de barandillas de templo aéreo, nubes suaves y pilares alados | pendiente |
-| 11 | `normal` | Gimnasio Normal | Suelo clásico de gimnasio Pokémon de madera pulida / moqueta crema con líneas rojas/blancas de estadio; perímetro de gradas limpias, focos y columnas | pendiente |
-| 12 | `lucha` | Gimnasio Lucha | Tatami de dojo tradicional ocre/madera con círculo central rojo; perímetro de paredes shoji, sacos de entrenamiento, esterillas y antorchas de dojo | pendiente |
-| 13 | `hielo` | Gimnasio Hielo | Pista de hielo azul pálido con agarre/escarcha y círculo blanco nítido; perímetro de columnas de cristal helado, nieve acumulada y arcos glaciales | pendiente |
-| 14 | `fantasma` | Gimnasio Fantasma | Suelo de madera antigua oscura y alfombra púrpura desgastada; perímetro de candelabros con fuego fatuo azulado, rejas góticas y niebla suave | pendiente |
-| 15 | `siniestro` | Gimnasio Siniestro | Suelo de adoquín negro/grafito con líneas carmesí sutiles; perímetro de focos nocturnos, cadenas metálicas, muros urbanos oscuros y neón tenue | pendiente |
-| 16 | `acero` | Gimnasio Acero | Suelo de planchas de acero cepillado con remaches y líneas azules/doradas; perímetro de engranajes gigantes, vigas industriales y chispas de forja | pendiente |
-| 17 | `hada` | Gimnasio Hada | Suelo de mármol pastel rosado/crema con círculo estrellado suave; perímetro de arcos de flores luminosas, cristales rosas y setas brillantes | pendiente |
-| 18 | `dragon` | Gimnasio Dragón | Suelo de piedra ceremonial gris-azulada con emblema central dracónico sutil; perímetro de estatuas de dragón, pilares dorados y braseros azules | pendiente |
-| 19 | `ruta` | Rutas y Combates Exteriores | Claro natural de hierba corta y tierra batida en el centro (sin obstáculos); perímetro de árboles SoulSilver, flores silvestres, vallas de madera y rocas | pendiente |
-| 20 | `liga` | Alto Mando y Campeón | Suelo majestuoso de mármol oscuro y alfombra real roja/dorada con círculo de campeonato; perímetro de columnas monumentales, antorchas doradas y vitrales | pendiente |
+| 1 | `roca` | Gimnasio Roca | Suelo de arena compacta y losas de arenisca clara con línea de estadio; perímetro de pilares de roca tallada, fósiles incrustados y cantos rodados | integrada (`560×420`) |
+| 2 | `agua` | Gimnasio Agua | Plataforma central de baldosas celestes/turquesa secas con círculo de estadio; perímetro de piscina cristalina, pasarelas y chorros de agua | integrada (`560×420`) |
+| 3 | `electrico` | Gimnasio Eléctrico | Suelo metálico azul-grafito con líneas amarillas de circuito y círculo central; perímetro de bobinas Tesla, cables de cobre y generadores | integrada (`560×420`) |
+| 4 | `planta` | Gimnasio Planta | Suelo de césped corto cuidado y tierra batida con marcas blancas de estadio; perímetro de setos floridos, invernadero de cristal y árboles frondosos | integrada (`560×420`) |
+| 5 | `veneno` | Gimnasio Veneno | Suelo de baldosa pizarra morado oscuro con marcas violeta; perímetro de estanques tóxicos burbujeantes, tuberías ninja y linternas púrpuras | integrada (`560×420`) |
+| 6 | `psiquico` | Gimnasio Psíquico | Suelo liso índigo/lavanda con patrón geométrico arcano sutil y círculo central; perímetro de baldosas flotantes, cristales magenta y pilares místicos | integrada (`560×420`) |
+| 7 | `fuego` | Gimnasio Fuego | Suelo de piedra basáltica oscura con marcas ocres/doradas de combate; perímetro de canales de magma brillante, braseros y rejas de hierro forjado | integrada (`560×420`) |
+| 8 | `tierra` | Gimnasio Tierra | Suelo de tierra rojiza y arcilla apisonada con círculo de batalla; perímetro de muros de cañón estratificado, taladros/pilares de piedra y dunas | integrada (`560×420`) |
+| 9 | `bicho` | Gimnasio Bicho | Suelo de madera clara y musgo de invernadero con líneas de arena; perímetro de troncos gigantes, telarañas en esquinas, hojas y faroles de jardín | integrada (`560×420`) |
+| 10 | `volador` | Gimnasio Volador | Plataforma elevada de piedra blanca y celeste con líneas de viento; perímetro de barandillas de templo aéreo, nubes suaves y pilares alados | integrada (`560×420`) |
+| 11 | `normal` | Gimnasio Normal | Suelo clásico de gimnasio Pokémon de madera pulida / moqueta crema con líneas rojas/blancas de estadio; perímetro de gradas limpias, focos y columnas | integrada (`560×420`) |
+| 12 | `lucha` | Gimnasio Lucha | Tatami de dojo tradicional ocre/madera con círculo central rojo; perímetro de paredes shoji, sacos de entrenamiento, esterillas y antorchas de dojo | integrada (`560×420`) |
+| 13 | `hielo` | Gimnasio Hielo | Pista de hielo azul pálido con agarre/escarcha y círculo blanco nítido; perímetro de columnas de cristal helado, nieve acumulada y arcos glaciales | integrada (`560×420`) |
+| 14 | `fantasma` | Gimnasio Fantasma | Suelo de madera antigua oscura y alfombra púrpura desgastada; perímetro de candelabros con fuego fatuo azulado, rejas góticas y niebla suave | integrada (`560×420`) |
+| 15 | `siniestro` | Gimnasio Siniestro | Suelo de adoquín negro/grafito con líneas carmesí sutiles; perímetro de focos nocturnos, cadenas metálicas, muros urbanos oscuros y neón tenue | integrada (`560×420`) |
+| 16 | `acero` | Gimnasio Acero | Suelo de planchas de acero cepillado con remaches y líneas azules/doradas; perímetro de engranajes gigantes, vigas industriales y chispas de forja | integrada (`560×420`) |
+| 17 | `hada` | Gimnasio Hada | Suelo de mármol pastel rosado/crema con círculo estrellado suave; perímetro de arcos de flores luminosas, cristales rosas y setas brillantes | integrada (`560×420`) |
+| 18 | `dragon` | Gimnasio Dragón | Suelo de piedra ceremonial gris-azulada con emblema central dracónico sutil; perímetro de estatuas de dragón, pilares dorados y braseros azules | integrada (`560×420`) |
+| 19 | `ruta` | Rutas y Combates Exteriores | Claro natural de hierba corta y tierra batida en el centro (sin obstáculos); perímetro de árboles SoulSilver, flores silvestres, vallas de madera y rocas | integrada (`560×420`) |
+| 20 | `liga` | Alto Mando y Campeón | Suelo majestuoso de mármol oscuro y alfombra real roja/dorada con círculo de campeonato; perímetro de columnas monumentales, antorchas doradas y vitrales | pendiente *(fallback procedural activo)* |
 
 ---
 

@@ -56,6 +56,7 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
     seed: number;
     options: CreateBattleOptions;
     challengeKind: 'intro' | 'route' | 'gym' | 'elite' | 'rematch';
+    gymId: string | null;
   } | null>(null);
   const [lastResult, setLastResult] = useState<CompleteLeagueBattleResult | null>(null);
 
@@ -132,6 +133,7 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
       seed: nextSeed,
       options: startRes.battleOptions,
       challengeKind: kind,
+      gymId: kind === 'gym' ? startRes.challenge.targetId : null,
     });
   };
 
@@ -502,6 +504,8 @@ export function BattleView({ state, store, onGoToTeam }: BattleViewProps) {
           battleOptions={activeBattle.options}
           seed={activeBattle.seed}
           isPracticeMode={false}
+          challengeKind={activeBattle.challengeKind}
+          gymId={activeBattle.gymId}
           rewardSummary={
             lastResult?.won
               ? {
