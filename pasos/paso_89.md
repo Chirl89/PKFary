@@ -1,52 +1,75 @@
-# Paso 89.0 — 14 Fondos Pixel-Art SoulSilver de Expediciones
+# Paso 89.0 — Cola Maestra de Arte SoulSilver (`#20 liga` + `14` Expediciones + `17` Hábitats `Nv. 3`)
 
-* **Estado:** Pendiente (en preparación de arte en paralelo)
-* **Rama prevista:** `paso-89` (desde `main`, solo en Fase B de integración; Fase A de generación en modo solo-artefactos sin tocar Git)
-* **Nivel de Complejidad:** Media (generación pixel-art SoulSilver coherente de `14` fondos panorámicos de captura + integración limpia en `CaptureScene.tsx` con arquitectura extensible `zoneId ?? archetype` y caché PWA `CacheFirst`)
-* **Modelo de IA Sugerido:** **Gemini 4 Neon / Image Generator** (generación 1-a-1 de los 14 fondos en modo solo-artefactos con gestión de cuota `503`/`429` y posterior integración rápida en Vite/PWA).
+* **Estado:** Pendiente (cola unificada de arte en modo solo-artefactos + integración flexible por bloque)
+* **Rama prevista (solo Fase B):** `paso-89` (desde `main`; **NO crear rama ni editar archivos del workspace durante la Fase A**)
+* **Nivel de Complejidad:** Media (generación encadenada 1 a 1 con gestión de cuota `503`/`429` + integración limpia en `arenaBackdrops.ts`, `CaptureScene.tsx`, `habitatCollisions.ts` y caché PWA `CacheFirst`)
+* **Modelo de IA Sugerido:** **Gemini 4 Neon / Image Generator** (generación solo-artefactos desatendida) y **Claude Sonnet 5.5 / Gemini 4 Neon** para la Fase B de integración.
 
 ---
 
 ## Prompt Autocontenido para el Siguiente Agente
 
-### Contexto
-PKFary cerró el Paso 88.0 (*Tutorial Guiado de Bienvenida y Onboarding HGSS*), el Paso 87.0 (*Confirmación y Reemplazo Bidireccional Cría ↔ Equipo*), el Paso 86.0 (*Combate 2D Espectacular*) y el Paso 85.0 (*Expediciones Vivas*), dejando `CaptureScene.tsx` con botones NDS HeartGold/SoulSilver, partículas ambientales por bioma y sprites de combate `160×80` ChirlGold.
-Sin embargo, el escenario de captura en `src/components/CaptureScene.tsx` todavía usa gradientes CSS y óvalos sintéticos como plataforma de terreno.
+### Contexto Actual (`v0.90.0`)
+PKFary cerró en `v0.90.0` (Paso 90.0) la integración de **`19/20` arenas temáticas SoulSilver** (`public/arenas/<id>.webp`, `560×420` WebP) para los `18` Gimnasios y `ruta`, dejando `#20 liga` temporalmente con el estadio procedural en `src/data/arenaBackdrops.ts` por agotamiento de cuota semanal.
+Además, quedan pendientes los **`14` fondos panorámicos de expediciones** (`CaptureScene.tsx`, actualmente con gradientes/óvalos CSS) y la **Ronda `Nv. 3` (`17` mapas `448×224`)** de hábitats progresivos (`Nv. 1` y `Nv. 2` ya están `18/18` en `main`, y `fuego` está `10/10`).
 
-Las `72` zonas icónicas de expedición (`src/data/expeditions.ts`) ya están clasificadas en **`14` arquetipos de terreno** (mismos arquetipos usados por `ExpeditionZoneIcon` en `src/components/ExpeditionIcons.tsx`):
-1. `forest`
-2. `meadow`
-3. `cave`
-4. `mountain`
-5. `volcano`
-6. `water`
-7. `ice`
-8. `desert`
-9. `ruins`
-10. `tower`
-11. `power`
-12. `flower`
-13. `dragon`
-14. `mystic`
+---
 
-### Objetivos del Paso 89.0
-1. **Generación Pixel-Art SoulSilver (`14/14` fondos panorámicos):**
-   - Generar `14` fondos pixel-art estilo **Pokémon HeartGold/SoulSilver (Nintendo DS, Gen 4)** con perspectiva clásica de encuentro salvaje (cielo/horizonte arriba, entorno rico en planos medios y **plataforma de terreno natural integrada** donde apoya el Pokémon salvaje — sin Pokémon, sin UI, sin texto, sin marcos).
-   - Seguir el protocolo **Fase A (solo-artefactos) → Fase B (integración en rama `paso-89`)** aprendido en `docs/GUIA_LOTES_ARTE_HABITATS.md`:
-     - Generar 1 a 1 en `<Artifact Directory Path>/expeditions/` sin tocar Git durante la Fase A.
-     - Ante `HTTP 503`: programar espera única `DurationSeconds: 900` (15 min).
-     - Ante `HTTP 429` con tiempo de renovación: programar un único temporizador exacto (+30–70 s) o parón limpio si no hay tiempo.
-   - Exportar y optimizar a WebP (`public/expeditions/<archetype>.webp`, resolución consistente panorámica ej. `768×432` o `640×360` según relación de aspecto real de `CaptureScene.tsx`).
-2. **Integración Extensible (`zoneId ?? archetype`) en `src/components/CaptureScene.tsx`:**
-   - Crear un pequeño catálogo/helper (`src/data/expeditionBackdrops.ts` o similar) que resuelva el fondo por `zoneId` (extensible a zonas icónicas futuras) con fallback automático a `archetype` (`public/expeditions/<archetype>.webp`) y fallback seguro al gradiente CSS si falla la carga.
-   - Eliminar los óvalos CSS artificiales bajo el Pokémon salvaje conservando únicamente la sombra de contacto elíptica pegada a los pies y las partículas ambientales por bioma del Paso 85.0.
-   - Usar `image-rendering: pixelated` y precarga limpia con `import.meta.env.BASE_URL` (compatible con GitHub Pages `/PKFary/`).
-3. **Caché PWA y Cobertura Vitest:**
-   - Añadir `**/expeditions/**` a `globIgnores` en `vite.config.ts` y regla `runtimeCaching` `CacheFirst` (`pkfary-expeditions-hgss-v1`) para no inflar el precaché inicial de iOS Safari.
-   - Añadir test Vitest (p. ej. `tests/data/expeditionBackdrops.test.ts`) verificando que los `14/14` archivos `public/expeditions/<archetype>.webp` existen, no están vacíos y cubren las `72/72` zonas de `EXPEDITION_ZONES`.
+### Fase A — Generación Continua Solo-Artefactos (sin tocar Git ni el workspace)
 
-### Verificación Obligatoria al Implementar (tras `"procede"`)
-- `npm.cmd run lint` (0 errores / 0 warnings).
-- `npx.cmd vitest run --no-file-parallelism` (todos los tests en verde).
-- `npm.cmd run build` (`tsc -b && vite build` PWA sin errores).
-- Comprobar visualmente varios biomas (`forest`, `cave`, `water`, `volcano`, `ice`, `mystic`) en PC y móvil `390×844` verificando alineación del Pokémon salvaje sobre el terreno y legibilidad de los botones HGSS.
+1. **Reglas inmutables de Fase A:**
+   - **NO** ejecutar `git checkout`, **NO** crear ramas y **NO** editar ningún archivo del workspace. Guardar las imágenes únicamente en la carpeta de artefactos de la conversación.
+   - Invocar `image-generator` **1 a 1 en orden estricto** (nunca en paralelo) incluyendo siempre:
+     `Make ONLY ONE generation call (do NOT retry or make a second edit call).`
+   - Inspeccionar visualmente cada imagen recién generada (`read_file` con `MediaResolution: "low"`) **en paralelo** con el lanzamiento de la siguiente.
+   - **Ante `HTTP 503` (sin capacidad temporal):** cortar al instante sin reintentar y programar un **único temporizador de `5` minutos (`300 s`)** para reanudar automáticamente.
+   - **Ante `HTTP 429` (`RESOURCE_EXHAUSTED`):** leer el tiempo exacto de renovación devuelto por el servidor y programar un **único temporizador** (`DurationSeconds` exacto + **`45 s`** de margen) sin reintentos intermedios (salvo que Carlos escriba `"para"`).
+   - **Reporte obligatorio en 3 tablas:** en cada cierre de bloque, pausa por `HTTP 429` o al terminar, mostrar las **3 tablas** de estado (`Bloque 1`, `Bloque 2`, `Bloque 3`) con enlace clicable `file:///` a cada imagen aprobada y el estado de las pendientes.
+
+2. **Orden estricto de los 3 bloques (`32` imágenes totales):**
+
+   * **Bloque 1 — Cierre de Arenas (`1` pendiente):**
+     - `#20 liga` (`arena_liga`): seguir la plantilla `4:3` cenital ortogonal HGSS de `docs/GUIA_LOTES_ARTE_ARENAS.md` (suelo de mármol oscuro y alfombra real roja/dorada con círculo de campeonato, centro `~70 %` despejado; perímetro simétrico de columnas monumentales, antorchas doradas y vitrales).
+
+   * **Bloque 2 — 14 Fondos Panorámicos de Expediciones (`forest` → `mystic`):**
+     - Perspectiva clásica de encuentro/captura **Pokémon HeartGold/SoulSilver (Gen 4 DS, `16:9` panorámico)**: cielo/horizonte y entorno rico en planos medios arriba, y **plataforma de terreno natural abierta y despejada** en el plano inferior donde apoya el Pokémon salvaje (sin Pokémon, sin entrenadores, sin UI, sin texto, sin óvalos artificiales, sin barras negras).
+     - Orden exacto (`exp_<archetype>`):
+       1. `forest` (Bosque frondoso SoulSilver con claro de hierba y luz filtrada)
+       2. `meadow` (Pradera soleada de ruta con colinas verdes y cielo azul)
+       3. `cave` (Caverna subterránea con estalactitas, rocas y cristales tenues)
+       4. `mountain` (Alta montaña y risco rocoso con nubes al fondo)
+       5. `volcano` (Cráter volcánico basáltico con ríos de magma y brasas)
+       6. `water` (Costa/lago cristalino con playa de arena limpia y agua brillante)
+       7. `ice` (Glaciar helado, nieve compacta y pinos nevados)
+       8. `desert` (Desierto de dunas doradas, cañón rojizo y sol cálido)
+       9. `ruins` (Ruinas antiguas de piedra tallada, pilares rotos y musgo)
+       10. `tower` (Torre ancestral / santuario crepuscular de madera y faroles)
+       11. `power` (Central eléctrica / patio industrial con bobinas y cables)
+       12. `flower` (Jardín y prado colorido de flores silvestres)
+       13. `dragon` (Santuario / guarida dracónica de piedra ceremonial y bruma azul)
+       14. `mystic` (Claro místico / dimensión astral cristalina con aura lavanda)
+
+   * **Bloque 3 — Hábitats Progresivos Ronda `Nv. 3` (`17` mapas `16:9` cenitales):**
+     - Seguir `docs/GUIA_LOTES_ARTE_HABITATS.md` (escala `Nv. 3`: `COMPACT-TO-MEDIUM`, bordes `~50 %`, caminable `~50 %`, objetivo `90–110` casillas `24×12`, estrictamente mayor que `Nv. 2` y menor que `base`).
+     - Antes de generar cada grupo, leer brevemente el mapa base (`public/habitats/<tipo>.webp`) y `Nv. 2` (`public/habitats/<tipo>_lv2.webp`) en resolución `low` para mantener paleta y coherencia.
+     - Orden exacto (`<tipo>_lv3`, saltando `fuego` que ya está `10/10`):
+       `bicho`, `planta`, `agua`, `normal`, `volador`, `veneno`, `tierra`, `roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon`.
+
+---
+
+### Fase B — Integración Controlada en `paso-89` (solo tras `"procede"` de Carlos)
+
+Puede ejecutarse completa o por entregas parciales limpias en cuanto haya bloques completos (ej. `#20 liga` + `14` expediciones primero, y `Nv. 3` después):
+
+1. **Si `#20 liga` está lista:**
+   - Convertir con Pillow a `560×420` WebP (`quality=88`, `method=6`) en `public/arenas/liga.webp`.
+   - Añadir `'liga'` a `AVAILABLE_ARENA_BACKDROPS` en `src/data/arenaBackdrops.ts`, actualizar `docs/GUIA_LOTES_ARTE_ARENAS.md` (`20/20`) y `tests/data/arenaAssets.test.ts`.
+2. **Si los `14` fondos de expediciones están listos:**
+   - Exportar con Pillow a WebP panorámico uniforme (p. ej. `768×432`, `quality=88`, `method=6`) en `public/expeditions/<archetype>.webp`.
+   - Crear `src/data/expeditionBackdrops.ts` con resolución extensible `zoneId ?? archetype` + fallback seguro al gradiente CSS.
+   - Integrar en `src/components/CaptureScene.tsx` eliminando los óvalos CSS artificiales bajo el Pokémon salvaje (conservando la sombra de contacto y partículas ambientales del Paso 85.0).
+   - Añadir `**/expeditions/**` a `globIgnores` y regla `CacheFirst` (`pkfary-expeditions-hgss-v1`) en `vite.config.ts`, más `tests/data/expeditionBackdrops.test.ts` validando los `14/14` archivos y cobertura de las `72/72` zonas.
+3. **Si hay mapas de Ronda `Nv. 3` listos:**
+   - Seguir la Fase B de `docs/GUIA_LOTES_ARTE_HABITATS.md`: recorte `768×384` WebP (`crop_top ≈ 54 %`), rejillas `24×12`, máscaras conexas estrictamente crecientes (`lv2 < lv3 < siguiente`) en `src/data/habitatCollisions.ts` (`448×224`, `minLevel: 3, maxLevel: 3`), actualización de `tests/data/habitatAssets.test.ts` y `docs/GUIA_LOTES_ARTE_HABITATS.md`.
+4. **Sanity check obligatorio antes de entregar:**
+   - `npm.cmd run lint` (`0/0`), `npx.cmd vitest run --no-file-parallelism` (100 % verde) y `npm.cmd run build` (`tsc -b && vite build` PWA sin errores).
