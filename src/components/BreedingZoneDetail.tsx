@@ -2,14 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAbilityDescription } from '../data/abilities';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getBreedingItemById, type BreedingShopItem } from '../data/items';
-import { formatNatureWithEffect } from '../data/natures';
+import { NATURE_MODIFIERS } from '../data/natures';
 import { isEffectiveFinalStage } from '../data/regions';
 import { getSpeciesById, isBabySpecies } from '../data/speciesCatalog';
 import {
   comparePokemonQualityForZoneDesc,
   evaluateBreedingTargetMatch,
   evaluateBreedingZoneStatus,
+  findBreedingZone,
   findMateSearchInfoForGroup,
+  findSupplyTargetForSource,
   getAvailableItemCount,
   getBreederReplacementInfo,
   getBreedingTargetsForPokemon,
@@ -40,11 +42,9 @@ import {
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import {
-  NATURES,
   type BreedingZoneItemId,
   type BreedingZoneState,
   type HabitatId,
-  type NatureId,
   type PokemonInstance,
   type SaveState,
 } from '../types';
@@ -54,6 +54,7 @@ import { ConfirmBreederToTeamModal } from './ConfirmBreederToTeamModal';
 import { ConfirmTeamToBreedingModal } from './ConfirmTeamToBreedingModal';
 import { ItemIcon } from './ItemIcon';
 import { NatureInfoBadge } from './NatureInfoBadge';
+import { NaturePickerModal } from './NaturePickerModal';
 import { BattleTeamIcon, FavoriteHeartIcon } from './PixelIcons';
 import { PokemonDetailModal } from './PokemonDetailModal';
 import { PokemonSprite } from './PokemonSprite';
@@ -69,10 +70,6 @@ interface BreedingZoneDetailProps {
   onGoToActiveExpedition: () => void;
   onBack: () => void;
 }
-
-const SORTED_NATURES: readonly NatureId[] = [...NATURES].sort((a, b) =>
-  a.localeCompare(b, 'es'),
-);
 
 const IV_LABELS: ReadonlyArray<{ key: keyof PokemonInstance['ivs']; label: string }> = [
   { key: 'hp', label: 'PS' },
@@ -280,6 +277,7 @@ export function BreedingZoneDetail({
 
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [abilitiesModalOpen, setAbilitiesModalOpen] = useState(false);
+  const [naturePickerOpen, setNaturePickerOpen] = useState(false);
   const [configDrawerZoneId, setConfigDrawerZoneId] = useState<string | null>(null);
   const [slotPickerTarget, setSlotPickerTarget] = useState<'M' | 'F' | 'any' | 'queue' | null>(null);
   const [pendingBreederToTeamUid, setPendingBreederToTeamUid] = useState<string | null>(null);
@@ -962,27 +960,25 @@ export function BreedingZoneDetail({
           </div>
 
           <div className="grid grid-cols-2 gap-1.5">
-            <select
+            <button
+              type="button"
               aria-label="Naturaleza objetivo de esta Zona de Cría"
-              value={zoneTargets.targetNature ?? ''}
-              onChange={(e) =>
-                store.updateBreedingZoneTargets(habitatId, zone.id, {
-                  targetNature: e.target.value ? (e.target.value as NatureId) : null,
-                })
-              }
-              className={`h-9 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 text-[11px] font-semibold focus:border-emerald-400 focus:outline-none ${
+              onClick={() => setNaturePickerOpen(true)}
+              className={`flex h-9 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2 text-left text-[11px] font-semibold transition hover:border-emerald-400/70 focus:border-emerald-400 focus:outline-none ${
                 zoneTargets.targetNature ? 'text-emerald-200' : 'text-slate-400'
               }`}
             >
-              <option value="">
-                {zoneTargets.targetNature ? 'Naturaleza: Ninguna' : 'Naturaleza'}
-              </option>
-              {SORTED_NATURES.map((nat) => (
-                <option key={nat} value={nat} className="text-white">
-                  {formatNatureWithEffect(nat)}
-                </option>
-              ))}
-            </select>
+              <span className="truncate">
+                {zoneTargets.targetNature
+                  ? `${zoneTargets.targetNature}${
+                      NATURE_MODIFIERS[zoneTargets.targetNature]?.shortLabel
+                        ? ` (${NATURE_MODIFIERS[zoneTargets.targetNature].shortLabel})`
+                        : ''
+                    }`
+                  : 'Naturaleza'}
+              </span>
+              <span className="shrink-0 text-[10px] text-slate-500">▾</span>
+            </button>
 
             <div className="flex min-w-0 items-center gap-1">
               <select
@@ -1115,6 +1111,47 @@ export function BreedingZoneDetail({
           </button>
         </div>
       )}
+
+      {/* Enlace 1:1 de abastecimiento (recibiendo o enviando pareja) */}
+      {zone.supplySource && (() => {
+        const srcZone = findBreedingZone(
+          state,
+          zone.supplySource.habitatId,
+          zone.supplySource.zoneId,
+        );
+        const srcSpecies = srcZone?.groupId ? getSpeciesById(srcZone.groupId) : null;
+        const srcHabitatConfig = HABITAT_MAP[zone.supplySource.habitatId];
+        const hasM = status.breeders.some((b) => b.gender === 'M');
+        const hasF = status.breeders.some((b) => b.gender === 'F');
+        const waitingLabel = !hasM && !hasF ? '♂ y ♀' : !hasM ? '♂' : !hasF ? '♀' : '';
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2 text-[11px] text-cyan-100">
+            <span className="min-w-0 flex-1">
+              🔗 <strong>Abastecimiento activo:</strong> esperando{' '}
+              <strong>{waitingLabel || 'pareja'}</strong> desde{' '}
+              <strong>{srcSpecies?.name ?? 'otra zona'}</strong> ({srcHabitatConfig.type}).
+            </span>
+            <button
+              type="button"
+              onClick={() => store.setBreedingZoneSupplySource(habitatId, zone.id, null)}
+              className="min-h-8 shrink-0 rounded-lg border border-cyan-400/50 bg-slate-950/75 px-2.5 text-[10px] font-bold text-cyan-200 hover:border-cyan-300"
+            >
+              Desvincular
+            </button>
+          </div>
+        );
+      })()}
+      {(() => {
+        const supplyTarget = findSupplyTargetForSource(state, habitatId, zone.id);
+        if (!supplyTarget) return null;
+        const targetHabitatConfig = HABITAT_MAP[supplyTarget.habitatId];
+        return (
+          <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 px-3 py-1.5 text-[11px] font-semibold text-cyan-200">
+            🔗 Abasteciendo pareja ({supplyTarget.zone.breederUids.length}/2) a{' '}
+            <strong>{targetHabitatConfig.type}</strong>
+          </div>
+        );
+      })()}
 
       {/* Aviso compacto de 1 línea solo cuando la puesta está pausada por bloqueo */}
       {status.pauseReason !== null && (
@@ -2455,6 +2492,15 @@ export function BreedingZoneDetail({
           if (ok) setSlotPickerTarget(null);
         }}
       />
+      {naturePickerOpen && (
+        <NaturePickerModal
+          value={zoneTargets.targetNature ?? null}
+          onSelect={(nat) =>
+            store.updateBreedingZoneTargets(habitatId, zone.id, { targetNature: nat })
+          }
+          onClose={() => setNaturePickerOpen(false)}
+        />
+      )}
     </div>
   );
 }

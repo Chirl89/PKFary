@@ -53,6 +53,7 @@ import {
   resetPokemonEvStat,
   rollReasonableStarterIvs,
   setBreedingZoneEquippedItem,
+  setBreedingZoneSupplySource,
   setPokemonMoves,
   setTrainingEvStat,
   skipTutorial,
@@ -1616,6 +1617,19 @@ export class GameStore {
     const nextState = reconcileBreedingZoneAutomation(this.snapshot.state, habitatId, zoneId);
     if (nextState === this.snapshot.state) return;
     this.applyEngineResult({ ok: true, state: nextState });
+  };
+
+  setBreedingZoneSupplySource = (
+    targetHabitatId: HabitatId,
+    targetZoneId: string,
+    source: { habitatId: HabitatId; zoneId: string } | null,
+  ): boolean => {
+    return this.applyEngineResult(
+      setBreedingZoneSupplySource(this.snapshot.state, targetHabitatId, targetZoneId, source),
+      source
+        ? 'Enlace de abastecimiento de pareja activado.'
+        : 'Enlace de abastecimiento desactivado.',
+    );
   };
 
   startLeagueBattle = (regionId: RegionId): StartLeagueBattleResult => {

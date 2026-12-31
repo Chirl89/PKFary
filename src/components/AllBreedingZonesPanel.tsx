@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
+import { getSpeciesById } from '../data/speciesCatalog';
 import {
+  findBreedingZone,
   getGlobalBreedingSettings,
   getOrderedGlobalBreedingZones,
   type GlobalBreedingZoneEntry,
@@ -101,6 +103,14 @@ export function AllBreedingZonesPanel({
 
   const renderEmptyCompactCard = (entry: GlobalBreedingZoneEntry) => {
     const habitatConfig = HABITAT_MAP[entry.habitatId];
+    const srcZone = entry.zone.supplySource
+      ? findBreedingZone(
+          state,
+          entry.zone.supplySource.habitatId,
+          entry.zone.supplySource.zoneId,
+        )
+      : null;
+    const srcSpecies = srcZone?.groupId ? getSpeciesById(srcZone.groupId) : null;
     return (
       <button
         key={`${entry.habitatId}:${entry.zone.id}`}
@@ -108,7 +118,11 @@ export function AllBreedingZonesPanel({
         onClick={() =>
           setAssigningTarget({ habitatId: entry.habitatId, zoneId: entry.zone.id })
         }
-        className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-dashed border-slate-700/90 bg-slate-950/65 px-2.5 py-2 text-left transition hover:border-emerald-400/70 hover:bg-slate-900"
+        className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border border-dashed px-2.5 py-2 text-left transition ${
+          entry.zone.supplySource
+            ? 'border-cyan-400/60 bg-cyan-950/20 hover:border-cyan-300'
+            : 'border-slate-700/90 bg-slate-950/65 hover:border-emerald-400/70 hover:bg-slate-900'
+        }`}
       >
         <div className="flex min-w-0 items-center gap-2">
           <span
@@ -120,12 +134,19 @@ export function AllBreedingZonesPanel({
           </span>
           <div className="min-w-0">
             <div className="truncate text-xs font-bold text-slate-200">
-              {habitatConfig.type} #{entry.zoneIndex + 1} · Vacía
+              {habitatConfig.type} #{entry.zoneIndex + 1} ·{' '}
+              {entry.zone.supplySource ? `🔗 ${srcSpecies?.name ?? 'Enlazada'}` : 'Vacía'}
             </div>
           </div>
         </div>
-        <span className="shrink-0 rounded-lg bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-300">
-          + Asignar
+        <span
+          className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold ${
+            entry.zone.supplySource
+              ? 'bg-cyan-500/20 text-cyan-200'
+              : 'bg-emerald-500/15 text-emerald-300'
+          }`}
+        >
+          {entry.zone.supplySource ? '🔗 Enlace' : '+ Asignar'}
         </span>
       </button>
     );

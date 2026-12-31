@@ -7,6 +7,7 @@ import {
 } from '../data/speciesCatalog';
 import {
   evaluateBreedingZoneStatus,
+  findSupplyTargetForSource,
   getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
   getZoneMissingEvolutionItemWarning,
@@ -44,6 +45,8 @@ export function BreedingZoneCard({
   const equippedSpecialItemId = getZoneEquippedSpecialItemId(zone);
   const equippedEvoItem = getBreedingItemById(equippedEvoItemId);
   const equippedSpecialItem = getBreedingItemById(equippedSpecialItemId);
+  const supplyTarget = findSupplyTargetForSource(state, habitatId, zone.id);
+  const hasSupplyLink = Boolean(zone.supplySource || supplyTarget);
   const missingEvoWarning =
     effectiveSettings.autoRelease && effectiveSettings.autoReleaseFinalStageOnly
       ? getZoneMissingEvolutionItemWarning(zone, habitatId)
@@ -152,6 +155,18 @@ export function BreedingZoneCard({
             {st.hasDitto && (
               <span className="shrink-0 text-[10px]" title="Con Ditto">
                 🟣
+              </span>
+            )}
+            {hasSupplyLink && (
+              <span
+                className="shrink-0 text-[10px]"
+                title={
+                  zone.supplySource
+                    ? 'Recibiendo pareja desde otra Zona de Cría'
+                    : 'Abasteciendo pareja a otra Zona de Cría'
+                }
+              >
+                🔗
               </span>
             )}
           </div>

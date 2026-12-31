@@ -59,12 +59,14 @@ import {
   applyAutoReplaceBreedersForZone,
   enforceAutoReleaseForBreedingZone,
   findBreedingZone,
+  findSupplyTargetForSource,
   getHabitatBreedingZones,
   getHabitatEvolutionTarget,
   getItemEvolutionTarget,
   getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
   normalizeItemEvolutionRules,
+  processBreedingZoneSupplyForSource,
   resolveEffectiveZoneSettings,
 } from './breedingZoneEngine';
 import {
@@ -319,6 +321,11 @@ export function chooseEvolutionBranch(
           refreshed.breedingZoneId,
         ).state;
       }
+      nextState = processBreedingZoneSupplyForSource(
+        nextState,
+        refreshed.habitatId,
+        refreshed.breedingZoneId,
+      ).state;
       const zoneAfter = findBreedingZone(nextState, refreshed.habitatId, refreshed.breedingZoneId);
       const effAfter = zoneAfter
         ? resolveEffectiveZoneSettings(nextState, refreshed.habitatId, zoneAfter).settings
@@ -1052,7 +1059,12 @@ export function processLevelingAndEvolutionTick(
           const effectiveZone = zone
             ? resolveEffectiveZoneSettings(nextState, afterCheck.habitatId, zone).settings
             : null;
-          if (effectiveZone?.autoRelease || effectiveZone?.autoReplaceBreeders) {
+          if (
+            effectiveZone?.autoRelease ||
+            effectiveZone?.autoReplaceBreeders ||
+            findSupplyTargetForSource(nextState, afterCheck.habitatId, afterCheck.breedingZoneId) !==
+              null
+          ) {
             zonesToSweep.set(`${afterCheck.habitatId}:${afterCheck.breedingZoneId}`, {
               habitatId: afterCheck.habitatId,
               zoneId: afterCheck.breedingZoneId,
@@ -1083,6 +1095,7 @@ export function processLevelingAndEvolutionTick(
     if (effBefore?.autoReplaceBreeders) {
       nextState = applyAutoReplaceBreedersForZone(nextState, habitatId, zoneId).state;
     }
+    nextState = processBreedingZoneSupplyForSource(nextState, habitatId, zoneId).state;
     const zAfter = findBreedingZone(nextState, habitatId, zoneId);
     const effAfter = zAfter
       ? resolveEffectiveZoneSettings(nextState, habitatId, zAfter).settings

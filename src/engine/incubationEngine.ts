@@ -6,6 +6,7 @@ import {
   enforceAutoReleaseForBreedingZone,
   findBreedingZone,
   getHabitatBreedingZones,
+  processBreedingZoneSupplyForSource,
   resolveEffectiveZoneSettings,
   syncZoneTeamCandidate,
 } from './breedingZoneEngine';
@@ -184,6 +185,12 @@ export function processIncubationTick(
             );
           }
         }
+        // Abastecimiento 1:1 a zona destino vinculada (independiente de `autoRelease`)
+        stateWithQueued = processBreedingZoneSupplyForSource(
+          stateWithQueued,
+          egg.habitatId,
+          egg.breedingZoneId,
+        ).state;
         const zoneAfterReplace = findBreedingZone(
           stateWithQueued,
           egg.habitatId,

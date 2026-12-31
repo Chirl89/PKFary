@@ -46,7 +46,7 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
       },
       {
         label: 'Progreso offline',
-        text: 'Al cerrar o minimizar la app, el Safari sigue avanzando hasta un máximo de 8 horas por sesión (visitantes, ingresos, cría, incubación, XP y EVs). Si pasas 1 hora o más fuera, verás un resumen completo al volver.',
+        text: 'Al cerrar o minimizar la app, el Safari sigue avanzando hasta un máximo de 24 horas por sesión (visitantes, ingresos, cría, incubación, XP y EVs). Si pasas 1 hora o más fuera, verás un resumen completo al volver.',
       },
     ],
     tip: 'Prioriza abrir nuevos hábitats antes de subir niveles altos: cada bioma nuevo atrae arquetipos de visitantes especialistas distintos.',
@@ -94,6 +94,10 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
       {
         label: 'Rancho (4 plazas) y 2 incubadoras fijas',
         text: 'Cada Zona de Cría tiene 2 incubadoras integradas y un Rancho de 4 plazas donde nacen las crías. Si el Rancho está lleno (4/4), los huevos se gestan hasta el 100 % y pausan ahí hasta que liberes espacio.',
+      },
+      {
+        label: 'Abastecimiento de pareja 1:1 entre zonas',
+        text: 'Desde cualquier Zona de Cría vacía puedes vincular otra zona activa compatible (por etapa final, con ambos géneros posibles y sin bebés en tránsito). Tras los checks de padres y equipo —y aunque la autosuelta esté desactivada— el primer ♂ y la primera ♀ excedentes (excluyendo Shinies y Favoritos) pasan automáticamente a la zona destino hasta completar 2/2, desactivándose el enlace al terminar o al asignar manualmente.',
       },
       {
         label: 'Vaciar zona con huevos y huevos huérfanos',

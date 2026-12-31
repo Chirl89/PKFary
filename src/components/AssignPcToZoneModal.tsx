@@ -4,7 +4,9 @@ import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateGeneticScore,
   comparePokemonQualityDesc,
+  findBreedingZone,
   getActiveTutorialStep,
+  getEligibleSupplySourceZones,
   getFamilyMissingDexInfo,
   getHabitatEvolutionPreview,
   getPokemonGroupId,
@@ -54,6 +56,7 @@ export function AssignPcToZoneModal({
   const config = HABITAT_MAP[habitatId];
   const habitatName = getHabitatDisplayName(habitatId, state.habitats[habitatId].level);
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
+  const [modalTab, setModalTab] = useState<'pc' | 'supply'>('pc');
   const [pairMode, setPairMode] = useState<AssignFamilyPairMode>('best_pair');
   const [overflowAction, setOverflowAction] = useState<AssignFamilyOverflowAction>('leave_pc');
   const [approvedSpecialUids, setApprovedSpecialUids] = useState<Record<string, boolean>>({});
@@ -103,6 +106,26 @@ export function AssignPcToZoneModal({
 
     return entries.sort((a, b) => a.groupId - b.groupId);
   }, [state, habitatId]);
+
+  const currentZone = useMemo(
+    () => findBreedingZone(state, habitatId, zoneId),
+    [state, habitatId, zoneId],
+  );
+  const eligibleSupplySources = useMemo(
+    () => getEligibleSupplySourceZones(state, habitatId, zoneId),
+    [state, habitatId, zoneId],
+  );
+  const activeSupplySourceInfo = useMemo(() => {
+    const src = currentZone?.supplySource;
+    if (!src) return null;
+    const srcZone = findBreedingZone(state, src.habitatId, src.zoneId);
+    const srcSpecies = srcZone?.groupId ? getSpeciesById(srcZone.groupId) : null;
+    return {
+      habitatId: src.habitatId,
+      habitatType: HABITAT_MAP[src.habitatId].type,
+      species: srcSpecies ?? null,
+    };
+  }, [currentZone, state]);
 
   const selectedEntry = useMemo(
     () => assignablePcGroups.find((g) => g.groupId === selectedGroupId) ?? null,
@@ -464,7 +487,131 @@ export function AssignPcToZoneModal({
           </div>
         ) : (
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
-            {assignablePcGroups.length === 0 ? (
+            {activeSupplySourceInfo && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-cyan-400/45 bg-cyan-500/10 p-2.5 text-xs text-cyan-100">
+                <div className="flex min-w-0 items-center gap-2">
+                  {activeSupplySourceInfo.species && (
+                    <PokemonSprite
+                      slug={activeSupplySourceInfo.species.slug}
+                      name={activeSupplySourceInfo.species.name}
+                      size={32}
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-bold">
+                      🔗 Abasteciendo desde {activeSupplySourceInfo.species?.name ?? 'otra zona'}
+                    </div>
+                    <div className="text-[10px] text-cyan-200/80">
+                      Hábitat {activeSupplySourceInfo.habitatType} · Recibirá el 1.er ♂ y la 1.ª ♀ excedentes
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => store.setBreedingZoneSupplySource(habitatId, zoneId, null)}
+                  className="min-h-8 shrink-0 rounded-lg border border-cyan-400/50 bg-slate-950/75 px-2.5 text-[10px] font-bold text-cyan-200 hover:border-cyan-300"
+                >
+                  Desvincular
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/75 p-1">
+              <button
+                type="button"
+                onClick={() => setModalTab('pc')}
+                className={`min-h-9 rounded-lg px-2 text-xs font-bold transition ${
+                  modalTab === 'pc'
+                    ? 'bg-emerald-500/20 text-emerald-200'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                📦 Desde PC ({assignablePcGroups.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalTab('supply')}
+                className={`min-h-9 rounded-lg px-2 text-xs font-bold transition ${
+                  modalTab === 'supply'
+                    ? 'bg-cyan-500/20 text-cyan-200'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                🔗 Desde otra zona ({eligibleSupplySources.length})
+              </button>
+            </div>
+
+            {modalTab === 'supply' ? (
+              eligibleSupplySources.length === 0 ? (
+                <p className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-center text-xs text-slate-400">
+                  No hay zonas de cría activas compatibles para abastecer {habitatName} (deben ser
+                  compatibles por etapa final, tener ambos géneros posibles y no estar abasteciendo
+                  ya a otra zona).
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  <p className="px-1 text-[11px] text-slate-400">
+                    Enlace 1:1: tras los checks de padres y equipo, el primer ♂ y la primera ♀
+                    excedentes (sin bebés, Shinies ni Favoritos) vendrán aquí hasta completar 2/2.
+                  </p>
+                  {eligibleSupplySources.map((src) => {
+                    const srcHabConfig = HABITAT_MAP[src.habitatId];
+                    return (
+                      <button
+                        key={`${src.habitatId}:${src.zone.id}`}
+                        type="button"
+                        onClick={() => {
+                          const ok = store.setBreedingZoneSupplySource(habitatId, zoneId, {
+                            habitatId: src.habitatId,
+                            zoneId: src.zone.id,
+                          });
+                          if (ok) {
+                            const updatedZone = findBreedingZone(
+                              store.getSnapshot().state,
+                              habitatId,
+                              zoneId,
+                            );
+                            if (updatedZone && updatedZone.groupId !== null) {
+                              onAssigned(habitatId, zoneId);
+                            }
+                            onClose();
+                          }
+                        }}
+                        className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/80 p-2 text-left transition hover:border-cyan-400/60"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <PokemonSprite
+                            slug={src.displaySpecies.slug}
+                            name={src.displaySpecies.name}
+                            size={40}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded"
+                                style={{ backgroundColor: `${srcHabConfig.accentColor}28` }}
+                              >
+                                <TypeIcon type={srcHabConfig.type} size={13} />
+                              </span>
+                              <span className="truncate text-xs font-bold text-white">
+                                {src.displaySpecies.name}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              {srcHabConfig.type} · Pareja {src.zone.breederUids.length}/2 · Rancho{' '}
+                              {src.zone.queueUids.length}/{MAX_BACKLOG_PER_GROUP}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-lg bg-cyan-500/20 px-2.5 py-1 text-[10px] font-bold text-cyan-200">
+                          Vincular
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )
+            ) : assignablePcGroups.length === 0 ? (
               <p className="py-4 text-center text-xs text-slate-400">
                 No tienes Pokémon compatibles en el PC para{' '}
                 {getHabitatDisplayName(habitatId, state.habitats[habitatId].level)}.

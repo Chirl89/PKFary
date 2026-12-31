@@ -346,8 +346,8 @@ export const HABITAT_UPGRADE_COSTS: readonly number[] = [
   18000, 30000, 48000, 72000, 105000, 150000, 210000, 290000, 400000,
 ] as const;
 
-/** Tope máximo de progreso offline por llamada a simulateTick (8 horas). */
-export const MAX_OFFLINE_DT_SECONDS = 28_800;
+/** Tope máximo de progreso offline por llamada a simulateTick (24 horas). */
+export const MAX_OFFLINE_DT_SECONDS = 86_400;
 
 /** Sub-paso máximo interno de simulación para mantener determinismo y evitar saltos bruscos. */
 export const SIMULATION_STEP_SECONDS = 60;

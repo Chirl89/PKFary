@@ -178,10 +178,17 @@ export interface BreedingZoneSettings {
   prioritizeTeamOverBreeders?: boolean;
 }
 
+export interface BreedingZoneSupplySource {
+  habitatId: HabitatId;
+  zoneId: string;
+}
+
 export interface BreedingZoneState {
   id: string;
   /** Grupo de especie asignado a esta Zona de Cría (etapa final o base sin rama), o `null` si está libre. */
   groupId: number | null;
+  /** Enlace 1:1 opcional para recibir el primer ♂ y la primera ♀ excedentes desde otra Zona de Cría compatible. */
+  supplySource?: BreedingZoneSupplySource | null;
   /** Hasta 2 Pokémon en la zona de cría (pareja ♂/♀ o Ditto; admite pre-evoluciones en crecimiento). */
   breederUids: string[];
   /** Slot dedicado (entre Pareja y Rancho) para el mejor candidato reservado para equipo cuando `reserveBestForTeam` está activo. */
