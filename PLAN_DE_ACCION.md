@@ -1,9 +1,9 @@
 # Plan de Acción del Proyecto — PKFary
 
-* **Versión Activa:** `0.95.0`
+* **Versión Activa:** `0.95.1`
 * **Rama de Trabajo:** `main`
 * **Repositorio:** `https://github.com/Chirl89/PKFary`
-* **Última Actualización:** `2026-12-31`
+* **Última Actualización:** `2027-01-01`
 
 ---
 
@@ -110,6 +110,7 @@
 | 93.0 | Habilidades y Climas en Combate 2D | Sistema de 4 climas (`Sol`, `Lluvia`, `Tormenta de Arena` y `Nieve Gen 9` unificada con `Granizo`/`Paisaje Nevado`/`Nevada`, `15 s` + sinergias de `Rayo Solar`/`Trueno`/`Vendaval`/`Ventisca`), registro validado de `45` habilidades activas en `battleAbilities.ts` (`battleEngine.ts` + `battlePatterns.ts`), capa atmosférica determinista sin `shadowBlur` en `battleArenaVfx.ts`, badge HUD con cuenta atrás y selector solo-dev en `BattleView.tsx`, manteniendo `100 %` de determinismo (`1×/2×/4×` y `Saltar`) | Claude Opus 5.5 | implementado |
 | 94.0 | Retadores Diarios en Combate | `1` reto difícil al día (reset local `YYYY-MM-DD`, desbloqueado tras la 1.ª medalla) mostrado arriba en `Combatir` como combate prioritario con aviso estilo huevos y opción de aceptar o rechazar; **1 único intento diario** (si se rechaza, se pierde o se recarga a mitad no vuelve hasta el día siguiente) con desgaste de PS y bloqueo durante gauntlets de Liga; recompensas jugosas: líneas nuevas o género faltante de pareja (solo regiones desbloqueadas, **nunca Legendarios ni Ditto**), objetos evolutivos, `PE`/`₽`/Menta de respaldo y **objetos especiales únicamente en retos Élite (`5 %` sobre `20 %` Élite = `1 %` total global)** | Claude Sonnet 5.5 / Claude Opus 5.5 | implementado |
 | 95.0 | Abastecimiento de Pareja entre Zonas de Cría, Popup de Naturaleza y Tope Offline `24 h` | Opción en zonas de cría vacías para crear un enlace **1:1** con otra zona activa compatible (por etapa final con el hábitat destino, con ambos géneros posibles y excluyendo los `19` bebés); tras ejecutar los checks de sustituir padres y/o equipo —e independientemente de `autoRelease`— el primer `♂` y la primera `♀` excedentes se envían automáticamente género a género a la zona destino hasta completar `2/2`, auto-desactivándose al completarse, rellenarse a mano o vaciarse/cambiar la zona origen; conversión del `<select>` de naturaleza objetivo en `BreedingZoneDetail` a popup HGSS con `+10 % / -10 %`; y ampliación del tope de progreso offline (`MAX_OFFLINE_DT_SECONDS`) de `8 h` a **`24 h`** (`86_400 s`) con actualización de `helpGuide.ts` y tests | Claude Sonnet 5.5 / Gemini 4 Neon | implementado |
+| 95.1 | *(Out of plan)* Fix de Asignación de Especies Cruzadas en Zonas de Cría | Corrección integral de asignación y búsqueda para todas las parejas de cría cruzada (`Nidoran♂/♀`, `Tauros/Miltank`, `Volbeat/Illumise`, `Rufflet/Vullaby`, `Impidimp/Hatenna`, `Gallade/Gardevoir`, `Glalie/Froslass`, `Huntail/Gorebyss`, `Mothim/Wormadam`, `Solgaleo/Lunala` y `Tyrogue`): uso de `canMemberBelongToZoneGroup` en `BreedingZoneDetail`, soporte `Mejor pareja` cruzada en `assignFamilyToBreedingZone`/`AssignPcToZoneModal`/`SendFamilyToBreedingModal`, destinos ocupados compatibles con tipo secundario distinto en `getBreedingTargetsForPokemon`, `findMateSearchInfoForGroup` apuntando a la contraparte real y abastecimiento 1:1 cuando ambos lados están desbloqueados por región | Gemini 4 Neon | implementado |
 | 96.0 | Audio y Música Retro HGSS (Web Audio) | Música y efectos chiptune/DS 100 % offline (menús, Safari Ball, captura, destello Shiny, eclosión, evolución y combates) con control de volumen/silencio rápido y desbloqueo seguro de `AudioContext` en iOS Safari | Claude Sonnet 5.5 | pendiente |
 | 97.0 | Cola Maestra de Arte SoulSilver (`#20 liga` + `14` Expediciones + `17` Hábitats `Nv. 3`) | *(Reubicado desde `89.0` al final de la cola)* Generación unificada en modo solo-artefactos (`32` assets: `#20 liga` `560×420`, `14` fondos panorámicos de expediciones `forest`→`mystic` con terreno natural integrado en `CaptureScene.tsx` + caché PWA `CacheFirst`, y `17` hábitats progresivos Ronda `Nv. 3` `448×224` con máscaras `24×12`) con `3` tablas vivas, `5 min` ante `HTTP 503`, renovación exacta + `45 s` ante `HTTP 429` e integración flexible por bloque | Gemini 4 Neon / Image Generator | pendiente |
 
@@ -129,6 +130,6 @@
    - ~~**Ronda `Nv. 2` (`18/18`):**~~ Completada al 100 % en `v0.80.2` (`roca`, `electrico`, `lucha`, `psiquico`, `hielo`, `fantasma`, `siniestro`, `acero`, `hada`, `dragon` cerrados).
    - **Rondas siguientes (encadenar al máximo por sesión siguiendo `docs/GUIA_LOTES_ARTE_HABITATS.md`):** `Nv. 3` (`17`), `Nv. 4` (`16`), `Nv. 5` (`17`), `Nv. 6` (`17`), `Nv. 8` (`17`), `Nv. 9` (`17`) y `Nv. 10` (`17`) hasta completar `18 × 10`.
 
-### Estado Actual (`v0.95.0`)
-* **Estado:** `99` hitos (`Paso 0.0` → `Paso 88.0` + `72.1` + `88.1` + `88.2` + `88.3` + `Paso 90.0` `19/20` + `Paso 91.0` + `Paso 92.0` + `Paso 93.0` + `Paso 94.0` + `Paso 95.0`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 34 suites / 235 tests, `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2`).
+### Estado Actual (`v0.95.1`)
+* **Estado:** `100` hitos (`Paso 0.0` → `Paso 88.0` + `72.1` + `88.1` + `88.2` + `88.3` + `Paso 90.0` `19/20` + `Paso 91.0` + `Paso 92.0` + `Paso 93.0` + `Paso 94.0` + `Paso 95.0` + `95.1`) implementados e integrados en `main` (`eslint` 0/0, `vitest` 35 suites / 239 tests, `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2`).
 * **Próximo paso planificado:** **Paso 96.0** (*Audio y Música Retro HGSS (Web Audio)*). Ejecutar `siguiente paso` tras `/clear`.

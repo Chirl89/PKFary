@@ -3,6 +3,7 @@ import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateGeneticScore,
+  canMemberBelongToZoneGroup,
   comparePokemonQualityDesc,
   findBreedingZone,
   getActiveTutorialStep,
@@ -145,7 +146,30 @@ export function AssignPcToZoneModal({
 
   const selectedConfigPlan = useMemo(() => {
     if (!selectedEntry) return null;
-    const canPair = selectedEntry.hasMale && selectedEntry.hasFemale;
+    const findCrossMate = (neededGender: 'M' | 'F'): PokemonInstance | undefined =>
+      state.pokemon
+        .filter((m) => {
+          if (m.location !== 'pc' && m.location !== 'training') return false;
+          if (m.gender !== neededGender) return false;
+          const sp = getSpeciesById(m.speciesId);
+          if (!sp || sp.isDitto) return false;
+          if (getPokemonGroupId(m) === selectedEntry.groupId) return false;
+          return canMemberBelongToZoneGroup(m, selectedEntry.groupId);
+        })
+        .sort((a, b) => {
+          const aPrio = a.location === 'training' ? 2 : isPokemonInBattleTeam(state, a.uid) ? 1 : 0;
+          const bPrio = b.location === 'training' ? 2 : isPokemonInBattleTeam(state, b.uid) ? 1 : 0;
+          if (aPrio !== bPrio) return aPrio - bPrio;
+          return comparePokemonQualityDesc(a, b);
+        })[0];
+
+    const bestM =
+      selectedEntry.members.find((m) => m.gender === 'M') ??
+      (selectedEntry.hasFemale ? findCrossMate('M') : undefined);
+    const bestF =
+      selectedEntry.members.find((m) => m.gender === 'F') ??
+      (selectedEntry.hasMale ? findCrossMate('F') : undefined);
+    const canPair = Boolean(bestM && bestF);
     const canPairWithDitto = !canPair && hasFreeDittoInPc;
     const effectiveMode: AssignFamilyPairMode =
       pairMode === 'best_pair' && !canPair
@@ -155,21 +179,20 @@ export function AssignPcToZoneModal({
         : pairMode === 'pair_with_ditto' && !canPairWithDitto
           ? 'single'
           : pairMode;
-    const chosenUids = new Set<string>();
+    const chosenMons: PokemonInstance[] = [];
     if (effectiveMode === 'single' || effectiveMode === 'pair_with_ditto') {
-      chosenUids.add(selectedEntry.members[0].uid);
+      chosenMons.push(selectedEntry.members[0]);
     } else {
-      const bestM = selectedEntry.members.find((m) => m.gender === 'M');
-      const bestF = selectedEntry.members.find((m) => m.gender === 'F');
-      if (bestM) chosenUids.add(bestM.uid);
-      if (bestF) chosenUids.add(bestF.uid);
+      if (bestM) chosenMons.push(bestM);
+      if (bestF) chosenMons.push(bestF);
     }
-    const chosenTeamUids = Array.from(chosenUids).filter((uid) =>
-      isPokemonInBattleTeam(state, uid),
-    );
-    const chosenTrainingUids = Array.from(chosenUids).filter(
-      (uid) => selectedEntry.members.find((m) => m.uid === uid)?.location === 'training',
-    );
+    const chosenUids = new Set(chosenMons.map((m) => m.uid));
+    const chosenTeamUids = chosenMons
+      .filter((m) => isPokemonInBattleTeam(state, m.uid))
+      .map((m) => m.uid);
+    const chosenTrainingUids = chosenMons
+      .filter((m) => m.location === 'training')
+      .map((m) => m.uid);
     const chosenConfirmUids = [...chosenTeamUids, ...chosenTrainingUids];
     const remaining = selectedEntry.members.filter(
       (m) => !chosenUids.has(m.uid) && !isPokemonInBattleTeam(state, m.uid) && m.location !== 'training',

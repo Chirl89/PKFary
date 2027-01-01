@@ -10,6 +10,7 @@ import {
 } from '../data/regions';
 import {
   areSpeciesCrossBreedable,
+  getCrossSpeciesBreedingPair,
   getEvolutionStageIndex,
   getLineGrowthTier,
   getSpeciesById,
@@ -1053,7 +1054,22 @@ export function canZoneActAsSupplySourceForHabitat(
     return false;
   }
   if (getSpeciesGenderMode(groupSpecies) !== 'both') {
-    return false;
+    const crossPair = getCrossSpeciesBreedingPair(groupSpecies.id);
+    const hasUnlockedCrossPair =
+      crossPair !== undefined &&
+      isSpeciesRegionUnlocked(
+        crossPair.maleBaseId,
+        state.discoveredSpeciesIds,
+        state.leagueProgress,
+      ) &&
+      isSpeciesRegionUnlocked(
+        crossPair.femaleBaseId,
+        state.discoveredSpeciesIds,
+        state.leagueProgress,
+      );
+    if (!hasUnlockedCrossPair) {
+      return false;
+    }
   }
   if (!isSpeciesCompatibleWithHabitatBreeding(sourceZone.groupId, targetHabitatId)) {
     return false;
@@ -3168,17 +3184,15 @@ export function getBreedingTargetsForPokemon(
     if (!hState || !hState.unlocked) continue;
 
     const allZones = getHabitatBreedingZones(hState);
-
-    if (!sp.isDitto && !isSpeciesCompatibleWithHabitatBreeding(sp.id, hId)) {
-      continue;
-    }
+    const isHabitatDirectlyCompatible =
+      !sp.isDitto && isSpeciesCompatibleWithHabitatBreeding(sp.id, hId);
 
     const matchingZones: BreedingZoneTargetOption[] = [];
     let freeZonesCount = 0;
 
     allZones.forEach((zone, idx) => {
       const isEmptyZone = zone.groupId === null;
-      if (isEmptyZone) {
+      if (isEmptyZone && isHabitatDirectlyCompatible) {
         freeZonesCount += 1;
       }
 
@@ -3186,9 +3200,10 @@ export function getBreedingTargetsForPokemon(
         return;
       }
 
-      if (sp.isDitto) {
-        // Ditto solo puede entrar en zonas ya asignadas a otra especie
+      if (sp.isDitto || !isHabitatDirectlyCompatible) {
+        // Ditto o contraparte cruzada de otro tipo solo pueden entrar en zonas ya asignadas compatibles
         if (isEmptyZone) return;
+        if (!sp.isDitto && !canMemberBelongToZoneGroup(pokemon, zone.groupId!)) return;
       } else if (!isEmptyZone && !canMemberBelongToZoneGroup(pokemon, zone.groupId!)) {
         return;
       }
@@ -3232,7 +3247,10 @@ export function getBreedingTargetsForPokemon(
       });
     });
 
-    if ((sp.isDitto || options?.excludeZoneId) && matchingZones.length === 0) {
+    if (
+      (sp.isDitto || !isHabitatDirectlyCompatible || options?.excludeZoneId) &&
+      matchingZones.length === 0
+    ) {
       continue;
     }
 
@@ -3589,13 +3607,43 @@ export function assignFamilyToBreedingZone(
       chosenBreederUids.push(freeDitto.uid);
     }
   } else {
-    // Mejor pareja compatible (♂ + ♀ si existe, o mejor ejemplar)
+    // Mejor pareja compatible (♂ + ♀ si existe —incluyendo pareja cruzada—, o mejor ejemplar)
     const bestMale = pcCandidates.find((p) => p.gender === 'M');
     const bestFemale = pcCandidates.find((p) => p.gender === 'F');
     if (bestMale && bestFemale) {
       chosenBreederUids.push(bestMale.uid, bestFemale.uid);
     } else {
-      chosenBreederUids.push(pcCandidates[0].uid);
+      const primary = bestMale ?? bestFemale ?? pcCandidates[0];
+      chosenBreederUids.push(primary.uid);
+      const neededGender = primary.gender === 'M' ? 'F' : primary.gender === 'F' ? 'M' : null;
+      if (neededGender) {
+        const crossMate = nextState.pokemon
+          .filter((p) => {
+            if (p.uid === primary.uid) return false;
+            if (p.location === 'training') {
+              if (!allowTrainingMembers) return false;
+            } else if (p.location !== 'pc') {
+              return false;
+            }
+            if (!allowTeamMembers && isPokemonInBattleTeam(nextState, p.uid)) return false;
+            if (p.gender !== neededGender) return false;
+            const sp = getSpeciesById(p.speciesId);
+            if (!sp || sp.isDitto) return false;
+            if (getPokemonGroupId(p) === groupId) return false;
+            return canMemberBelongToZoneGroup(p, groupId);
+          })
+          .sort((a, b) => {
+            const aPrio =
+              a.location === 'training' ? 2 : isPokemonInBattleTeam(nextState, a.uid) ? 1 : 0;
+            const bPrio =
+              b.location === 'training' ? 2 : isPokemonInBattleTeam(nextState, b.uid) ? 1 : 0;
+            if (aPrio !== bPrio) return aPrio - bPrio;
+            return comparePokemonQualityDesc(a, b);
+          })[0];
+        if (crossMate) {
+          chosenBreederUids.push(crossMate.uid);
+        }
+      }
     }
   }
 

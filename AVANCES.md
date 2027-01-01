@@ -2581,3 +2581,25 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 94 queda cerrado y fusionado en `main` en `v0.95.0` (`eslint` 0/0, `vitest` 34 suites / 235 tests y `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 96.0** (`pasos/paso_96.md` — *Audio y Música Retro HGSS (Web Audio)*).
+
+
+
+---
+
+## [v0.95.1] - Paso 95.1 *(Out of plan)*: Fix de Asignación de Especies Cruzadas en Zonas de Cría
+* **Fecha:** 2027-01-01
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Selector de pareja y rancho dentro de Zona de Cría (`src/components/BreedingZoneDetail.tsx`):**
+  - Sustituido el filtro manual por `baseStageId` en `pcAndQueueCandidates` por `canMemberBelongToZoneGroup(p, zone.groupId!)`, haciendo visibles todas las parejas cruzadas con distinto `baseStageId` (`Nidoran♂/♀`, `Tauros/Miltank`, `Volbeat/Illumise`, `Rufflet/Vullaby`, `Impidimp/Hatenna`) y filtrando de paso ramas/formas regionales incompatibles.
+- **Motor y modales de asignación por familia (`src/engine/breedingZoneEngine.ts`, `src/components/AssignPcToZoneModal.tsx`, `src/components/SendFamilyToBreedingModal.tsx`):**
+  - `assignFamilyToBreedingZone()` y ambos modales detectan ahora la contraparte cruzada disponible en PC/Entrenamiento para ofrecer **`Mejor pareja (♂ + ♀)`** en 1 clic, manteniendo los excedentes (`overflowAction`) acotados al grupo seleccionado.
+  - `getBreedingTargetsForPokemon()` incluye zonas ocupadas compatibles vía `canMemberBelongToZoneGroup` aunque el hábitat corresponda a un tipo secundario exclusivo de la pareja (ej. `Gardevoir` entrando en la zona de `Gallade` en Hábitat *Lucha*).
+  - `canZoneActAsSupplySourceForHabitat()` habilita el abastecimiento 1:1 en especies cruzadas cuando ambos lados del par están desbloqueados por región.
+- **Búsqueda de pareja en expediciones (`src/engine/expeditionEngine.ts`):**
+  - `findMateSearchInfoForGroup()` usa `getCrossSpeciesBreedingPair(groupId)` para apuntar a la especie contraparte (`Nidoran♀`, `Miltank`, `Illumise`, etc.) según el género faltante.
+- **Tests (`tests/engine/crossSpeciesBreedingZone.test.ts`):** 4 nuevos tests unitarios cubriendo asignación directa, `best_pair`, tipos secundarios distintos, búsqueda de pareja y abastecimiento 1:1 (**35 suites / 239 tests en verde**).
+
+### 2. Resultado Operativo
+- Fix `v0.95.1` cerrado en `main` (`eslint` 0/0, `vitest` 35 suites / 239 tests, `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado continúa siendo el **Paso 96.0** (`pasos/paso_96.md` — *Audio y Música Retro HGSS (Web Audio)*).

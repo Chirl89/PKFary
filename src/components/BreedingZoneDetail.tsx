@@ -6,6 +6,7 @@ import { NATURE_MODIFIERS } from '../data/natures';
 import { isEffectiveFinalStage } from '../data/regions';
 import { getSpeciesById, isBabySpecies } from '../data/speciesCatalog';
 import {
+  canMemberBelongToZoneGroup,
   comparePokemonQualityForZoneDesc,
   evaluateBreedingTargetMatch,
   evaluateBreedingZoneStatus,
@@ -20,7 +21,6 @@ import {
   getLineTrainingAndTeamCounts,
   getOwnedItemCount,
   getPokemonExposureWarning,
-  getPokemonGroupId,
   getPokemonHabitatProtectionReason,
   getSpeciesEvolutionGuide,
   getStarterExpeditionPasses,
@@ -403,7 +403,6 @@ export function BreedingZoneDetail({
   // Candidatos compatibles en cola + PC para el selector de slot o cola
   const pcAndQueueCandidates = useMemo(() => {
     if (zone.groupId === null) return [];
-    const zoneSp = getSpeciesById(zone.groupId);
     const inBreeders = new Set(zone.breederUids);
     return state.pokemon.filter((p) => {
       if (inBreeders.has(p.uid)) return false;
@@ -417,10 +416,7 @@ export function BreedingZoneDetail({
       const sp = getSpeciesById(p.speciesId);
       if (!sp) return false;
       if (sp.isDitto) return slotPickerTarget !== 'queue';
-      const pGroup = getPokemonGroupId(p);
-      if (pGroup === zone.groupId) return true;
-      if (zoneSp && sp.baseStageId === zoneSp.baseStageId) return true;
-      return false;
+      return canMemberBelongToZoneGroup(p, zone.groupId!);
     });
   }, [state.pokemon, zone.groupId, zone.breederUids, zone.id, slotPickerTarget]);
 

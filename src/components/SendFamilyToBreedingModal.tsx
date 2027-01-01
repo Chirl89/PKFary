@@ -4,6 +4,7 @@ import { getBreedingItemById } from '../data/items';
 import { getSpeciesById } from '../data/speciesCatalog';
 import {
   calculateGeneticScore,
+  canMemberBelongToZoneGroup,
   comparePokemonQualityDesc,
   getFamilyMissingDexInfo,
   getHabitatBreedingZones,
@@ -126,9 +127,27 @@ export function SendFamilyToBreedingModal({
 
   const configPlan = useMemo(() => {
     if (!selectedTarget || targetMembers.length === 0) return null;
-    const hasMale = targetMembers.some((m) => m.gender === 'M');
-    const hasFemale = targetMembers.some((m) => m.gender === 'F');
-    const canPair = hasMale && hasFemale;
+    const findCrossMate = (neededGender: 'M' | 'F') =>
+      state.pokemon
+        .filter((p) => {
+          if (p.location !== 'pc' || isPokemonInBattleTeam(state, p.uid)) return false;
+          if (p.gender !== neededGender) return false;
+          const sp = getSpeciesById(p.speciesId);
+          if (!sp || sp.isDitto) return false;
+          if (getPokemonGroupId(p) === groupId) return false;
+          return canMemberBelongToZoneGroup(p, groupId);
+        })
+        .sort(comparePokemonQualityDesc)[0];
+
+    const hasMaleInGroup = targetMembers.some((m) => m.gender === 'M');
+    const hasFemaleInGroup = targetMembers.some((m) => m.gender === 'F');
+    const bestM =
+      targetMembers.find((m) => m.gender === 'M') ??
+      (hasFemaleInGroup ? findCrossMate('M') : undefined);
+    const bestF =
+      targetMembers.find((m) => m.gender === 'F') ??
+      (hasMaleInGroup ? findCrossMate('F') : undefined);
+    const canPair = Boolean(bestM && bestF);
     const canPairWithDitto = !canPair && hasFreeDittoInPc;
     const effectiveMode: AssignFamilyPairMode =
       pairMode === 'best_pair' && !canPair
@@ -142,8 +161,6 @@ export function SendFamilyToBreedingModal({
     if (effectiveMode === 'single' || effectiveMode === 'pair_with_ditto') {
       chosen.add(targetMembers[0].uid);
     } else {
-      const bestM = targetMembers.find((m) => m.gender === 'M');
-      const bestF = targetMembers.find((m) => m.gender === 'F');
       if (bestM) chosen.add(bestM.uid);
       if (bestF) chosen.add(bestF.uid);
     }
@@ -161,7 +178,7 @@ export function SendFamilyToBreedingModal({
       specialRemaining,
       vacateSummary,
     };
-  }, [selectedTarget, targetMembers, pairMode, state, hasFreeDittoInPc]);
+  }, [selectedTarget, targetMembers, pairMode, state, hasFreeDittoInPc, groupId]);
 
   const handleConfirm = () => {
     if (!selectedTarget || !configPlan) return;

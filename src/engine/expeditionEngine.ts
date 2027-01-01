@@ -13,6 +13,7 @@ import {
   type RegionId,
 } from '../data/regions';
 import {
+  getCrossSpeciesBreedingPair,
   getLineGrowthTier,
   getLineMaxFinalBst,
   getSpeciesById,
@@ -786,7 +787,13 @@ export function findMateSearchInfoForGroup(
   }
 
   const missingGender: 'M' | 'F' = hasMale ? 'F' : 'M';
-  const familyBaseId = groupSpecies.baseStageId;
+  const crossPair = getCrossSpeciesBreedingPair(groupId);
+  const targetBaseId =
+    crossPair && crossPair.maleBaseId !== crossPair.femaleBaseId
+      ? missingGender === 'M'
+        ? crossPair.maleBaseId
+        : crossPair.femaleBaseId
+      : groupSpecies.baseStageId;
 
   const getMatchingWildIdsInZone = (zone: ExpeditionZone): number[] =>
     zone.speciesIds.filter((id) => {
@@ -796,7 +803,7 @@ export function findMateSearchInfoForGroup(
           !sp.isLegendary &&
           !sp.isDitto &&
           sp.hasGender &&
-          sp.baseStageId === familyBaseId,
+          sp.baseStageId === targetBaseId,
       );
     });
 
