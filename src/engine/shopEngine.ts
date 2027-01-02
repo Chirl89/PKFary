@@ -4,12 +4,20 @@ import {
   getBreedingItemById,
   getShopItemById,
   isConsumableShopItemId,
+  isEvolutionShopItemId,
 } from '../data/items';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
+import {
+  getMaxUnlockedRegionOrder,
+  getRegionOrder,
+  getSpeciesRegionId,
+} from '../data/regions';
+import { getSpeciesById } from '../data/speciesCatalog';
 import {
   NATURES,
   type BreedingZoneItemId,
   type ConsumableShopItemId,
+  type EvolutionShopItemId,
   type HabitatId,
   type NatureId,
   type SaveState,
@@ -19,8 +27,9 @@ import {
   getHabitatBreedingZones,
   getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
+  normalizeItemEvolutionRules,
 } from './breedingZoneEngine';
-import type { ActionResult } from './constants';
+import { ITEM_EVOLUTION_RULES, type ActionResult } from './constants';
 import { getOrderedHabitatIds } from './habitatEngine';
 
 export type BreedingZoneItemSlot = 'evolution' | 'special';
@@ -167,6 +176,70 @@ export function isItemUnlocked(state: SaveState, itemId: BreedingZoneItemId): bo
   return getOwnedItemCount(state, itemId) > 0;
 }
 
+const EVOLUTION_ITEM_MIN_REGION_ORDER: Readonly<Partial<Record<EvolutionShopItemId, number>>> =
+  (() => {
+    const map: Partial<Record<EvolutionShopItemId, number>> = {};
+    for (const [preEvoIdStr, itemMap] of Object.entries(ITEM_EVOLUTION_RULES)) {
+      const preEvoSp = getSpeciesById(Number(preEvoIdStr));
+      if (!preEvoSp || !itemMap) continue;
+      const preEvoOrder = getRegionOrder(getSpeciesRegionId(preEvoSp));
+      for (const [itemId, entry] of Object.entries(itemMap) as Array<
+        [EvolutionShopItemId, (typeof itemMap)[keyof typeof itemMap]]
+      >) {
+        if (!entry) continue;
+        for (const rule of normalizeItemEvolutionRules(entry)) {
+          const targetSp = getSpeciesById(rule.targetSpeciesId);
+          if (!targetSp) continue;
+          const targetOrder = getRegionOrder(getSpeciesRegionId(targetSp));
+          const requiredOrder = Math.max(preEvoOrder, targetOrder);
+          const prev = map[itemId];
+          if (prev === undefined || requiredOrder < prev) {
+            map[itemId] = requiredOrder;
+          }
+        }
+      }
+    }
+    return map;
+  })();
+
+/**
+ * Devuelve el orden mínimo de región (0 = Kanto .. 8 = Paldea) en el que un objeto evolutivo
+ * pasa a tener al menos una evolución utilizable (pre-evolución y destino desbloqueados).
+ */
+export function getEvolutionItemMinRegionOrder(itemId: EvolutionShopItemId): number {
+  return EVOLUTION_ITEM_MIN_REGION_ORDER[itemId] ?? 0;
+}
+
+/**
+ * Comprueba si un objeto de la Tienda está desbloqueado según las regiones accesibles del jugador.
+ * - Objetos especiales y consumibles están disponibles desde Kanto.
+ * - Objetos evolutivos se muestran solo a partir de la primera región donde alguna especie los aprovecha.
+ */
+export function isShopItemUnlockedByRegion(
+  state: SaveState,
+  itemId: ShopItemId,
+): boolean {
+  if (!isEvolutionShopItemId(itemId)) {
+    return true;
+  }
+  const maxOrder = getMaxUnlockedRegionOrder(state.discoveredSpeciesIds, state.leagueProgress);
+  return maxOrder >= getEvolutionItemMinRegionOrder(itemId);
+}
+
+/**
+ * Lista los IDs de objetos evolutivos disponibles en la Tienda/Recompensas para el progreso regional actual.
+ */
+export function getUnlockedEvolutionShopItems(state: SaveState): EvolutionShopItemId[] {
+  const result: EvolutionShopItemId[] = [];
+  for (const item of BREEDING_SHOP_ITEMS) {
+    if (item.category !== 'evolution') continue;
+    if (isShopItemUnlockedByRegion(state, item.id)) {
+      result.push(item.id as EvolutionShopItemId);
+    }
+  }
+  return result;
+}
+
 /**
  * Compra una unidad de un objeto en la Tienda a precio fijo (permanente equipable o consumible).
  */
@@ -177,6 +250,13 @@ export function buyShopItem(
   const item = getShopItemById(itemId);
   if (!item) {
     return { ok: false, error: `Objeto desconocido: ${itemId}.` };
+  }
+
+  if (!isShopItemUnlockedByRegion(state, itemId)) {
+    return {
+      ok: false,
+      error: `${item.name} aún no está disponible en tus regiones desbloqueadas.`,
+    };
   }
 
   if (state.money < item.priceMoney) {

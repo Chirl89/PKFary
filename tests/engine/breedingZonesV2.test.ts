@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SPECIES_LIST } from '../../src/data/speciesCatalog';
 import {
   assignPokemonToBreedingZone,
   assignPokemonToHabitat,
@@ -168,7 +169,7 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(dittoSecondEarly.eggsCreated).toHaveLength(0);
   });
 
-  it('otorga 0× XP en PC y 1× XP en Zona de Cría, y evoluciona Eevee según el hábitat (con vista previa sin spoilers)', () => {
+  it('otorga 0× XP en PC y 0,1× XP en Zona de Cría, y evoluciona Eevee con Piedra Agua (y Nincada por hábitat con vista previa sin spoilers)', () => {
     const rng = createSeededRng(4402);
     const eeveePc = createPokemonInstance(
       { speciesId: 133, level: 24, gender: 'M', location: 'pc', habitatId: null },
@@ -182,15 +183,19 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     let state: SaveState = {
       ...createInitialSaveState('agua'),
       pokemon: [eeveePc, eeveeWater],
-      discoveredSpeciesIds: [133],
+      discoveredSpeciesIds: [133, 290],
+      ownedZoneItems: { piedra_agua: 1 },
+      unlockedItems: ['piedra_agua'],
     };
     const waterZoneId = getHabitatBreedingZones(state.habitats.agua)[0].id;
 
-    // Antes de descubrir Vaporeon (#134), la vista previa oculta el nombre (`isDiscovered: false`)
-    const previewBefore = getHabitatEvolutionPreview(133, 'agua', state.discoveredSpeciesIds);
+    // Antes de descubrir Shedinja (#292), la vista previa por entorno oculta el nombre (`isDiscovered: false`)
+    // Hoenn debe estar desbloqueada para que Shedinja sea elegible en el hábitat Fantasma
+    const allExceptShedinja = SPECIES_LIST.filter((s) => s.id !== 292).map((s) => s.id);
+    const previewBefore = getHabitatEvolutionPreview(290, 'fantasma', allExceptShedinja);
     expect(previewBefore).toEqual({
-      targetSpeciesId: 134,
-      targetName: 'Vaporeon',
+      targetSpeciesId: 292,
+      targetName: 'Shedinja',
       isDiscovered: false,
     });
 
@@ -205,6 +210,20 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     if (!assigned.ok) return;
     state = assigned.state;
 
+    // Equipamos Piedra Agua en la Zona de Cría (Paso 96: Eevee evoluciona por piedras)
+    state = {
+      ...state,
+      habitats: {
+        ...state.habitats,
+        agua: {
+          ...state.habitats.agua,
+          breedingZones: getHabitatBreedingZones(state.habitats.agua).map((z) =>
+            z.id === waterZoneId ? { ...z, equippedEvolutionItemId: 'piedra_agua' } : z,
+          ),
+        },
+      },
+    };
+
     // Simulamos suficiente tiempo a 0,1× XP para subir varios niveles
     const evoRes = processLevelingAndEvolutionTick(state, 50000, rng);
     const pcAfter = evoRes.state.pokemon.find((p) => p.uid === eeveePc.uid)!;
@@ -214,12 +233,9 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(pcAfter.level).toBe(24);
     expect(pcAfter.speciesId).toBe(133);
 
-    // En la Zona de Cría de Agua sube de nivel y evoluciona automáticamente a Vaporeon (#134)
+    // En la Zona de Cría con Piedra Agua evoluciona automáticamente a Vaporeon (#134)
     expect(waterAfter.speciesId).toBe(134);
     expect(findBreedingZone(evoRes.state, 'agua', waterZoneId)!.groupId).toBe(134);
-    expect(
-      getHabitatEvolutionPreview(133, 'agua', evoRes.state.discoveredSpeciesIds)?.isDiscovered,
-    ).toBe(true);
 
     // Vaciar la zona devuelve de forma segura el Pokémon al PC
     const cleared = clearBreedingZone(evoRes.state, 'agua', waterZoneId);
@@ -867,14 +883,28 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     const statusAfterAuto = evaluateBreedingZoneStatus(state, 'bicho', zoneAfterAuto);
     expect(statusAfterAuto.betterMaleCandidate).toBeNull();
 
-    // 4) Proyección de especie objetivo en entorno: Eevee en Fuego resuelve Flareon y sus habilidades
+    // 4) Proyección de especie objetivo: Eevee con Piedra Fuego equipada resuelve Flareon y sus habilidades
     const eevee = createPokemonInstance({ uid: 'eevee_f', speciesId: 133, level: 10, gender: 'M', location: 'pc' }, rng);
     let fireState: SaveState = {
       ...createInitialSaveState('fuego'),
       pokemon: [eevee],
+      ownedZoneItems: { piedra_fuego: 1 },
+      unlockedItems: ['piedra_fuego'],
     };
     const fireZoneId = getHabitatBreedingZones(fireState.habitats.fuego)[0].id;
     fireState = (assignPokemonToBreedingZone(fireState, 'fuego', fireZoneId, eevee.uid, 'breeder') as { ok: true; state: SaveState }).state;
+    fireState = {
+      ...fireState,
+      habitats: {
+        ...fireState.habitats,
+        fuego: {
+          ...fireState.habitats.fuego,
+          breedingZones: getHabitatBreedingZones(fireState.habitats.fuego).map((z) =>
+            z.id === fireZoneId ? { ...z, equippedEvolutionItemId: 'piedra_fuego' } : z,
+          ),
+        },
+      },
+    };
     const fireTargets = getZoneBreedingTargets(findBreedingZone(fireState, 'fuego', fireZoneId)!, 'fuego');
     expect(fireTargets.targetSpecies?.id).toBe(136); // Flareon
 

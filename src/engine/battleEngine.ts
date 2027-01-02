@@ -186,6 +186,44 @@ const RECHARGE_MOVE_SLUGS = new Set<string>([
   'meteor-assault',
 ]);
 
+/** Movimientos autodestructivos / de sacrificio que debilitan al usuario al ejecutarse. */
+export const SELF_SACRIFICE_MOVE_SLUGS = new Set<string>([
+  'explosion',
+  'self-destruct',
+  'misty-explosion',
+  'memento',
+  'healing-wish',
+  'lunar-dance',
+  'final-gambit',
+]);
+
+export function isSelfSacrificeMove(moveSlug: string): boolean {
+  return SELF_SACRIFICE_MOVE_SLUGS.has(moveSlug);
+}
+
+/**
+ * Factor de penalización IA para movimientos autodestructivos:
+ * - Si es el último Pokémon del equipo, usar autodestrucción provoca derrota automática en doble KO (×0,02).
+ * - Con más del 45 % de PS, evita suicidarse al inicio del combate si dispone de otros ataques (×0,04).
+ * - Entre 25 % y 45 % de PS, uso contenido (×0,35); por debajo del 25 % con reservas, uso táctico pleno (×1,0).
+ */
+export function getSelfSacrificeAiScoreFactor(
+  hpRatio: number,
+  ownAliveCount: number,
+  oppAliveCount: number,
+): number {
+  if (ownAliveCount <= 1 && oppAliveCount >= 1) {
+    return 0.02;
+  }
+  if (hpRatio > 0.45) {
+    return 0.04;
+  }
+  if (hpRatio > 0.25) {
+    return 0.35;
+  }
+  return 1.0;
+}
+
 export interface BattleDashState {
   move: MoveDefinition;
   moveIndex: number;
@@ -1374,6 +1412,8 @@ function scoreCandidateMove(
   distance: number,
   activeOwnHazards = 0,
   activeWeather: BattleWeatherKind | null = null,
+  ownAliveCount = 2,
+  oppAliveCount = 1,
 ): number {
   const resolvedPattern = resolveBattleAttackPattern(move);
   if (move.category === 'status') {
@@ -1454,7 +1494,15 @@ function scoreCandidateMove(
     rangeFit = distance >= 100 ? 1.1 : 0.95;
   }
 
-  return power * avgHits * stab * weatherMult * eff * (atkStat / Math.max(1, defStat)) * acc * rangeFit;
+  let baseDamageScore =
+    power * avgHits * stab * weatherMult * eff * (atkStat / Math.max(1, defStat)) * acc * rangeFit;
+
+  if (SELF_SACRIFICE_MOVE_SLUGS.has(move.slug)) {
+    const hpRatio = attacker.currentHp / Math.max(1, attacker.maxHp);
+    baseDamageScore *= getSelfSacrificeAiScoreFactor(hpRatio, ownAliveCount, oppAliveCount);
+  }
+
+  return baseDamageScore;
 }
 
 function selectReadyMoveForFighter(
@@ -1464,6 +1512,8 @@ function selectReadyMoveForFighter(
   rng: Rng,
   activeOwnHazards = 0,
   activeWeather: BattleWeatherKind | null = null,
+  ownAliveCount = 2,
+  oppAliveCount = 1,
 ): { move: MoveDefinition; moveIndex: number } | null {
   let bestScore = -999;
   let bestIdx = -1;
@@ -1479,6 +1529,8 @@ function selectReadyMoveForFighter(
       distance,
       activeOwnHazards,
       activeWeather,
+      ownAliveCount,
+      oppAliveCount,
     );
     if (baseScore <= -90) continue;
     hasAnyValidMove = true;
@@ -1634,7 +1686,12 @@ function applyDamageHit(
   defenderFighter: BattleFighterRuntime,
   move: MoveDefinition,
   rng: Rng,
-  options?: { damageScale?: number; isBasicStrike?: boolean; isContact?: boolean },
+  options?: {
+    damageScale?: number;
+    isBasicStrike?: boolean;
+    isContact?: boolean;
+    deferDefenderKo?: boolean;
+  },
 ): void {
   if (defender.fainted || isFighterInvulnerable(defenderFighter)) return;
 
@@ -2047,7 +2104,7 @@ function applyDamageHit(
     eff >= 2 ? 'effective' : attackerSide === 'player' ? 'player' : 'enemy',
   );
 
-  if (defender.currentHp <= 0) {
+  if (defender.currentHp <= 0 && !options?.deferDefenderKo) {
     const defenderSide: BattleSide = attackerSide === 'player' ? 'enemy' : 'player';
     handlePokemonFainted(state, defenderSide, attacker);
   }
@@ -3298,6 +3355,7 @@ function updateFighterMovementAndActions(
     fighter.vx = 0;
     fighter.vy = 0;
     if (pulse.elapsed >= pulse.duration) {
+      const isSelfSacrifice = SELF_SACRIFICE_MOVE_SLUGS.has(pulse.move.slug);
       pushEffect(state, {
         kind: 'aoe_pulse',
         type: pulse.move.type,
@@ -3310,13 +3368,53 @@ function updateFighterMovementAndActions(
       });
       const dist = Math.hypot(oppFighter.along - fighter.along, oppFighter.across - fighter.across);
       if (dist <= pulse.radius + oppFighter.radius) {
-        applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, pulse.move, rng);
+        applyDamageHit(state, side, mon, fighter, oppMon, oppFighter, pulse.move, rng, {
+          deferDefenderKo: isSelfSacrifice,
+        });
       } else {
         pushFloatingText(state, oppFighter.along, oppFighter.across - 18, '¡Esquivó!', '#cbd5e1');
       }
       fighter.pulseTelegraph = null;
-  fighter.buffCast = null;
-  fighter.rechargeTimer = 0;
+      fighter.buffCast = null;
+      fighter.rechargeTimer = 0;
+
+      if (isSelfSacrifice && !mon.fainted) {
+        const oppSide: BattleSide = side === 'player' ? 'enemy' : 'player';
+        const ownTeam = side === 'player' ? state.playerTeam : state.enemyTeam;
+        const oppTeam = oppSide === 'player' ? state.playerTeam : state.enemyTeam;
+        const oppDefeated = !oppMon.fainted && oppMon.currentHp <= 0;
+
+        mon.currentHp = 0;
+        pushFloatingText(state, fighter.along, fighter.across - 34, '¡Sacrificio!', '#fb7185', true);
+
+        if (oppDefeated) {
+          const userHasReserve =
+            pickBestReserveIndex(ownTeam, fighter.memberIndex, oppMon) !== -1;
+          const oppHasReserve =
+            pickBestReserveIndex(oppTeam, oppFighter.memberIndex, mon) !== -1;
+
+          if (!userHasReserve && !oppHasReserve) {
+            // Doble KO último vs. último: en Pokémon oficial pierde quien lanzó la autodestrucción
+            oppMon.currentHp = 0;
+            oppMon.fainted = true;
+            mon.kos += 1;
+            pushFloatingText(state, oppFighter.along, oppFighter.across - 24, '¡KO!', '#f43f5e', true);
+            pushLog(state, `¡${oppMon.speciesName} se ha debilitado!`, 'ko');
+            handlePokemonFainted(state, side, null);
+          } else if (userHasReserve && !oppHasReserve) {
+            // El atacante aún tiene reservas y el rival se quedó sin equipo -> gana el atacante
+            handlePokemonFainted(state, side, null);
+            handlePokemonFainted(state, oppSide, mon);
+          } else {
+            // El rival tiene reservas (y el atacante puede tenerlas o no)
+            handlePokemonFainted(state, oppSide, mon);
+            handlePokemonFainted(state, side, null);
+          }
+        } else {
+          // El rival sobrevivió, esquivó o era inmune: el lanzador cae igualmente a 0 PS
+          handlePokemonFainted(state, side, null);
+        }
+      }
     }
     return;
   }
@@ -3518,7 +3616,20 @@ function updateFighterMovementAndActions(
   fighter.globalCooldown -= dt;
   if (fighter.globalCooldown <= 0 && !isFighterInvulnerable(oppFighter)) {
     const ownHazards = state.groundHazards.filter((hz) => hz.side === side).length;
-    const picked = selectReadyMoveForFighter(mon, oppMon, dist, rng, ownHazards, weatherKind);
+    const ownTeamForScore = side === 'player' ? state.playerTeam : state.enemyTeam;
+    const oppTeamForScore = side === 'player' ? state.enemyTeam : state.playerTeam;
+    const ownAliveCount = ownTeamForScore.filter((m) => !m.fainted && m.currentHp > 0).length;
+    const oppAliveCount = oppTeamForScore.filter((m) => !m.fainted && m.currentHp > 0).length;
+    const picked = selectReadyMoveForFighter(
+      mon,
+      oppMon,
+      dist,
+      rng,
+      ownHazards,
+      weatherKind,
+      ownAliveCount,
+      oppAliveCount,
+    );
     if (picked) {
       const statusRole =
         picked.move.category === 'status' ? resolveEffectiveStatusSpec(picked.move).role : null;

@@ -307,6 +307,7 @@ export function SafariDexView({
               species.id,
               discoveredSpeciesIds,
               seenSpeciesIds,
+              leagueProgress,
             );
             return (
               <article

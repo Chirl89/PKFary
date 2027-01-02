@@ -140,17 +140,6 @@ export const INCUBATOR_UNLOCK_COSTS: readonly number[] = [
 export const HABITAT_EVOLUTION_RULES: Readonly<
   Record<number, Readonly<Partial<Record<HabitatId, number>>>>
 > = {
-  // Eevee (#133): evoluciona según el hábitat elemental donde crece; en Normal espera.
-  133: {
-    agua: 134, // Vaporeon
-    electrico: 135, // Jolteon
-    fuego: 136, // Flareon
-    psiquico: 196, // Espeon
-    siniestro: 197, // Umbreon
-    planta: 470, // Leafeon
-    hielo: 471, // Glaceon
-    hada: 750, // Sylveon
-  },
   // Formas regionales de evolución por nivel + entorno
   104: { fantasma: 10014 }, // Cubone -> Marowak de Alola (en Fantasma; resto -> Marowak)
   109: { hada: 10015 }, // Koffing -> Weezing de Galar (en Hada; resto -> Weezing)
@@ -233,6 +222,17 @@ export const ITEM_EVOLUTION_RULES: Readonly<
   123: {
     revestimiento_metalico: { targetSpeciesId: 212 },
     mineral_negro: { targetSpeciesId: 950 },
+  },
+  // Eevee (#133): 8 evoluciones por piedras evolutivas (respetando región desbloqueada)
+  133: {
+    piedra_agua: { targetSpeciesId: 134 }, // Vaporeon (Kanto)
+    piedra_trueno: { targetSpeciesId: 135 }, // Jolteon (Kanto)
+    piedra_fuego: { targetSpeciesId: 136 }, // Flareon (Kanto)
+    piedra_solar: { targetSpeciesId: 196 }, // Espeon (Johto)
+    piedra_noche: { targetSpeciesId: 197 }, // Umbreon (Johto)
+    piedra_hoja: { targetSpeciesId: 470 }, // Leafeon (Sinnoh)
+    piedra_hielo: { targetSpeciesId: 471 }, // Glaceon (Sinnoh)
+    piedra_dia: { targetSpeciesId: 750 }, // Sylveon (Kalos)
   },
   // Togetic (#176) + Piedra Día -> Togekiss
   176: { piedra_dia: { targetSpeciesId: 468 } },

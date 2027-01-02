@@ -41,6 +41,8 @@ function createRichState(): SaveState {
     ...base,
     money: 500_000,
     specialPoints: 500,
+    discoveredSpeciesIds: SPECIES_LIST.map((s) => s.id),
+    leagueProgress: undefined,
     habitats: {
       ...base.habitats,
       agua: {
@@ -194,26 +196,33 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
     if (!buyItem2.ok) return;
     state = buyItem2.state;
 
-    const [zone1, zone2] = getHabitatBreedingZones(state.habitats.agua);
+    // Dos Nincada Nv. 25 en el mismo hábitat Fantasma:
+    // - zone1 con Roca del Rey y regla custom Nincada+Roca del Rey -> Ninjask (#291) (prioridad sobre Hábitat Fantasma -> Shedinja #292)
+    // - zone2 sin objeto -> evoluciona por Hábitat Fantasma a Shedinja (#292)
+    const unlockGhost = unlockHabitat(state, 'fantasma');
+    if (unlockGhost.ok) state = unlockGhost.state;
+    const buyGhostZone = buyHabitatBreedingZone(state, 'fantasma');
+    expect(buyGhostZone.ok).toBe(true);
+    if (!buyGhostZone.ok) return;
+    state = buyGhostZone.state;
 
-    // Dos Eevee Nv. 30 en el mismo hábitat Agua:
-    // - zone1 con Roca del Rey y regla custom Eevee+Roca del Rey -> Jolteon (#135) (prioridad sobre Hábitat Agua -> Vaporeon #134)
-    // - zone2 sin objeto -> evoluciona por Hábitat Agua a Vaporeon (#134)
-    const eevee1 = createPokemonInstance({ speciesId: 133, level: 30, gender: 'M', location: 'pc' }, rng);
-    const eevee2 = createPokemonInstance({ speciesId: 133, level: 30, gender: 'F', location: 'pc' }, rng);
-    state = { ...state, pokemon: [...state.pokemon, eevee1, eevee2] };
+    const [zone1, zone2] = getHabitatBreedingZones(state.habitats.fantasma);
 
-    const a1 = assignPokemonToBreedingZone(state, 'agua', zone1.id, eevee1.uid, 'breeder');
+    const nincada1 = createPokemonInstance({ speciesId: 290, level: 25, gender: 'M', location: 'pc' }, rng);
+    const nincada2 = createPokemonInstance({ speciesId: 290, level: 25, gender: 'F', location: 'pc' }, rng);
+    state = { ...state, pokemon: [...state.pokemon, nincada1, nincada2] };
+
+    const a1 = assignPokemonToBreedingZone(state, 'fantasma', zone1.id, nincada1.uid, 'breeder');
     expect(a1.ok).toBe(true);
     if (!a1.ok) return;
     state = a1.state;
 
-    const a2 = assignPokemonToBreedingZone(state, 'agua', zone2.id, eevee2.uid, 'breeder');
+    const a2 = assignPokemonToBreedingZone(state, 'fantasma', zone2.id, nincada2.uid, 'breeder');
     expect(a2.ok).toBe(true);
     if (!a2.ok) return;
     state = a2.state;
 
-    const eq1 = setBreedingZoneEquippedItem(state, 'agua', zone1.id, 'roca_del_rey');
+    const eq1 = setBreedingZoneEquippedItem(state, 'fantasma', zone1.id, 'roca_del_rey');
     expect(eq1.ok).toBe(true);
     if (!eq1.ok) return;
     state = eq1.state;
@@ -221,28 +230,28 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
     const customItemRules: Readonly<
       Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRule>>>>
     > = {
-      133: { roca_del_rey: { targetSpeciesId: 135 } },
+      290: { roca_del_rey: { targetSpeciesId: 291 } },
     };
 
-    expect(getItemEvolutionTarget(133, 'roca_del_rey', 'M', 'agua', customItemRules)).toBe(135);
+    expect(getItemEvolutionTarget(290, 'roca_del_rey', 'M', 'fantasma', customItemRules)).toBe(291);
 
     // Objeto evolutivo (Piedra/Roca del Rey) evoluciona al instante sin esperar subida de nivel;
-    // la evolución por hábitat (Vaporeon) espera a subir 1 nivel.
+    // la evolución por hábitat (Shedinja) espera a subir 1 nivel.
     const evoTick = processLevelingAndEvolutionTick(state, 1, rng, 12, customItemRules);
-    const evolved1 = evoTick.state.pokemon.find((p) => p.uid === eevee1.uid);
-    const eevee2BeforeLevelUp = evoTick.state.pokemon.find((p) => p.uid === eevee2.uid);
-    expect(evolved1?.speciesId).toBe(135); // Jolteon por objeto (inmediato, gana al hábitat Agua)
-    expect(eevee2BeforeLevelUp?.speciesId).toBe(133); // Aún Eevee antes de subir de nivel
+    const evolved1 = evoTick.state.pokemon.find((p) => p.uid === nincada1.uid);
+    const nincada2BeforeLevelUp = evoTick.state.pokemon.find((p) => p.uid === nincada2.uid);
+    expect(evolved1?.speciesId).toBe(291); // Ninjask por objeto (inmediato, gana al hábitat Fantasma)
+    expect(nincada2BeforeLevelUp?.speciesId).toBe(290); // Aún Nincada antes de subir de nivel
 
-    const eevee2ReadyState: SaveState = {
+    const nincada2ReadyState: SaveState = {
       ...evoTick.state,
       pokemon: evoTick.state.pokemon.map((p) =>
-        p.uid === eevee2.uid ? { ...p, xpProgress: 0.999 } : p,
+        p.uid === nincada2.uid ? { ...p, xpProgress: 0.999 } : p,
       ),
     };
-    const evoTick2 = processLevelingAndEvolutionTick(eevee2ReadyState, 10, rng, 12, customItemRules);
-    const evolved2 = evoTick2.state.pokemon.find((p) => p.uid === eevee2.uid);
-    expect(evolved2?.speciesId).toBe(134); // Vaporeon por hábitat Agua al subir de nivel
+    const evoTick2 = processLevelingAndEvolutionTick(nincada2ReadyState, 10, rng, 12, customItemRules);
+    const evolved2 = evoTick2.state.pokemon.find((p) => p.uid === nincada2.uid);
+    expect(evolved2?.speciesId).toBe(292); // Shedinja por hábitat Fantasma al subir de nivel
 
     // Huevo Suerte: 2× XP en la zona equipada frente a 1× en la otra zona
     const monLucky = createPokemonInstance({ speciesId: 7, level: 5, gender: 'M', location: 'pc' }, rng);
@@ -345,8 +354,8 @@ describe('Tienda de Objetos Permanentes, Slot por Zona de Cría y SafariDex Evol
     const jolteon = eeveeKantoGuide.find((e) => e.targetSpeciesId === 135);
     const flareon = eeveeKantoGuide.find((e) => e.targetSpeciesId === 136);
     expect(vaporeon?.isRevealed).toBe(true);
-    expect(vaporeon?.methodKind).toBe('habitat');
-    expect(vaporeon?.methodLabel).toContain('Agua');
+    expect(vaporeon?.methodKind).toBe('item');
+    expect(vaporeon?.methodLabel).toContain('Piedra Agua');
     expect(jolteon?.isRevealed).toBe(true);
     expect(flareon?.isRevealed).toBe(false);
 

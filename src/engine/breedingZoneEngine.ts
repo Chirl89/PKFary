@@ -28,6 +28,7 @@ import {
   type EvolutionShopItemId,
   type HabitatId,
   type HabitatState,
+  type LeagueProgressState,
   type NatureId,
   type PokemonGender,
   type PokemonInstance,
@@ -339,12 +340,17 @@ export function getHabitatEvolutionTarget(
   speciesId: number,
   habitatId: HabitatId | null | undefined,
   discoveredSpeciesIds?: readonly number[],
+  leagueProgress?: LeagueProgressState,
 ): number | null {
   if (!habitatId) return null;
   const rules = HABITAT_EVOLUTION_RULES[speciesId];
   if (!rules) return null;
   const targetId = rules[habitatId] ?? null;
-  if (targetId !== null && discoveredSpeciesIds && !isSpeciesRegionUnlocked(targetId, discoveredSpeciesIds)) {
+  if (
+    targetId !== null &&
+    discoveredSpeciesIds &&
+    !isSpeciesRegionUnlocked(targetId, discoveredSpeciesIds, leagueProgress)
+  ) {
     return null;
   }
   return targetId;
@@ -378,6 +384,7 @@ export function getItemEvolutionTarget(
     Record<number, Readonly<Partial<Record<BreedingZoneItemId, ItemEvolutionRuleEntry>>>>
   > = ITEM_EVOLUTION_RULES,
   discoveredSpeciesIds?: readonly number[],
+  leagueProgress?: LeagueProgressState,
 ): number | null {
   if (!equippedItemId) return null;
   const speciesRules = rulesTable[speciesId];
@@ -391,7 +398,10 @@ export function getItemEvolutionTarget(
     if (rule.requiredHabitatId !== habitatId) continue;
     if (rule.requiredGender && gender !== rule.requiredGender) continue;
     if (!getSpeciesById(rule.targetSpeciesId)) continue;
-    if (discoveredSpeciesIds && !isSpeciesRegionUnlocked(rule.targetSpeciesId, discoveredSpeciesIds)) {
+    if (
+      discoveredSpeciesIds &&
+      !isSpeciesRegionUnlocked(rule.targetSpeciesId, discoveredSpeciesIds, leagueProgress)
+    ) {
       continue;
     }
     return rule.targetSpeciesId;
@@ -402,7 +412,10 @@ export function getItemEvolutionTarget(
     if (rule.requiredHabitatId) continue;
     if (rule.requiredGender && gender !== rule.requiredGender) continue;
     if (!getSpeciesById(rule.targetSpeciesId)) continue;
-    if (discoveredSpeciesIds && !isSpeciesRegionUnlocked(rule.targetSpeciesId, discoveredSpeciesIds)) {
+    if (
+      discoveredSpeciesIds &&
+      !isSpeciesRegionUnlocked(rule.targetSpeciesId, discoveredSpeciesIds, leagueProgress)
+    ) {
       continue;
     }
     return rule.targetSpeciesId;
@@ -566,12 +579,16 @@ export function getHabitatEvolutionPreview(
 /**
  * Comprueba si `speciesId` puede alojarse/criarse en la Zona de Cría de `habitatId`:
  * - Directamente si es compatible con el hábitat.
- * - Si tiene una regla de evolución por entorno en `habitatId` (ej. Eevee en Agua/Fuego/...).
- * - Si alguna de sus evoluciones alcanzables es compatible con `habitatId` (ej. Charmander en Volador).
+ * - Si tiene una regla de evolución por entorno en `habitatId` desbloqueada por región.
+ * - Si alguna de sus evoluciones alcanzables (respetando región desbloqueada si se pasa
+ *   `discoveredSpeciesIds`) es compatible con `habitatId` (ej. Charmander en Volador,
+ *   Eevee en Agua/Eléctrico/Fuego en Kanto, pero NO en Hada hasta desbloquear Kalos/Sylveon).
  */
 export function isSpeciesCompatibleWithHabitatBreeding(
   speciesId: number,
   habitatId: HabitatId,
+  discoveredSpeciesIds?: readonly number[],
+  leagueProgress?: LeagueProgressState,
   visited: Set<number> = new Set(),
 ): boolean {
   if (visited.has(speciesId)) return false;
@@ -584,12 +601,26 @@ export function isSpeciesCompatibleWithHabitatBreeding(
     return true;
   }
 
-  if (getHabitatEvolutionTarget(speciesId, habitatId) !== null) {
+  if (getHabitatEvolutionTarget(speciesId, habitatId, discoveredSpeciesIds, leagueProgress) !== null) {
     return true;
   }
 
   for (const evo of species.evolvesTo) {
-    if (isSpeciesCompatibleWithHabitatBreeding(evo.id, habitatId, visited)) {
+    if (
+      discoveredSpeciesIds &&
+      !isSpeciesRegionUnlocked(evo.id, discoveredSpeciesIds, leagueProgress)
+    ) {
+      continue;
+    }
+    if (
+      isSpeciesCompatibleWithHabitatBreeding(
+        evo.id,
+        habitatId,
+        discoveredSpeciesIds,
+        leagueProgress,
+        visited,
+      )
+    ) {
       return true;
     }
   }
@@ -597,10 +628,21 @@ export function isSpeciesCompatibleWithHabitatBreeding(
   return false;
 }
 
-export function getCompatibleBreedingHabitatIds(speciesId: number): HabitatId[] {
+export function getCompatibleBreedingHabitatIds(
+  speciesId: number,
+  discoveredSpeciesIds?: readonly number[],
+  leagueProgress?: LeagueProgressState,
+): HabitatId[] {
   const result: HabitatId[] = [];
   for (const habitat of HABITATS) {
-    if (isSpeciesCompatibleWithHabitatBreeding(speciesId, habitat.id)) {
+    if (
+      isSpeciesCompatibleWithHabitatBreeding(
+        speciesId,
+        habitat.id,
+        discoveredSpeciesIds,
+        leagueProgress,
+      )
+    ) {
       result.push(habitat.id);
     }
   }
@@ -889,7 +931,14 @@ export function assignGroupToBreedingZone(
   if (!species || species.isDitto) {
     return { ok: false, error: 'Especie no válida para asignar a una Zona de Cría.' };
   }
-  if (!isSpeciesCompatibleWithHabitatBreeding(groupId, habitatId)) {
+  if (
+    !isSpeciesCompatibleWithHabitatBreeding(
+      groupId,
+      habitatId,
+      state.discoveredSpeciesIds,
+      state.leagueProgress,
+    )
+  ) {
     return {
       ok: false,
       error: `${species.name} no es compatible con la Zona de Cría de ${getHabitatDisplayName(habitatId, habitat.level)}.`,
@@ -1071,7 +1120,14 @@ export function canZoneActAsSupplySourceForHabitat(
       return false;
     }
   }
-  if (!isSpeciesCompatibleWithHabitatBreeding(sourceZone.groupId, targetHabitatId)) {
+  if (
+    !isSpeciesCompatibleWithHabitatBreeding(
+      sourceZone.groupId,
+      targetHabitatId,
+      state.discoveredSpeciesIds,
+      state.leagueProgress,
+    )
+  ) {
     return false;
   }
   const existingTarget = findSupplyTargetForSource(state, sourceHabitatId, sourceZone.id);
@@ -1126,7 +1182,12 @@ export function pruneInvalidSupplyLinks(state: SaveState): SaveState {
       const isSourceValid =
         Boolean(src) &&
         src!.groupId !== null &&
-        isSpeciesCompatibleWithHabitatBreeding(src!.groupId, hId) &&
+        isSpeciesCompatibleWithHabitatBreeding(
+          src!.groupId,
+          hId,
+          state.discoveredSpeciesIds,
+          state.leagueProgress,
+        ) &&
         (zone.groupId === null ||
           zone.groupId === src!.groupId ||
           areSpeciesCrossBreedable(zone.groupId, src!.groupId));
@@ -1174,7 +1235,12 @@ export function processBreedingZoneSupplyForSource(
   if (
     sourceZone.groupId === null ||
     targetZone.breederUids.length >= MAX_BREEDERS_PER_SPECIES ||
-    !isSpeciesCompatibleWithHabitatBreeding(sourceZone.groupId, target.habitatId) ||
+    !isSpeciesCompatibleWithHabitatBreeding(
+      sourceZone.groupId,
+      target.habitatId,
+      state.discoveredSpeciesIds,
+      state.leagueProgress,
+    ) ||
     (targetZone.groupId !== null &&
       targetZone.groupId !== sourceZone.groupId &&
       !areSpeciesCrossBreedable(targetZone.groupId, sourceZone.groupId))
@@ -1521,7 +1587,14 @@ export function assignPokemonToBreedingZone(
     if (species.isDitto) {
       return { ok: false, error: 'Asigna primero una especie a la Zona de Cría antes de añadir a Ditto.' };
     }
-    if (!isSpeciesCompatibleWithHabitatBreeding(pokemon.speciesId, habitatId)) {
+    if (
+      !isSpeciesCompatibleWithHabitatBreeding(
+        pokemon.speciesId,
+        habitatId,
+        state.discoveredSpeciesIds,
+        state.leagueProgress,
+      )
+    ) {
       return {
         ok: false,
         error: `${species.name} no es compatible con la Zona de Cría de ${config.name}.`,
@@ -3185,7 +3258,13 @@ export function getBreedingTargetsForPokemon(
 
     const allZones = getHabitatBreedingZones(hState);
     const isHabitatDirectlyCompatible =
-      !sp.isDitto && isSpeciesCompatibleWithHabitatBreeding(sp.id, hId);
+      !sp.isDitto &&
+      isSpeciesCompatibleWithHabitatBreeding(
+        sp.id,
+        hId,
+        state.discoveredSpeciesIds,
+        state.leagueProgress,
+      );
 
     const matchingZones: BreedingZoneTargetOption[] = [];
     let freeZonesCount = 0;
@@ -3572,7 +3651,15 @@ export function assignFamilyToBreedingZone(
       if (!allowTeamMembers && isPokemonInBattleTeam(nextState, p.uid)) return false;
       const sp = getSpeciesById(p.speciesId);
       if (!sp || sp.isDitto) return false;
-      if (!isSpeciesCompatibleWithHabitatBreeding(p.speciesId, habitatId)) return false;
+      if (
+        !isSpeciesCompatibleWithHabitatBreeding(
+          p.speciesId,
+          habitatId,
+          nextState.discoveredSpeciesIds,
+          nextState.leagueProgress,
+        )
+      )
+        return false;
       return getPokemonGroupId(p) === groupId;
     })
     .sort((a, b) => {
@@ -3682,7 +3769,11 @@ export function assignFamilyToBreedingZone(
 
   const chosenSet = new Set(chosenBreederUids);
   const remaining = pcCandidates.filter(
-    (p) => !chosenSet.has(p.uid) && !isPokemonInBattleTeam(nextState, p.uid),
+    (p) =>
+      !chosenSet.has(p.uid) &&
+      p.location === 'pc' &&
+      !p.isFavorite &&
+      !isPokemonInBattleTeam(nextState, p.uid),
   );
 
   let assignedQueue = 0;
@@ -3735,6 +3826,87 @@ export function assignFamilyToBreedingZone(
       assignedQueue,
       sentToHabitat,
       keptInPc,
+    },
+  };
+}
+
+export interface SendFamilyToHabitatsOptions {
+  preferredHabitatId?: HabitatId;
+  allowSpecialUids?: readonly string[];
+}
+
+export interface SendFamilyToHabitatsOutcome {
+  state: SaveState;
+  sentCount: number;
+  keptCount: number;
+}
+
+/**
+ * Envía en bloque los ejemplares en PC de una familia (`groupId`) hacia hábitats compatibles
+ * con huecos libres, protegiendo Equipo, Entrenamiento, Favoritos, Ditto, Legendarios y
+ * (salvo autorización explícita en `allowSpecialUids`) Shinies y Perfectos.
+ */
+export function sendFamilyPcToHabitats(
+  state: SaveState,
+  groupId: number,
+  options?: SendFamilyToHabitatsOptions,
+): ActionResult<SendFamilyToHabitatsOutcome> {
+  const allowedSpecials = new Set(options?.allowSpecialUids ?? []);
+  const eligible = state.pokemon
+    .filter((mon) => {
+      if (mon.location !== 'pc') return false;
+      if (getPokemonGroupId(mon) !== groupId) return false;
+      if (mon.isFavorite || mon.pendingEvolution) return false;
+      if (isPokemonInBattleTeam(state, mon.uid)) return false;
+      const sp = getSpeciesById(mon.speciesId);
+      if (!sp || sp.isDitto || sp.isLegendary) return false;
+      if ((mon.isShiny || isPerfectPokemon(mon)) && !allowedSpecials.has(mon.uid)) {
+        return false;
+      }
+      return true;
+    })
+    .sort(
+      (a, b) => calculateGeneticScore(a) - calculateGeneticScore(b) || a.uid.localeCompare(b.uid),
+    );
+
+  if (eligible.length === 0) {
+    return {
+      ok: false,
+      error: 'No hay ejemplares libres en el PC que se puedan enviar a un hábitat.',
+    };
+  }
+
+  let nextState = state;
+  let sentCount = 0;
+  const orderedHabitats = getOrderedUnlockedHabitatIds(state);
+  const preferred = options?.preferredHabitatId;
+
+  for (const mon of eligible) {
+    const firstHab =
+      preferred && state.habitats[preferred]?.unlocked
+        ? preferred
+        : orderedHabitats.find((hId) => isSpeciesCompatibleWithHabitat(mon.speciesId, hId));
+    if (!firstHab) continue;
+    const sent = trySendPokemonToHabitatDirectly(nextState, firstHab, mon.uid);
+    if (sent.placed) {
+      nextState = sent.state;
+      sentCount += 1;
+    }
+  }
+
+  if (sentCount === 0) {
+    return {
+      ok: false,
+      error: 'No hay huecos libres en hábitats compatibles desbloqueados.',
+    };
+  }
+
+  return {
+    ok: true,
+    state: {
+      state: nextState,
+      sentCount,
+      keptCount: Math.max(0, eligible.length - sentCount),
     },
   };
 }
@@ -3876,7 +4048,14 @@ export function getBreederReplacementInfo(
     } else {
       if (zone.groupId !== null) {
         if (!canMemberBelongToZoneGroup(mon, zone.groupId)) continue;
-      } else if (!isSpeciesCompatibleWithHabitatBreeding(mon.speciesId, habitatId)) {
+      } else if (
+        !isSpeciesCompatibleWithHabitatBreeding(
+          mon.speciesId,
+          habitatId,
+          state.discoveredSpeciesIds,
+          state.leagueProgress,
+        )
+      ) {
         continue;
       }
     }

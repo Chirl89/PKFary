@@ -35,6 +35,7 @@ import type {
   EvolutionOption,
   EvolutionShopItemId,
   HabitatId,
+  LeagueProgressState,
   PokemonInstance,
   SaveState,
   Species,
@@ -388,6 +389,7 @@ export function getSpeciesEvolutionGuide(
   speciesId: number,
   discoveredSpeciesIds: readonly number[],
   seenSpeciesIds?: readonly number[],
+  leagueProgress?: LeagueProgressState,
 ): SpeciesEvolutionGuideEntry[] {
   const species = getSpeciesById(speciesId);
   if (!species || species.evolvesTo.length === 0) return [];
@@ -400,7 +402,7 @@ export function getSpeciesEvolutionGuide(
   const habitatRules = HABITAT_EVOLUTION_RULES[speciesId];
   const itemRules = ITEM_EVOLUTION_RULES[speciesId];
   const unlockedEvolvesTo = species.evolvesTo.filter((evo) =>
-    isSpeciesRegionUnlocked(evo.id, discoveredSpeciesIds),
+    isSpeciesRegionUnlocked(evo.id, discoveredSpeciesIds, leagueProgress),
   );
   const babyTimeMinutes = isBabySpecies(speciesId)
     ? Math.round(getBabyGrowthRequiredSeconds(speciesId) / 60)

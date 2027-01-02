@@ -80,20 +80,20 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(evoTick.state.discoveredSpeciesIds).toContain(12);
   });
 
-  it('en evolución ramificada evoluciona por hábitat (Eevee -> Umbreon) y espera piedra en Pikachu sin Piedratrueno', () => {
+  it('en evolución ramificada evoluciona por hábitat (Nincada -> Shedinja) y espera piedra en Pikachu/Eevee sin piedra equipada', () => {
     const rng = createSeededRng(404);
-    const eevee = {
+    const nincada = {
       ...createPokemonInstance(
         {
-          speciesId: 133,
-          level: 30,
-          uid: 'eevee_siniestro',
+          speciesId: 290,
+          level: 25,
+          uid: 'nincada_fantasma',
           location: 'breeding',
         },
         rng,
       ),
       xpProgress: 0.999,
-      habitatId: 'siniestro' as const,
+      habitatId: 'fantasma' as const,
     };
     const pikachu = {
       ...createPokemonInstance(
@@ -113,11 +113,11 @@ describe('IncubationEngine y EvolutionEngine', () => {
     const state = {
       ...createInitialSaveState(),
       discoveredSpeciesIds: allDiscovered,
-      pokemon: [eevee, pikachu],
+      pokemon: [nincada, pikachu],
     };
 
     const res = processLevelingAndEvolutionTick(state, 10, rng);
-    expect(res.state.pokemon.find((p) => p.uid === 'eevee_siniestro')?.speciesId).toBe(197);
+    expect(res.state.pokemon.find((p) => p.uid === 'nincada_fantasma')?.speciesId).toBe(292);
     // Sin Piedratrueno equipada, Pikachu espera sin marcarse como evolución manual
     expect(res.state.pokemon.find((p) => p.uid === 'pika_kanto')?.speciesId).toBe(25);
     expect(res.state.pokemon.find((p) => p.uid === 'pika_kanto')?.pendingEvolution).toBeFalsy();
