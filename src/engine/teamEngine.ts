@@ -243,6 +243,8 @@ export function detachPokemonFromBreedingZonesInState(
               useCustomSettings: false,
               targetNature: null,
               targetAbility: null,
+              slotSpecialItems: [null, null] as [null, null],
+              breederSpecialItems: {},
               equippedEvolutionItemId: null,
               equippedSpecialItemId: null,
               equippedItemId: null,
@@ -331,6 +333,8 @@ export function evictSoloDittoFromBreedingZones(state: SaveState): SaveState {
         affinityPairKey: undefined,
         ...(shouldResetZone
           ? {
+              slotSpecialItems: [null, null] as [null, null],
+              breederSpecialItems: {},
               equippedEvolutionItemId: null,
               equippedSpecialItemId: null,
               equippedItemId: null,
@@ -474,6 +478,7 @@ export function addPokemonToBattleTeam(
       copy.habitatId = null;
       copy.breedingZoneId = null;
       delete copy.trainingMode;
+      delete copy.equippedTrainingItemId;
     }
     if (copy.pendingAutoRelease) {
       delete copy.pendingAutoRelease;

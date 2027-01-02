@@ -266,7 +266,7 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
     bullets: [
       {
         label: 'Velocidad de XP según ubicación',
-        text: 'Zona de Entrenamiento (Nivel): 0,5× XP (máximo ritmo). Hábitats, Pareja y Rancho: 0,1× XP. PC y Entrenamiento de EVs: 0× XP (congelada).',
+        text: 'Zona de Entrenamiento (Nivel): 0,5× XP (×2 con Huevo Suerte equipado). Hábitats Safari: 0,1× XP. Zona de Cría, Rancho, PC y Entrenamiento de EVs: 0× XP (congelada).',
       },
       {
         label: 'Evolución por nivel (1:1)',
@@ -281,8 +281,8 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
         text: 'Especies como Wurmple, Nincada y varias formas regionales evolucionan en una rama distinta según el hábitat en el que estén. Consulta su ficha en SafariDex para ver pistas sin spoilers.',
       },
       {
-        label: 'Evolución por objeto permanente',
-        text: 'Equipa una piedra u objeto evolutivo en el Slot Evolutivo de una Zona de Cría (como las 8 piedras de Eevee) para evolucionar automáticamente al cumplir el nivel, o aplícalo al instante desde la Mochila si tienes una unidad libre. Algunas formas regionales combinan Objeto + Hábitat.',
+        label: 'Evolución por objeto consumible',
+        text: 'Compra piedras y objetos evolutivos en la Tienda (filtrados por tus regiones desbloqueadas) y úsalos desde la Mochila sobre Pokémon en Equipo, Entrenamiento o PC (como las 8 piedras de Eevee o variantes regionales). Cada evolución consume 1 unidad.',
       },
       {
         label: 'Bloqueo regional',
@@ -397,8 +397,8 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
   {
     id: 'shop_items',
     icon: '🏪',
-    title: 'Tienda y Mochila (Objetos Permanentes)',
-    subtitle: 'Objetos no consumibles, 2 slots por Zona de Cría y efectos especiales',
+    title: 'Tienda y Mochila (Objetos Consumibles y Permanentes)',
+    subtitle: 'Piedras consumibles, 1 objeto especial por progenitor y Huevo Suerte en Entrenamiento',
     keywords: [
       'tienda',
       'mochila',
@@ -410,42 +410,39 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
       'amuleto oval',
       'piedra eterna',
       'permanente',
+      'consumible',
     ],
     bullets: [
       {
-        label: 'Objetos permanentes por unidades',
-        text: 'Ningún objeto de la Tienda se consume jamás. Compras unidades: 1 unidad puede estar equipada en 1 Zona de Cría a la vez y vuelve automáticamente a tu Mochila al retirarla o vaciar la zona.',
+        label: 'Piedras evolutivas y Mentas (consumibles)',
+        text: 'Los 19 objetos evolutivos (comprables en ₽) y la Menta de Naturaleza (15.000 ₽ + 2 PE) se consumen al aplicarlos desde la Mochila.',
       },
       {
-        label: '2 slots independientes por Zona de Cría',
-        text: 'Cada Zona de Cría permite equipar a la vez 1 Objeto Evolutivo (19 objetos comprables en ₽) y 1 Objeto Especial (comprables en ₽ + PE).',
+        label: 'Objetos especiales permanentes (1 por progenitor en Cría)',
+        text: 'Piedra Eterna, Lazo Destino, Campana Alivio y Amuleto Oval no se consumen: cada progenitor en una Zona de Cría tiene su propio slot (máx. 2 por zona) y al retirar o vaciar la zona vuelven automáticamente a tu Mochila.',
       },
       {
-        label: 'Huevo Suerte',
-        text: 'Multiplica ×2 la experiencia (XP) ganada por los Pokémon de esa Zona de Cría.',
+        label: 'Huevo Suerte (Entrenamiento de Nivel)',
+        text: 'Objeto permanente equipable en las plazas de Entrenamiento de Nivel: multiplica ×2 la experiencia (XP) ganada por ese Pokémon y regresa a la Mochila al retirarlo.',
       },
       {
         label: 'Lazo Destino',
-        text: 'Aumenta los IVs heredados de los progenitores de 3 a 5 (solo 1 stat aleatorio).',
-      },
-      {
-        label: 'Menta de Naturaleza (15.000 ₽ + 2 PE · consumible)',
-        text: 'Cambia los modificadores de naturaleza (+10 % / -10 %) de un Pokémon en combate sin alterar su naturaleza original de cría. Se consume al aplicarla desde la Mochila o la ficha del Pokémon.',
+        text: 'Aumenta los IVs heredados de los progenitores de 3 a 5 (solo 1 stat aleatorio; no se duplica en la misma zona).',
       },
       {
         label: 'Campana Alivio',
-        text: 'Acelera ×1,5 la velocidad de Afinidad, el ciclo de Cría y el crecimiento de Pokémon bebé en la zona.',
+        text: 'Acelera ×1,5 la velocidad de Afinidad, el ciclo de Cría y el crecimiento de Pokémon bebé en la zona (no se duplica).',
       },
       {
         label: 'Amuleto Oval',
-        text: 'Reduce en un 25 % el tiempo de incubación de los huevos generados en esa zona.',
+        text: 'Reduce en un 25 % el tiempo de incubación de los huevos generados en esa zona (no se duplica).',
       },
       {
         label: 'Piedra Eterna',
-        text: 'Garantiza que la cría herede siempre la naturaleza de uno de sus padres (50 % padre A / 50 % padre B).',
+        text: 'Garantiza al 100 % que la cría herede la naturaleza del progenitor que la lleva equipada (si ambos padres llevan Piedra Eterna, hereda 50 % / 50 %).',
       },
     ],
-    tip: 'Desde la subpestaña Mochila puedes ver exactamente en qué zonas tienes equipado cada objeto, saltar a ellas o aplicar piedras libres al instante.',
+    tip: 'Desde la Mochila puedes usar piedras consumibles, ver dónde está equipado cada objeto permanente y retirar o saltar directamente a su Zona de Cría o Entrenamiento.',
   },
   {
     id: 'pc_cloud',

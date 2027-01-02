@@ -8,11 +8,8 @@ import {
 import {
   evaluateBreedingZoneStatus,
   findSupplyTargetForSource,
-  getZoneEquippedEvolutionItemId,
-  getZoneEquippedSpecialItemId,
-  getZoneMissingEvolutionItemWarning,
+  getZoneEquippedSpecialItemIds,
   MAX_BACKLOG_PER_GROUP,
-  resolveEffectiveZoneSettings,
   type BreedingZoneStatus,
 } from '../engine';
 import type { BreedingZoneState, HabitatId, SaveState } from '../types';
@@ -38,19 +35,13 @@ export function BreedingZoneCard({
   onSelect,
 }: BreedingZoneCardProps) {
   const st = status ?? evaluateBreedingZoneStatus(state, habitatId, zone);
-  const effectiveSettings = resolveEffectiveZoneSettings(state, habitatId, zone).settings;
   const habitatConfig = HABITAT_MAP[habitatId];
   const sp = st.displaySpecies;
-  const equippedEvoItemId = getZoneEquippedEvolutionItemId(zone);
-  const equippedSpecialItemId = getZoneEquippedSpecialItemId(zone);
-  const equippedEvoItem = getBreedingItemById(equippedEvoItemId);
-  const equippedSpecialItem = getBreedingItemById(equippedSpecialItemId);
+  const equippedSpecialItems = getZoneEquippedSpecialItemIds(zone)
+    .map((id) => getBreedingItemById(id))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
   const supplyTarget = findSupplyTargetForSource(state, habitatId, zone.id);
   const hasSupplyLink = Boolean(zone.supplySource || supplyTarget);
-  const missingEvoWarning =
-    effectiveSettings.autoRelease && effectiveSettings.autoReleaseFinalStageOnly
-      ? getZoneMissingEvolutionItemWarning(zone, habitatId)
-      : null;
   const missingMateLabel = (() => {
     if (st.hasValidPair) return null;
     if (st.breeders.length === 0) return 'Sin padres';
@@ -73,12 +64,6 @@ export function BreedingZoneCard({
   })();
 
   const primaryBadge: { label: string; className: string } | null = (() => {
-    if (missingEvoWarning) {
-      return {
-        label: '⚠️ Falta objeto',
-        className: 'bg-amber-500/25 text-amber-200',
-      };
-    }
     if (st.hasNaturalMateAvailable) {
       return {
         label: '💡 Pareja lista',
@@ -174,22 +159,15 @@ export function BreedingZoneCard({
             <span className="truncate">
               {st.breeders.length}/2 · Rancho {st.queue.length}/{MAX_BACKLOG_PER_GROUP}
             </span>
-            {equippedEvoItem && (
+            {equippedSpecialItems.map((item, idx) => (
               <span
+                key={`${item.id}-${idx}`}
                 className="shrink-0"
-                title={`${equippedEvoItem.name}: ${equippedEvoItem.shortEffect}`}
+                title={`${item.name}: ${item.shortEffect}`}
               >
-                <ItemIcon itemId={equippedEvoItem.id} size={14} />
+                <ItemIcon itemId={item.id} size={14} />
               </span>
-            )}
-            {equippedSpecialItem && (
-              <span
-                className="shrink-0"
-                title={`${equippedSpecialItem.name}: ${equippedSpecialItem.shortEffect}`}
-              >
-                <ItemIcon itemId={equippedSpecialItem.id} size={14} />
-              </span>
-            )}
+            ))}
           </div>
         </div>
       </div>

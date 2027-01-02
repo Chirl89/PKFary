@@ -307,7 +307,7 @@ describe('Paso 80 — Zona de Entrenamiento (6+2), Exclusividad, Movimientos y P
       ...state,
       pokemon: [pika],
       discoveredSpeciesIds: [25],
-      ownedZoneItems: { piedra_trueno: 1 },
+      ownedConsumableItems: { piedra_trueno: 2 },
     };
 
     // Movimientos por defecto no vacíos
@@ -323,7 +323,7 @@ describe('Paso 80 — Zona de Entrenamiento (6+2), Exclusividad, Movimientos y P
     if (setRes.ok) state = setRes.state;
     expect(state.pokemon[0].moves).toEqual(chosen);
 
-    // Con 1 Piedratrueno libre, aparece como candidato y evoluciona a Raichu (#26) sin consumirse
+    // Con Piedratrueno consumible, aparece como candidato, evoluciona a Raichu (#26) y consume 1 unidad
     const targets = getFreeItemEvolutionTargets(state, 'piedra_trueno');
     expect(targets).toHaveLength(1);
     expect(targets[0].options.some((o) => o.targetSpeciesId === 26)).toBe(true);
@@ -336,8 +336,8 @@ describe('Paso 80 — Zona de Entrenamiento (6+2), Exclusividad, Movimientos y P
       expect(raichu.speciesId).toBe(26);
       // Conserva sus movimientos previos de Pikachu
       expect(raichu.moves).toEqual(chosen);
-      // La Piedratrueno NO se consume
-      expect(state.ownedZoneItems?.piedra_trueno).toBe(1);
+      // La Piedratrueno consume 1 unidad (2 -> 1)
+      expect(state.ownedConsumableItems?.piedra_trueno).toBe(1);
     }
   });
 });

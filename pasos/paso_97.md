@@ -1,7 +1,8 @@
-# Paso 97.0 — Cría 2.0: Zonas de Cría sin Tipo, XP `0×`, Piedras Consumibles y 2 Objetos Especiales
+# Paso 97.0 — Cría 2.0: XP `0×`, Piedras Consumibles, Objetos por Progenitor y `Huevo Suerte` en Entrenamiento
 
-* **Estado:** Pendiente
-* **Rama prevista:** `paso-97` (desde `main`)
+* **Estado:** Implementado (`v0.97.0`, fusionado en `main`)
+* **Rama:** `paso-97` (eliminada tras merge)
+* **Nota de cierre:** El Criadero unificado sin tipo se difirió por decisión de Carlos al **Paso 102.0** (junto con la Zona Safari única grande). El resto de objetivos quedó 100 % implementado y verificado (`eslint` 0/0, `37` suites / `249` tests Vitest, `vite build` PWA `78` entradas).
 * **Nivel de Complejidad:** Alta (refactor estructural del sistema de cría para desacoplar las Zonas de Cría de los 18 hábitats, congelar la XP en cría, migrar objetos evolutivos a consumibles con reembolso/migración justa de partidas existentes y habilitar 2 slots de objetos especiales por zona)
 * **Modelo de IA Sugerido:** **Claude Opus 5.5 / Claude Sonnet 5.5** (Opus para el diseño de migración de `SaveState` y reglas de compatibilidad/slots sin regresiones; Sonnet para la UI HGSS del Criadero unificado y tests)
 

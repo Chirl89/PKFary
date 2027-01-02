@@ -222,8 +222,8 @@ describe('Favoritos, Equipo de Combate y XP 0,1x (Paso 78)', () => {
     expect(state.habitats.bicho.pokemonUids).not.toContain(maleParent.uid);
   });
 
-  it('aplica 0,1x XP en Zona de Cría y en Hábitats (manteniendo 0x en PC)', () => {
-    expect(BREEDING_XP_RATE_FACTOR).toBe(0.1);
+  it('aplica 0x XP en Zona de Cría/PC y 0,1x en Hábitats (Paso 97)', () => {
+    expect(BREEDING_XP_RATE_FACTOR).toBe(0);
     expect(HABITAT_XP_RATE_FACTOR).toBe(0.1);
 
     const inHab = makeMon(10, { level: 1, location: 'habitat', habitatId: 'bicho' });

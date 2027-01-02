@@ -220,11 +220,15 @@ export interface BreedingZoneState {
   targetNature?: NatureId | null;
   /** Habilidad objetivo opcional en esta Zona de Cría (`null` / `undefined` = cualquiera). */
   targetAbility?: string | null;
-  /** Objeto evolutivo permanente equipado en esta Zona de Cría (piedras, manzanas, armaduras...), o `null`. */
+  /** Objetos especiales equipados en los 2 slots de progenitores (`[slotIzq ♂, slotDer ♀]`); solo se vacían al vaciar la Zona de Cría. */
+  slotSpecialItems?: [ZoneBreedingSpecialItemId | null, ZoneBreedingSpecialItemId | null];
+  /** @deprecated Legacy intermedio: usar `slotSpecialItems`. */
+  breederSpecialItems?: Partial<Record<string, SpecialBreedingItemId>>;
+  /** @deprecated Legacy pre-v0.97: sustituido por piedras consumibles desde Mochila. */
   equippedEvolutionItemId?: EvolutionShopItemId | null;
-  /** Objeto especial permanente equipado en esta Zona de Cría (Lazo Destino, Huevo Suerte...), o `null`. */
+  /** @deprecated Legacy pre-v0.97: migrado a `breederSpecialItems` (1 por progenitor). */
   equippedSpecialItemId?: SpecialBreedingItemId | null;
-  /** Campo legacy de v0.48.0 (1 slot único); mantenido para retrocompatibilidad de lectura. */
+  /** @deprecated Campo legacy de v0.48.0 (1 slot único); mantenido para retrocompatibilidad de lectura. */
   equippedItemId?: BreedingZoneItemId | null;
 }
 
@@ -274,8 +278,10 @@ export interface PokemonInstance {
   isFavorite?: boolean;
   /** Puntos de esfuerzo (EVs, 0..252 por stat, máx. 510 total; entrenables desde Paso 80). */
   evs?: Evs;
-  /** Modo de entrenamiento cuando `location === 'training'` (`'level'` = nivel puro 1×, `'ev'` = EVs sin XP). */
+  /** Modo de entrenamiento cuando `location === 'training'` (`'level'` = nivel puro, `'ev'` = EVs sin XP). */
   trainingMode?: TrainingMode | null;
+  /** Objeto permanente equipado en Entrenamiento de Nivel (ej. `huevo_suerte` para ×2 XP). */
+  equippedTrainingItemId?: 'huevo_suerte' | null;
   /** Estadística entrenada cuando `location === 'training'` y `trainingMode === 'ev'`. */
   trainingEvStat?: keyof Evs | null;
   /** Acumulador fraccional (`0..<1`) de ganancia de EVs para invarianza a saltos offline `dt`. */
@@ -384,11 +390,14 @@ export type SpecialBreedingItemId =
   | 'amuleto_oval'
   | 'lazo_destino';
 
+/** Objetos especiales equipables en los progenitores de una Zona de Cría (excluye `huevo_suerte`, que va en Entrenamiento). */
+export type ZoneBreedingSpecialItemId = Exclude<SpecialBreedingItemId, 'huevo_suerte'>;
+
 export type BreedingZoneItemId = EvolutionShopItemId | SpecialBreedingItemId;
 
-export type ConsumableShopItemId = 'menta_naturaleza';
+export type ConsumableShopItemId = 'menta_naturaleza' | EvolutionShopItemId;
 
-export type ShopItemId = BreedingZoneItemId | ConsumableShopItemId;
+export type ShopItemId = SpecialBreedingItemId | ConsumableShopItemId;
 
 export type ItemId = CropId | CraftableItemId;
 
@@ -467,8 +476,10 @@ export interface SaveState {
   unlockedItems?: BreedingZoneItemId[];
   /** Cantidad de unidades permanentes compradas por objeto (1 unidad = 1 Zona de Cría a la vez). */
   ownedZoneItems?: Partial<Record<BreedingZoneItemId, number>>;
-  /** Cantidad de unidades consumibles en Mochila (ej. Menta de Naturaleza). */
+  /** Cantidad de unidades consumibles en Mochila (piedras/objetos evolutivos y Menta de Naturaleza). */
   ownedConsumableItems?: Partial<Record<ConsumableShopItemId, number>>;
+  /** Flag idempotente de migración v0.97.0 (piedras consumibles ×3, objetos por progenitor y Huevo Suerte a Mochila). */
+  breedingItemsV2Migrated?: boolean;
   /** `true` una vez reclamado el 2.º Ditto de recompensa al completar 4 Ligas Regionales. */
   secondDittoRewardClaimed?: boolean;
   /** Ajustes globales por defecto de las Zonas de Cría (heredados por Hábitat → Zona). */

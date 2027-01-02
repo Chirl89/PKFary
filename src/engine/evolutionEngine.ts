@@ -1,6 +1,6 @@
 import { pickDefaultMovesForSpecies } from '../data/battleCatalog';
 import { HABITAT_MAP } from '../data/habitats';
-import { getBreedingItemById } from '../data/items';
+import { getShopItemById } from '../data/items';
 import {
   getSpeciesRegionId,
   isEffectiveFinalStage,
@@ -64,11 +64,10 @@ import {
   getHabitatBreedingZones,
   getHabitatEvolutionTarget,
   getItemEvolutionTarget,
-  getZoneEquippedEvolutionItemId,
-  getZoneEquippedSpecialItemId,
   normalizeItemEvolutionRules,
   processBreedingZoneSupplyForSource,
   resolveEffectiveZoneSettings,
+  zoneHasEquippedSpecialItem,
 } from './breedingZoneEngine';
 import {
   drainPendingAutoReleaseToHabitats,
@@ -79,7 +78,7 @@ import {
   registerDiscoveredSpecies,
 } from './habitatEngine';
 import { remapAbilityForEvolution } from './pokemonFactory';
-import { getAvailableItemCount } from './shopEngine';
+import { getOwnedConsumableCount } from './shopEngine';
 import { isTutorialActive } from './tutorialEngine';
 
 /**
@@ -433,7 +432,7 @@ export function getSpeciesEvolutionGuide(
         const rules = normalizeItemEvolutionRules(entry);
         for (const rule of rules) {
           if (rule.targetSpeciesId === evo.id) {
-            const item = getBreedingItemById(itemId);
+            const item = getShopItemById(itemId);
             const genderSuffix =
               rule.requiredGender === 'M' ? ' (♂)' : rule.requiredGender === 'F' ? ' (♀)' : '';
             const habitatSuffix = rule.requiredHabitatId
@@ -838,17 +837,16 @@ export function processLevelingAndEvolutionTick(
     let current = original;
 
     // 1. Ganancia orgánica de nivel + comprobación evolutiva 1:1 en cada subida de nivel:
-    //    - Hábitat, Zona de Cría y Cola de Cría (`evaluation` con hábitat): 1× XP.
-    //    - Con `Huevo Suerte` equipado en la Zona de Cría: 2× XP para pareja y cola.
-    //    - PC general (`location === 'pc'`): almacenamiento en frío (`0× XP` y sin evoluciones).
+    //    - Zona de Entrenamiento (Nivel): 0,5× XP (×2 con Huevo Suerte equipado en ese Pokémon).
+    //    - Hábitats Safari: 0,1× XP.
+    //    - Zona de Cría, Rancho y PC: 0× XP (los 19 bebés crecen por tiempo en Cría/Rancho/Hábitat).
     const pokemonZone =
       (current.location === 'breeding' || current.location === 'evaluation') &&
       current.habitatId &&
       current.breedingZoneId
         ? findBreedingZone(state, current.habitatId, current.breedingZoneId)
         : undefined;
-    const equippedEvolutionItemId = getZoneEquippedEvolutionItemId(pokemonZone);
-    const equippedSpecialItemId = getZoneEquippedSpecialItemId(pokemonZone);
+    const zoneHasSootheBell = zoneHasEquippedSpecialItem(pokemonZone, 'campana_alivio');
 
     // 0. Los 19 Pokémon bebé permanecen congelados en Nv. 1 (sin XP normal) y evolucionan
     //    automáticamente tras acumular tiempo en Hábitat / Zona de Cría / Rancho (pausado en PC),
@@ -860,8 +858,7 @@ export function processLevelingAndEvolutionTick(
       ) {
         return current;
       }
-      const speedMultiplier =
-        equippedSpecialItemId === 'campana_alivio' ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER : 1;
+      const speedMultiplier = zoneHasSootheBell ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER : 1;
       const requiredSec = getBabyGrowthRequiredSeconds(current.speciesId);
       const nextProgress = (current.babyGrowthProgress ?? 0) + dtSeconds * speedMultiplier;
 
@@ -927,8 +924,12 @@ export function processLevelingAndEvolutionTick(
           : current.location === 'breeding' || current.location === 'evaluation'
             ? BREEDING_XP_RATE_FACTOR
             : HABITAT_XP_RATE_FACTOR;
+    const hasTrainingLuckyEgg =
+      current.location === 'training' &&
+      (current.trainingMode ?? 'level') === 'level' &&
+      current.equippedTrainingItemId === 'huevo_suerte';
     const xpRateFactor =
-      equippedSpecialItemId === 'huevo_suerte' && baseXpRateFactor > 0
+      hasTrainingLuckyEgg && baseXpRateFactor > 0
         ? baseXpRateFactor * LUCKY_EGG_XP_MULTIPLIER
         : baseXpRateFactor;
 
@@ -963,7 +964,7 @@ export function processLevelingAndEvolutionTick(
           };
           anyChanged = true;
           if (current.location !== 'pc') {
-            current = trySingleLevelUpEvolution(current, equippedEvolutionItemId);
+            current = trySingleLevelUpEvolution(current, null);
           }
         } else {
           xpProgress += remainingEffectiveSec / secNeeded;
@@ -987,17 +988,7 @@ export function processLevelingAndEvolutionTick(
 
     // 1b. Subida de nivel externa (p. ej. Caramelo Safari): dispara el check de subida de nivel
     if (current.location !== 'pc' && forcedLevelUpUids?.has(current.uid)) {
-      current = trySingleLevelUpEvolution(current, equippedEvolutionItemId);
-    }
-
-    // 2. Evoluciones por piedra / objeto evolutivo equipado:
-    //    son inmediatas en cuanto se cumpla el nivel mínimo (incluso sin subir de nivel o en Nv. 100).
-    if (current.location !== 'pc' && equippedEvolutionItemId !== null) {
-      for (let guard = 0; guard < 2; guard += 1) {
-        const itemStep = trySingleItemEvolution(current, equippedEvolutionItemId);
-        current = itemStep.pokemon;
-        if (!itemStep.evolved) break;
-      }
+      current = trySingleLevelUpEvolution(current, null);
     }
 
     return current;
@@ -1269,13 +1260,13 @@ export interface FreeItemEvolutionCandidate {
 /**
  * Devuelve los Pokémon en ubicaciones protegidas fuera de Cría (`pc` o `training`,
  * incluyendo los del Equipo de Combate) que pueden evolucionar al instante aplicando
- * un objeto evolutivo **libre** (`available > 0`) desde la Mochila sin consumirlo.
+ * un objeto evolutivo consumible (`stock > 0`) desde la Mochila.
  */
 export function getFreeItemEvolutionTargets(
   state: SaveState,
   itemId: EvolutionShopItemId,
 ): FreeItemEvolutionCandidate[] {
-  if (getAvailableItemCount(state, itemId) <= 0) {
+  if (getOwnedConsumableCount(state, itemId) <= 0) {
     return [];
   }
 
@@ -1325,8 +1316,8 @@ export function getFreeItemEvolutionTargets(
 }
 
 /**
- * Aplica un objeto evolutivo libre (`available > 0`) desde la Mochila a un Pokémon
- * en Equipo, Entrenamiento o PC sin consumir el objeto.
+ * Aplica un objeto evolutivo consumible (`stock > 0`) desde la Mochila a un Pokémon
+ * en Equipo, Entrenamiento o PC, consumiendo 1 unidad del objeto.
  */
 export function applyFreeEvolutionItemToPokemon(
   state: SaveState,
@@ -1334,14 +1325,15 @@ export function applyFreeEvolutionItemToPokemon(
   pokemonUid: string,
   targetSpeciesId?: number,
 ): ActionResult<SaveState> {
-  const item = getBreedingItemById(itemId);
+  const item = getShopItemById(itemId);
   if (!item || item.category !== 'evolution') {
     return { ok: false, error: 'Objeto evolutivo no válido.' };
   }
-  if (getAvailableItemCount(state, itemId) <= 0) {
+  const stock = getOwnedConsumableCount(state, itemId);
+  if (stock <= 0) {
     return {
       ok: false,
-      error: `No tienes ninguna unidad libre de ${item.name} en la Mochila (desequipa una de Cría o compra otra).`,
+      error: `No tienes ninguna unidad de ${item.name} en la Mochila. Cómprala en la Tienda.`,
     };
   }
 
@@ -1373,6 +1365,10 @@ export function applyFreeEvolutionItemToPokemon(
     state: {
       ...state,
       discoveredSpeciesIds: nextDiscovered,
+      ownedConsumableItems: {
+        ...(state.ownedConsumableItems ?? {}),
+        [itemId]: Math.max(0, stock - 1),
+      },
       pokemon: state.pokemon.map((p) => (p.uid === pokemonUid ? evolvedMon : p)),
     },
   };

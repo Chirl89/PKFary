@@ -3,6 +3,7 @@ import {
   getBreedingItemById,
   isEvolutionShopItemId,
   isSpecialBreedingItemId,
+  isZoneBreedingSpecialItemId,
 } from '../data/items';
 import {
   isEffectiveFinalStage,
@@ -35,6 +36,7 @@ import {
   type SaveState,
   type SpecialBreedingItemId,
   type Species,
+  type ZoneBreedingSpecialItemId,
 } from '../types';
 import {
   BREEDING_AFFINITY_RATIO,
@@ -195,13 +197,128 @@ export function makeDefaultBreedingZone(habitatId: HabitatId, index: number): Br
     autoReplaceBreeders: false,
     targetNature: null,
     targetAbility: null,
+    slotSpecialItems: [null, null],
+    breederSpecialItems: {},
     equippedEvolutionItemId: null,
     equippedSpecialItemId: null,
     equippedItemId: null,
   };
 }
 
-/** Devuelve el objeto evolutivo equipado en la Zona de Cría (compatible con `equippedItemId` legacy). */
+/**
+ * Organiza los progenitores actuales de una Zona de Cría en sus 2 slots fijos:
+ * - Slot `0` (izquierda): `♂`, sin género, o `Ditto` si la derecha está ocupada por `♀`.
+ * - Slot `1` (derecha): `♀`, o `Ditto` si la izquierda es `♂`/sin género/vacía.
+ */
+export function resolveZoneBreederSlots(
+  breeders: readonly PokemonInstance[],
+): {
+  leftBreeder: PokemonInstance | null;
+  rightBreeder: PokemonInstance | null;
+  dittoIsLeft: boolean;
+  dittoIsRight: boolean;
+} {
+  const male = breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === 'M') ?? null;
+  const female = breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === 'F') ?? null;
+  const genderless =
+    breeders.find((b) => !getSpeciesById(b.speciesId)?.isDitto && b.gender === null) ?? null;
+  const ditto = breeders.find((b) => getSpeciesById(b.speciesId)?.isDitto) ?? null;
+
+  if (genderless) {
+    return {
+      leftBreeder: genderless,
+      rightBreeder: ditto,
+      dittoIsLeft: false,
+      dittoIsRight: Boolean(ditto),
+    };
+  }
+  if (male && female) {
+    return { leftBreeder: male, rightBreeder: female, dittoIsLeft: false, dittoIsRight: false };
+  }
+  if (male && ditto) {
+    return { leftBreeder: male, rightBreeder: ditto, dittoIsLeft: false, dittoIsRight: true };
+  }
+  if (female && ditto) {
+    return { leftBreeder: ditto, rightBreeder: female, dittoIsLeft: true, dittoIsRight: false };
+  }
+  if (male) {
+    return { leftBreeder: male, rightBreeder: null, dittoIsLeft: false, dittoIsRight: false };
+  }
+  if (female) {
+    return { leftBreeder: null, rightBreeder: female, dittoIsLeft: false, dittoIsRight: false };
+  }
+  if (ditto) {
+    return { leftBreeder: null, rightBreeder: ditto, dittoIsLeft: false, dittoIsRight: true };
+  }
+  return { leftBreeder: null, rightBreeder: null, dittoIsLeft: false, dittoIsRight: false };
+}
+
+/** Devuelve el índice de slot (`0` izq / `1` der) que ocupa `breederUid`, o `null` si no está en la pareja. */
+export function getBreederSlotIndex(
+  zone: Pick<BreedingZoneState, 'breederUids'>,
+  pokemonList: readonly PokemonInstance[],
+  breederUid: string,
+): 0 | 1 | null {
+  if (!zone.breederUids.includes(breederUid)) return null;
+  const byUid = new Map(pokemonList.map((p) => [p.uid, p]));
+  const breeders = zone.breederUids
+    .map((uid) => byUid.get(uid))
+    .filter((p): p is PokemonInstance => Boolean(p));
+  const { leftBreeder, rightBreeder } = resolveZoneBreederSlots(breeders);
+  if (leftBreeder?.uid === breederUid) return 0;
+  if (rightBreeder?.uid === breederUid) return 1;
+  return zone.breederUids[0] === breederUid ? 0 : 1;
+}
+
+/**
+ * Devuelve la tupla `[slot0, slot1]` de objetos especiales equipados en los 2 slots de progenitores.
+ * Solo se vacía al vaciar la Zona de Cría; si un progenitor sale dejando el slot vacío, el objeto permanece.
+ */
+export function getZoneSlotSpecialItems(
+  zone:
+    | Pick<
+        BreedingZoneState,
+        | 'breederUids'
+        | 'slotSpecialItems'
+        | 'breederSpecialItems'
+        | 'equippedSpecialItemId'
+        | 'equippedItemId'
+      >
+    | null
+    | undefined,
+): [ZoneBreedingSpecialItemId | null, ZoneBreedingSpecialItemId | null] {
+  if (!zone) return [null, null];
+  if (Array.isArray(zone.slotSpecialItems)) {
+    const s0 = isZoneBreedingSpecialItemId(zone.slotSpecialItems[0])
+      ? zone.slotSpecialItems[0]
+      : null;
+    const s1 = isZoneBreedingSpecialItemId(zone.slotSpecialItems[1])
+      ? zone.slotSpecialItems[1]
+      : null;
+    return [s0, s1];
+  }
+  if (zone.breederSpecialItems) {
+    const vals = Object.values(zone.breederSpecialItems).filter(
+      (v): v is ZoneBreedingSpecialItemId => isZoneBreedingSpecialItemId(v),
+    );
+    return [vals[0] ?? null, vals[1] ?? null];
+  }
+  const legacy =
+    zone.equippedSpecialItemId !== undefined
+      ? zone.equippedSpecialItemId
+      : isSpecialBreedingItemId(zone.equippedItemId)
+        ? zone.equippedItemId
+        : null;
+  if (isZoneBreedingSpecialItemId(legacy)) {
+    return [legacy, null];
+  }
+  return [null, null];
+}
+
+/**
+ * Devuelve el objeto evolutivo legacy equipado en la Zona de Cría (solo para lectura en migración v0.97).
+ * En v0.97+ las piedras evolutivas son consumibles y no se equipan en Zonas de Cría.
+ */
 export function getZoneEquippedEvolutionItemId(
   zone: Pick<BreedingZoneState, 'equippedEvolutionItemId' | 'equippedItemId'> | null | undefined,
 ): EvolutionShopItemId | null {
@@ -212,11 +329,96 @@ export function getZoneEquippedEvolutionItemId(
   return isEvolutionShopItemId(zone.equippedItemId) ? zone.equippedItemId : null;
 }
 
-/** Devuelve el objeto especial de cría equipado en la Zona de Cría (compatible con `equippedItemId` legacy). */
+/**
+ * Devuelve el objeto especial equipado en un progenitor concreto (`breederUid`) de la Zona de Cría.
+ * Si se pasa `pokemonList`, resuelve el slot real (`0` izq / `1` der); si no, usa el índice en `breederUids`.
+ */
+export function getBreederEquippedSpecialItemId(
+  zone:
+    | Pick<
+        BreedingZoneState,
+        | 'breederUids'
+        | 'slotSpecialItems'
+        | 'breederSpecialItems'
+        | 'equippedSpecialItemId'
+        | 'equippedItemId'
+      >
+    | null
+    | undefined,
+  breederUid: string | null | undefined,
+  pokemonList?: readonly PokemonInstance[],
+): ZoneBreedingSpecialItemId | null {
+  if (!zone || !breederUid) return null;
+  if (!zone.breederUids.includes(breederUid)) return null;
+  const slots = getZoneSlotSpecialItems(zone);
+  if (pokemonList) {
+    const idx = getBreederSlotIndex(zone, pokemonList, breederUid);
+    return idx !== null ? slots[idx] : null;
+  }
+  const byMap = zone.breederSpecialItems?.[breederUid];
+  if (isZoneBreedingSpecialItemId(byMap)) return byMap;
+  const rawIdx = zone.breederUids.indexOf(breederUid);
+  return rawIdx === 0 ? slots[0] : rawIdx === 1 ? slots[1] : null;
+}
+
+/**
+ * Devuelve la lista de objetos especiales actualmente equipados en los 2 slots de una Zona de Cría.
+ */
+export function getZoneEquippedSpecialItemIds(
+  zone:
+    | Pick<
+        BreedingZoneState,
+        | 'breederUids'
+        | 'slotSpecialItems'
+        | 'breederSpecialItems'
+        | 'equippedSpecialItemId'
+        | 'equippedItemId'
+      >
+    | null
+    | undefined,
+): ZoneBreedingSpecialItemId[] {
+  const [s0, s1] = getZoneSlotSpecialItems(zone);
+  const result: ZoneBreedingSpecialItemId[] = [];
+  if (s0) result.push(s0);
+  if (s1) result.push(s1);
+  return result;
+}
+
+/** Comprueba si alguno de los 2 slots de la Zona de Cría lleva equipado `itemId`. */
+export function zoneHasEquippedSpecialItem(
+  zone:
+    | Pick<
+        BreedingZoneState,
+        | 'breederUids'
+        | 'slotSpecialItems'
+        | 'breederSpecialItems'
+        | 'equippedSpecialItemId'
+        | 'equippedItemId'
+      >
+    | null
+    | undefined,
+  itemId: ZoneBreedingSpecialItemId,
+): boolean {
+  return getZoneEquippedSpecialItemIds(zone).includes(itemId);
+}
+
+/** Devuelve el primer objeto especial de cría equipado en la Zona de Cría (compatibilidad). */
 export function getZoneEquippedSpecialItemId(
-  zone: Pick<BreedingZoneState, 'equippedSpecialItemId' | 'equippedItemId'> | null | undefined,
+  zone:
+    | Pick<
+        BreedingZoneState,
+        | 'breederUids'
+        | 'slotSpecialItems'
+        | 'breederSpecialItems'
+        | 'equippedSpecialItemId'
+        | 'equippedItemId'
+      >
+    | null
+    | undefined,
 ): SpecialBreedingItemId | null {
   if (!zone) return null;
+  const fromSlots = getZoneEquippedSpecialItemIds(zone);
+  if (fromSlots.length > 0) return fromSlots[0];
   if (zone.equippedSpecialItemId !== undefined) {
     return zone.equippedSpecialItemId ?? null;
   }
@@ -770,7 +972,11 @@ export function detachPokemonFromAllZonesAndHabitats(
         useCustomSettings: shouldResetZone ? false : zone.useCustomSettings,
         targetNature: shouldResetZone ? null : (zone.targetNature ?? null),
         targetAbility: shouldResetZone ? null : (zone.targetAbility ?? null),
-        equippedEvolutionItemId: shouldResetZone ? null : zone.equippedEvolutionItemId,
+        slotSpecialItems: shouldResetZone
+          ? ([null, null] as [ZoneBreedingSpecialItemId | null, ZoneBreedingSpecialItemId | null])
+          : getZoneSlotSpecialItems(zone),
+        breederSpecialItems: {},
+        equippedEvolutionItemId: null,
         equippedSpecialItemId: shouldResetZone ? null : zone.equippedSpecialItemId,
         equippedItemId: shouldResetZone ? null : zone.equippedItemId,
         breederUids: nextBreederUids,
@@ -1026,9 +1232,13 @@ export function clearBreedingZone(
         useCustomSettings: keepZoneForEggs ? z.useCustomSettings : false,
         targetNature: keepZoneForEggs ? (z.targetNature ?? null) : null,
         targetAbility: keepZoneForEggs ? (z.targetAbility ?? null) : null,
-        equippedEvolutionItemId: keepZoneForEggs ? z.equippedEvolutionItemId : null,
-        equippedSpecialItemId: keepZoneForEggs ? z.equippedSpecialItemId : null,
-        equippedItemId: keepZoneForEggs ? z.equippedItemId : null,
+        slotSpecialItems: keepZoneForEggs
+          ? getZoneSlotSpecialItems(z)
+          : ([null, null] as [ZoneBreedingSpecialItemId | null, ZoneBreedingSpecialItemId | null]),
+        breederSpecialItems: {},
+        equippedEvolutionItemId: null,
+        equippedSpecialItemId: null,
+        equippedItemId: null,
         breederUids: [],
         teamCandidateUid: null,
         queueUids: [],
@@ -1629,9 +1839,7 @@ export function assignPokemonToBreedingZone(
     initialZone.breederUids.includes(pokemonUid) ||
     initialZone.queueUids.includes(pokemonUid) ||
     initialZone.teamCandidateUid === pokemonUid;
-  const preservedEvolutionItemId = isSameZone ? initialZone.equippedEvolutionItemId : undefined;
-  const preservedSpecialItemId = isSameZone ? initialZone.equippedSpecialItemId : undefined;
-  const preservedLegacyItemId = isSameZone ? initialZone.equippedItemId : undefined;
+  const preservedSlotItems = isSameZone ? getZoneSlotSpecialItems(initialZone) : undefined;
 
   // Limpiamos de cualquier contenedor previo
   const detachedState = detachPokemonFromAllZonesAndHabitats(workingState, pokemonUid);
@@ -1685,11 +1893,9 @@ export function assignPokemonToBreedingZone(
       ...z,
       groupId: targetGroupId,
       supplySource: null,
-      ...(isSameZone
+      ...(isSameZone && preservedSlotItems
         ? {
-            equippedEvolutionItemId: preservedEvolutionItemId,
-            equippedSpecialItemId: preservedSpecialItemId,
-            equippedItemId: preservedLegacyItemId,
+            slotSpecialItems: preservedSlotItems,
           }
         : {}),
       breederUids: role === 'breeder' ? [...z.breederUids, pokemonUid] : z.breederUids,
@@ -1853,9 +2059,7 @@ export function replaceBreederInBreedingZone(
   const preservedUseCustomSettings = zone.useCustomSettings;
   const preservedTargetNature = zone.targetNature;
   const preservedTargetAbility = zone.targetAbility;
-  const preservedEvolutionItemId = zone.equippedEvolutionItemId;
-  const preservedSpecialItemId = zone.equippedSpecialItemId;
-  const preservedLegacyItemId = zone.equippedItemId;
+  const preservedSlotItems = getZoneSlotSpecialItems(zone);
 
   // 1. Retiramos al sustituido temporalmente al PC
   const detached = detachPokemonFromAllZonesAndHabitats(state, replacedUid);
@@ -1868,8 +2072,8 @@ export function replaceBreederInBreedingZone(
     ),
   };
 
-  // Si al retirar al sustituido la zona se quedó momentáneamente vacía, restauramos su equipamiento
-  // (y `groupId` si el candidato no es Ditto solitario) para no desequipar objetos durante el swap.
+  // Si al retirar al sustituido la zona se quedó momentáneamente vacía, restauramos su configuración
+  // y objetos de slot (y `groupId` si el candidato no es Ditto solitario) para no perder nada durante el swap.
   const zoneAfterDetach = findBreedingZone(stateWithRetired, habitatId, zoneId);
   const candidate = stateWithRetired.pokemon.find((p) => p.uid === candidateUid);
   const candidateIsDitto = Boolean(candidate && getSpeciesById(candidate.speciesId)?.isDitto);
@@ -1894,9 +2098,11 @@ export function replaceBreederInBreedingZone(
                   useCustomSettings: preservedUseCustomSettings,
                   targetNature: preservedTargetNature ?? null,
                   targetAbility: preservedTargetAbility ?? null,
-                  equippedEvolutionItemId: preservedEvolutionItemId ?? null,
-                  equippedSpecialItemId: preservedSpecialItemId ?? null,
-                  equippedItemId: preservedLegacyItemId ?? null,
+                  slotSpecialItems: preservedSlotItems,
+                  breederSpecialItems: {},
+                  equippedEvolutionItemId: null,
+                  equippedSpecialItemId: null,
+                  equippedItemId: null,
                 }
               : z,
           ),
@@ -2930,10 +3136,9 @@ export function evaluateBreedingZoneStatus(
   let totalProgressPct = 0;
   let secondsRemaining: number | null = null;
 
-  const speedMultiplier =
-    getZoneEquippedSpecialItemId(zone) === 'campana_alivio'
-      ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER
-      : 1;
+  const speedMultiplier = zoneHasEquippedSpecialItem(zone, 'campana_alivio')
+    ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER
+    : 1;
 
   if (!hasValidPair) {
     phase = hasGrowingBreeder ? 'growing' : 'idle';
@@ -3509,11 +3714,7 @@ export function getZoneVacateSummary(
   const zone = findBreedingZone(state, habitatId, zoneId);
   if (!zone || zone.groupId === null) return null;
   const groupSpecies = getSpeciesById(zone.groupId);
-  const equippedItems: BreedingZoneItemId[] = [];
-  const evoItem = getZoneEquippedEvolutionItemId(zone);
-  const specialItem = getZoneEquippedSpecialItemId(zone);
-  if (evoItem) equippedItems.push(evoItem);
-  if (specialItem) equippedItems.push(specialItem);
+  const equippedItems: BreedingZoneItemId[] = [...getZoneEquippedSpecialItemIds(zone)];
 
   const incubatingEggsCount = state.eggs.filter(
     (egg) =>
@@ -3579,6 +3780,11 @@ export function vacateBreedingZone(
       breedingProgress: 0,
       affinityEstablished: false,
       affinityPairKey: undefined,
+      slotSpecialItems: [null, null] as [
+        ZoneBreedingSpecialItemId | null,
+        ZoneBreedingSpecialItemId | null,
+      ],
+      breederSpecialItems: {},
       equippedEvolutionItemId: null,
       equippedSpecialItemId: null,
       equippedItemId: null,

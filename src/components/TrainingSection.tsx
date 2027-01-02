@@ -6,8 +6,10 @@ import {
   EV_MAX_TOTAL,
   findTutorialStarterPokemon,
   getActiveTutorialStep,
+  getAvailableItemCount,
   getBabyGrowthRequiredSeconds,
   getBattleTeamUids,
+  getOwnedItemCount,
   getPokemonEvs,
   getPokemonEvTotal,
   getSecondsForNextLevel,
@@ -21,6 +23,7 @@ import {
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { Evs, SaveState } from '../types';
+import { ItemIcon } from './ItemIcon';
 import {
   FavoriteHeartIcon,
   TrainingDumbbellIcon,
@@ -154,6 +157,8 @@ export function TrainingSection({
 
   const emptyLevelSlots = Math.max(0, MAX_TRAINING_LEVEL_SLOTS - levelTrainers.length);
   const emptyEvSlots = Math.max(0, MAX_TRAINING_EV_SLOTS - evTrainers.length);
+  const ownedLuckyEggs = getOwnedItemCount(state, 'huevo_suerte');
+  const availableLuckyEggs = getAvailableItemCount(state, 'huevo_suerte');
 
   return (
     <div className="space-y-5">
@@ -202,6 +207,7 @@ export function TrainingSection({
             const progressPct = Math.min(100, Math.round((currentExp / neededExp) * 100));
 
             const isComplete = isPokemonTrainingComplete(mon);
+            const hasLuckyEgg = mon.equippedTrainingItemId === 'huevo_suerte';
 
             return (
               <article
@@ -246,6 +252,15 @@ export function TrainingSection({
                           Equipo
                         </span>
                       )}
+                      {hasLuckyEgg && (
+                        <span
+                          className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.2 font-bold text-amber-200"
+                          title="Huevo Suerte equipado (×2 XP)"
+                        >
+                          <ItemIcon itemId="huevo_suerte" size={11} />
+                          ×2
+                        </span>
+                      )}
                     </div>
                   </div>
                 </button>
@@ -273,7 +288,7 @@ export function TrainingSection({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-1.5 border-t border-slate-800/80 pt-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-800/80 pt-1.5">
                   <button
                     type="button"
                     onClick={() => onInspectPokemon(mon.uid)}
@@ -281,17 +296,41 @@ export function TrainingSection({
                   >
                     Ficha / Movs
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => store.removePokemonFromTraining(mon.uid)}
-                    className={`rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/60 hover:text-rose-200 ${
-                      tutorialStarterUid === mon.uid
-                        ? 'tutorial-highlight border-amber-300 text-amber-200'
-                        : ''
-                    }`}
-                  >
-                    Retirar
-                  </button>
+                  <div className="flex items-center gap-1">
+                    {!isBaby && (hasLuckyEgg || ownedLuckyEggs > 0) && (
+                      <button
+                        type="button"
+                        disabled={!hasLuckyEgg && availableLuckyEggs <= 0}
+                        onClick={() => store.setTrainingLuckyEgg(mon.uid, !hasLuckyEgg)}
+                        title={
+                          hasLuckyEgg
+                            ? 'Retirar Huevo Suerte a la Mochila'
+                            : availableLuckyEggs > 0
+                              ? `Equipar Huevo Suerte (×2 XP · ${availableLuckyEggs} libre${availableLuckyEggs === 1 ? '' : 's'})`
+                              : 'Todos tus Huevo Suerte están en uso'
+                        }
+                        className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition disabled:opacity-40 ${
+                          hasLuckyEgg
+                            ? 'border-amber-400/70 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                            : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/60 hover:text-amber-200'
+                        }`}
+                      >
+                        <ItemIcon itemId="huevo_suerte" size={13} />
+                        <span>{hasLuckyEgg ? 'Quitar' : '×2 XP'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => store.removePokemonFromTraining(mon.uid)}
+                      className={`rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-bold text-slate-300 hover:border-rose-400/60 hover:text-rose-200 ${
+                        tutorialStarterUid === mon.uid
+                          ? 'tutorial-highlight border-amber-300 text-amber-200'
+                          : ''
+                      }`}
+                    >
+                      Retirar
+                    </button>
+                  </div>
                 </div>
               </article>
             );

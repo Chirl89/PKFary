@@ -23,8 +23,10 @@ import {
   type NatureId,
   type PokemonInstance,
   type SaveState,
+  type SpecialBreedingItemId,
   type Species,
   type SpeciesBreedingConfig,
+  type ZoneBreedingSpecialItemId,
 } from '../types';
 import {
   BASE_SHINY_CHANCE,
@@ -48,9 +50,10 @@ import {
 } from './constants';
 import {
   computeBreedingPairKey,
+  getBreederEquippedSpecialItemId,
   getHabitatBreedingZones,
-  getZoneEquippedSpecialItemId,
   resolveEffectiveZoneSettings,
+  zoneHasEquippedSpecialItem,
 } from './breedingZoneEngine';
 import { getGroupBacklogStats } from './habitatEngine';
 import {
@@ -190,17 +193,26 @@ export function inheritIvs(
 /**
  * Herencia de naturaleza:
  * - Sin Piedra Eterna: 20 % progenitor A / 20 % progenitor B / 60 % aleatoria pura (25 naturalezas).
- * - Con Piedra Eterna: 50 % progenitor A / 50 % progenitor B (0 % aleatoria).
+ * - Con Piedra Eterna en A (`'A'`): 100 % progenitor A.
+ * - Con Piedra Eterna en B (`'B'`): 100 % progenitor B.
+ * - Con Piedra Eterna en ambos (`'both'` o legacy `true`): 50 % progenitor A / 50 % progenitor B.
  */
 export function inheritNature(
   parentA: PokemonInstance,
   parentB: PokemonInstance,
   rng: Rng = defaultRng,
-  everstone: boolean = false,
+  everstone: boolean | 'A' | 'B' | 'both' = false,
 ): NatureId {
+  if (everstone === 'A') {
+    return parentA.nature;
+  }
+  if (everstone === 'B') {
+    return parentB.nature;
+  }
+
   const roll = rng.next();
 
-  if (everstone) {
+  if (everstone === true || everstone === 'both') {
     return roll < 0.5 ? parentA.nature : parentB.nature;
   }
 
@@ -372,11 +384,16 @@ export function resolveEarliestUnlockedEggSpeciesIds(
   return [startSpeciesId];
 }
 
+export interface BreederEquippedItemsInput {
+  parentAItem?: SpecialBreedingItemId | ZoneBreedingSpecialItemId | null;
+  parentBItem?: SpecialBreedingItemId | ZoneBreedingSpecialItemId | null;
+}
+
 export function createEggFromParents(
   parentA: PokemonInstance,
   parentB: PokemonInstance,
   rng: Rng = defaultRng,
-  equippedItemId?: BreedingZoneItemId | null,
+  equippedItemOrPair?: BreedingZoneItemId | BreederEquippedItemsInput | null,
   discoveredSpeciesIds?: readonly number[],
   leagueProgress?: LeagueProgressState,
 ): Egg {
@@ -442,12 +459,37 @@ export function createEggFromParents(
     gender = rollGender(baseSpecies, rng);
   }
 
-  const inheritedIvsCount =
-    equippedItemId === 'lazo_destino'
-      ? DESTINY_KNOT_INHERITED_IVS
-      : BREEDING_BASE_INHERITED_IVS;
+  const isPairObj =
+    equippedItemOrPair !== null &&
+    equippedItemOrPair !== undefined &&
+    typeof equippedItemOrPair === 'object';
+  const itemA = isPairObj ? (equippedItemOrPair.parentAItem ?? null) : null;
+  const itemB = isPairObj ? (equippedItemOrPair.parentBItem ?? null) : null;
+  const legacySingleItem = !isPairObj ? (equippedItemOrPair ?? null) : null;
+
+  const hasDestinyKnot =
+    legacySingleItem === 'lazo_destino' ||
+    itemA === 'lazo_destino' ||
+    itemB === 'lazo_destino';
+  const hasOvalCharm =
+    legacySingleItem === 'amuleto_oval' ||
+    itemA === 'amuleto_oval' ||
+    itemB === 'amuleto_oval';
+  const everstoneMode: boolean | 'A' | 'B' | 'both' = isPairObj
+    ? itemA === 'piedra_eterna' && itemB === 'piedra_eterna'
+      ? 'both'
+      : itemA === 'piedra_eterna'
+        ? 'A'
+        : itemB === 'piedra_eterna'
+          ? 'B'
+          : false
+    : legacySingleItem === 'piedra_eterna';
+
+  const inheritedIvsCount = hasDestinyKnot
+    ? DESTINY_KNOT_INHERITED_IVS
+    : BREEDING_BASE_INHERITED_IVS;
   const { ivs } = inheritIvs(parentA.ivs, parentB.ivs, rng, inheritedIvsCount);
-  const nature = inheritNature(parentA, parentB, rng, equippedItemId === 'piedra_eterna');
+  const nature = inheritNature(parentA, parentB, rng, everstoneMode);
   const ability = inheritAbility(parentA, parentB, baseSpecies, rng);
 
   const shinyChance = getBreedingShinyChance(parentA, parentB);
@@ -455,10 +497,9 @@ export function createEggFromParents(
 
   const lineGrowthTier = getLineGrowthTier(nonDittoSpecies.id);
   const baseIncubationTicks = INCUBATION_SECONDS[lineGrowthTier];
-  const totalTicks =
-    equippedItemId === 'amuleto_oval'
-      ? Math.max(1, Math.round(baseIncubationTicks * OVAL_CHARM_INCUBATION_FACTOR))
-      : baseIncubationTicks;
+  const totalTicks = hasOvalCharm
+    ? Math.max(1, Math.round(baseIncubationTicks * OVAL_CHARM_INCUBATION_FACTOR))
+    : baseIncubationTicks;
   const inheritedBranchId = resolveInheritedBranchId(parentA, parentB);
 
   const egg: Egg = {
@@ -557,9 +598,9 @@ export function processBreedingTick(
       const affinityDuration = fullCycleSeconds * BREEDING_AFFINITY_RATIO;
       const breedingDuration = fullCycleSeconds * BREEDING_PRODUCTION_RATIO;
 
-      const equippedSpecialItemId = getZoneEquippedSpecialItemId(zone);
-      const speedMultiplier =
-        equippedSpecialItemId === 'campana_alivio' ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER : 1;
+      const speedMultiplier = zoneHasEquippedSpecialItem(zone, 'campana_alivio')
+        ? SOOTHE_BELL_BREEDING_SPEED_MULTIPLIER
+        : 1;
       const effectiveDt = dtSeconds * speedMultiplier;
       const currentProgress = zone.breedingProgress ?? 0;
 
@@ -631,7 +672,10 @@ export function processBreedingTick(
           parentA,
           parentB,
           rng,
-          equippedSpecialItemId,
+          {
+            parentAItem: getBreederEquippedSpecialItemId(zone, parentA.uid, state.pokemon),
+            parentBItem: getBreederEquippedSpecialItemId(zone, parentB.uid, state.pokemon),
+          },
           state.discoveredSpeciesIds,
           state.leagueProgress,
         );

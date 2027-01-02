@@ -2,7 +2,9 @@ import { buildCompetitiveEvsForSpecies } from '../data/battleCatalog';
 import {
   BREEDING_SHOP_ITEMS,
   CONSUMABLE_SHOP_ITEMS,
+  EVOLUTION_SHOP_ITEM_IDS,
   getBreedingItemById,
+  getShopItemById,
 } from '../data/items';
 import {
   getRegionSpecies,
@@ -155,10 +157,6 @@ const DAILY_ARCHETYPES: readonly DailyArchetypeTemplate[] = [
 const SPECIAL_BREEDING_ITEM_IDS: readonly SpecialBreedingItemId[] = BREEDING_SHOP_ITEMS.filter(
   (i) => i.category === 'special',
 ).map((i) => i.id as SpecialBreedingItemId);
-
-const EVOLUTION_SHOP_ITEM_IDS: readonly EvolutionShopItemId[] = BREEDING_SHOP_ITEMS.filter(
-  (i) => i.category === 'evolution',
-).map((i) => i.id as EvolutionShopItemId);
 
 export interface StartDailyChallengeResult {
   ok: boolean;
@@ -750,9 +748,7 @@ export function completeDailyChallengeBattle(
     // 2) Evaluar bolsas de premios válidas (especie nueva / género faltante / objeto evolutivo / respaldo)
     const newLineCandidates = getEligibleNewLineSpeciesForDailyReward(workingState);
     const missingGenderCandidates = getEligibleMissingGenderSpeciesForDailyReward(workingState);
-    const unownedEvoItems = EVOLUTION_SHOP_ITEM_IDS.filter(
-      (id) => getOwnedItemCount(workingState, id) === 0,
-    );
+    const unlockedEvoItems = getUnlockedEvolutionShopItems(workingState);
 
     const weightedBuckets: Array<{
       bucket: 'new_species' | 'missing_gender' | 'evolution_item';
@@ -765,7 +761,7 @@ export function completeDailyChallengeBattle(
     if (missingGenderCandidates.length > 0) {
       weightedBuckets.push({ bucket: 'missing_gender', weight: 30 });
     }
-    if (unownedEvoItems.length > 0) {
+    if (unlockedEvoItems.length > 0) {
       weightedBuckets.push({ bucket: 'evolution_item', weight: 25 });
     }
 
@@ -856,9 +852,20 @@ export function completeDailyChallengeBattle(
           pokemonUid: mon.uid,
         };
       } else {
-        const evoItemId = pickRandom(rng, getEligibleEvolutionItemsForDailyReward(workingState));
-        const meta = getBreedingItemById(evoItemId);
-        workingState = grantZoneItem(workingState, evoItemId);
+        const evoCandidates = getEligibleEvolutionItemsForDailyReward(workingState);
+        const evoItemId = pickRandom(
+          rng,
+          evoCandidates.length > 0 ? evoCandidates : unlockedEvoItems,
+        );
+        const meta = getShopItemById(evoItemId);
+        const prevStock = getOwnedConsumableCount(workingState, evoItemId);
+        workingState = {
+          ...workingState,
+          ownedConsumableItems: {
+            ...(workingState.ownedConsumableItems ?? {}),
+            [evoItemId]: prevStock + 1,
+          },
+        };
         rewardSummary = {
           kind: 'evolution_item',
           money: rewardMoney,

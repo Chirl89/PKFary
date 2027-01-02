@@ -9,6 +9,7 @@ import {
   drainPendingAutoReleaseToHabitats,
   enforceAutoReleaseForBreedingZone,
   evaluateBreedingZoneStatus,
+  getBreederEquippedSpecialItemId,
   getBreedingTargetsForPokemon,
   processBreedingTick,
   replaceBreederInBreedingZone,
@@ -270,12 +271,12 @@ describe('Regresiones de auditoría v0.68.1', () => {
     expect(eq.ok).toBe(true);
     if (!eq.ok) return;
 
-    // Sustituir el único reproductor no debe desequipar Lazo Destino
+    // Sustituir el único reproductor no debe desequipar Lazo Destino (se transfiere al sustituto)
     const rep = replaceBreederInBreedingZone(eq.state, 'bicho', zoneId, dad2.uid, dad1.uid);
     expect(rep.ok).toBe(true);
     if (!rep.ok) return;
     const zAfterSwap = rep.state.habitats.bicho.breedingZones!.find((z) => z.id === zoneId)!;
-    expect(zAfterSwap.equippedSpecialItemId).toBe('lazo_destino');
+    expect(getBreederEquippedSpecialItemId(zAfterSwap, dad2.uid)).toBe('lazo_destino');
 
     // Añadir madre y probar conservación de excedente dt + no-op al reasignar el mismo rol
     const a2 = assignPokemonToBreedingZone(rep.state, 'bicho', zoneId, mom.uid, 'breeder');

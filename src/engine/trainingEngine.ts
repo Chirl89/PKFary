@@ -233,6 +233,7 @@ export function assignPokemonToEvTraining(
       moves: getEffectivePokemonMoves(p),
     };
     delete next.pendingAutoRelease;
+    delete next.equippedTrainingItemId;
     return next;
   });
 
@@ -296,6 +297,7 @@ export function removePokemonFromTraining(
           breedingZoneId: null,
         };
         delete copy.trainingMode;
+        delete copy.equippedTrainingItemId;
         return copy;
       }),
     },

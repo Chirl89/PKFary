@@ -225,9 +225,9 @@ describe('Paso 91 — QoL de Cría, Ditto, EXP y Mentas de Naturaleza', () => {
     }
   });
 
-  it('fija la EXP de Entrenamiento en 0,5× manteniendo 0,1× en Hábitats y Cría', () => {
+  it('fija la EXP de Entrenamiento en 0,5×, Hábitats en 0,1× y Cría en 0× (Paso 97)', () => {
     expect(TRAINING_XP_RATE_FACTOR).toBe(0.5);
-    expect(BREEDING_XP_RATE_FACTOR).toBe(0.1);
+    expect(BREEDING_XP_RATE_FACTOR).toBe(0);
     expect(HABITAT_XP_RATE_FACTOR).toBe(0.1);
   });
 });

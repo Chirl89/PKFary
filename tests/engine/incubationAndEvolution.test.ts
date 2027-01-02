@@ -80,7 +80,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(evoTick.state.discoveredSpeciesIds).toContain(12);
   });
 
-  it('en evolución ramificada evoluciona por hábitat (Nincada -> Shedinja) y espera piedra en Pikachu/Eevee sin piedra equipada', () => {
+  it('en evolución ramificada evoluciona por hábitat (Nincada -> Shedinja) y espera piedra en Pikachu/Eevee sin piedra', () => {
     const rng = createSeededRng(404);
     const nincada = {
       ...createPokemonInstance(
@@ -88,7 +88,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
           speciesId: 290,
           level: 25,
           uid: 'nincada_fantasma',
-          location: 'breeding',
+          location: 'habitat',
         },
         rng,
       ),
@@ -101,7 +101,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
           speciesId: 25,
           level: 40,
           uid: 'pika_kanto',
-          location: 'breeding',
+          location: 'habitat',
         },
         rng,
       ),
@@ -163,7 +163,7 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(chosen.state.habitats.normal.pokemonUids).toEqual([]);
   });
 
-  it('sube de nivel a 0,1x en Evaluación, Zona de Cría y Hábitat (y 0x en PC)', () => {
+  it('sube de nivel a 0,1x en Hábitat y 0x en PC, Evaluación y Zona de Cría (Paso 97)', () => {
     const rng = createSeededRng(909);
     const inPc = createPokemonInstance(
       { speciesId: 10, level: 1, uid: 'cat_pc', location: 'pc' },
@@ -199,11 +199,11 @@ describe('IncubationEngine y EvolutionEngine', () => {
     const breedAfter = res.state.pokemon.find((p) => p.uid === 'bf_breed');
     const habAfter = res.state.pokemon.find((p) => p.uid === 'bf_hab');
 
-    expect(pcAfter?.speciesId).toBe(10); // PC general es almacenamiento en frío (0× XP en Paso 44)
-    expect(evalAfter?.speciesId).toBe(12); // Cola de Evaluación (0,1× XP) evoluciona Caterpie -> Metapod -> Butterfree
-    expect(breedAfter?.level).toBeGreaterThan(14); // Los reproductores suben de nivel en Zona de Cría
-    expect(breedAfter?.level).toBe(habAfter?.level); // Mismo ritmo 0,1x que en Hábitat
-    expect(breedAfter?.xpProgress ?? 0).toBeCloseTo(habAfter?.xpProgress ?? 0, 6);
+    expect(pcAfter?.speciesId).toBe(10); // PC general: 0× XP
+    expect(evalAfter?.speciesId).toBe(10); // Rancho/Evaluación: 0× XP en Paso 97
+    expect(evalAfter?.level).toBe(1);
+    expect(breedAfter?.level).toBe(14); // Zona de Cría: 0× XP en Paso 97
+    expect(habAfter?.level).toBeGreaterThan(14); // Hábitat Safari: 0,1× XP
   });
 
   it('separa ramas al evolucionar manualmente un Eevee con rama heredada distinta', () => {
@@ -335,19 +335,21 @@ describe('IncubationEngine y EvolutionEngine', () => {
     expect(hitmontopMCount).toBeGreaterThan(20);
     expect(hitmontopFCount).toBeGreaterThan(20);
 
-    // Cosmoem de día (14:00) -> Solgaleo ♂; de noche (23:00) -> Lunala ♀ (al subir a Nv. 53)
+    // Cosmoem de día (14:00) -> Solgaleo ♂; de noche (23:00) -> Lunala ♀ (al subir a Nv. 53 en Entrenamiento)
     const cosmoemDay = {
       ...createPokemonInstance(
-        { speciesId: 840, level: 52, uid: 'cosmo_day', location: 'evaluation' },
+        { speciesId: 840, level: 52, uid: 'cosmo_day', location: 'training' },
         rng,
       ),
+      trainingMode: 'level' as const,
       xpProgress: 0.999,
     };
     const cosmoemNight = {
       ...createPokemonInstance(
-        { speciesId: 840, level: 52, uid: 'cosmo_night', location: 'evaluation' },
+        { speciesId: 840, level: 52, uid: 'cosmo_night', location: 'training' },
         rng,
       ),
+      trainingMode: 'level' as const,
       xpProgress: 0.999,
     };
     const resDay = processLevelingAndEvolutionTick(
@@ -465,14 +467,20 @@ describe('IncubationEngine y EvolutionEngine', () => {
   it('usa el growthTier de la línea evolutiva (getLineGrowthTier) en la ganancia de XP', () => {
     const rng = createSeededRng(5502);
     // Weedle (#13, línea fast) vs Bulbasaur (#1, etapa base fast pero línea slow por Venusaur)
-    const weedle = createPokemonInstance(
-      { speciesId: 13, level: 1, uid: 'weedle_xp', location: 'evaluation' },
-      rng,
-    );
-    const bulbasaur = createPokemonInstance(
-      { speciesId: 1, level: 1, uid: 'bulba_xp', location: 'evaluation' },
-      rng,
-    );
+    const weedle = {
+      ...createPokemonInstance(
+        { speciesId: 13, level: 1, uid: 'weedle_xp', location: 'training' },
+        rng,
+      ),
+      trainingMode: 'level' as const,
+    };
+    const bulbasaur = {
+      ...createPokemonInstance(
+        { speciesId: 1, level: 1, uid: 'bulba_xp', location: 'training' },
+        rng,
+      ),
+      trainingMode: 'level' as const,
+    };
 
     const state = {
       ...createInitialSaveState(),

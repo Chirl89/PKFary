@@ -24,7 +24,6 @@ import {
   getPokemonExposureWarning,
   getTotalBreedingAttentionCount,
   getZoneBreedingTargets,
-  getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
   INCUBATION_SECONDS,
   MAX_BACKLOG_PER_GROUP,
@@ -169,7 +168,7 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(dittoSecondEarly.eggsCreated).toHaveLength(0);
   });
 
-  it('otorga 0× XP en PC y 0,1× XP en Zona de Cría, y evoluciona Eevee con Piedra Agua (y Nincada por hábitat con vista previa sin spoilers)', () => {
+  it('otorga 0× XP en PC y Zona de Cría (Paso 97), evoluciona Eevee con Piedra Agua consumible y mantiene vista previa sin spoilers en Nincada', () => {
     const rng = createSeededRng(4402);
     const eeveePc = createPokemonInstance(
       { speciesId: 133, level: 24, gender: 'M', location: 'pc', habitatId: null },
@@ -184,8 +183,7 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
       ...createInitialSaveState('agua'),
       pokemon: [eeveePc, eeveeWater],
       discoveredSpeciesIds: [133, 290],
-      ownedZoneItems: { piedra_agua: 1 },
-      unlockedItems: ['piedra_agua'],
+      ownedConsumableItems: { piedra_agua: 1 },
     };
     const waterZoneId = getHabitatBreedingZones(state.habitats.agua)[0].id;
 
@@ -210,32 +208,15 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     if (!assigned.ok) return;
     state = assigned.state;
 
-    // Equipamos Piedra Agua en la Zona de Cría (Paso 96: Eevee evoluciona por piedras)
-    state = {
-      ...state,
-      habitats: {
-        ...state.habitats,
-        agua: {
-          ...state.habitats.agua,
-          breedingZones: getHabitatBreedingZones(state.habitats.agua).map((z) =>
-            z.id === waterZoneId ? { ...z, equippedEvolutionItemId: 'piedra_agua' } : z,
-          ),
-        },
-      },
-    };
-
-    // Simulamos suficiente tiempo a 0,1× XP para subir varios niveles
+    // Simulamos tiempo: tanto PC como Zona de Cría están en 0× XP (Paso 97)
     const evoRes = processLevelingAndEvolutionTick(state, 50000, rng);
     const pcAfter = evoRes.state.pokemon.find((p) => p.uid === eeveePc.uid)!;
     const waterAfter = evoRes.state.pokemon.find((p) => p.uid === eeveeWater.uid)!;
 
-    // En PC no sube nada de nivel (0× XP)
     expect(pcAfter.level).toBe(24);
     expect(pcAfter.speciesId).toBe(133);
-
-    // En la Zona de Cría con Piedra Agua evoluciona automáticamente a Vaporeon (#134)
-    expect(waterAfter.speciesId).toBe(134);
-    expect(findBreedingZone(evoRes.state, 'agua', waterZoneId)!.groupId).toBe(134);
+    expect(waterAfter.level).toBe(24);
+    expect(waterAfter.speciesId).toBe(133);
 
     // Vaciar la zona devuelve de forma segura el Pokémon al PC
     const cleared = clearBreedingZone(evoRes.state, 'agua', waterZoneId);
@@ -295,8 +276,14 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     state = optRes.state;
     expect(state.pokemon.find((p) => p.uid === charmander.uid)!.location).toBe('evaluation');
 
-    // Al subir de nivel a 0,1× XP evoluciona a Charmeleon -> Charizard (Fuego/Volador) y pasa automáticamente al hábitat Volador
-    const evoRes = processLevelingAndEvolutionTick(state, 50000, rng);
+    // Al evolucionar a Charmeleon -> Charizard (Fuego/Volador) mediante subida de nivel, pasa automáticamente al hábitat Volador
+    const charLv36: SaveState = {
+      ...state,
+      pokemon: state.pokemon.map((p) =>
+        p.uid === charmander.uid ? { ...p, speciesId: 5, level: 36 } : p,
+      ),
+    };
+    const evoRes = processLevelingAndEvolutionTick(charLv36, 1, rng, 12, undefined, new Set([charmander.uid]));
     const evolved = evoRes.state.pokemon.find((p) => p.uid === charmander.uid)!;
     expect(evolved.speciesId).toBe(6);
     expect(evolved.location).toBe('habitat');
@@ -664,7 +651,7 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(getTotalBreedingAttentionCount(state)).toBe(1);
   });
 
-  it('permite mover un reproductor a la cola de la misma zona conservando los objetos equipados', () => {
+  it('permite mover un reproductor a la cola de la misma zona conservando el objeto especial en el slot (solo se vacía al vaciar la zona)', () => {
     const rng = createSeededRng(5121);
     const growlithe = createPokemonInstance(
       { speciesId: 58, level: 20, gender: 'M', location: 'pc', habitatId: null },
@@ -674,11 +661,10 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     let state: SaveState = {
       ...createInitialSaveState('fuego'),
       pokemon: [growlithe],
-      ownedZoneItems: { piedra_fuego: 1, lazo_destino: 1 },
+      ownedZoneItems: { lazo_destino: 1 },
     };
     const zoneId = getHabitatBreedingZones(state.habitats.fuego)[0].id;
     state = (assignPokemonToBreedingZone(state, 'fuego', zoneId, growlithe.uid, 'breeder') as { ok: true; state: SaveState }).state;
-    state = (setBreedingZoneEquippedItem(state, 'fuego', zoneId, 'piedra_fuego', 'evolution') as { ok: true; state: SaveState }).state;
     state = (setBreedingZoneEquippedItem(state, 'fuego', zoneId, 'lazo_destino', 'special') as { ok: true; state: SaveState }).state;
 
     const toQueue = assignPokemonToBreedingZone(state, 'fuego', zoneId, growlithe.uid, 'queue');
@@ -690,7 +676,7 @@ describe('Paso 44.0 — Zonas de Cría e Incubadoras por Hábitat, Afinidad, Eev
     expect(zoneAfter.groupId).not.toBeNull();
     expect(zoneAfter.breederUids).toEqual([]);
     expect(zoneAfter.queueUids).toEqual([growlithe.uid]);
-    expect(getZoneEquippedEvolutionItemId(zoneAfter)).toBe('piedra_fuego');
+    // El objeto permanece en el slot mientras la zona no se vacíe
     expect(getZoneEquippedSpecialItemId(zoneAfter)).toBe('lazo_destino');
     expect(state.pokemon.find((p) => p.uid === growlithe.uid)?.location).toBe('evaluation');
   });
