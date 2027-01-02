@@ -426,11 +426,14 @@ export const LEVEL_XP_MULTIPLIER: Readonly<Record<GrowthTier, number>> = {
 /** Factor de velocidad de XP en Zona de Entrenamiento (Nivel puro `0,5×`, EVs `0×`). */
 export const TRAINING_XP_RATE_FACTOR = 0.5;
 export const TRAINING_EV_XP_RATE_FACTOR = 0;
-/** Factor de velocidad de XP en Zona de Cría y su cola de espera (`0,1×`; `1×` reservado a Entrenamiento). */
-export const BREEDING_XP_RATE_FACTOR = 0.1;
-/** Factor de velocidad de XP en hábitats Safari (`0,1×`; `1×` reservado a Entrenamiento). */
+/** Factor de velocidad de XP en Zona de Cría y su Rancho (`0×`; los 19 bebés crecen por tiempo). */
+export const BREEDING_XP_RATE_FACTOR = 0;
+/** Factor de velocidad de XP en hábitats Safari (`0,1×`; entrenamiento de nivel en Entrenamiento). */
 export const HABITAT_XP_RATE_FACTOR = 0.1;
 export const PC_XP_RATE_FACTOR = 0;
+
+/** Unidades consumibles concedidas por cada piedra evolutiva permanente al migrar desde pre-v0.97.0. */
+export const EVOLUTION_ITEM_MIGRATION_MULTIPLIER = 3;
 
 /** Probabilidades base de captura por Safari Ball (compartidas entre jugador y visitantes). */
 export const BASE_CATCH_BY_TIER: Readonly<Record<GrowthTier, number>> = {

@@ -104,7 +104,7 @@ export function TutorialEvolutionStonesModal({
               Cierre del tutorial (1/2) · Tienda y Evolución
             </div>
             <h2 className="mt-1 text-lg font-black text-white sm:text-xl">
-              Piedras Evolutivas Permanentes
+              Piedras Evolutivas y Objetos de Cría
             </h2>
 
             <div className="my-3.5 flex items-center justify-center gap-3">
@@ -122,18 +122,20 @@ export function TutorialEvolutionStonesModal({
 
             <div className="space-y-2 text-xs leading-relaxed text-slate-200">
               <p>
-                En <span className="font-extrabold text-amber-200">Mundo → Tienda</span> encontrarás{' '}
-                <span className="font-bold">Piedras Evolutivas</span> y objetos especiales de cría
-                (<em>Lazo Destino</em>, <em>Piedra Eterna</em>, <em>Huevo Suerte</em>…).
+                En <span className="font-extrabold text-amber-200">Tienda</span> encontrarás{' '}
+                <span className="font-bold">Piedras Evolutivas consumibles</span> (se usan desde tu{' '}
+                <span className="font-bold">Mochila</span> sobre Pokémon en Equipo, Entrenamiento o
+                PC) y objetos especiales permanentes (<em>Lazo Destino</em>, <em>Piedra Eterna</em>,{' '}
+                <em>Huevo Suerte</em>…).
               </p>
               <p>
                 <span className="font-extrabold text-emerald-300">
-                  Nunca se consumen:
+                  Objetos especiales reutilizables:
                 </span>{' '}
-                cuando compras una piedra puedes equiparla en una{' '}
-                <span className="font-bold">Zona de Cría</span> para evolucionar automáticamente, o{' '}
-                <span className="font-bold">aplicarla al instante desde tu Mochila</span> siempre que
-                tengas una unidad libre.
+                cada progenitor en una <span className="font-bold">Zona de Cría</span> puede llevar
+                su propio objeto especial (como <em>Piedra Eterna</em> o <em>Lazo Destino</em>), y{' '}
+                <em>Huevo Suerte</em> duplica la XP en la{' '}
+                <span className="font-bold">Zona de Entrenamiento (Nivel)</span>.
               </p>
             </div>
 

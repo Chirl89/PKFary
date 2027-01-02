@@ -3,6 +3,7 @@ import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import {
   ALL_SHOP_ITEMS,
   getBreedingItemById,
+  getShopItemById,
   type ShopCatalogItem,
   type ShopItemCategory,
 } from '../data/items';
@@ -97,7 +98,7 @@ export function BagView({
     () => (modalItemId ? getItemEquippedLocations(state, modalItemId) : []),
     [modalItemId, state],
   );
-  const applyItem = applyItemId ? getBreedingItemById(applyItemId) ?? null : null;
+  const applyItem = applyItemId ? getShopItemById(applyItemId) ?? null : null;
   const applyCandidates = useMemo(
     () => (applyItemId ? getFreeItemEvolutionTargets(state, applyItemId) : []),
     [applyItemId, state],
@@ -160,13 +161,13 @@ export function BagView({
                 <span aria-hidden="true">›</span>
               </button>
             )}
-            {item.category === 'evolution' && available > 0 && (
+            {item.category === 'evolution' && owned > 0 && (
               <button
                 type="button"
                 onClick={() => setApplyItemId(item.id as EvolutionShopItemId)}
                 className="flex min-h-8 items-center gap-1 rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2 text-[11px] font-bold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/25"
               >
-                <span>Aplicar</span>
+                <span>Usar</span>
                 <span aria-hidden="true">›</span>
               </button>
             )}
@@ -290,8 +291,9 @@ export function BagView({
                     {modalItem.name}
                   </h3>
                   <p className="text-[11px] text-amber-300">
-                    Equipado en {modalLocations.length} zona
-                    {modalLocations.length === 1 ? '' : 's'}
+                    {modalItem.id === 'huevo_suerte'
+                      ? `Equipado en ${modalLocations.length} Pokémon entrenando`
+                      : `Equipado en ${modalLocations.length} progenitor${modalLocations.length === 1 ? '' : 'es'}`}
                   </p>
                 </div>
               </div>
@@ -312,24 +314,64 @@ export function BagView({
                 </p>
               ) : (
                 modalLocations.map((loc) => {
-                  const habitatConfig = HABITAT_MAP[loc.habitatId];
-                  const habitatState = state.habitats[loc.habitatId];
+                  if (loc.kind === 'training' && loc.pokemonUid) {
+                    const mon = state.pokemon.find((p) => p.uid === loc.pokemonUid);
+                    const monSp = mon ? getSpeciesById(mon.speciesId) : null;
+                    return (
+                      <div
+                        key={`training:${loc.pokemonUid}`}
+                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/80 px-3 py-2"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          {monSp && (
+                            <PokemonSprite
+                              slug={monSp.slug}
+                              name={monSp.name}
+                              isShiny={mon?.isShiny}
+                              size={28}
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-bold text-white">
+                              {monSp?.name ?? 'Pokémon'} {mon ? `· Nv.${mon.level}` : ''}
+                            </div>
+                            <div className="text-[10px] text-emerald-300">
+                              Entrenamiento de Nivel (×2 XP)
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => store.setTrainingLuckyEgg(loc.pokemonUid!, false)}
+                          className="shrink-0 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/25"
+                        >
+                          Retirar
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  if (!loc.habitatId || !loc.zoneId) return null;
+                  const locHabitatId = loc.habitatId;
+                  const locZoneId = loc.zoneId;
+                  const habitatConfig = HABITAT_MAP[locHabitatId];
+                  const habitatState = state.habitats[locHabitatId];
                   const zone = habitatState
-                    ? getHabitatBreedingZones(habitatState).find((z) => z.id === loc.zoneId)
+                    ? getHabitatBreedingZones(habitatState).find((z) => z.id === locZoneId)
                     : undefined;
                   const displaySp = zone
-                    ? evaluateBreedingZoneStatus(state, loc.habitatId, zone).displaySpecies
+                    ? evaluateBreedingZoneStatus(state, locHabitatId, zone).displaySpecies
                     : loc.groupId !== null
                       ? (getSpeciesById(loc.groupId) ?? null)
                       : null;
 
                   return (
                     <button
-                      key={`${loc.habitatId}:${loc.zoneId}:${loc.slot}`}
+                      key={`${locHabitatId}:${locZoneId}:${loc.pokemonUid ?? loc.slot}`}
                       type="button"
                       onClick={() => {
                         setModalItemId(null);
-                        onNavigateToBreedingZone(loc.habitatId, loc.zoneId);
+                        onNavigateToBreedingZone(locHabitatId, locZoneId);
                       }}
                       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/80 px-3 py-2 text-left transition hover:border-emerald-400/70 hover:bg-slate-900"
                     >
@@ -338,8 +380,8 @@ export function BagView({
                         <div className="min-w-0">
                           <div className="truncate text-xs font-bold text-white">
                             {getHabitatDisplayName(
-                              loc.habitatId,
-                              state.habitats[loc.habitatId].level,
+                              locHabitatId,
+                              state.habitats[locHabitatId].level,
                             )}{' '}
                             · Zona #{loc.zoneIndex}
                           </div>
@@ -387,10 +429,10 @@ export function BagView({
                 <ItemIcon itemId={applyItem.id} size={28} />
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-extrabold text-white">
-                    Aplicar {applyItem.name}
+                    Usar {applyItem.name} (×{getOwnedItemCount(state, applyItemId)})
                   </h3>
-                  <p className="text-[11px] text-emerald-300">
-                    No se consume · Equipo, Entrenamiento y PC
+                  <p className="text-[11px] text-amber-300">
+                    Consume 1 unidad · Equipo, Entrenamiento y PC
                   </p>
                 </div>
               </div>

@@ -530,23 +530,30 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     expect(routed.outcome).toBe('pc');
     expect(routed.state.habitats.volador.pokemonUids).toHaveLength(0);
 
-    // En Paso 44, la cola de evaluación (`evaluation`) gana 1× XP (el PC general es almacenamiento en frío 0× XP)
-    const stateInEval: SaveState = {
+    // En Paso 97, la Zona de Cría/Evaluación tiene 0× XP; la evolución al subir de nivel ocurre en Entrenamiento/Hábitat
+    // o por subida de nivel externa (`forcedLevelUpUids`, ej. Caramelo). Simulamos subida de nivel 6->7->10:
+    const stateLv7: SaveState = {
       ...routed.state,
       pokemon: routed.state.pokemon.map((p) =>
-        p.uid === 'wait_cat' ? { ...p, location: 'evaluation' as const } : p,
+        p.uid === 'wait_cat' ? { ...p, level: 7, location: 'evaluation' as const } : p,
       ),
     };
 
     // Sube a Nv. 7 -> evoluciona a Metapod (#11): todavía NO es etapa final, sigue en Evaluación
-    const toMetapod = processLevelingAndEvolutionTick(stateInEval, 1200);
+    const toMetapod = processLevelingAndEvolutionTick(stateLv7, 1, rng, 12, undefined, new Set(['wait_cat']));
     const meta = toMetapod.state.pokemon.find((p) => p.uid === 'wait_cat');
     expect(meta?.speciesId).toBe(11);
     expect(meta?.location).toBe('evaluation');
     expect(toMetapod.state.habitats.volador.pokemonUids).toHaveLength(0);
 
     // Sube a Nv. 10 -> evoluciona a Butterfree (#12): al ser etapa final y no mejorar al padre, pasa al hábitat Volador
-    const toButterfree = processLevelingAndEvolutionTick(toMetapod.state, 12000);
+    const stateLv10: SaveState = {
+      ...toMetapod.state,
+      pokemon: toMetapod.state.pokemon.map((p) =>
+        p.uid === 'wait_cat' ? { ...p, level: 10 } : p,
+      ),
+    };
+    const toButterfree = processLevelingAndEvolutionTick(stateLv10, 1, rng, 12, undefined, new Set(['wait_cat']));
     const bf = toButterfree.state.pokemon.find((p) => p.uid === 'wait_cat');
     expect(bf?.speciesId).toBe(12);
     expect(bf?.location).toBe('habitat');
@@ -616,8 +623,12 @@ describe('Paso 9: Backlog 5, Rotación Top 5, Intocables y Grupos por Etapa Fina
     const pausedBreeding = processBreedingTick(state, BREEDING_CYCLE_SECONDS.fast * 2, rng);
     expect(pausedBreeding.eggsCreated).toHaveLength(0);
 
-    // En cuanto w_0 (Nv. 9) sube a Nv. 10 y evoluciona a Butterfree, sale al hábitat y reanuda la cría
-    const afterEvo = processLevelingAndEvolutionTick(state, 3000);
+    // En cuanto w_0 (Nv. 9) sube a Nv. 10 y evoluciona a Metapod -> Butterfree, sale al hábitat y reanuda la cría
+    const w0To10: SaveState = {
+      ...state,
+      pokemon: state.pokemon.map((p) => (p.uid === 'w_0' ? { ...p, speciesId: 11, level: 10 } : p)),
+    };
+    const afterEvo = processLevelingAndEvolutionTick(w0To10, 1, rng, 12, undefined, new Set(['w_0']));
     expect(afterEvo.state.habitats.bicho.pokemonUids).toContain('w_0');
     expect(getGroupBacklogStats(afterEvo.state, 12).pauseReason).toBeNull();
   });

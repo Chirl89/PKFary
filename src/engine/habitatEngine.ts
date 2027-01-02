@@ -516,7 +516,13 @@ function detachPokemonFromContainers(
               useCustomSettings: shouldResetZone ? false : z.useCustomSettings,
               targetNature: shouldResetZone ? null : (z.targetNature ?? null),
               targetAbility: shouldResetZone ? null : (z.targetAbility ?? null),
-              equippedEvolutionItemId: shouldResetZone ? null : z.equippedEvolutionItemId,
+              ...(shouldResetZone
+                ? {
+                    slotSpecialItems: [null, null] as [null, null],
+                    breederSpecialItems: {},
+                  }
+                : {}),
+              equippedEvolutionItemId: null,
               equippedSpecialItemId: shouldResetZone ? null : z.equippedSpecialItemId,
               equippedItemId: shouldResetZone ? null : z.equippedItemId,
               breederUids: nextBreederUids,

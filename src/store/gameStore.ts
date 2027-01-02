@@ -38,6 +38,7 @@ import {
   KANTO_STARTER_CHOICES,
   markSpeciesSeen,
   markTutorialStarterMovesReviewed,
+  migrateBreedingItemsV2,
   migrateEconomyScaleToCurrent,
   migrateSpeciesConfigsToFinalStage,
   moveBattleTeamMember,
@@ -56,7 +57,10 @@ import {
   resetBreedingZoneOptionsToInherited,
   resetPokemonEvStat,
   rollReasonableStarterIvs,
+  setBreederEquippedSpecialItem,
+  setBreederSlotEquippedSpecialItem,
   setBreedingZoneEquippedItem,
+  setTrainingLuckyEgg,
   setBreedingZoneSupplySource,
   setPokemonMoves,
   setTrainingEvStat,
@@ -113,6 +117,7 @@ import type {
   Evs,
   EvolutionShopItemId,
   HabitatId,
+  ZoneBreedingSpecialItemId,
   ImportSaveResult,
   SaveRepository,
   SaveState,
@@ -347,11 +352,13 @@ export class GameStore {
       const migrated = ensureDailyChallengeForToday(
         closeAbandonedDailyChallengeOnBoot(
           ensureLeagueProgressMigrated(
-            detachBattleTeamFromBreedingZones(
-              trimBreedingZoneQueuesToCap(
-                migrateEconomyScaleToCurrent(
-                  syncHabitatCapacitiesToCurve(
-                    migrateSpeciesConfigsToFinalStage(loaded),
+            migrateBreedingItemsV2(
+              detachBattleTeamFromBreedingZones(
+                trimBreedingZoneQueuesToCap(
+                  migrateEconomyScaleToCurrent(
+                    syncHabitatCapacitiesToCurve(
+                      migrateSpeciesConfigsToFinalStage(loaded),
+                    ),
                   ),
                 ),
               ),
@@ -1183,6 +1190,45 @@ export class GameStore {
     );
   };
 
+  setBreederSlotEquippedSpecialItem = (
+    habitatId: HabitatId,
+    zoneId: string,
+    slotIndex: 0 | 1,
+    itemId: ZoneBreedingSpecialItemId | null,
+  ): boolean => {
+    const item = getBreedingItemById(itemId);
+    return this.applyEngineResult(
+      setBreederSlotEquippedSpecialItem(this.snapshot.state, habitatId, zoneId, slotIndex, itemId),
+      item
+        ? `${item.icon} ${item.name} equipado en el slot ${slotIndex === 0 ? '♂' : '♀'}.`
+        : `Objeto retirado del slot ${slotIndex === 0 ? '♂' : '♀'}.`,
+    );
+  };
+
+  setBreederEquippedSpecialItem = (
+    habitatId: HabitatId,
+    zoneId: string,
+    breederUid: string,
+    itemId: ZoneBreedingSpecialItemId | null,
+  ): boolean => {
+    const item = getBreedingItemById(itemId);
+    return this.applyEngineResult(
+      setBreederEquippedSpecialItem(this.snapshot.state, habitatId, zoneId, breederUid, itemId),
+      item
+        ? `${item.icon} ${item.name} equipado en el progenitor.`
+        : 'Objeto retirado del progenitor.',
+    );
+  };
+
+  setTrainingLuckyEgg = (pokemonUid: string, equip: boolean): boolean => {
+    return this.applyEngineResult(
+      setTrainingLuckyEgg(this.snapshot.state, pokemonUid, equip),
+      equip
+        ? '🥚 Huevo Suerte equipado (×2 XP en Entrenamiento de Nivel).'
+        : '🥚 Huevo Suerte devuelto a la Mochila.',
+    );
+  };
+
   setBreedingZoneEquippedItem = (
     habitatId: HabitatId,
     zoneId: string,
@@ -1318,11 +1364,13 @@ export class GameStore {
     const nextState: SaveState = ensureDailyChallengeForToday(
       closeAbandonedDailyChallengeOnBoot(
         ensureLeagueProgressMigrated(
-          detachBattleTeamFromBreedingZones(
-            trimBreedingZoneQueuesToCap(
-              migrateEconomyScaleToCurrent(
-                syncHabitatCapacitiesToCurve(
-                  migrateSpeciesConfigsToFinalStage(result.state),
+          migrateBreedingItemsV2(
+            detachBattleTeamFromBreedingZones(
+              trimBreedingZoneQueuesToCap(
+                migrateEconomyScaleToCurrent(
+                  syncHabitatCapacitiesToCurve(
+                    migrateSpeciesConfigsToFinalStage(result.state),
+                  ),
                 ),
               ),
             ),
@@ -1438,11 +1486,13 @@ export class GameStore {
     let nextState: SaveState = ensureDailyChallengeForToday(
       closeAbandonedDailyChallengeOnBoot(
         ensureLeagueProgressMigrated(
-          detachBattleTeamFromBreedingZones(
-            trimBreedingZoneQueuesToCap(
-              migrateEconomyScaleToCurrent(
-                syncHabitatCapacitiesToCurve(
-                  migrateSpeciesConfigsToFinalStage(remoteState),
+          migrateBreedingItemsV2(
+            detachBattleTeamFromBreedingZones(
+              trimBreedingZoneQueuesToCap(
+                migrateEconomyScaleToCurrent(
+                  syncHabitatCapacitiesToCurve(
+                    migrateSpeciesConfigsToFinalStage(remoteState),
+                  ),
                 ),
               ),
             ),

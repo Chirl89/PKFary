@@ -1,10 +1,14 @@
 import {
   BREEDING_SHOP_ITEMS,
   CONSUMABLE_SHOP_ITEMS,
+  EVOLUTION_CONSUMABLE_ITEMS,
+  EVOLUTION_SHOP_ITEM_IDS,
   getBreedingItemById,
   getShopItemById,
   isConsumableShopItemId,
   isEvolutionShopItemId,
+  isSpecialBreedingItemId,
+  isZoneBreedingSpecialItemId,
 } from '../data/items';
 import { getHabitatDisplayName, HABITAT_MAP } from '../data/habitats';
 import {
@@ -22,25 +26,35 @@ import {
   type NatureId,
   type SaveState,
   type ShopItemId,
+  type ZoneBreedingSpecialItemId,
 } from '../types';
 import {
+  getBreederSlotIndex,
   getHabitatBreedingZones,
-  getZoneEquippedEvolutionItemId,
   getZoneEquippedSpecialItemId,
+  getZoneEquippedSpecialItemIds,
+  getZoneSlotSpecialItems,
   normalizeItemEvolutionRules,
 } from './breedingZoneEngine';
-import { ITEM_EVOLUTION_RULES, type ActionResult } from './constants';
+import {
+  EVOLUTION_ITEM_MIGRATION_MULTIPLIER,
+  ITEM_EVOLUTION_RULES,
+  type ActionResult,
+} from './constants';
 import { getOrderedHabitatIds } from './habitatEngine';
 
 export type BreedingZoneItemSlot = 'evolution' | 'special';
 
 export interface EquippedItemLocation {
-  habitatId: HabitatId;
-  zoneId: string;
+  kind: 'breeding' | 'training';
+  habitatId?: HabitatId;
+  zoneId?: string;
   /** Índice 1-based de la Zona de Cría dentro del hábitat (Zona #1, #2...) */
-  zoneIndex: number;
+  zoneIndex?: number;
   slot: BreedingZoneItemSlot;
   groupId: number | null;
+  /** UID del progenitor (en Cría) o del Pokémon entrenando (en Entrenamiento). */
+  pokemonUid?: string;
 }
 
 /**
@@ -77,20 +91,37 @@ export function getOwnedItemCount(state: SaveState, itemId: ShopItemId): number 
 }
 
 /**
- * Cuenta cuántas Zonas de Cría de todos los hábitats tienen equipado actualmente `itemId`.
- * Se deriva siempre del estado real de los hábitats para evitar cualquier desincronización.
+ * Cuenta cuántas unidades de `itemId` están actualmente equipadas:
+ * - `huevo_suerte`: cuenta Pokémon en Entrenamiento de Nivel con `equippedTrainingItemId === 'huevo_suerte'`.
+ * - Objetos especiales de cría: cuenta progenitores en Zonas de Cría que lo llevan equipado.
+ * - Consumibles: siempre 0 (se gastan al usarlos).
  */
-export function getEquippedItemCount(state: SaveState, itemId: BreedingZoneItemId): number {
+export function getEquippedItemCount(state: SaveState, itemId: ShopItemId): number {
+  if (isConsumableShopItemId(itemId)) {
+    return 0;
+  }
+  if (itemId === 'huevo_suerte') {
+    let count = 0;
+    for (const mon of state.pokemon) {
+      if (
+        mon.location === 'training' &&
+        (mon.trainingMode ?? 'level') === 'level' &&
+        mon.equippedTrainingItemId === 'huevo_suerte'
+      ) {
+        count += 1;
+      }
+    }
+    return count;
+  }
   let count = 0;
   for (const hId of Object.keys(state.habitats) as HabitatId[]) {
     const habitat = state.habitats[hId];
     if (!habitat) continue;
     for (const zone of getHabitatBreedingZones(habitat)) {
-      if (getZoneEquippedEvolutionItemId(zone) === itemId) {
-        count += 1;
-      }
-      if (getZoneEquippedSpecialItemId(zone) === itemId) {
-        count += 1;
+      for (const equippedId of getZoneEquippedSpecialItemIds(zone)) {
+        if (equippedId === itemId) {
+          count += 1;
+        }
       }
     }
   }
@@ -98,13 +129,34 @@ export function getEquippedItemCount(state: SaveState, itemId: BreedingZoneItemI
 }
 
 /**
- * Devuelve las ubicaciones exactas (hábitat + Zona de Cría + slot) donde está equipado `itemId`,
- * siguiendo el orden de hábitats del jugador.
+ * Devuelve las ubicaciones exactas donde está equipado `itemId` (Zonas de Cría o Entrenamiento de Nivel).
  */
 export function getItemEquippedLocations(
   state: SaveState,
-  itemId: BreedingZoneItemId,
+  itemId: ShopItemId,
 ): EquippedItemLocation[] {
+  if (isConsumableShopItemId(itemId)) {
+    return [];
+  }
+  if (itemId === 'huevo_suerte') {
+    const locations: EquippedItemLocation[] = [];
+    for (const mon of state.pokemon) {
+      if (
+        mon.location === 'training' &&
+        (mon.trainingMode ?? 'level') === 'level' &&
+        mon.equippedTrainingItemId === 'huevo_suerte'
+      ) {
+        locations.push({
+          kind: 'training',
+          slot: 'special',
+          groupId: mon.speciesId,
+          pokemonUid: mon.uid,
+        });
+      }
+    }
+    return locations;
+  }
+
   const locations: EquippedItemLocation[] = [];
   for (const habitatId of getOrderedHabitatIds(state)) {
     const habitat = state.habitats[habitatId];
@@ -112,22 +164,27 @@ export function getItemEquippedLocations(
     const zones = getHabitatBreedingZones(habitat);
     for (let idx = 0; idx < zones.length; idx += 1) {
       const zone = zones[idx];
-      if (getZoneEquippedEvolutionItemId(zone) === itemId) {
+      const [s0, s1] = getZoneSlotSpecialItems(zone);
+      if (s0 === itemId) {
         locations.push({
-          habitatId,
-          zoneId: zone.id,
-          zoneIndex: idx + 1,
-          slot: 'evolution',
-          groupId: zone.groupId,
-        });
-      }
-      if (getZoneEquippedSpecialItemId(zone) === itemId) {
-        locations.push({
+          kind: 'breeding',
           habitatId,
           zoneId: zone.id,
           zoneIndex: idx + 1,
           slot: 'special',
           groupId: zone.groupId,
+          pokemonUid: 'slot-0',
+        });
+      }
+      if (s1 === itemId) {
+        locations.push({
+          kind: 'breeding',
+          habitatId,
+          zoneId: zone.id,
+          zoneIndex: idx + 1,
+          slot: 'special',
+          groupId: zone.groupId,
+          pokemonUid: 'slot-1',
         });
       }
     }
@@ -136,9 +193,9 @@ export function getItemEquippedLocations(
 }
 
 /**
- * Devuelve cuántas unidades de `itemId` están libres para equiparse en una Zona de Cría.
+ * Devuelve cuántas unidades de `itemId` están libres (sin equipar o disponibles en Mochila).
  */
-export function getAvailableItemCount(state: SaveState, itemId: BreedingZoneItemId): number {
+export function getAvailableItemCount(state: SaveState, itemId: ShopItemId): number {
   return Math.max(0, getOwnedItemCount(state, itemId) - getEquippedItemCount(state, itemId));
 }
 
@@ -231,8 +288,7 @@ export function isShopItemUnlockedByRegion(
  */
 export function getUnlockedEvolutionShopItems(state: SaveState): EvolutionShopItemId[] {
   const result: EvolutionShopItemId[] = [];
-  for (const item of BREEDING_SHOP_ITEMS) {
-    if (item.category !== 'evolution') continue;
+  for (const item of EVOLUTION_CONSUMABLE_ITEMS) {
     if (isShopItemUnlockedByRegion(state, item.id)) {
       result.push(item.id as EvolutionShopItemId);
     }
@@ -369,16 +425,16 @@ export function applyNatureMint(
 }
 
 /**
- * Equipa o desequipa (`null`) un objeto permanente en una Zona de Cría concreta.
- * Cada unidad comprada solo puede estar equipada en 1 Zona de Cría simultáneamente;
- * al retirarla o cambiar de objeto vuelve automáticamente al stock disponible.
+ * Equipa o desequipa (`null`) un objeto especial de cría en uno de los 2 slots fijos de progenitor
+ * (`slotIndex`: `0` = slot izquierdo ♂, `1` = slot derecho ♀) dentro de una Zona de Cría.
+ * El objeto permanece en el slot al cambiar o retirar un padre; solo vuelve a la Mochila si se vacía la Zona de Cría.
  */
-export function setBreedingZoneEquippedItem(
+export function setBreederSlotEquippedSpecialItem(
   state: SaveState,
   habitatId: HabitatId,
   zoneId: string,
-  itemId: BreedingZoneItemId | null,
-  slot?: BreedingZoneItemSlot,
+  slotIndex: 0 | 1,
+  itemId: ZoneBreedingSpecialItemId | null,
 ): ActionResult<SaveState> {
   const habitat = state.habitats[habitatId];
   const config = HABITAT_MAP[habitatId];
@@ -386,7 +442,10 @@ export function setBreedingZoneEquippedItem(
     return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
   }
   if (!habitat.unlocked) {
-    return { ok: false, error: `Desbloquea primero ${getHabitatDisplayName(habitatId, habitat.level)}.` };
+    return {
+      ok: false,
+      error: `Desbloquea primero ${getHabitatDisplayName(habitatId, habitat.level)}.`,
+    };
   }
 
   const zones = getHabitatBreedingZones(habitat);
@@ -395,21 +454,31 @@ export function setBreedingZoneEquippedItem(
     return { ok: false, error: `Zona de Cría no encontrada: ${zoneId}.` };
   }
 
-  const currentEvo = getZoneEquippedEvolutionItemId(targetZone);
-  const currentSpecial = getZoneEquippedSpecialItemId(targetZone);
+  const currentSlots = getZoneSlotSpecialItems(targetZone);
+  const currentInSlot = currentSlots[slotIndex];
+  const otherIndex: 0 | 1 = slotIndex === 0 ? 1 : 0;
 
   if (itemId === null) {
-    const nextEvo = slot === 'special' ? currentEvo : null;
-    const nextSpecial = slot === 'evolution' ? currentSpecial : null;
-    if (nextEvo === currentEvo && nextSpecial === currentSpecial && targetZone.equippedItemId == null) {
+    if (
+      currentInSlot === null &&
+      targetZone.equippedSpecialItemId == null &&
+      targetZone.equippedItemId == null
+    ) {
       return { ok: true, state };
     }
+    const nextSlots: [ZoneBreedingSpecialItemId | null, ZoneBreedingSpecialItemId | null] = [
+      currentSlots[0],
+      currentSlots[1],
+    ];
+    nextSlots[slotIndex] = null;
     const nextZones = zones.map((z) =>
       z.id === zoneId
         ? {
             ...z,
-            equippedEvolutionItemId: nextEvo,
-            equippedSpecialItemId: nextSpecial,
+            slotSpecialItems: nextSlots,
+            breederSpecialItems: {},
+            equippedEvolutionItemId: null,
+            equippedSpecialItemId: null,
             equippedItemId: null,
           }
         : z,
@@ -429,29 +498,33 @@ export function setBreedingZoneEquippedItem(
     };
   }
 
-  const item = getBreedingItemById(itemId);
-  if (!item) {
-    return { ok: false, error: `Objeto desconocido: ${itemId}.` };
-  }
-  const targetSlot: BreedingZoneItemSlot = slot ?? item.category;
-  if (targetSlot !== item.category) {
+  if (!isZoneBreedingSpecialItemId(itemId)) {
     return {
       ok: false,
-      error: `${item.name} no corresponde al slot ${targetSlot === 'evolution' ? 'Evolutivo' : 'Especial'}.`,
+      error: 'Este objeto no se puede equipar en un progenitor de Zona de Cría.',
     };
   }
 
-  const currentInSlot = targetSlot === 'evolution' ? currentEvo : currentSpecial;
   if (currentInSlot === itemId) {
     return { ok: true, state };
   }
 
-  const owned = getOwnedItemCount(state, itemId);
-  if (owned <= 0) {
+  const item = getBreedingItemById(itemId);
+  if (!item) {
+    return { ok: false, error: `Objeto desconocido: ${itemId}.` };
+  }
+
+  // Prohibimos duplicados en la misma zona salvo Piedra Eterna (que pasa a 50/50 entre ambos padres)
+  if (itemId !== 'piedra_eterna' && currentSlots[otherIndex] === itemId) {
     return {
       ok: false,
-      error: `Debes comprar primero ${item.name} en la Tienda.`,
+      error: `El otro progenitor ya lleva ${item.name} en esta Zona de Cría (no se acumula).`,
     };
+  }
+
+  const owned = getOwnedItemCount(state, itemId);
+  if (owned <= 0) {
+    return { ok: false, error: `Debes comprar primero ${item.name} en la Tienda.` };
   }
   const available = getAvailableItemCount(state, itemId);
   if (available <= 0) {
@@ -461,15 +534,20 @@ export function setBreedingZoneEquippedItem(
     };
   }
 
-  const nextEvo = targetSlot === 'evolution' ? (itemId as typeof currentEvo) : currentEvo;
-  const nextSpecial = targetSlot === 'special' ? (itemId as typeof currentSpecial) : currentSpecial;
+  const nextSlots: [ZoneBreedingSpecialItemId | null, ZoneBreedingSpecialItemId | null] = [
+    currentSlots[0],
+    currentSlots[1],
+  ];
+  nextSlots[slotIndex] = itemId;
 
   const nextZones = zones.map((z) =>
     z.id === zoneId
       ? {
           ...z,
-          equippedEvolutionItemId: nextEvo,
-          equippedSpecialItemId: nextSpecial,
+          slotSpecialItems: nextSlots,
+          breederSpecialItems: {},
+          equippedEvolutionItemId: null,
+          equippedSpecialItemId: null,
           equippedItemId: null,
         }
       : z,
@@ -487,5 +565,219 @@ export function setBreedingZoneEquippedItem(
         },
       },
     },
+  };
+}
+
+/**
+ * Equipa o desequipa (`null`) un objeto especial de cría en el slot ocupado por `breederUid`.
+ */
+export function setBreederEquippedSpecialItem(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  breederUid: string,
+  itemId: ZoneBreedingSpecialItemId | null,
+): ActionResult<SaveState> {
+  const habitat = state.habitats[habitatId];
+  if (!habitat) {
+    return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
+  }
+  const targetZone = getHabitatBreedingZones(habitat).find((z) => z.id === zoneId);
+  if (!targetZone) {
+    return { ok: false, error: `Zona de Cría no encontrada: ${zoneId}.` };
+  }
+  const slotIndex = getBreederSlotIndex(targetZone, state.pokemon, breederUid);
+  if (slotIndex === null) {
+    return {
+      ok: false,
+      error: 'Ese Pokémon no forma parte de la pareja actual de esta Zona de Cría.',
+    };
+  }
+  return setBreederSlotEquippedSpecialItem(state, habitatId, zoneId, slotIndex, itemId);
+}
+
+/**
+ * Wrapper retrocompatible para equipar/desequipar objetos especiales en el primer progenitor
+ * de una Zona de Cría. Las piedras evolutivas son consumibles y `huevo_suerte` va en Entrenamiento.
+ */
+export function setBreedingZoneEquippedItem(
+  state: SaveState,
+  habitatId: HabitatId,
+  zoneId: string,
+  itemId: BreedingZoneItemId | null,
+  slot?: BreedingZoneItemSlot,
+): ActionResult<SaveState> {
+  if (slot === 'evolution' || (itemId !== null && isEvolutionShopItemId(itemId))) {
+    return {
+      ok: false,
+      error: 'Las piedras evolutivas ahora son consumibles y se aplican desde la Mochila.',
+    };
+  }
+  if (itemId === 'huevo_suerte') {
+    return {
+      ok: false,
+      error: 'Huevo Suerte se equipa en la Zona de Entrenamiento (Nivel), no en Cría.',
+    };
+  }
+  const habitat = state.habitats[habitatId];
+  if (!habitat) {
+    return { ok: false, error: `Hábitat desconocido: ${habitatId}.` };
+  }
+  const zone = getHabitatBreedingZones(habitat).find((z) => z.id === zoneId);
+  if (!zone) {
+    return { ok: false, error: `Zona de Cría no encontrada: ${zoneId}.` };
+  }
+  const targetBreederUid = zone.breederUids[0];
+  if (!targetBreederUid) {
+    if (itemId === null) {
+      return { ok: true, state };
+    }
+    return {
+      ok: false,
+      error: 'Asigna al menos un progenitor en la Zona de Cría para equiparle un objeto.',
+    };
+  }
+  return setBreederEquippedSpecialItem(
+    state,
+    habitatId,
+    zoneId,
+    targetBreederUid,
+    itemId as ZoneBreedingSpecialItemId | null,
+  );
+}
+
+/**
+ * Equipa o desequipa `Huevo Suerte` (`×2 XP`) en un Pokémon situado en la Zona de Entrenamiento (Nivel).
+ */
+export function setTrainingLuckyEgg(
+  state: SaveState,
+  pokemonUid: string,
+  equip: boolean,
+): ActionResult<SaveState> {
+  const pokemon = state.pokemon.find((p) => p.uid === pokemonUid);
+  if (!pokemon) {
+    return { ok: false, error: `Pokémon no encontrado: ${pokemonUid}.` };
+  }
+  if (pokemon.location !== 'training' || (pokemon.trainingMode ?? 'level') !== 'level') {
+    return {
+      ok: false,
+      error: 'Huevo Suerte solo se puede equipar a un Pokémon en Entrenamiento de Nivel.',
+    };
+  }
+
+  const currentlyEquipped = pokemon.equippedTrainingItemId === 'huevo_suerte';
+  if (equip === currentlyEquipped) {
+    return { ok: true, state };
+  }
+
+  if (equip) {
+    const owned = getOwnedItemCount(state, 'huevo_suerte');
+    if (owned <= 0) {
+      return { ok: false, error: 'Debes comprar primero un Huevo Suerte en la Tienda.' };
+    }
+    const available = getAvailableItemCount(state, 'huevo_suerte');
+    if (available <= 0) {
+      return {
+        ok: false,
+        error: `Todos tus Huevo Suerte están en uso (${owned}/${owned}). Retira uno o compra otro en la Tienda.`,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      pokemon: state.pokemon.map((p) => {
+        if (p.uid !== pokemonUid) return p;
+        const copy = { ...p };
+        if (equip) {
+          copy.equippedTrainingItemId = 'huevo_suerte';
+        } else {
+          delete copy.equippedTrainingItemId;
+        }
+        return copy;
+      }),
+    },
+  };
+}
+
+/**
+ * Migración idempotente v0.97.0 (`breedingItemsV2Migrated`):
+ * 1. Convierte cada unidad permanente de objeto evolutivo poseída en `×3` unidades consumibles
+ *    en `ownedConsumableItems` y limpia las entradas legacy de `ownedZoneItems`/`unlockedItems`.
+ * 2. Retira `equippedEvolutionItemId` de todas las Zonas de Cría.
+ * 3. Traslada `equippedSpecialItemId` legacy de cada Zona de Cría al primer progenitor en
+ *    `breederSpecialItems` (o devuelve `huevo_suerte` / zonas vacías automáticamente a Mochila).
+ */
+export function migrateBreedingItemsV2(state: SaveState): SaveState {
+  if (state.breedingItemsV2Migrated) {
+    return state;
+  }
+
+  const nextOwnedZoneItems: Partial<Record<BreedingZoneItemId, number>> = {
+    ...(state.ownedZoneItems ?? {}),
+  };
+  const nextOwnedConsumables: Partial<Record<ConsumableShopItemId, number>> = {
+    ...(state.ownedConsumableItems ?? {}),
+  };
+  const legacyUnlocked = Array.isArray(state.unlockedItems) ? state.unlockedItems : [];
+
+  for (const evoId of EVOLUTION_SHOP_ITEM_IDS) {
+    const rawZoneCount = nextOwnedZoneItems[evoId];
+    const permanentCount =
+      typeof rawZoneCount === 'number' && Number.isFinite(rawZoneCount) && rawZoneCount > 0
+        ? Math.floor(rawZoneCount)
+        : legacyUnlocked.includes(evoId)
+          ? 1
+          : 0;
+
+    if (permanentCount > 0) {
+      const existingConsumable = getOwnedConsumableCount(state, evoId);
+      nextOwnedConsumables[evoId] =
+        existingConsumable + permanentCount * EVOLUTION_ITEM_MIGRATION_MULTIPLIER;
+    }
+    delete nextOwnedZoneItems[evoId];
+  }
+
+  const nextUnlocked = legacyUnlocked.filter((id) => isSpecialBreedingItemId(id));
+
+  const nextHabitats = { ...state.habitats };
+  for (const habitatId of Object.keys(state.habitats) as HabitatId[]) {
+    const hab = state.habitats[habitatId];
+    if (!hab?.breedingZones || hab.breedingZones.length === 0) continue;
+
+    const nextZones = hab.breedingZones.map((zone) => {
+      let nextSlots = getZoneSlotSpecialItems(zone);
+      if (nextSlots[0] === null && nextSlots[1] === null) {
+        const legacySpecial = getZoneEquippedSpecialItemId(zone);
+        if (isZoneBreedingSpecialItemId(legacySpecial) && zone.groupId !== null) {
+          nextSlots = [legacySpecial, null];
+        }
+      }
+
+      return {
+        ...zone,
+        slotSpecialItems: nextSlots,
+        breederSpecialItems: {},
+        equippedEvolutionItemId: null,
+        equippedSpecialItemId: null,
+        equippedItemId: null,
+      };
+    });
+
+    nextHabitats[habitatId] = {
+      ...hab,
+      breedingZones: nextZones,
+    };
+  }
+
+  return {
+    ...state,
+    habitats: nextHabitats,
+    ownedZoneItems: nextOwnedZoneItems,
+    ownedConsumableItems: nextOwnedConsumables,
+    unlockedItems: nextUnlocked,
+    breedingItemsV2Migrated: true,
   };
 }

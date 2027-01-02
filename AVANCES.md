@@ -2631,3 +2631,29 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - El Paso 96 queda cerrado y fusionado en `main` en `v0.96.0` (`eslint` 0/0, `vitest` 36 suites / 244 tests, `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 97.0** (`pasos/paso_97.md` — *Cría 2.0: Zonas de Cría sin Tipo, XP `0×`, Piedras Consumibles y 2 Objetos Especiales*).
+
+
+
+---
+
+## [v0.97.0] - Paso 97.0: Cría 2.0 (XP `0×`, Piedras Consumibles, Objetos por Progenitor y `Huevo Suerte` en Entrenamiento)
+* **Fecha:** 2027-01-02
+* **Estado en el Plan:** Implementado *(Criadero unificado sin tipo diferido al Paso 102.0)*
+
+### 1. Qué se ha hecho
+- **Congelación de XP (`0×`) en Cría y Rancho (`src/engine/constants.ts`, `src/engine/evolutionEngine.ts`):**
+  - Fijado `BREEDING_XP_RATE_FACTOR = 0` para que ni los padres ni el Rancho ganen XP ni disparen evoluciones por nivel automáticamente, conservando intacto el crecimiento por tiempo (`BABY_GROWTH_SECONDS`, acelerable `×1,5` con `Campana Alivio`) de los `19` Pokémon bebé.
+- **Piedras y Objetos Evolutivos Consumibles + Retirada del Slot Evolutivo (`src/data/items.ts`, `src/engine/shopEngine.ts`, `src/engine/evolutionEngine.ts`, `src/engine/dailyChallengeEngine.ts`, `src/views/BagView.tsx`):**
+  - Retirado el Slot Evolutivo de todas las Zonas de Cría (`BreedingZoneDetail`, `BreedingZoneCard`, `evolutionEngine`).
+  - Convertidos los `19` objetos evolutivos a consumibles (`EVOLUTION_CONSUMABLE_ITEMS`) con precios rebalanceados (`1.000 ₽` piedras clásicas, `1.200 ₽` Solar/Día/Noche/Hielo, `1.500 ₽` Cordón Unión/Roca del Rey, `2.000 ₽` Piedra Alba/Revest./Mineral, `2.500 ₽` Manzanas/Armaduras), descontando `1` unidad al aplicarlos desde Mochila (con selección directa de forma estándar vs. regional en `Pikachu`, `Exeggcute` y `Petilil`).
+  - Añadida migración idempotente `migrateBreedingItemsV2()` (`breedingItemsV2Migrated` en `SaveState`, `saveVersion: 2`) integrada en arranque, importación y sincronización cloud (`gameStore.ts`), convirtiendo cada unidad permanente poseída en **`×3` unidades consumibles**.
+- **2 Slots Fijos de Objetos Especiales por Progenitor (`src/types/index.ts`, `src/engine/breedingZoneEngine.ts`, `src/engine/breedingEngine.ts`, `src/engine/shopEngine.ts`, `src/components/BreedingZoneDetail.tsx`):**
+  - Cada Zona de Cría dispone de `slotSpecialItems: [slot ♂, slot ♀]` con desplegable visible en cada tarjeta de progenitor (incluso en slots vacíos).
+  - **`Piedra Eterna`** hereda al **100 % la naturaleza del progenitor que ocupa ese slot** (y `50 % / 50 %` si ambos la llevan); `Lazo Destino`, `Campana Alivio` y `Amuleto Oval` bloquean duplicados en la misma zona.
+  - Los objetos equipados **permanecen en su slot** al sustituir o retirar un progenitor y solo regresan automáticamente a la Mochila al desequiparlos o al vaciar completamente la Zona de Cría.
+- **Reubicación de `Huevo Suerte` a Entrenamiento de Nivel (`src/components/TrainingSection.tsx`, `src/views/BagView.tsx`, `src/engine/trainingEngine.ts`, `src/engine/teamEngine.ts`, `src/data/helpGuide.ts`, `src/components/TutorialRewardModals.tsx`):**
+  - `Huevo Suerte` (`×2 XP`) pasa a equiparse/desequiparse en 1 clic sobre cualquier Pokémon en **Equipo → Entrenamiento de Nivel** (`equippedTrainingItemId: 'huevo_suerte'`), devolviéndose automáticamente a la Mochila al retirarlo de entrenamiento o pasarlo a EVs/Equipo/Cría.
+- **Tests (`tests/engine/paso97BreedingItemsV2.test.ts` y suites actualizadas):** 5 nuevos tests de regresión + actualización de suites heredadas (**37 suites / 249 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 97 queda cerrado y fusionado en `main` en `v0.97.0` (`eslint` 0/0, `vitest` 37 suites / 249 tests, `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 98.0** (`pasos/paso_98.md` — *MTs Reutilizables (Tienda + Medallas Retroactivas) y Entrenamiento Activo por Oleadas desde el Equipo*).

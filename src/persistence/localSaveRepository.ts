@@ -70,6 +70,7 @@ export function createInitialSaveState(starterHabitatId?: HabitatId | null): Sav
     appVersion: APP_VERSION,
     updatedAt: new Date().toISOString(),
     economyScale: ECONOMY_SCALE,
+    breedingItemsV2Migrated: true,
     money: INITIAL_MONEY,
     specialPoints: 0,
     satisfaction: 50,
