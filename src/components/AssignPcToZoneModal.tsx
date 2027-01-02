@@ -72,7 +72,15 @@ export function AssignPcToZoneModal({
       if (mon.location !== 'pc' && mon.location !== 'training') continue;
       const sp = getSpeciesById(mon.speciesId);
       if (!sp || sp.isDitto) continue;
-      if (!isSpeciesCompatibleWithHabitatBreeding(mon.speciesId, habitatId)) continue;
+      if (
+        !isSpeciesCompatibleWithHabitatBreeding(
+          mon.speciesId,
+          habitatId,
+          state.discoveredSpeciesIds,
+          state.leagueProgress,
+        )
+      )
+        continue;
       const groupId = getPokemonGroupId(mon);
       const list = byGroup.get(groupId);
       if (list) list.push(mon);
@@ -195,9 +203,37 @@ export function AssignPcToZoneModal({
       .map((m) => m.uid);
     const chosenConfirmUids = [...chosenTeamUids, ...chosenTrainingUids];
     const remaining = selectedEntry.members.filter(
-      (m) => !chosenUids.has(m.uid) && !isPokemonInBattleTeam(state, m.uid) && m.location !== 'training',
+      (m) =>
+        !chosenUids.has(m.uid) &&
+        !m.isFavorite &&
+        !isPokemonInBattleTeam(state, m.uid) &&
+        m.location !== 'training',
     );
     const specialRemaining = remaining.filter((m) => m.isShiny || isPerfectPokemon(m));
+    const quickPairHabitatMode: AssignFamilyPairMode | null = canPair
+      ? 'best_pair'
+      : canPairWithDitto
+        ? 'pair_with_ditto'
+        : null;
+    const quickChosen = new Set<string>();
+    if (quickPairHabitatMode === 'best_pair') {
+      if (bestM) quickChosen.add(bestM.uid);
+      if (bestF) quickChosen.add(bestF.uid);
+    } else if (quickPairHabitatMode === 'pair_with_ditto') {
+      quickChosen.add(selectedEntry.members[0].uid);
+    }
+    const quickOverflowMons = quickPairHabitatMode
+      ? selectedEntry.members.filter(
+          (m) =>
+            !quickChosen.has(m.uid) &&
+            !m.isFavorite &&
+            !isPokemonInBattleTeam(state, m.uid) &&
+            m.location !== 'training',
+        )
+      : [];
+    const quickHasSpecialOverflow = quickOverflowMons.some(
+      (m) => m.isShiny || isPerfectPokemon(m),
+    );
     return {
       canPair,
       canPairWithDitto,
@@ -208,6 +244,9 @@ export function AssignPcToZoneModal({
       chosenConfirmUids,
       remaining,
       specialRemaining,
+      quickPairHabitatMode,
+      quickOverflowCount: quickOverflowMons.length,
+      quickHasSpecialOverflow,
     };
   }, [selectedEntry, pairMode, hasFreeDittoInPc, state]);
 
@@ -313,6 +352,55 @@ export function AssignPcToZoneModal({
               );
             })()}
 
+            {selectedConfigPlan.quickPairHabitatMode &&
+              selectedConfigPlan.quickOverflowCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const quickMode = selectedConfigPlan.quickPairHabitatMode!;
+                    if (
+                      selectedConfigPlan.quickHasSpecialOverflow ||
+                      selectedConfigPlan.chosenConfirmUids.length > 0
+                    ) {
+                      setPairMode(quickMode);
+                      setOverflowAction('to_habitat');
+                      return;
+                    }
+                    const ok = store.assignFamilyToBreedingZone(
+                      habitatId,
+                      zoneId,
+                      selectedEntry.groupId,
+                      {
+                        mode: quickMode,
+                        overflowAction: 'to_habitat',
+                        habitatOverflowAllowSpecialUids: [],
+                        detachFromBattleTeam: false,
+                        detachFromTraining: false,
+                      },
+                    );
+                    if (ok) {
+                      onAssigned(habitatId, zoneId);
+                      onClose();
+                    }
+                  }}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-sky-400/60 bg-sky-500/15 px-3 py-2 text-left transition hover:bg-sky-500/25"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold text-sky-100">
+                      ⚡ Rápido: 2 mejores a Cría + {selectedConfigPlan.quickOverflowCount} al Hábitat
+                    </div>
+                    <div className="text-[10px] text-sky-200/80">
+                      {selectedConfigPlan.quickHasSpecialOverflow
+                        ? 'Preselecciona el reparto para que revises Shinies/Perfectos'
+                        : selectedConfigPlan.chosenConfirmUids.length > 0
+                          ? 'Preselecciona el reparto antes de confirmar salida de Equipo/Entrenamiento'
+                          : 'En 1 toque (protege Favoritos, Equipo y Entrenamiento)'}
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-xs font-extrabold text-sky-200">→</span>
+                </button>
+              )}
+
             {/* 1. Modo de pareja */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold text-slate-300">
@@ -406,7 +494,7 @@ export function AssignPcToZoneModal({
                         Traer a la cola de Zona de Cría (hasta {Math.min(MAX_BACKLOG_PER_GROUP, selectedConfigPlan.remaining.length)})
                       </div>
                       <div className="text-[10px] opacity-80">
-                        Ideal si hay pre-evoluciones mejores para subir de nivel (1× XP)
+                        Ideal si hay pre-evoluciones mejores para subir de nivel (0,1× XP)
                       </div>
                     </div>
                   </button>

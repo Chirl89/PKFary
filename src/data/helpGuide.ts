@@ -278,11 +278,11 @@ export const HELP_GUIDE_SECTIONS: readonly HelpGuideSection[] = [
       },
       {
         label: 'Evolución por entorno (Hábitat)',
-        text: 'Especies como Eevee, Wurmple, Nincada y varias formas regionales evolucionan en una rama distinta según el hábitat en el que estén. Consulta su ficha en SafariDex para ver pistas sin spoilers.',
+        text: 'Especies como Wurmple, Nincada y varias formas regionales evolucionan en una rama distinta según el hábitat en el que estén. Consulta su ficha en SafariDex para ver pistas sin spoilers.',
       },
       {
         label: 'Evolución por objeto permanente',
-        text: 'Equipa una piedra u objeto evolutivo en el Slot Evolutivo de una Zona de Cría para evolucionar automáticamente al cumplir el nivel, o aplícalo al instante desde la Mochila si tienes una unidad libre. Algunas formas regionales combinan Objeto + Hábitat.',
+        text: 'Equipa una piedra u objeto evolutivo en el Slot Evolutivo de una Zona de Cría (como las 8 piedras de Eevee) para evolucionar automáticamente al cumplir el nivel, o aplícalo al instante desde la Mochila si tienes una unidad libre. Algunas formas regionales combinan Objeto + Hábitat.',
       },
       {
         label: 'Bloqueo regional',

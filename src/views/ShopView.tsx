@@ -8,6 +8,7 @@ import {
   getEquippedItemCount,
   getOwnedItemCount,
   getTotalOwnedZoneItemsCount,
+  isShopItemUnlockedByRegion,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
 import type { SaveState } from '../types';
@@ -28,8 +29,11 @@ export function ShopView({ state, store }: ShopViewProps) {
   const totalOwnedUnits = useMemo(() => getTotalOwnedZoneItemsCount(state), [state]);
 
   const evolutionItems = useMemo(
-    () => ALL_SHOP_ITEMS.filter((item) => item.category === 'evolution'),
-    [],
+    () =>
+      ALL_SHOP_ITEMS.filter(
+        (item) => item.category === 'evolution' && isShopItemUnlockedByRegion(state, item.id),
+      ),
+    [state],
   );
 
   const specialItems = useMemo(

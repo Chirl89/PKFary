@@ -63,6 +63,7 @@ import {
   skipTutorial,
   startDailyChallengeBattle,
   startLeagueBattle,
+  sendFamilyPcToHabitats,
   type AssignFamilyToZoneOptions,
   type BattleOutcome,
   type BreedingZoneItemSlot,
@@ -93,6 +94,7 @@ import {
   type PokeballId,
   type Rng,
   type SafariAction,
+  type SendFamilyToHabitatsOptions,
   type StartExpeditionOptions,
   type TickResult,
   type VisitorVisitReport,
@@ -1066,6 +1068,21 @@ export class GameStore {
     return this.applyEngineResult(
       { ok: true, state: res.state.state },
       `${sp?.name ?? 'Familia'} asignada a Zona de Cría (${parts.join(' · ')}).`,
+    );
+  };
+
+  sendFamilyPcToHabitats = (
+    groupId: number,
+    options?: SendFamilyToHabitatsOptions,
+  ): boolean => {
+    const res = sendFamilyPcToHabitats(this.snapshot.state, groupId, options);
+    if (!res.ok) {
+      return this.applyEngineResult(res);
+    }
+    const sp = getSpeciesById(groupId);
+    return this.applyEngineResult(
+      { ok: true, state: res.state.state },
+      `${res.state.sentCount} ${sp?.name ?? 'Pokémon'} enviados al hábitat.`,
     );
   };
 

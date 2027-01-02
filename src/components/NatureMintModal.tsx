@@ -7,8 +7,9 @@ import {
   getOwnedConsumableCount,
 } from '../engine';
 import type { GameStore } from '../store/gameStore';
-import { NATURES, type NatureId, type SaveState } from '../types';
+import type { NatureId, SaveState } from '../types';
 import { ItemIcon } from './ItemIcon';
+import { NatureTwoStepSelector } from './NatureTwoStepSelector';
 import { PokemonSprite } from './PokemonSprite';
 
 interface NatureMintModalProps {
@@ -19,10 +20,6 @@ interface NatureMintModalProps {
   preselectedPokemonUid?: string | null;
   onClose: () => void;
 }
-
-const SORTED_NATURES: readonly NatureId[] = [...NATURES].sort((a, b) =>
-  a.localeCompare(b, 'es'),
-);
 
 export function NatureMintModal({
   open,
@@ -249,34 +246,24 @@ export function NatureMintModal({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
-              <div className="mb-1.5 text-[11px] font-bold text-slate-300">
-                Elige la nueva naturaleza de combate:
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {SORTED_NATURES.map((nat) => {
-                  const isCurrent = nat === currentEffectiveNature;
-                  const isSelected = nat === selectedNature;
-                  const short = getNatureShortLabel(nat);
-                  return (
-                    <button
-                      key={nat}
-                      type="button"
-                      disabled={isCurrent}
-                      onClick={() => setSelectedNature(nat)}
-                      className={`rounded-xl border px-2.5 py-2 text-left transition ${
-                        isCurrent
-                          ? 'cursor-not-allowed border-slate-800 bg-slate-950/40 opacity-45'
-                          : isSelected
-                            ? 'border-emerald-400 bg-emerald-500/20 text-white'
-                            : 'border-slate-800 bg-slate-950/80 text-slate-200 hover:border-slate-600'
-                      }`}
-                    >
-                      <div className="text-xs font-bold">{nat}</div>
-                      <div className="text-[10px] text-slate-400">{short}</div>
-                    </button>
-                  );
-                })}
-              </div>
+              <NatureTwoStepSelector
+                key={selectedPokemon.uid}
+                value={selectedNature || null}
+                disabledNature={currentEffectiveNature}
+                showNoneOption={false}
+                neutralDirectMode
+                onSelect={(nat) => {
+                  if (nat) setSelectedNature(nat);
+                }}
+              />
+              {selectedNature && (
+                <div className="mt-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200">
+                  Seleccionada:{' '}
+                  <strong className="text-white">
+                    {formatNatureWithEffect(selectedNature)}
+                  </strong>
+                </div>
+              )}
             </div>
 
             <button

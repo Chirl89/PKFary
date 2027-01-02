@@ -78,7 +78,12 @@ export function SendFamilyToBreedingModal({
 
     for (const habitatId of orderedHabitats) {
       const hasCompatibleMember = pcMembers.some((m) =>
-        isSpeciesCompatibleWithHabitatBreeding(m.speciesId, habitatId),
+        isSpeciesCompatibleWithHabitatBreeding(
+          m.speciesId,
+          habitatId,
+          state.discoveredSpeciesIds,
+          state.leagueProgress,
+        ),
       );
       if (!hasCompatibleMember) continue;
 
@@ -110,9 +115,14 @@ export function SendFamilyToBreedingModal({
   const targetMembers = useMemo(() => {
     if (!selectedTarget) return [];
     return pcMembers.filter((m) =>
-      isSpeciesCompatibleWithHabitatBreeding(m.speciesId, selectedTarget.habitatId),
+      isSpeciesCompatibleWithHabitatBreeding(
+        m.speciesId,
+        selectedTarget.habitatId,
+        state.discoveredSpeciesIds,
+        state.leagueProgress,
+      ),
     );
-  }, [pcMembers, selectedTarget]);
+  }, [pcMembers, selectedTarget, state.discoveredSpeciesIds, state.leagueProgress]);
 
   const hasFreeDittoInPc = useMemo(
     () =>
@@ -164,8 +174,28 @@ export function SendFamilyToBreedingModal({
       if (bestM) chosen.add(bestM.uid);
       if (bestF) chosen.add(bestF.uid);
     }
-    const remaining = targetMembers.filter((m) => !chosen.has(m.uid));
+    const remaining = targetMembers.filter((m) => !chosen.has(m.uid) && !m.isFavorite);
     const specialRemaining = remaining.filter((m) => m.isShiny || isPerfectPokemon(m));
+    const quickPairHabitatMode: AssignFamilyPairMode | null = canPair
+      ? 'best_pair'
+      : canPairWithDitto
+        ? 'pair_with_ditto'
+        : null;
+    const quickChosen = new Set<string>();
+    if (quickPairHabitatMode === 'best_pair') {
+      if (bestM) quickChosen.add(bestM.uid);
+      if (bestF) quickChosen.add(bestF.uid);
+    } else if (quickPairHabitatMode === 'pair_with_ditto') {
+      quickChosen.add(targetMembers[0].uid);
+    }
+    const quickOverflowCount = quickPairHabitatMode
+      ? targetMembers.filter((m) => !quickChosen.has(m.uid) && !m.isFavorite).length
+      : 0;
+    const quickHasSpecialOverflow = quickPairHabitatMode
+      ? targetMembers.some(
+          (m) => !quickChosen.has(m.uid) && !m.isFavorite && (m.isShiny || isPerfectPokemon(m)),
+        )
+      : false;
     const vacateSummary = selectedTarget.isOccupied
       ? getZoneVacateSummary(state, selectedTarget.habitatId, selectedTarget.zoneId)
       : null;
@@ -176,6 +206,9 @@ export function SendFamilyToBreedingModal({
       effectiveMode,
       remaining,
       specialRemaining,
+      quickPairHabitatMode,
+      quickOverflowCount,
+      quickHasSpecialOverflow,
       vacateSummary,
     };
   }, [selectedTarget, targetMembers, pairMode, state, hasFreeDittoInPc, groupId]);
@@ -256,6 +289,50 @@ export function SendFamilyToBreedingModal({
                     : ''}
                 </p>
               </div>
+            )}
+
+            {configPlan.quickPairHabitatMode && configPlan.quickOverflowCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const quickMode = configPlan.quickPairHabitatMode!;
+                  if (configPlan.quickHasSpecialOverflow || selectedTarget.isOccupied) {
+                    setPairMode(quickMode);
+                    setOverflowAction('to_habitat');
+                    return;
+                  }
+                  const ok = store.assignFamilyToBreedingZone(
+                    selectedTarget.habitatId,
+                    selectedTarget.zoneId,
+                    groupId,
+                    {
+                      mode: quickMode,
+                      overflowAction: 'to_habitat',
+                      allowVacateOccupied: false,
+                      habitatOverflowAllowSpecialUids: [],
+                    },
+                  );
+                  if (ok) {
+                    onSuccess(selectedTarget.habitatId, selectedTarget.zoneId);
+                    onClose();
+                  }
+                }}
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-sky-400/60 bg-sky-500/15 px-3 py-2 text-left transition hover:bg-sky-500/25"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-sky-100">
+                    ⚡ Rápido: 2 mejores a Cría + {configPlan.quickOverflowCount} al Hábitat
+                  </div>
+                  <div className="text-[10px] text-sky-200/80">
+                    {configPlan.quickHasSpecialOverflow
+                      ? 'Preselecciona el reparto para que revises Shinies/Perfectos'
+                      : selectedTarget.isOccupied
+                        ? 'Preselecciona el reparto antes de confirmar desalojo'
+                        : 'En 1 toque (protege Favoritos, Equipo y Entrenamiento)'}
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs font-extrabold text-sky-200">→</span>
+              </button>
             )}
 
             <div className="space-y-1.5">
@@ -348,7 +425,7 @@ export function SendFamilyToBreedingModal({
                         Traer a la cola de Zona de Cría (máx. {Math.min(MAX_BACKLOG_PER_GROUP, configPlan.remaining.length)})
                       </div>
                       <div className="text-[10px] opacity-80">
-                        Suben nivel en la cola (1× XP) para relevar a la pareja
+                        Suben nivel en el Rancho (0,1× XP) para relevar a la pareja
                       </div>
                     </div>
                   </button>

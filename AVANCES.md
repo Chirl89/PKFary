@@ -2603,3 +2603,31 @@ Documento vivo de seguimiento paso a paso del proyecto. Se actualiza **exclusiva
 
 ### 2. Resultado Operativo
 - Fix `v0.95.1` cerrado en `main` (`eslint` 0/0, `vitest` 35 suites / 239 tests, `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado continúa siendo el **Paso 96.0** (`pasos/paso_96.md` — *Audio y Música Retro HGSS (Web Audio)*).
+
+
+
+---
+
+## [v0.96.0] - Paso 96.0: Fixes de Combate, Selector de Naturalezas 2-Pasos, Eevee por Piedras, Tienda Regional y Reparto de Familia
+* **Fecha:** 2027-01-02
+* **Estado en el Plan:** Implementado
+
+### 1. Qué se ha hecho
+- **Combate 2D — Autodestrucción y doble KO (`src/engine/battleEngine.ts`):**
+  - Definido el conjunto `SELF_SACRIFICE_MOVE_SLUGS` (`explosion`, `self-destruct`, `misty-explosion`, `memento`, `healing-wish`, `lunar-dance`, `final-gambit`) y `isSelfSacrificeMove()`.
+  - Al detonar el movimiento en `aoe_pulse`, el usuario cae inmediatamente a `0 PS` (`fainted: true`) incluso si el rival esquiva o es inmune (p. ej. tipo Fantasma); mediante `deferDefenderKo` en `applyDamageHit()`, un doble KO de último vs. último se resuelve atómicamente a favor del rival (regla oficial Pokémon), mientras que si el atacante conserva reservas y el rival no, gana el atacante.
+  - Penalización táctica de IA (`getSelfSacrificeAiScoreFactor`) integrada en `scoreCandidateMove()` para impedir que la IA se suicide con PS altos o siendo su último Pokémon.
+- **Selector de Naturalezas en 2 pasos (`src/data/natures.ts`, `src/components/NatureTwoStepSelector.tsx`, `src/components/NaturePickerModal.tsx`, `src/components/NatureMintModal.tsx`):**
+  - Creado el componente reutilizable `NatureTwoStepSelector` en 2 pantallas (`+10 % Stat / Neutra` → `-10 % Stat` con el nombre exacto de la naturaleza resultante), compartido por Zonas de Cría (con las 5 naturalezas neutras y opción `Ninguna`) y Mentas de Naturaleza (con selección directa de `Neutra` y bloqueo de la naturaleza efectiva actual).
+- **Objetos Evolutivos filtrados por región (`src/engine/shopEngine.ts`, `src/views/ShopView.tsx`, `src/engine/dailyChallengeEngine.ts`):**
+  - Derivación *data-driven* de `getEvolutionItemMinRegionOrder()` desde `ITEM_EVOLUTION_RULES` (`min` entre reglas de `max(region(preEvo), region(target))`), bloqueando en Tienda (`buyShopItem`, `ShopView`) y Retadores Diarios (`dailyChallengeEngine.ts`) cualquier objeto evolutivo de regiones no desbloqueadas y preservando intactos los ya poseídos en Mochila.
+- **Eevee por Piedras + Fix Hábitat Hada (`src/engine/constants.ts`, `src/engine/breedingZoneEngine.ts`, `src/engine/evolutionEngine.ts`, `src/views/SafariDexView.tsx`, `src/data/helpGuide.ts`):**
+  - Migradas las 8 evoluciones de Eevee (`#133`) de `HABITAT_EVOLUTION_RULES` a `ITEM_EVOLUTION_RULES` (`piedra_agua → 134`, `piedra_trueno → 135`, `piedra_fuego → 136`, `piedra_solar → 196`, `piedra_noche → 197`, `piedra_hoja → 470`, `piedra_hielo → 471`, `piedra_dia → 750` Sylveon).
+  - Propagado `leagueProgress` en `isSpeciesCompatibleWithHabitatBreeding()`, `getHabitatEvolutionTarget()`, `getItemEvolutionTarget()` y `getSpeciesEvolutionGuide()`, cerrando el bug donde Eevee aparecía como compatible con Hábitat Hada en Kanto.
+- **Reparto rápido de familia Cría + Hábitat (`src/engine/breedingZoneEngine.ts`, `src/store/gameStore.ts`, `src/components/SendFamilyToBreedingModal.tsx`, `src/components/AssignPcToZoneModal.tsx`, `src/components/SpeciesDetailSheet.tsx`):**
+  - Añadido el atajo 1-clic **`⚡ Rápido: 2 mejores a Cría + N al Hábitat`** en ambos modales de envío de familia (protegiendo favoritos, equipo y entrenamiento, y corrigiendo el texto obsoleto `(1× XP)` a `(0,1× XP)`).
+  - Añadida `sendFamilyPcToHabitats()` y el botón **`🌿 Todos al Hábitat`** con modal de confirmación (aviso de exposición a visitantes y toggles de Shiny/Perfectos) en `SpeciesDetailSheet.tsx`.
+- **Tests (`tests/engine/paso96FixesAndEevee.test.ts` y suites actualizadas):** 5 nuevos tests de regresión + actualización de suites existentes (**36 suites / 244 tests en verde**).
+
+### 2. Resultado Operativo
+- El Paso 96 queda cerrado y fusionado en `main` en `v0.96.0` (`eslint` 0/0, `vitest` 36 suites / 244 tests, `tsc -b && vite build` PWA 78 entradas en verde, `saveVersion: 2` intacto). El siguiente hito planificado es el **Paso 97.0** (`pasos/paso_97.md` — *Cría 2.0: Zonas de Cría sin Tipo, XP `0×`, Piedras Consumibles y 2 Objetos Especiales*).

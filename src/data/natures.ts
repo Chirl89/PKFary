@@ -53,3 +53,42 @@ export function getNatureShortLabel(nature: NatureId): string {
 export function formatNatureWithEffect(nature: NatureId): string {
   return `${nature} (${getNatureShortLabel(nature)})`;
 }
+
+export const NATURE_STAT_OPTIONS: ReadonlyArray<{
+  code: NatureStatCode;
+  label: string;
+}> = [
+  { code: 'Atq', label: 'Ataque' },
+  { code: 'Def', label: 'Defensa' },
+  { code: 'AtE', label: 'At. Esp.' },
+  { code: 'DfE', label: 'Def. Esp.' },
+  { code: 'Vel', label: 'Velocidad' },
+] as const;
+
+export const NEUTRAL_NATURES: readonly NatureId[] = [
+  'Fuerte',
+  'Dócil',
+  'Seria',
+  'Tímida',
+  'Rara',
+] as const;
+
+export function isNeutralNature(nature: NatureId): boolean {
+  const mod = NATURE_MODIFIERS[nature];
+  return Boolean(mod && mod.up === null && mod.down === null);
+}
+
+export function findNatureByModifiers(
+  up: NatureStatCode,
+  down: NatureStatCode,
+): NatureId | null {
+  if (up === down) return null;
+  for (const [nature, mod] of Object.entries(NATURE_MODIFIERS) as Array<
+    [NatureId, NatureModifierInfo]
+  >) {
+    if (mod.up === up && mod.down === down) {
+      return nature;
+    }
+  }
+  return null;
+}

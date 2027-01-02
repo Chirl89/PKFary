@@ -42,7 +42,11 @@ import {
 } from './leagueEngine';
 import { createPokemonInstance, rollReasonableStarterIvs } from './pokemonFactory';
 import { createSeededRng, defaultRng, pickRandom, type Rng } from './rng';
-import { getOwnedConsumableCount, getOwnedItemCount } from './shopEngine';
+import {
+  getOwnedConsumableCount,
+  getOwnedItemCount,
+  getUnlockedEvolutionShopItems,
+} from './shopEngine';
 import { getBattleTeamPokemon } from './teamEngine';
 import { getActiveTutorialStep } from './tutorialEngine';
 
@@ -339,14 +343,18 @@ export function getEligibleMissingGenderSpeciesForDailyReward(
 }
 
 function getEligibleEvolutionItemsForDailyReward(state: SaveState): EvolutionShopItemId[] {
-  const unowned = EVOLUTION_SHOP_ITEM_IDS.filter((id) => getOwnedItemCount(state, id) === 0);
-  return unowned.length > 0 ? unowned : [...EVOLUTION_SHOP_ITEM_IDS];
+  const unlockedEvoItems = getUnlockedEvolutionShopItems(state);
+  const pool = unlockedEvoItems.length > 0 ? unlockedEvoItems : [...EVOLUTION_SHOP_ITEM_IDS];
+  const unowned = pool.filter((id) => getOwnedItemCount(state, id) === 0);
+  return unowned.length > 0 ? unowned : pool;
 }
 
 function buildPotentialRewardHint(state: SaveState, tier: DailyChallengeTier): string {
   const hasNewLine = getEligibleNewLineSpeciesForDailyReward(state).length > 0;
   const hasMissingGender = getEligibleMissingGenderSpeciesForDailyReward(state).length > 0;
-  const hasUnownedEvo = EVOLUTION_SHOP_ITEM_IDS.some((id) => getOwnedItemCount(state, id) === 0);
+  const hasUnownedEvo = getUnlockedEvolutionShopItems(state).some(
+    (id) => getOwnedItemCount(state, id) === 0,
+  );
 
   const parts: string[] = [];
   if (hasNewLine || hasMissingGender) {

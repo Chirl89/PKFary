@@ -86,6 +86,10 @@ export function SpeciesDetailSheet({
     role: 'breeder' | 'queue';
     destinationLabel: string;
   } | null>(null);
+  const [showSendAllHabitatModal, setShowSendAllHabitatModal] = useState(false);
+  const [approvedAllHabitatSpecials, setApprovedAllHabitatSpecials] = useState<
+    Record<string, boolean>
+  >({});
 
   const showHabitatMembers = familyId !== null && expandedHabitatsFamilyId === familyId;
   const matePeBoostEnabled = familyId !== null && mateBoostFamilyId === familyId;
@@ -142,6 +146,29 @@ export function SpeciesDetailSheet({
     () => (familyId !== null ? findMateSearchInfoForGroup(state, familyId) : null),
     [state, familyId],
   );
+
+  const familyHabitatSendInfo = useMemo(() => {
+    const eligible: PokemonInstance[] = [];
+    for (const mon of pcMembers) {
+      if (mon.isFavorite || mon.pendingEvolution) continue;
+      if (isPokemonInBattleTeam(state, mon.uid)) continue;
+      const sp = getSpeciesById(mon.speciesId);
+      if (!sp || sp.isDitto || sp.isLegendary) continue;
+      const compatHabs = getCompatibleHabitatIds(sp);
+      const hasOpenHab = compatHabs.some((hId) => {
+        const hab = state.habitats[hId];
+        if (!hab?.unlocked) return false;
+        const occ = state.pokemon.filter(
+          (p) => p.location === 'habitat' && p.habitatId === hId,
+        ).length;
+        return occ < hab.capacity;
+      });
+      if (hasOpenHab) eligible.push(mon);
+    }
+    const specialCandidates = eligible.filter((m) => m.isShiny || isPerfectPokemon(m));
+    const normalCandidates = eligible.filter((m) => !m.isShiny && !isPerfectPokemon(m));
+    return { eligible, normalCandidates, specialCandidates };
+  }, [pcMembers, state]);
 
   if (familyId === null || !groupSpecies) {
     return null;
@@ -580,9 +607,23 @@ export function SpeciesDetailSheet({
 
           {/* Listado principal: ejemplares en PC */}
           <div className="space-y-1.5">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">
-              En PC ({pcMembers.length})
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                En PC ({pcMembers.length})
+              </h3>
+              {familyHabitatSendInfo.eligible.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setApprovedAllHabitatSpecials({});
+                    setShowSendAllHabitatModal(true);
+                  }}
+                  className="min-h-8 rounded-lg border border-sky-400/50 bg-sky-500/15 px-2.5 text-[11px] font-bold text-sky-200 transition hover:bg-sky-500/25"
+                >
+                  🌿 Todos al Hábitat ({familyHabitatSendInfo.eligible.length})
+                </button>
+              )}
+            </div>
 
             {pcMembers.length === 0 ? (
               <p className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-400">
@@ -1073,6 +1114,152 @@ export function SpeciesDetailSheet({
           </div>
         );
       })()}
+      {showSendAllHabitatModal && (() => {
+        const selectedSpecialUids = Object.entries(approvedAllHabitatSpecials)
+          .filter(([, ok]) => ok)
+          .map(([uid]) => uid);
+        const toSendSet = new Set([
+          ...familyHabitatSendInfo.normalCandidates.map((m) => m.uid),
+          ...selectedSpecialUids,
+        ]);
+        const remainingProtected = [
+          ...breedingZoneMembers,
+          ...pcMembers.filter((m) => !toSendSet.has(m.uid)),
+        ];
+        const leavesNoProtected = remainingProtected.length === 0;
+        const hadMale = [...breedingZoneMembers, ...pcMembers].some((m) => m.gender === 'M');
+        const hadFemale = [...breedingZoneMembers, ...pcMembers].some((m) => m.gender === 'F');
+        const leavesNoMale = hadMale && !remainingProtected.some((m) => m.gender === 'M');
+        const leavesNoFemale = hadFemale && !remainingProtected.some((m) => m.gender === 'F');
+
+        return (
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            data-focus-scope="modal"
+            onClick={() => setShowSendAllHabitatModal(false)}
+          >
+            <div
+              className="hgss-window flex max-h-[82dvh] w-full max-w-md flex-col gap-3 p-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-slate-700/80 pb-2">
+                <h4 className="text-sm font-extrabold text-white">
+                  🌿 Mandar familia al Hábitat
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setShowSendAllHabitatModal(false)}
+                  className="hgss-btn hgss-btn-steel flex min-h-8 min-w-8 items-center justify-center text-xs font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto text-xs text-slate-200">
+                <p>
+                  Se enviarán <strong>{toSendSet.size}</strong> ejemplares de{' '}
+                  <strong>{displaySpecies.name}</strong> a huecos libres en hábitats compatibles
+                  (nunca mueve Favoritos, Equipo, Entrenamiento ni Legendarios).
+                </p>
+
+                {(leavesNoProtected || leavesNoMale || leavesNoFemale) && (
+                  <div className="rounded-xl border border-amber-400/50 bg-amber-950/35 p-2.5 text-[11px] text-amber-100">
+                    <div className="font-bold text-amber-200">⚠️ Aviso de exposición</div>
+                    <p className="mt-0.5 text-amber-100/90">
+                      {leavesNoProtected
+                        ? 'Te quedarás sin ningún ejemplar protegido en PC o Zona de Cría (los visitantes podrían capturarlos).'
+                        : `Te quedarás sin respaldo protegido de género ${[
+                            leavesNoMale ? '♂' : null,
+                            leavesNoFemale ? '♀' : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' ni ')}.`}
+                    </p>
+                  </div>
+                )}
+
+                {familyHabitatSendInfo.specialCandidates.length > 0 && (
+                  <div className="space-y-1.5 rounded-xl border border-amber-400/40 bg-amber-950/25 p-2.5">
+                    <div className="text-[11px] font-bold text-amber-200">
+                      Shinies / Perfectos protegidos por defecto:
+                    </div>
+                    {familyHabitatSendInfo.specialCandidates.map((mon) => {
+                      const sp = getSpeciesById(mon.speciesId);
+                      const allowed = Boolean(approvedAllHabitatSpecials[mon.uid]);
+                      return (
+                        <div
+                          key={mon.uid}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/80 px-2 py-1.5"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            {sp && (
+                              <PokemonSprite
+                                slug={sp.slug}
+                                name={sp.name}
+                                isShiny={mon.isShiny}
+                                size={26}
+                              />
+                            )}
+                            <span className="truncate text-[11px] font-bold text-white">
+                              {sp?.name ?? `#${mon.speciesId}`} Nv.{mon.level}{' '}
+                              {mon.isShiny ? '✨' : ''}
+                              {isPerfectPokemon(mon) ? '⭐' : ''}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setApprovedAllHabitatSpecials((prev) => ({
+                                ...prev,
+                                [mon.uid]: !prev[mon.uid],
+                              }))
+                            }
+                            className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold ${
+                              allowed
+                                ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                                : 'border-slate-700 bg-slate-900 text-slate-300'
+                            }`}
+                          >
+                            {allowed ? 'Enviar a hábitat' : 'Guardar en PC'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowSendAllHabitatModal(false)}
+                  className="hgss-btn hgss-btn-steel min-h-9 px-3 text-xs font-bold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={toSendSet.size === 0}
+                  onClick={() => {
+                    const ok = store.sendFamilyPcToHabitats(familyId, {
+                      allowSpecialUids: selectedSpecialUids,
+                    });
+                    if (ok) {
+                      setShowSendAllHabitatModal(false);
+                    }
+                  }}
+                  className="hgss-btn hgss-btn-safari min-h-9 px-3.5 text-xs font-extrabold disabled:opacity-45"
+                >
+                  Enviar {toSendSet.size} al Hábitat
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       <PokemonDetailModal
         pokemonUid={detailUid}
         state={state}
